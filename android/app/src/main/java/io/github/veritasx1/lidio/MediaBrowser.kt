@@ -84,6 +84,10 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     override fun coverUrl(coverId: String, size: Int): String =
         "$base/Items/$coverId/Images/Primary?maxHeight=$size&maxWidth=$size&quality=90&$keyParam=${Http.encode(token)}"
 
+    override fun track(id: String): Track? = runCatching { track(get("/Users/$userId/Items/$id", "Fields" to FIELDS)) }.getOrNull()
+
+    override fun serverId(): String = runCatching { JSONObject(Http.get("$base/System/Info/Public")).str("Id") ?: "" }.getOrDefault("")
+
     override fun createPlaylist(name: String, tracks: List<Track>): Playlist {
         val chunks = tracks.map { it.id }.chunked(100)
         val first = chunks.firstOrNull().orEmpty()

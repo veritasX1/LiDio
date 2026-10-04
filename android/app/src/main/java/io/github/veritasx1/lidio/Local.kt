@@ -212,6 +212,8 @@ class LocalLibrary(private val context: Context, private val accountId: String, 
         return album to tracks
     }
 
+    override fun track(id: String): Track? = load().firstOrNull { it.id == id }
+
     override fun tracks(size: Int, offset: Int) = load().sortedBy { it.title.lowercase() }.drop(offset).take(size)
 
     override fun playlists(): List<Playlist> = ownPlaylists().map { (id, p) -> Playlist(id, p.first, p.second.size, 0, null) }

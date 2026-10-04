@@ -3,6 +3,7 @@ package io.github.veritasx1.lidio
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -86,12 +87,14 @@ fun Label(text: String, size: Float = 17f, weight: Int = 400, color: Color = Ink
 }
 
 /** A row in an iOS list: optional leading view, title (and subtitle), trailing view; hairline below from the text on. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ListRow(title: String, subtitle: String? = null, onClick: (() -> Unit)? = null, leading: (@Composable () -> Unit)? = null,
             trailing: (@Composable () -> Unit)? = null, titleColor: Color = Ink.label, separator: Boolean = true, height: Dp = 44.dp,
-            inset: Dp = 16.dp, modifier: Modifier = Modifier) {
+            inset: Dp = 16.dp, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null) {
     val ink = Ink
-    Row(modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+    Row(modifier.fillMaxWidth().then(if (onClick != null) Modifier.combinedClickable(role = Role.Button, onClick = onClick,
+            onLongClick = onLongClick, onLongClickLabel = if (onLongClick != null) "Mehr" else null) else Modifier)
         .padding(start = inset), verticalAlignment = Alignment.CenterVertically) {
         leading?.let { it(); Box(Modifier.width(12.dp)) }
         Box(Modifier.weight(1f)) {

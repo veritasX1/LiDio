@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 enum class Symbol {
     Play, Pause, Forward, Backward, Shuffle, Repeat, RepeatOne, Queue, Search, Note, Playlists, Artists, Albums,
     Home, Library, Downloaded, Ellipsis, ChevronLeft, ChevronRight, ChevronDown, Gear, SpeakerLow, SpeakerHigh, Plus,
-    Server, Close, Check, Import, Duplicate, Missing,
+    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast,
 }
 
 @Composable
@@ -122,6 +122,12 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
             shape { m(4f, 14f); l(4f, 18.5f); q(4f, 20.5f, 6f, 20.5f); l(18f, 20.5f); q(20f, 20.5f, 20f, 18.5f); l(20f, 14f) }
         }
         Symbol.Duplicate -> { box(3.5f, 7.5f, 12f, 13f, 2f); shape { m(8.5f, 4.5f); l(18f, 4.5f); q(20.5f, 4.5f, 20.5f, 7f); l(20.5f, 16f) } }
+        Symbol.Share -> {
+            shape { m(12f, 14.5f); l(12f, 3.5f); m(8f, 7.5f); l(12f, 3.5f); l(16f, 7.5f) }
+            shape { m(8.5f, 10f); l(6f, 10f); q(4f, 10f, 4f, 12f); l(4f, 18.5f); q(4f, 20.5f, 6f, 20.5f); l(18f, 20.5f); q(20f, 20.5f, 20f, 18.5f); l(20f, 12f); q(20f, 10f, 18f, 10f); l(15.5f, 10f) }
+        }
+        Symbol.PlayNext -> { triangle(3.5f, 4f, 10f, 8f, 3.5f, 12f); shape { m(13f, 8f); l(20.5f, 8f); m(4f, 16f); l(20.5f, 16f); m(4f, 20.5f); l(20.5f, 20.5f) } }
+        Symbol.PlayLast -> { shape { m(4f, 4f); l(20.5f, 4f); m(4f, 8.5f); l(20.5f, 8.5f) }; triangle(3.5f, 12f, 10f, 16f, 3.5f, 20f); shape { m(13f, 16f); l(20.5f, 16f) } }
         Symbol.Missing -> {
             drawCircle(color, 9.2f * u, p(12f, 12f), style = stroke)
             shape { m(12f, 7f); l(12f, 13f) }; drawCircle(color, 1.2f * u, p(12f, 16.6f))

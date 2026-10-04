@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
+import kotlinx.coroutines.launch
 
 /** Now Playing as on the iPhone: the artwork's colour behind everything, big art that shrinks when paused, the
  *  scrubber, the three big buttons, volume; the queue ("Als Nächstes") with shuffle and repeat behind the list button.
@@ -91,11 +92,17 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
             // The art: full width while playing, a step smaller when paused (Apple's spring).
             val inset: Dp by animateDpAsState(if (playback.playing) 0.dp else 28.dp, spring(dampingRatio = 0.6f), label = "Cover")
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Cover(server.cover(track, 900), Modifier.padding(inset).fillMaxWidth().aspectRatio(1f).shadow(if (playback.playing) 24.dp else 10.dp, RoundedCornerShape(10.dp)),
+                // The spring overshoots below zero on the way back – padding must never be negative.
+                Cover(server.cover(track, 900), Modifier.padding(inset.coerceAtLeast(0.dp)).fillMaxWidth().aspectRatio(1f).shadow(if (playback.playing) 24.dp else 10.dp, RoundedCornerShape(10.dp)),
                     10.dp, onTint = { tint = it })
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Label(track.title, 22f, 700, white); Label(track.artist, 20f, 400, soft) }
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                Box(Modifier.size(40.dp).clip(CircleShape).background(white.copy(alpha = 0.15f))
+                    .clickable(role = Role.Button, onClickLabel = "Lied teilen") { scope.launch { shareTrack(context, state, server, track) } }
+                    .semantics { contentDescription = "Lied teilen" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Share, white, 20.dp) }
             }
         }
 

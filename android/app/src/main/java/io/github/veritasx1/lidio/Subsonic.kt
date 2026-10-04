@@ -142,6 +142,11 @@ class SubsonicServer(base: String, private val user: String, private val passwor
 
     override fun played(track: Track) { runCatching { call("scrobble", "id" to track.id, "submission" to true) } }
 
+    override fun track(id: String): Track? = runCatching { track(call("getSong", "id" to id).getJSONObject("song")) }.getOrNull()
+
+    /** Subsonic has no server id: the address stands in (both of an account's addresses are checked on the receiving side). */
+    override fun serverId(): String = "nd-" + md5(Reach.normal(base)).take(16)
+
     override fun createPlaylist(name: String, tracks: List<Track>): Playlist {
         val chunks = tracks.map { it.id }.chunked(100)
         val reply = call("createPlaylist", "name" to name, *(chunks.firstOrNull() ?: emptyList()).map { "songId" to it }.toTypedArray())

@@ -86,6 +86,48 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
     fun back(): Boolean { val s = stack(); if (s.size <= 1 && (tab.root != null || s.isEmpty())) return false; stacks[tab] = s.dropLast(1); return true }
     fun use(account: Account) { accounts.save(account); this.account = account; address = account.address; playback.accountId = account.id; stacks.clear(); generation++ }
 
+    /** A short note at the top (e.g. a shared title that isn't here). */
+    var notice by mutableStateOf<String?>(null)
+    /** A link that came in before the app was ready. */
+    var pendingShare by mutableStateOf<Shared?>(null)
+
+    /** The id a link from this account carries: the server's own id, for Navidrome its outside address (or the WLAN one). */
+    fun shareId(account: Account, server: MusicServer): String = when (account.kind) {
+        ServerKind.Navidrome -> SubsonicServer(account.external.ifEmpty { account.address }, "", "").serverId()
+        ServerKind.Local -> ""
+        else -> serverIdOf(account) { server.serverId() }
+    }
+
+    private fun serverIdOf(account: Account, ask: () -> String): String {
+        val prefs = accounts.context.getSharedPreferences("serverkennung", android.content.Context.MODE_PRIVATE)
+        return prefs.getString(account.id, null) ?: ask().also { if (it.isNotEmpty()) prefs.edit().putString(account.id, it).apply() }
+    }
+
+    /** The ids an account answers to (Navidrome: both addresses). */
+    private fun idsOf(account: Account): Set<String> = when (account.kind) {
+        ServerKind.Navidrome -> listOf(account.address, account.external).filter { it.isNotBlank() }.map { SubsonicServer(it, "", "").serverId() }.toSet()
+        ServerKind.Local -> emptySet()
+        else -> setOf(serverIdOf(account) { runCatching { serverFor(account.copy(address = Reach.best(account))).serverId() }.getOrDefault("") })
+    }
+
+    /** Opens a shared title: from the same server when there's an account on it, else the same song from the own library. */
+    suspend fun openShared(shared: Shared) {
+        val match = withContext(Dispatchers.IO) { accounts.all().firstOrNull { shared.server.isNotEmpty() && shared.server in idsOf(it) } }
+        if (match != null) {
+            if (match.id != account?.id) use(match)
+            resolve()
+            val server = serverFor(match.copy(address = address))
+            val track = withContext(Dispatchers.IO) { server.track(shared.id) }
+            if (track != null) { playback.play(server, listOf(track)); nowPlaying = true; return }
+        }
+        val own = account ?: run { notice = "Für „${shared.title}“ zuerst einen Server verbinden."; return }
+        val server = serverFor(own.copy(address = address))
+        val result = withContext(Dispatchers.IO) { Matcher.run(server, listOf(Wanted(shared.title, shared.artist, shared.album))).first() }
+        val track = result.track
+        if (result.match != Match.Missing && track != null) { playback.play(server, listOf(track)); nowPlaying = true }
+        else notice = "„${shared.title}“ von ${shared.artist} ist nicht in deiner Mediathek."
+    }
+
     /** Checks which address answers; on a change the screens reload and the playing queue moves over. */
     suspend fun resolve() {
         val a = account ?: return
@@ -177,9 +219,16 @@ fun LiDioApp(state: AppState) {
                 Label("Ordner wird durchsucht … $n Titel", 15f, 600)
             }
         }
-        playback.error?.let { text ->
+        // A shared link waits until a server is there.
+        LaunchedEffect(state.pendingShare, state.account) {
+            val shared = state.pendingShare ?: return@LaunchedEffect
+            if (state.account == null) return@LaunchedEffect
+            state.pendingShare = null   // this restarts the effect – so the work runs outside it, or it would be cancelled
+            scope.launch { state.openShared(shared) }
+        }
+        (playback.error ?: state.notice)?.let { text ->
             Box(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 8.dp, start = 16.dp, end = 16.dp)
-                .clip(RoundedCornerShape(14.dp)).background(ink.elevated).clickable { playback.error = null }.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                .clip(RoundedCornerShape(14.dp)).background(ink.elevated).clickable { playback.error = null; state.notice = null }.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Label(text, 15f, 500, lines = 3)
             }
         }

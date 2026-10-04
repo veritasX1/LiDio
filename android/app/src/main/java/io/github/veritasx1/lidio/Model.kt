@@ -45,6 +45,12 @@ interface MusicServer {
     /** An album without its own picture: the picture of one of its titles (embedded cover), when there is one. */
     fun albumCoverFallback(albumId: String, size: Int): String? = null
 
+    /** One title by its id (a shared link), or null when the server doesn't know it. */
+    fun track(id: String): Track? = null
+
+    /** Who this server is – the same for its WLAN and its outside address (shared links find the right server). */
+    fun serverId(): String = ""
+
     /** Creates a playlist on the server from these titles (card 4: imported lists). */
     fun createPlaylist(name: String, tracks: List<Track>): Playlist
 

@@ -130,8 +130,10 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
              subtitle: String? = if (number == null) track.artist else null, onClick: () -> Unit) {
     val ink = Ink
     val playing = state.playback.current?.id == track.id
+    var menu by remember { mutableStateOf(false) }
+    if (menu) TrackMenu(state, server, track) { menu = false }
     ListRow(track.title, subtitle,
-        onClick = onClick, titleColor = if (playing) ink.tint else ink.label, height = if (showArt) 60.dp else 48.dp,
+        onClick = onClick, onLongClick = { menu = true }, titleColor = if (playing) ink.tint else ink.label, height = if (showArt) 60.dp else 48.dp,
         leading = {
             if (showArt) Cover(server.cover(track, 120), Modifier.size(48.dp), 5.dp)
             else Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) {
