@@ -9,6 +9,8 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     private val base = root(kind, address)
 
     private val headers get() = auth(kind, deviceId, token)
+    /** The token in an address (stream, cover): Emby takes api_key; Jellyfin 12 refuses it (401) and wants ApiKey. */
+    private val keyParam = if (kind == ServerKind.Emby) "api_key" else "ApiKey"
 
     private fun get(path: String, vararg params: Pair<String, Any?>): JSONObject {
         val query = params.filter { it.second != null }.joinToString("&") { (k, v) -> "$k=${Http.encode(v.toString())}" }
@@ -16,7 +18,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     }
 
     private fun items(vararg params: Pair<String, Any?>): List<JSONObject> =
-        get("/Users/$userId/Items", "Recursive" to true, "Fields" to FIELDS, *params).optJSONArray("Items").objects()
+        get("/Users/$userId/Items", "Recursive" to true, "Fields" to FIELDS, *params).arr("Items").objects()
 
     override fun check(): String {
         val info = get("/System/Info")
@@ -25,7 +27,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
 
     override fun artists(): List<Artist> =
         get("/Artists/AlbumArtists", "UserId" to userId, "Recursive" to true, "SortBy" to "SortName", "Fields" to "ChildCount")
-            .optJSONArray("Items").objects().map(::artist)
+            .arr("Items").objects().map(::artist)
 
     override fun artist(id: String): Pair<Artist, List<Album>> {
         val artist = artist(get("/Users/$userId/Items/$id"))
@@ -59,12 +61,12 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
 
     override fun playlist(id: String): Pair<Playlist, List<Track>> {
         val playlist = playlist(get("/Users/$userId/Items/$id"))
-        val tracks = get("/Playlists/$id/Items", "UserId" to userId, "Fields" to FIELDS).optJSONArray("Items").objects().map(::track)
+        val tracks = get("/Playlists/$id/Items", "UserId" to userId, "Fields" to FIELDS).arr("Items").objects().map(::track)
         return playlist.copy(trackCount = tracks.size, duration = tracks.sumOf { it.duration }) to tracks
     }
 
     override fun search(query: String): SearchResult {
-        val artists = get("/Artists/AlbumArtists", "UserId" to userId, "SearchTerm" to query, "Limit" to 10).optJSONArray("Items").objects().map(::artist)
+        val artists = get("/Artists/AlbumArtists", "UserId" to userId, "SearchTerm" to query, "Limit" to 10).arr("Items").objects().map(::artist)
         val albums = items("IncludeItemTypes" to "MusicAlbum", "SearchTerm" to query, "Limit" to 20).map(::album)
         val tracks = items("IncludeItemTypes" to "Audio", "SearchTerm" to query, "Limit" to 50).map(::track)
         return SearchResult(artists, albums, tracks)
@@ -72,7 +74,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
 
     /** The "universal" stream: the original file when the phone plays it, else the server converts (e.g. WMA → MP3). */
     override fun streamUrl(track: Track, maxBitrate: Int): String {
-        val params = listOf("UserId" to userId, "DeviceId" to deviceId, "api_key" to token,
+        val params = listOf("UserId" to userId, "DeviceId" to deviceId, keyParam to token,
             "Container" to "mp3,aac,m4a|aac,m4b|aac,flac,alac,m4a|alac,ogg,oga,opus,webm|opus,wav,mka",
             "TranscodingContainer" to "mp3", "TranscodingProtocol" to "http", "AudioCodec" to "mp3",
             "MaxStreamingBitrate" to (if (maxBitrate > 0) maxBitrate * 1000 else 140_000_000))
@@ -80,38 +82,38 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     }
 
     override fun coverUrl(coverId: String, size: Int): String =
-        "$base/Items/$coverId/Images/Primary?maxHeight=$size&maxWidth=$size&quality=90&api_key=${Http.encode(token)}"
+        "$base/Items/$coverId/Images/Primary?maxHeight=$size&maxWidth=$size&quality=90&$keyParam=${Http.encode(token)}"
 
     override fun played(track: Track) { runCatching { Http.post("$base/Users/$userId/PlayedItems/${track.id}", "{}", headers) } }
 
-    private fun artist(j: JSONObject) = Artist(j.getString("Id"), j.str("Name") ?: "Unbekannt", j.optInt("ChildCount"),
-        if (j.optJSONObject("ImageTags")?.has("Primary") == true) j.getString("Id") else null)
+    private fun artist(j: JSONObject) = Artist(j.id(), j.str("Name") ?: "Unbekannt", (j.int("ChildCount") ?: 0),
+        if (j.obj("ImageTags")?.has("Primary") == true) j.id() else null)
 
     private fun album(j: JSONObject): Album {
-        val artist = j.optJSONArray("AlbumArtists").objects().firstOrNull()
-        return Album(j.getString("Id"), j.str("Name") ?: "Unbekanntes Album", j.str("AlbumArtist") ?: artist?.str("Name") ?: "Unbekannt",
-            artist?.str("Id"), j.int("ProductionYear"), if (j.optJSONObject("ImageTags")?.has("Primary") == true) j.getString("Id") else null,
-            j.optInt("ChildCount"), ticks(j), j.optJSONArray("Genres")?.optString(0)?.takeIf { it.isNotEmpty() },
+        val artist = j.arr("AlbumArtists").objects().firstOrNull()
+        return Album(j.id(), j.str("Name") ?: "Unbekanntes Album", j.str("AlbumArtist") ?: artist?.str("Name") ?: "Unbekannt",
+            artist?.str("Id"), j.int("ProductionYear"), if (j.obj("ImageTags")?.has("Primary") == true) j.id() else null,
+            (j.int("ChildCount") ?: 0), ticks(j), j.arr("Genres")?.optString(0)?.takeIf { it.isNotEmpty() },
             (j.str("AlbumArtist") ?: "").equals("Various Artists", true) || (j.str("AlbumArtist") ?: "").equals("Verschiedene Interpreten", true))
     }
 
     private fun track(j: JSONObject): Track {
-        val artists = j.optJSONArray("Artists")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
+        val artists = j.arr("Artists")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
         val cover = when {
-            j.optJSONObject("ImageTags")?.has("Primary") == true -> j.getString("Id")
+            j.obj("ImageTags")?.has("Primary") == true -> j.id()
             j.str("AlbumPrimaryImageTag") != null -> j.str("AlbumId")
             else -> null
         }
-        val source = j.optJSONArray("MediaSources").objects().firstOrNull()
-        return Track(j.getString("Id"), j.str("Name") ?: "Unbekannt", artists.joinToString(", ").ifEmpty { j.str("AlbumArtist") ?: "Unbekannt" },
+        val source = j.arr("MediaSources").objects().firstOrNull()
+        return Track(j.id(), j.str("Name") ?: "Unbekannt", artists.joinToString(", ").ifEmpty { j.str("AlbumArtist") ?: "Unbekannt" },
             j.str("Album") ?: "", j.str("AlbumId"), ticks(j), j.int("IndexNumber"), j.int("ParentIndexNumber"), j.int("ProductionYear"),
-            cover, j.str("Path"), source?.optLong("Size") ?: 0, j.str("Container"))
+            cover, j.str("Path"), source?.long("Size") ?: 0, j.str("Container"))
     }
 
-    private fun playlist(j: JSONObject) = Playlist(j.getString("Id"), j.str("Name") ?: "Playlist", j.optInt("ChildCount"), ticks(j),
-        if (j.optJSONObject("ImageTags")?.has("Primary") == true) j.getString("Id") else null)
+    private fun playlist(j: JSONObject) = Playlist(j.id(), j.str("Name") ?: "Playlist", (j.int("ChildCount") ?: 0), ticks(j),
+        if (j.obj("ImageTags")?.has("Primary") == true) j.id() else null)
 
-    private fun ticks(j: JSONObject) = (j.optLong("RunTimeTicks") / 10_000_000L).toInt()
+    private fun ticks(j: JSONObject) = (j.long("RunTimeTicks") / 10_000_000L).toInt()
 
     companion object {
         const val FIELDS = "ChildCount,Genres,ProductionYear,Path,MediaSources,DateCreated,AlbumArtist,AlbumArtists,Artists"
@@ -135,7 +137,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
             val body = JSONObject().put("Username", user).put("Pw", password).toString()
             val reply = JSONObject(Http.post("${root(kind, address)}/Users/AuthenticateByName", body, auth(kind, device, null)))
             val token = reply.str("AccessToken") ?: throw ServerError("Anmeldung abgelehnt.")
-            return reply.getJSONObject("User").getString("Id") to token
+            return (reply.obj("User")?.id() ?: throw ServerError("Anmeldung abgelehnt.")) to token
         }
     }
 }

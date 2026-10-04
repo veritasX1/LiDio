@@ -1,0 +1,31 @@
+package io.github.veritasx1.lidio
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+
+/** LiDio's own settings (not the server's): streaming quality on WLAN and mobile data, like Apple Music's "Audioqualität". */
+class Settings(private val context: Context) {
+    private val prefs = context.getSharedPreferences("einstellungen", Context.MODE_PRIVATE)
+
+    /** kbit/s, 0 = the original file. Default: original on WLAN, 192 on mobile data (spares the data plan). */
+    var wifiBitrate: Int
+        get() = prefs.getInt("wlan", 0)
+        set(value) { prefs.edit().putInt("wlan", value).apply() }
+    var mobileBitrate: Int
+        get() = prefs.getInt("mobil", 192)
+        set(value) { prefs.edit().putInt("mobil", value).apply() }
+
+    /** The bitrate for now: mobile data (metered) or not. */
+    fun bitrate(): Int {
+        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return wifiBitrate
+        val caps = manager.getNetworkCapabilities(manager.activeNetwork) ?: return wifiBitrate
+        val metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        return if (metered) mobileBitrate else wifiBitrate
+    }
+
+    companion object {
+        val BITRATES = listOf(0, 320, 256, 192, 128)
+        fun label(kbit: Int) = if (kbit == 0) "Original" else "$kbit"
+    }
+}

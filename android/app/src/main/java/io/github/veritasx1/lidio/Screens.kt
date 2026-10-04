@@ -404,6 +404,21 @@ fun ServersScreen(state: AppState) {
                     }, titleColor = androidx.compose.ui.graphics.Color(0xFFFF3B30), separator = false)
                 }
             }
+            item {
+                var wifi by remember { mutableStateOf(state.playback.settings.wifiBitrate) }
+                var mobile by remember { mutableStateOf(state.playback.settings.mobileBitrate) }
+                Label("AUDIOQUALITÄT (KBIT/S)", 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))
+                Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card).padding(vertical = 6.dp)) {
+                    for ((label, value, set) in listOf(Triple("WLAN", wifi, { v: Int -> wifi = v; state.playback.settings.wifiBitrate = v }),
+                        Triple("Mobile Daten", mobile, { v: Int -> mobile = v; state.playback.settings.mobileBitrate = v }))) {
+                        Label(label, 15f, modifier = Modifier.padding(start = 16.dp, top = 8.dp))
+                        Segmented(Settings.BITRATES.map(Settings::label), Settings.BITRATES.indexOf(value).coerceAtLeast(0),
+                            Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { set(Settings.BITRATES[it]) }
+                    }
+                }
+                Label("„Original“ spielt die Datei, wie sie auf dem Server liegt. Kleinere Werte lässt der Server umrechnen – das spart Datenvolumen.",
+                    13f, color = ink.secondary, lines = 4, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 20.dp))
+            }
             item { Label("LiDio spricht nur mit den Servern, die du hier einträgst. Passwörter bleiben verschlüsselt auf diesem Gerät.",
                 13f, color = ink.secondary, lines = 4, modifier = Modifier.padding(horizontal = 32.dp)) }
         }

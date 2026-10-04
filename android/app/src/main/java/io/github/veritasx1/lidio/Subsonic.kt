@@ -47,8 +47,14 @@ object Http {
     fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
 }
 
-fun JSONObject.str(key: String): String? = if (has(key) && !isNull(key)) optString(key).takeIf { it.isNotEmpty() } else null
-fun JSONObject.int(key: String): Int? = if (has(key) && !isNull(key)) optInt(key) else null
+/** The key as written – or with a small first letter (Jellyfin 12 answers some calls in camelCase, Emby in PascalCase). */
+fun JSONObject.key(key: String): String = if (has(key)) key else key.replaceFirstChar { it.lowercase() }.takeIf { has(it) } ?: key
+fun JSONObject.str(key: String): String? = key(key).let { k -> if (has(k) && !isNull(k)) optString(k).takeIf { it.isNotEmpty() } else null }
+fun JSONObject.int(key: String): Int? = key(key).let { k -> if (has(k) && !isNull(k)) optInt(k) else null }
+fun JSONObject.arr(key: String): JSONArray? = optJSONArray(key(key))
+fun JSONObject.obj(key: String): JSONObject? = optJSONObject(key(key))
+fun JSONObject.long(key: String): Long = optLong(key(key))
+fun JSONObject.id(): String = str("Id") ?: throw ServerError("Unerwartete Antwort vom Server.")
 fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).map { getJSONObject(it) }
 
 /** Navidrome (and every Subsonic server) through the Subsonic API with token login – the password never travels in the clear. */

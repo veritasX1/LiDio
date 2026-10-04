@@ -70,6 +70,7 @@ object Played {
 
 /** The app's side of playback: a MediaController with the state the screens show. */
 class Playback(private val context: Context) {
+    val settings = Settings(context)
     var controller: MediaController? by mutableStateOf(null)
         private set
     var current by mutableStateOf<Track?>(null)
@@ -140,7 +141,8 @@ class Playback(private val context: Context) {
         val c = controller ?: return
         Played.server = server
         list.forEach { tracks[it.id] = it }
-        c.setMediaItems(list.map { item(server, it) }, if (shuffled) 0 else start, 0L)
+        val kbit = settings.bitrate()
+        c.setMediaItems(list.map { item(server, it, kbit) }, if (shuffled) 0 else start, 0L)
         c.shuffleModeEnabled = shuffled
         c.prepare()
         c.play()
@@ -168,8 +170,8 @@ class Playback(private val context: Context) {
         audio?.let { it.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, Math.round(v * it.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)), 0) }
         volume = v
     }
-    fun playNext(server: MusicServer, track: Track) { tracks[track.id] = track; controller?.run { addMediaItem((currentMediaItemIndex + 1).coerceAtMost(mediaItemCount), item(server, track)) }; refresh() }
-    fun addToQueue(server: MusicServer, track: Track) { tracks[track.id] = track; controller?.addMediaItem(item(server, track)); refresh() }
+    fun playNext(server: MusicServer, track: Track) { tracks[track.id] = track; controller?.run { addMediaItem((currentMediaItemIndex + 1).coerceAtMost(mediaItemCount), item(server, track, settings.bitrate())) }; refresh() }
+    fun addToQueue(server: MusicServer, track: Track) { tracks[track.id] = track; controller?.addMediaItem(item(server, track, settings.bitrate())); refresh() }
 
     companion object {
         /** The app was closed while the service kept playing: the titles come back from the player's own metadata. */
@@ -179,9 +181,9 @@ class Playback(private val context: Context) {
                 m.extras?.getString("albumId"), number = m.trackNumber, artUrl = m.artworkUri?.toString())
         }
 
-        fun item(server: MusicServer, track: Track): MediaItem = MediaItem.Builder()
+        fun item(server: MusicServer, track: Track, kbit: Int = 0): MediaItem = MediaItem.Builder()
             .setMediaId(track.id)
-            .setUri(Uri.parse(server.streamUrl(track)))
+            .setUri(Uri.parse(server.streamUrl(track, kbit)))
             .setTag(track)
             .setMediaMetadata(MediaMetadata.Builder()
                 .setTitle(track.title).setArtist(track.artist).setAlbumTitle(track.album)
