@@ -161,6 +161,8 @@ class WinampSettings(context: Context) {
     var balance by mutableFloatStateOf(prefs.getFloat("balance", 0f))
     var remaining by mutableStateOf(prefs.getBoolean("rest", false))
     var skin by mutableStateOf(prefs.getString("skin", "") ?: "")
+    /** Winamp on the lock screen (needs Android's "display over other apps"). */
+    var lockScreen by mutableStateOf(prefs.getBoolean("sperr", false))
     /** The visualizer: 0 analyzer, 1 oscilloscope, 2 off – a tap on it goes round, as in Winamp. */
     var vis by mutableIntStateOf(prefs.getInt("vis", 0))
     /** Winamp 2's visualization options: analyzer 0 normal, 1 fire, 2 line; peaks; thick bands; scope 0 dots, 1 lines, 2 solid. */
@@ -172,7 +174,7 @@ class WinampSettings(context: Context) {
     fun save() {
         prefs.edit().putBoolean("an", on).putBoolean("eq", eq).putBoolean("pl", playlist).putBoolean("eqAn", eqOn)
             .putBoolean("eqAuto", eqAuto).putFloat("pre", preamp).putFloat("balance", balance).putBoolean("rest", remaining)
-            .putString("skin", skin).putInt("vis", vis).putInt("visStil", visStyle).putBoolean("visSpitzen", visPeaks)
+            .putString("skin", skin).putInt("vis", vis).putBoolean("sperr", lockScreen).putInt("visStil", visStyle).putBoolean("visSpitzen", visPeaks)
             .putBoolean("dickeBalken", visThick).putInt("oszi", scopeStyle).apply { bands.forEachIndexed { i, v -> putFloat("b$i", v) } }.apply()
         Dsp.set(eqOn, preamp, bands.toList(), balance)
     }
@@ -317,13 +319,13 @@ fun WinampScreen(state: AppState, server: MusicServer, onLibrary: () -> Unit) {
         }
         if (w.eq) Box(Modifier.offset { IntOffset(l.mainX, l.mainY + l.eqY) }) { EqWindow(state, skin, l.main) }
         if (w.playlist && l.plH >= 58) Box(Modifier.offset { IntOffset(l.plX, l.plY) }) {
-            PlaylistWindow(state, server, skin, l.plScale, l.plW, l.plH, onAdd = onLibrary, onMenu = { menu = true })
+            PlaylistWindow(state, skin, l.plScale, l.plW, l.plH, onAdd = onLibrary, onMenu = { menu = true })
         }
     }
     if (menu) WinampMenu(state, onLibrary = onLibrary) { menu = false }
 }
 
-private fun loadSkin(context: Context, path: String): Skin {
+internal fun loadSkin(context: Context, path: String): Skin {
     val base = Skin.builtIn(context)
     if (path.isEmpty()) return base
     val file = java.io.File(path)
@@ -333,7 +335,8 @@ private fun loadSkin(context: Context, path: String): Skin {
 private fun clock(ms: Long): Pair<Int, Int> { val s = (ms / 1000).coerceAtLeast(0); return ((s / 60) % 100).toInt() to (s % 60).toInt() }
 
 @Composable
-private fun MainWindow(state: AppState, skin: Skin, k: Scale, onLibrary: () -> Unit, onMenu: () -> Unit) {
+internal fun MainWindow(state: AppState, skin: Skin, k: Scale, onLibrary: () -> Unit, onMenu: () -> Unit,
+                        onBolt: (() -> Unit)? = { state.winamp.on = false; state.winamp.save() }) {
     val p = state.playback
     val w = state.winamp
     val track = p.current
@@ -422,7 +425,7 @@ private fun MainWindow(state: AppState, skin: Skin, k: Scale, onLibrary: () -> U
         SkinButton(skin, k, "MAIN_STOP_BUTTON", 85, 88, "Stopp") { p.controller?.run { pause(); seekTo(0) }; p.refresh() }
         SkinButton(skin, k, "MAIN_NEXT_BUTTON", 108, 88, "Weiter") { p.next() }
         // Winamp's lightning bolt (the "about" corner): back to LiDio's normal view.
-        Box(Modifier.place(k, 253, 91, 13, 15).clickable(role = Role.Button) { w.on = false; w.save() }
+        if (onBolt != null) Box(Modifier.place(k, 253, 91, 13, 15).clickable(role = Role.Button, onClick = onBolt)
             .semantics { contentDescription = "Zur normalen Ansicht" })
         SkinButton(skin, k, "MAIN_EJECT_BUTTON", 136, 89, "Titel aus der Mediathek wählen", onClick = onLibrary)
         val shuffle = p.shuffle; val repeat = p.repeat != Player.REPEAT_MODE_OFF
@@ -580,7 +583,8 @@ private fun DrawScope.graph(skin: Skin, k: Scale, w: WinampSettings) {
 }
 
 @Composable
-private fun PlaylistWindow(state: AppState, server: MusicServer, skin: Skin, k: Scale, width: Int, height: Int, onAdd: () -> Unit, onMenu: () -> Unit) {
+internal fun PlaylistWindow(state: AppState, skin: Skin, k: Scale, width: Int, height: Int, onAdd: () -> Unit, onMenu: () -> Unit,
+                            locked: Boolean = false) {
     val p = state.playback
     val list = rememberLazyListState()
     var selected by remember { mutableIntStateOf(-1) }
@@ -641,7 +645,7 @@ private fun PlaylistWindow(state: AppState, server: MusicServer, skin: Skin, k: 
         Box(Modifier.place(k, 14, height - 30, 25, 18).clickable(role = Role.Button, onClickLabel = "Titel hinzufügen", onClick = onAdd)
             .semantics { contentDescription = "Titel hinzufügen" })
         Box(Modifier.place(k, 43, height - 30, 25, 18).clickable(role = Role.Button) {
-            if (selected in queue.indices) { p.remove(selected); selected = -1 }
+            if (locked) onAdd() else if (selected in queue.indices) { p.remove(selected); selected = -1 }
         }.semantics { contentDescription = "Ausgewählten Titel entfernen" })
         Box(Modifier.place(k, 72, height - 30, 25, 18).clickable(role = Role.Button) { selected = -1 }.semantics { contentDescription = "Auswahl aufheben" })
         Box(Modifier.place(k, 101, height - 30, 25, 18).clickable(role = Role.Button, onClick = onMenu).semantics { contentDescription = "Playlist-Optionen" })

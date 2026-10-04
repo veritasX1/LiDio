@@ -154,4 +154,18 @@ class WinampTest {
         compose.waitForIdle()
         assertFalse(state.nowPlaying)   // Apple's way: playing doesn't open the player
     }
+
+    @Test
+    fun lockScreenKeepsTheAppBehindTheLock() {
+        val state = state()
+        var asked: Boolean? = null
+        compose.setContent { LiDioTheme(dark = true) { WinampLockScreen(state) { open -> asked = open } } }
+        compose.onNodeWithContentDescription("Nach oben wischen zum Entsperren").assertExists()
+        compose.onNodeWithContentDescription("Wiedergabe").assertExists()
+        shot("w6-sperrbildschirm")
+        // Eject (into the library) asks to unlock first, and the bolt isn't there.
+        compose.onNodeWithContentDescription("Titel aus der Mediathek wählen").performClick()
+        assertEquals(true, asked)
+        assertEquals(0, compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Zur normalen Ansicht")).fetchSemanticsNodes().size)
+    }
 }

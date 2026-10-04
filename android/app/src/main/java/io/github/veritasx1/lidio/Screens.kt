@@ -505,6 +505,15 @@ fun ServersScreen(state: AppState) {
                 val w = state.winamp
                 Label("DARSTELLUNG", 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))
                 Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    var allowed by remember { mutableStateOf(LockScreen.allowed(context)) }
+                    LaunchedEffect(Unit) { while (true) { allowed = LockScreen.allowed(context); kotlinx.coroutines.delay(1000) } }
+                    fun permission() = runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        android.net.Uri.parse("package:" + context.packageName))) }
+                    ListRow("Winamp auf dem Sperrbildschirm", if (w.lockScreen && !allowed) "Erlaubnis fehlt – hier antippen" else "Wenn Musik läuft und Winamp offen war",
+                        height = 60.dp, titleColor = ink.label, onClick = if (w.lockScreen && !allowed) ({ permission() }) else null,
+                        trailing = { IosSwitch(w.lockScreen, "Winamp auf dem Sperrbildschirm") { on ->
+                            w.lockScreen = on; w.save(); if (on && !LockScreen.allowed(context)) permission() } })
                     ListRow("Winamp-Skin", height = 48.dp, separator = false, onClick = { state.open(Route.Skins) }, trailing = {
                         Label(SkinLibrary.nameOf(state.accounts.context, w.skin), 17f, color = ink.secondary, modifier = Modifier.padding(end = 6.dp)); Chevron() })
                 }

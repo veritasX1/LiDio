@@ -27,6 +27,7 @@ import androidx.media3.session.SessionToken
  *  the notification, headphones and Bluetooth buttons work, other apps' sound pauses LiDio (audio focus). */
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private var lockReceiver: android.content.BroadcastReceiver? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -51,6 +52,9 @@ class PlaybackService : MediaSessionService() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         session = MediaSession.Builder(this, player).setSessionActivity(open).build()
+        // Winamp on the lock screen (when switched on): screen off while playing → LockActivity over the lock.
+        lockReceiver = LockScreen.receiver { player.isPlaying }
+        registerReceiver(lockReceiver, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF))
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                 item?.let { Played.note(this@PlaybackService, it); Offline.keep(this@PlaybackService, it) }
@@ -67,6 +71,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        lockReceiver?.let { runCatching { unregisterReceiver(it) } }
         session?.run { player.release(); release() }
         session = null
         super.onDestroy()
@@ -152,8 +157,9 @@ class Playback(private val context: Context) {
         repeat = c.repeatMode
         volume = systemVolume()
         val items = (0 until c.mediaItemCount).map { c.getMediaItemAt(it) }
-        queue = items.map { tracks.getOrPut(it.mediaId) { fromMetadata(it) } }
-        current = c.currentMediaItem?.let { tracks.getOrPut(it.mediaId) { fromMetadata(it) } }
+        // The whole title travels in the item's extras – a second screen (the lock screen) gets it complete, length too.
+        queue = items.map { tracks.getOrPut(it.mediaId) { trackOf(it) ?: fromMetadata(it) } }
+        current = c.currentMediaItem?.let { tracks.getOrPut(it.mediaId) { trackOf(it) ?: fromMetadata(it) } }
     }
 
     /** Plays these tracks from `start` on (Apple Music: tap a title → the album or list from there). */
