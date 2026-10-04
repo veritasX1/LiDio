@@ -166,14 +166,14 @@ class WinampSettings(context: Context) {
     /** Winamp 2's visualization options: analyzer 0 normal, 1 fire, 2 line; peaks; thick bands; scope 0 dots, 1 lines, 2 solid. */
     var visStyle by mutableIntStateOf(prefs.getInt("visStil", 0))
     var visPeaks by mutableStateOf(prefs.getBoolean("visSpitzen", true))
-    var visThick by mutableStateOf(prefs.getBoolean("visBreit", false))
+    var visThick by mutableStateOf(prefs.getBoolean("dickeBalken", true))
     var scopeStyle by mutableIntStateOf(prefs.getInt("oszi", 1))
 
     fun save() {
         prefs.edit().putBoolean("an", on).putBoolean("eq", eq).putBoolean("pl", playlist).putBoolean("eqAn", eqOn)
             .putBoolean("eqAuto", eqAuto).putFloat("pre", preamp).putFloat("balance", balance).putBoolean("rest", remaining)
             .putString("skin", skin).putInt("vis", vis).putInt("visStil", visStyle).putBoolean("visSpitzen", visPeaks)
-            .putBoolean("visBreit", visThick).putInt("oszi", scopeStyle).apply { bands.forEachIndexed { i, v -> putFloat("b$i", v) } }.apply()
+            .putBoolean("dickeBalken", visThick).putInt("oszi", scopeStyle).apply { bands.forEachIndexed { i, v -> putFloat("b$i", v) } }.apply()
         Dsp.set(eqOn, preamp, bands.toList(), balance)
     }
 }
@@ -441,7 +441,8 @@ private fun MainWindow(state: AppState, skin: Skin, k: Scale, onLibrary: () -> U
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun Visualizer(skin: Skin, k: Scale, playing: Boolean, w: WinampSettings, onOptions: () -> Unit) {
-    val analyzer = remember(w.visThick) { Analyzer(if (w.visThick) 10 else 19) }
+    // Winamp 2: thick bands are 19 bars of 3 pixels (and a gap), thin bands 75 bars of 1 pixel.
+    val analyzer = remember(w.visThick) { Analyzer(if (w.visThick) 19 else 75) }
     var frame by remember { mutableIntStateOf(0) }
     LaunchedEffect(playing, w.vis, analyzer) {
         if (w.vis == 2) return@LaunchedEffect
@@ -467,7 +468,7 @@ private fun Visualizer(skin: Skin, k: Scale, playing: Boolean, w: WinampSettings
         for (y in 1 until 16 step 2) for (x in 1 until 76 step 2) dot(x, y, 1, 1, colour(1))
         if (w.vis == 0) {
             val count = analyzer.bars.size
-            val width = if (count == 10) 7 else 3; val pitch = width + 1
+            val width = if (count == 19) 3 else 1; val pitch = if (count == 19) 4 else 1
             for (b in 0 until count) {
                 val h = analyzer.bars[b].roundToInt()
                 for (y in 16 - h until 16) {

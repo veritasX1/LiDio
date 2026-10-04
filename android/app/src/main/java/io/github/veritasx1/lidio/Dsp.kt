@@ -136,9 +136,9 @@ class WinampProcessor : BaseAudioProcessor() {
     }
 }
 
-/** Winamp's analyzer: 19 bars of 3 pixels (and a gap) over 76 × 16, with falling peaks; and its oscilloscope. */
+/** Winamp's analyzer over 76 × 16 – 19 thick or 75 thin bars, with falling peaks – and its oscilloscope. */
 class Analyzer(private val count: Int = 19) {
-    private val n = 1024
+    private val n = 2048   // 21.5 Hz per bin at 44.1 kHz: enough for 75 thin bars down low
     private val window = FloatArray(n) { (0.5 - 0.5 * cos(2 * PI * it / (n - 1))).toFloat() }
     private val re = FloatArray(n); private val im = FloatArray(n)
     private val samples = FloatArray(n)

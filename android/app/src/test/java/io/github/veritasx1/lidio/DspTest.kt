@@ -73,6 +73,10 @@ class DspTest {
         // 1 kHz on a log scale 40 Hz…16 kHz over 19 bars: bar 10.
         assertEquals(10, top)
         assertTrue(a.bars.joinToString(), a.bars[top] > 12f && a.bars[2] < 4f)
+        // Thin bands: 75 bars of one pixel; 1 kHz lands on bar 40.
+        val thin = Analyzer(75)
+        repeat(3) { thin.step(playing = true) }
+        assertEquals(40, thin.bars.indices.maxBy { thin.bars[it] })
         // Stopped: everything falls to the floor.
         repeat(120) { a.step(playing = false) }   // two seconds: peaks hold, then sink
         assertTrue(a.peaks.joinToString(), a.quiet)
