@@ -11,7 +11,9 @@ data class Track(val id: String, val title: String, val artist: String, val albu
                  val duration: Int = 0, val number: Int? = null, val disc: Int? = null, val year: Int? = null,
                  val coverId: String? = null, val path: String? = null, val size: Long = 0, val suffix: String? = null,
                  /** The cover's full address when only that is known (a track rebuilt from the player after a restart). */
-                 val artUrl: String? = null)
+                 val artUrl: String? = null,
+                 /** The album's artist when it differs from the title's (compilations, featured artists). */
+                 val albumArtist: String? = null)
 
 data class Playlist(val id: String, val name: String, val trackCount: Int = 0, val duration: Int = 0, val coverId: String? = null)
 
@@ -47,7 +49,7 @@ interface MusicServer {
     fun played(track: Track) {}
 }
 
-enum class ServerKind(val label: String) { Navidrome("Navidrome"), Jellyfin("Jellyfin"), Emby("Emby") }
+enum class ServerKind(val label: String) { Navidrome("Navidrome"), Jellyfin("Jellyfin"), Emby("Emby"), Local("Auf diesem Gerät") }
 
 class ServerError(message: String, cause: Throwable? = null) : Exception(message, cause)
 

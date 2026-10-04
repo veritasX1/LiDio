@@ -67,7 +67,7 @@ class ScreensTest {
         compose.onNodeWithText("Interpreten").assertExists()
         shot("03-mediathek-hell")
         compose.onNodeWithText("Interpreten").performClick()
-        compose.onNodeWithText("Kreis Quartett").assertExists()
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Kreis Quartett").fetchSemanticsNodes().isNotEmpty() }   // loads in the background
         compose.onAllNodesWithText("Mediathek").assertCountEquals(2)   // the way back in the nav bar, and the tab
         shot("04-interpreten-hell")
     }

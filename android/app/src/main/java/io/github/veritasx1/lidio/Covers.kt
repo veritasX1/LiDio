@@ -45,6 +45,8 @@ object Covers {
 
     suspend fun load(context: Context, url: String): Bitmap? = withContext(Dispatchers.IO) {
         cached(url)?.let { return@withContext it }
+        // Local folders: the cover is already a file of LiDio's own.
+        if (url.startsWith("file:")) return@withContext BitmapFactory.decodeFile(java.net.URI(url).path)?.also { memory.put(url, it) }
         val folder = File(context.filesDir, "cover").apply { mkdirs() }
         // name = picture (any size) + this size: offline any stored size of the same cover will do.
         val picture = SubsonicServer.md5(cacheKey(url, size = false))

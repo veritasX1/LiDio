@@ -16,14 +16,15 @@ import javax.crypto.spec.GCMParameterSpec
 /** A server the user connected: address, user and the secret (password for Navidrome, the access token for Jellyfin/Emby). */
 data class Account(val id: String, val kind: ServerKind, val address: String, val user: String, val secret: String,
                    val name: String = "", val userId: String = "") {
-    fun server(): MusicServer = when (kind) {
+    fun server(context: Context): MusicServer = when (kind) {
         ServerKind.Navidrome -> SubsonicServer(address, user, secret)
         ServerKind.Jellyfin, ServerKind.Emby -> MediaBrowserServer(kind, address, userId, secret)
+        ServerKind.Local -> LocalLibrary(context, id, LocalLibrary.decode(address))
     }
 }
 
 /** The accounts on this phone; the secrets encrypted with a key that never leaves Android's keystore. */
-class Accounts(context: Context) {
+class Accounts(val context: Context) {
     private val prefs = context.getSharedPreferences("konten", Context.MODE_PRIVATE)
 
     fun all(): List<Account> = runCatching { JSONArray(prefs.getString("list", "[]")) }.getOrDefault(JSONArray()).objects().mapNotNull { j ->

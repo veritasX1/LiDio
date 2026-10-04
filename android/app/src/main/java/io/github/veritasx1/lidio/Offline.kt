@@ -54,7 +54,9 @@ object Offline {
     /** For the player: the downloads first, then what was heard, then the server (which also fills "Zuletzt gehört"). */
     fun playerSource(context: Context): DataSource.Factory = CacheDataSource.Factory()
         .setCache(downloads(context)).setCacheWriteDataSinkFactory(null)
-        .setUpstreamDataSourceFactory(CacheDataSource.Factory().setCache(played(context)).setUpstreamDataSourceFactory(http))
+        .setUpstreamDataSourceFactory(CacheDataSource.Factory().setCache(played(context))
+            // content:// and file:// (local folders) as well as http(s).
+            .setUpstreamDataSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(context, http)))
 
     @Synchronized fun manager(context: Context): DownloadManager = manager ?: DownloadManager(context.applicationContext, database(context),
         downloads(context), http, Executors.newFixedThreadPool(2)).apply {
@@ -105,6 +107,7 @@ object Offline {
         if (!settings.keepPlayed) return
         val config = item.localConfiguration ?: return
         val key = config.customCacheKey ?: return
+        if (config.uri.scheme?.startsWith("http") != true) return   // a file on the phone needs no copy
         if (!key.startsWith("s:") || Index.entry(context, key) != null) return
         if (settings.wifiOnly && !settings.unmetered()) return
         val track = trackOf(item) ?: return
@@ -151,9 +154,9 @@ object Index {
 
     fun encode(t: Track): JSONObject = JSONObject().put("id", t.id).put("title", t.title).put("artist", t.artist).put("album", t.album)
         .put("albumId", t.albumId).put("duration", t.duration).put("number", t.number).put("disc", t.disc).put("year", t.year)
-        .put("coverId", t.coverId).put("artUrl", t.artUrl)
+        .put("coverId", t.coverId).put("artUrl", t.artUrl).put("albumArtist", t.albumArtist)
     fun decode(j: JSONObject) = Track(j.getString("id"), j.optString("title"), j.optString("artist"), j.optString("album"), j.str("albumId"),
-        j.optInt("duration"), j.int("number"), j.int("disc"), j.int("year"), j.str("coverId"), artUrl = j.str("artUrl"))
+        j.optInt("duration"), j.int("number"), j.int("disc"), j.int("year"), j.str("coverId"), artUrl = j.str("artUrl"), albumArtist = j.str("albumArtist"))
 }
 
 /** Android's download service for "Laden": a notification with progress while titles come in. */

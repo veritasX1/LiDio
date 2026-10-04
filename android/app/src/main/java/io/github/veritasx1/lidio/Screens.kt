@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 // ---------- building blocks ----------
 
@@ -281,7 +282,7 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
     val ink = Ink
     val (load, retry) = rememberLoad(server, route.id) { server.album(route.id) }
     Column(Modifier.fillMaxSize()) {
-        NavBar(state, trailing = load.value?.let { { DownloadButton(state, server, it.second) } })
+        NavBar(state, trailing = load.value?.takeIf { server.kind != ServerKind.Local }?.let { { DownloadButton(state, server, it.second) } })
         LazyColumn(Modifier.fillMaxSize()) {
             loading(load, retry) { (album, all) ->
                 val tracks = if (state.playback.settings.hideDuplicates) Duplicates.tracks(all) else all
@@ -333,7 +334,7 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
     val ink = Ink
     val (load, retry) = rememberLoad(server, route.id) { server.playlist(route.id) }
     Column(Modifier.fillMaxSize()) {
-        NavBar(state, trailing = load.value?.let { { DownloadButton(state, server, it.second) } })
+        NavBar(state, trailing = load.value?.takeIf { server.kind != ServerKind.Local }?.let { { DownloadButton(state, server, it.second) } })
         LazyColumn(Modifier.fillMaxSize()) {
             loading(load, retry) { (playlist, tracks) ->
                 item {
@@ -411,7 +412,8 @@ fun ServersScreen(state: AppState) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
                     all.forEachIndexed { i, account ->
-                        ListRow(account.name.ifEmpty { account.address }, "${account.kind.label} · ${account.user}", height = 60.dp,
+                        ListRow(account.name.ifEmpty { account.address }, if (account.kind == ServerKind.Local) "${LocalLibrary.decode(account.address).size} Ordner"
+                            else "${account.kind.label} · ${account.user}", height = 60.dp,
                             separator = i < all.lastIndex, onClick = { state.use(account) },
                             leading = { SymbolIcon(Symbol.Server, ink.tint, 24.dp) },
                             trailing = { if (account.id == state.account?.id) SymbolIcon(Symbol.Check, ink.tint, 18.dp, weight = 2.4f) })
@@ -421,6 +423,26 @@ fun ServersScreen(state: AppState) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 20.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
                     ListRow("Server hinzufügen", onClick = { state.adding = true }, titleColor = ink.tint, separator = true)
+                    ListRow("Ordner auf diesem Gerät hinzufügen", onClick = { state.pickFolder() }, titleColor = ink.tint, separator = true)
+                    if (state.account?.kind == ServerKind.Local) {
+                        val scope = androidx.compose.runtime.rememberCoroutineScope()
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        ListRow("Ordner neu durchsuchen", onClick = { state.account?.let { a -> scope.launch { scanLocal(state, a) } } }, titleColor = ink.tint, separator = true)
+                        LocalLibrary.decode(state.account?.address ?: "").forEach { folder ->
+                            val name = android.net.Uri.decode(folder.lastPathSegment ?: "").substringAfterLast(':').ifEmpty { "Ordner" }
+                            ListRow(name, "Ordner auf diesem Gerät", height = 56.dp, trailing = {
+                                Label("Entfernen", 15f, 400, Red, Modifier.clickable(role = Role.Button) {
+                                    // Give the grant back to Android, then read what's left (or drop the source when nothing is).
+                                    runCatching { context.contentResolver.releasePersistableUriPermission(folder, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                                    val account = state.account ?: return@clickable
+                                    val rest = LocalLibrary.decode(account.address) - folder
+                                    if (rest.isEmpty()) { state.accounts.remove(account.id); java.io.File(context.filesDir, "lokal/${account.id}.json").delete()
+                                        state.account = state.accounts.active(); state.stacks.clear(); state.generation++; all = state.accounts.all() }
+                                    else scope.launch { scanLocal(state, account.copy(address = LocalLibrary.encode(rest))) }
+                                })
+                            })
+                        }
+                    }
                     ListRow("Diesen Server abmelden", onClick = {
                         state.account?.let { state.accounts.remove(it.id) }
                         state.playback.controller?.stop()

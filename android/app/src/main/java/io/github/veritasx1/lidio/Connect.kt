@@ -46,8 +46,10 @@ import kotlinx.coroutines.withContext
 /** Connecting a server (first start, or "Server hinzufügen"): kind, address, name, password – an iOS form. Jellyfin and
  *  Emby keep only the access token they hand out; the password is not stored for them. */
 @Composable
-fun Connect(onDone: (Account) -> Unit, onCancel: (() -> Unit)?, check: (Account) -> String = { it.server().check() }) {
+fun Connect(onDone: (Account) -> Unit, onCancel: (() -> Unit)?, check: ((Account) -> String)? = null, onLocal: (() -> Unit)? = null) {
     val ink = Ink
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val verify = check ?: { account: Account -> account.server(context).check() }
     val scope = rememberCoroutineScope()
     var kind by remember { mutableStateOf(ServerKind.Emby) }
     var address by remember { mutableStateOf("") }
@@ -68,7 +70,7 @@ fun Connect(onDone: (Account) -> Unit, onCancel: (() -> Unit)?, check: (Account)
                         val (userId, token) = MediaBrowserServer.login(kind, clean, user.trim(), password)
                         Account(java.util.UUID.randomUUID().toString(), kind, clean, user.trim(), token, userId = userId)
                     }
-                    account.copy(name = check(account))
+                    account.copy(name = verify(account))
                 }
             }
             busy = false
@@ -88,7 +90,8 @@ fun Connect(onDone: (Account) -> Unit, onCancel: (() -> Unit)?, check: (Account)
                 lines = 2, align = TextAlign.Center)
         }
         Group("SERVER") {
-            Segmented(ServerKind.entries.map { it.label }, ServerKind.entries.indexOf(kind), Modifier.padding(12.dp)) { kind = ServerKind.entries[it] }
+            val kinds = ServerKind.entries.filter { it != ServerKind.Local }
+            Segmented(kinds.map { it.label }, kinds.indexOf(kind), Modifier.padding(12.dp)) { kind = kinds[it] }
         }
         Group(null) {
             Field("Adresse", address, { address = it }, placeholder = "musik.example.de", keyboard = KeyboardType.Uri)
@@ -101,6 +104,10 @@ fun Connect(onDone: (Account) -> Unit, onCancel: (() -> Unit)?, check: (Account)
         Box(Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (busy) ink.fill else ink.tint)
             .clickable(enabled = !busy, role = Role.Button, onClick = ::connect).padding(vertical = 15.dp), contentAlignment = Alignment.Center) {
             Label(if (busy) "Verbinde …" else "Verbinden", 17f, 600, Color.White)
+        }
+        onLocal?.let { local ->
+            Label("Oder Musik auf diesem Gerät verwenden …", 17f, 400, ink.tint, Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = local)
+                .padding(bottom = 16.dp), align = TextAlign.Center)
         }
         Label("LiDio spricht nur mit diesem Server. ${if (kind == ServerKind.Navidrome) "Das Passwort wird" else "Der Zugangsschlüssel wird"} verschlüsselt auf diesem Gerät gespeichert. Keine Werbung, keine Statistik, kein Konto bei uns.",
             13f, color = ink.secondary, modifier = Modifier.padding(horizontal = 32.dp).widthIn(max = 520.dp), lines = 5)

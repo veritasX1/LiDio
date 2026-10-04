@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Where one is inside a tab – each tab keeps its own way back, like on the iPhone. */
@@ -65,12 +66,16 @@ enum class Tab(val label: String, val symbol: Symbol, val root: Route?) {
 }
 
 /** The app's state: accounts, the server in use, the player and the way through each tab. */
-class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (Account) -> MusicServer = { it.server() }) {
+class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (Account) -> MusicServer = { it.server(accounts.context) }) {
     var account by mutableStateOf(accounts.active())
     var tab by mutableStateOf(Tab.Start)
     val stacks = mutableStateMapOf<Tab, List<Route>>()
     var nowPlaying by mutableStateOf(false)
     var adding by mutableStateOf(false)
+    /** While a local folder is being read: how many titles so far (card 2d0c9407). */
+    var scanning by mutableStateOf<Int?>(null)
+    /** Opens Android's folder picker (set by the app screen). */
+    var pickFolder: () -> Unit = {}
     /** Bumped to reload the screens after switching server. */
     var generation by mutableStateOf(0)
 
@@ -105,10 +110,27 @@ fun LiDioApp(state: AppState) {
     BackHandler(enabled = state.nowPlaying) { state.nowPlaying = false }
     BackHandler(enabled = !state.nowPlaying && state.stack().size > 1) { state.back() }
 
+    // Folders on the phone (card 2d0c9407): Android's picker, the grant kept; then read them in the background.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val folders = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        val existing = state.accounts.all().firstOrNull { it.kind == ServerKind.Local }
+        val list = (existing?.let { LocalLibrary.decode(it.address) } ?: emptyList()) + uri
+        val account = (existing ?: Account(java.util.UUID.randomUUID().toString(), ServerKind.Local, "", "", "", "Auf diesem Gerät"))
+            .copy(address = LocalLibrary.encode(list.distinct()))
+        scope.launch { scanLocal(state, account) }
+    }
+    state.pickFolder = { folders.launch(null) }
+
     Box(Modifier.fillMaxSize().background(ink.background)) {
         val account = state.account
         if (account == null || state.adding) {
-            Connect(onDone = { state.use(it); state.adding = false }, onCancel = if (account != null) ({ state.adding = false }) else null)
+            Connect(onDone = { state.use(it); state.adding = false }, onCancel = if (account != null) ({ state.adding = false }) else null,
+                onLocal = { state.pickFolder() })
+            state.scanning?.let { n -> Box(Modifier.align(Alignment.Center).clip(RoundedCornerShape(14.dp)).background(ink.elevated)
+                .padding(horizontal = 24.dp, vertical = 18.dp)) { Label("Ordner wird durchsucht … $n Titel", 15f, 600) } }
             return@Box
         }
         val server = remember(account, state.generation) { state.serverFor(account) }
@@ -123,6 +145,11 @@ fun LiDioApp(state: AppState) {
         }
         AnimatedVisibility(state.nowPlaying, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
             NowPlaying(state, server) { state.nowPlaying = false }
+        }
+        state.scanning?.let { n ->
+            Box(Modifier.align(Alignment.Center).clip(RoundedCornerShape(14.dp)).background(ink.elevated).padding(horizontal = 24.dp, vertical = 18.dp)) {
+                Label("Ordner wird durchsucht … $n Titel", 15f, 600)
+            }
         }
         playback.error?.let { text ->
             Box(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 8.dp, start = 16.dp, end = 16.dp)
@@ -198,4 +225,15 @@ private fun MiniPlayer(state: AppState, server: MusicServer) {
         }
         Spacer(Modifier.width(2.dp))
     }
+}
+
+/** Reads the local folders (only changed files) and switches to them. */
+suspend fun scanLocal(state: AppState, account: Account) {
+    state.scanning = 0
+    val count = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        LocalLibrary(state.accounts.context, account.id, LocalLibrary.decode(account.address)).scan { n -> state.scanning = n }
+    }
+    state.scanning = null
+    state.adding = false
+    state.use(account.copy(name = "Auf diesem Gerät · $count Titel"))
 }
