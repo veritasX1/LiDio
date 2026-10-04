@@ -501,6 +501,16 @@ fun ServersScreen(state: AppState) {
                 }
                 Spacer(Modifier.height(20.dp))
             }
+            item {
+                val w = state.winamp
+                Label("DARSTELLUNG", 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))
+                Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
+                    ListRow("Winamp-Modus", "Hauptfenster, Equalizer und Playlist wie Winamp 2", height = 60.dp, separator = false,
+                        trailing = { IosSwitch(w.on, "Winamp-Modus") { w.on = it; w.save() } })
+                }
+                Label("Mit Skins von Winamp 2. Die Wiedergabe öffnet sich dann im Winamp-Look, die Mediathek bleibt, wie sie ist.",
+                    13f, color = ink.secondary, lines = 3, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 20.dp))
+            }
             item { OfflineSettings(state) }
             item { PublicSettings(state) }
             item { Label("LiDio spricht nur mit den Servern, die du hier einträgst. Passwörter bleiben verschlüsselt auf diesem Gerät.",

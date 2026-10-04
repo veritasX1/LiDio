@@ -185,6 +185,7 @@ class Playback(private val context: Context) {
     fun previous() { controller?.run { if (currentPosition > 3000) seekTo(0) else seekToPreviousMediaItem() }; refresh() }
     fun seek(ms: Long) { controller?.seekTo(ms); position = ms }
     fun jump(i: Int) { controller?.seekTo(i, 0); refresh() }
+    fun remove(i: Int) { controller?.run { if (i in 0 until mediaItemCount) removeMediaItem(i) }; refresh() }
     fun toggleShuffle() { controller?.run { shuffleModeEnabled = !shuffleModeEnabled }; refresh() }
     /** Off → whole list → this title → off (Apple Music's repeat button). */
     fun cycleRepeat() {

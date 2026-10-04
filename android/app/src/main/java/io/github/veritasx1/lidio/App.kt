@@ -73,6 +73,8 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
     var tab by mutableStateOf(Tab.Start)
     val stacks = mutableStateMapOf<Tab, List<Route>>()
     var nowPlaying by mutableStateOf(false)
+    /** Winamp mode (card f11d52ad): when on, "Now Playing" is Winamp's windows – and the app opens with them. */
+    val winamp = WinampSettings(accounts.context)
     var adding by mutableStateOf(false)
     /** While a local folder is being read: how many titles so far (card 2d0c9407). */
     var scanning by mutableStateOf<Int?>(null)
@@ -162,7 +164,11 @@ fun <T> rememberLoad(vararg keys: Any?, block: () -> T): Pair<Load<T>, () -> Uni
 fun LiDioApp(state: AppState) {
     val ink = Ink
     val playback = state.playback
-    LaunchedEffect(playback.controller) { while (true) { playback.refresh(); delay(500) } }
+    LaunchedEffect(playback.controller) { while (true) { playback.refresh(); delay(if (state.winamp.on && state.nowPlaying) 200 else 500) } }
+    // Winamp mode: the main window is always there – the app starts with it.
+    LaunchedEffect(Unit) { if (state.winamp.on && state.account != null) state.nowPlaying = true }
+    // … and like Winamp's eject: pick something in the library, and its windows are back.
+    LaunchedEffect(playback.current?.id) { if (state.winamp.on && playback.current != null) state.nowPlaying = true }
     BackHandler(enabled = state.nowPlaying) { state.nowPlaying = false }
     BackHandler(enabled = !state.nowPlaying && state.stack().size > 1) { state.back() }
 
@@ -212,7 +218,8 @@ fun LiDioApp(state: AppState) {
             TabBar(state)
         }
         AnimatedVisibility(state.nowPlaying, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
-            NowPlaying(state, server) { state.nowPlaying = false }
+            if (state.winamp.on) WinampScreen(state, server) { state.nowPlaying = false }
+            else NowPlaying(state, server) { state.nowPlaying = false }
         }
         state.scanning?.let { n ->
             Box(Modifier.align(Alignment.Center).clip(RoundedCornerShape(14.dp)).background(ink.elevated).padding(horizontal = 24.dp, vertical = 18.dp)) {
