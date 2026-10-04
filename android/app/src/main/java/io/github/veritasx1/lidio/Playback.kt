@@ -31,6 +31,8 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         val player = ExoPlayer.Builder(this)
+            // Downloads and heard titles first, the server only for what isn't stored (card 3).
+            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(Offline.playerSource(this)))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             .setHandleAudioBecomingNoisy(true)   // headphones out → pause, like the iPhone
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -39,7 +41,9 @@ class PlaybackService : MediaSessionService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         session = MediaSession.Builder(this, player).setSessionActivity(open).build()
         player.addListener(object : Player.Listener {
-            override fun onMediaItemTransition(item: MediaItem?, reason: Int) { item?.let { Played.note(this@PlaybackService, it) } }
+            override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
+                item?.let { Played.note(this@PlaybackService, it); Offline.keep(this@PlaybackService, it) }
+            }
         })
     }
 
@@ -58,11 +62,14 @@ class PlaybackService : MediaSessionService() {
     }
 }
 
+/** The title carried in a player item (see Playback.item). */
+fun trackOf(item: MediaItem): Track? = item.mediaMetadata.extras?.getString("track")?.let { runCatching { Index.decode(org.json.JSONObject(it)) }.getOrNull() }
+
 /** Remembers which server a playing track belongs to, so the service can report "played" (scrobble). */
 object Played {
     var server: MusicServer? = null
     fun note(context: Context, item: MediaItem) {
-        val track = item.localConfiguration?.tag as? Track ?: return
+        val track = trackOf(item) ?: return
         val server = server ?: return
         Thread { server.played(track) }.start()
     }
@@ -71,6 +78,8 @@ object Played {
 /** The app's side of playback: a MediaController with the state the screens show. */
 class Playback(private val context: Context) {
     val settings = Settings(context)
+    /** The account in use – part of every title's cache key (the same title id on two servers is not the same file). */
+    var accountId = ""
     var controller: MediaController? by mutableStateOf(null)
         private set
     var current by mutableStateOf<Track?>(null)
@@ -173,6 +182,12 @@ class Playback(private val context: Context) {
     fun playNext(server: MusicServer, track: Track) { tracks[track.id] = track; controller?.run { addMediaItem((currentMediaItemIndex + 1).coerceAtMost(mediaItemCount), item(server, track, settings.bitrate())) }; refresh() }
     fun addToQueue(server: MusicServer, track: Track) { tracks[track.id] = track; controller?.addMediaItem(item(server, track, settings.bitrate())); refresh() }
 
+    /** A title for the player: from the store when it's there (no network needed), else streamed under its own key. */
+    fun item(server: MusicServer, track: Track, kbit: Int = 0): MediaItem {
+        val stored = Offline.stored(context, accountId, track)
+        return item(server, track, kbit, stored?.first ?: Offline.streamKey(accountId, track, kbit), stored?.second)
+    }
+
     companion object {
         /** The app was closed while the service kept playing: the titles come back from the player's own metadata. */
         fun fromMetadata(item: MediaItem): Track {
@@ -181,16 +196,18 @@ class Playback(private val context: Context) {
                 m.extras?.getString("albumId"), number = m.trackNumber, artUrl = m.artworkUri?.toString())
         }
 
-        fun item(server: MusicServer, track: Track, kbit: Int = 0): MediaItem = MediaItem.Builder()
+        fun item(server: MusicServer, track: Track, kbit: Int, key: String, uri: String? = null): MediaItem = MediaItem.Builder()
             .setMediaId(track.id)
-            .setUri(Uri.parse(server.streamUrl(track, kbit)))
+            .setUri(Uri.parse(uri ?: server.streamUrl(track, kbit)))
+            .setCustomCacheKey(key)
             .setTag(track)
             .setMediaMetadata(MediaMetadata.Builder()
                 .setTitle(track.title).setArtist(track.artist).setAlbumTitle(track.album)
-                .setArtworkUri(track.coverId?.let { Uri.parse(server.coverUrl(it, 600)) })
+                .setArtworkUri((track.coverId?.let { server.coverUrl(it, 600) } ?: track.artUrl)?.let { Uri.parse(it) })
                 .setTrackNumber(track.number)
                 .setIsPlayable(true).setIsBrowsable(false)
-                .setExtras(Bundle().apply { putString("albumId", track.albumId) })
+                // The whole title travels in the extras: a tag does not survive the way from the app to the service.
+                .setExtras(Bundle().apply { putString("albumId", track.albumId); putString("track", Index.encode(track).toString()) })
                 .build())
             .build()
     }

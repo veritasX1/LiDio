@@ -1,0 +1,167 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
+package io.github.veritasx1.lidio
+
+import android.app.Notification
+import android.content.Context
+import android.net.Uri
+import androidx.media3.common.MediaItem
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.CacheWriter
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.NoOpCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadManager
+import androidx.media3.exoplayer.offline.DownloadNotificationHelper
+import androidx.media3.exoplayer.offline.DownloadRequest
+import androidx.media3.exoplayer.offline.DownloadService
+import androidx.media3.exoplayer.scheduler.Requirements
+import androidx.media3.exoplayer.scheduler.Scheduler
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.Executors
+
+/** Music without network (card 3). Two stores in the app's own storage:
+ *   - "Geladen": what the user downloads on purpose – never cleared by itself (Media3 DownloadManager).
+ *   - "Zuletzt gehört": what was played, fetched completely in the background – limited, the longest unheard goes first.
+ *  The stream addresses carry changing logins, so every title has its own cache key; the quality is part of the key so
+ *  that parts of different conversions are never mixed. A small index keeps the titles' details for browsing offline. */
+object Offline {
+    private var downloads: SimpleCache? = null
+    private var played: SimpleCache? = null
+    private var database: StandaloneDatabaseProvider? = null
+    private var manager: DownloadManager? = null
+    private val background = Executors.newSingleThreadExecutor()
+    const val CHANNEL = "laden"
+
+    @Synchronized fun database(context: Context) = database ?: StandaloneDatabaseProvider(context.applicationContext).also { database = it }
+
+    @Synchronized fun downloads(context: Context): SimpleCache = downloads
+        ?: SimpleCache(File(context.filesDir, "geladen"), NoOpCacheEvictor(), database(context)).also { downloads = it }
+
+    /** The limit is read when LiDio starts; a new limit applies from the next start (said in the settings). */
+    @Synchronized fun played(context: Context): SimpleCache = played
+        ?: SimpleCache(File(context.filesDir, "gehoert"), LeastRecentlyUsedCacheEvictor(Settings(context).keepLimitMb * 1024L * 1024L), database(context))
+            .also { played = it }
+
+    private val http: DataSource.Factory = DefaultHttpDataSource.Factory().setUserAgent("LiDio").setAllowCrossProtocolRedirects(true)
+
+    /** For the player: the downloads first, then what was heard, then the server (which also fills "Zuletzt gehört"). */
+    fun playerSource(context: Context): DataSource.Factory = CacheDataSource.Factory()
+        .setCache(downloads(context)).setCacheWriteDataSinkFactory(null)
+        .setUpstreamDataSourceFactory(CacheDataSource.Factory().setCache(played(context)).setUpstreamDataSourceFactory(http))
+
+    @Synchronized fun manager(context: Context): DownloadManager = manager ?: DownloadManager(context.applicationContext, database(context),
+        downloads(context), http, Executors.newFixedThreadPool(2)).apply {
+        maxParallelDownloads = 2
+        requirements = requirements(context)
+        addListener(object : DownloadManager.Listener {
+            override fun onDownloadChanged(manager: DownloadManager, download: Download, error: Exception?) {
+                if (download.state == Download.STATE_COMPLETED) Index.add(context, download.request.id, String(download.request.data), Index.DOWNLOADED)
+            }
+            override fun onDownloadRemoved(manager: DownloadManager, download: Download) = Index.remove(context, download.request.id)
+        })
+    }.also { manager = it }
+
+    fun requirements(context: Context) = Requirements(if (Settings(context).wifiOnly) Requirements.NETWORK_UNMETERED else Requirements.NETWORK)
+
+    fun downloadKey(account: String, track: Track) = "d:$account:${track.id}"
+    fun streamKey(account: String, track: Track, kbit: Int) = "s:$account:${track.id}:$kbit"
+
+    /** Downloads these titles (an album, a playlist) in the original quality – or the WLAN setting. */
+    fun download(context: Context, account: String, server: MusicServer, tracks: List<Track>) {
+        val kbit = Settings(context).wifiBitrate
+        tracks.forEach { track ->
+            val key = downloadKey(account, track)
+            val request = DownloadRequest.Builder(key, Uri.parse(server.streamUrl(track, kbit))).setCustomCacheKey(key)
+                .setData(Index.encode(track).toString().toByteArray()).build()
+            DownloadService.sendAddDownload(context, Downloads::class.java, request, false)
+        }
+        // The covers too, so the list and Now Playing show them offline.
+        val covers = tracks.mapNotNull { it.coverId }.distinct()
+        background.execute { covers.forEach { id -> kotlinx.coroutines.runBlocking { Covers.load(context, server.coverUrl(id, 600)) } } }
+    }
+
+    fun remove(context: Context, keys: List<String>) = keys.forEach { key ->
+        if (key.startsWith("d:")) DownloadService.sendRemoveDownload(context, Downloads::class.java, key, false)
+        else { runCatching { played(context).removeResource(key) }; Index.remove(context, key) }
+    }
+
+    /** How a title can be played without the network right now (download or completely heard), or null. */
+    fun stored(context: Context, account: String, track: Track): Pair<String, String>? {
+        val download = downloadKey(account, track)
+        Index.entry(context, download)?.let { return download to it.optString("uri") }
+        return Index.all(context).firstOrNull { (key, _) -> key.startsWith("s:$account:${track.id}:") }?.let { (key, e) -> key to e.optString("uri") }
+    }
+
+    /** "Gehörtes behalten": fetches the whole title in the background while (or after) it plays. */
+    fun keep(context: Context, item: MediaItem) {
+        val settings = Settings(context)
+        if (!settings.keepPlayed) return
+        val config = item.localConfiguration ?: return
+        val key = config.customCacheKey ?: return
+        if (!key.startsWith("s:") || Index.entry(context, key) != null) return
+        if (settings.wifiOnly && !settings.unmetered()) return
+        val track = trackOf(item) ?: return
+        background.execute {
+            runCatching {
+                val source = CacheDataSource.Factory().setCache(played(context)).setUpstreamDataSourceFactory(http).createDataSource()
+                CacheWriter(source, DataSpec.Builder().setUri(config.uri).setKey(key).build(), null, null).cache()
+                Index.add(context, key, Index.encode(track).put("uri", config.uri.toString()).toString(), Index.HEARD)
+            }
+        }
+    }
+
+    /** Bytes in use: downloads and heard titles. */
+    fun usage(context: Context): Pair<Long, Long> = downloads(context).cacheSpace to played(context).cacheSpace
+
+    fun clearHeard(context: Context) {
+        val cache = played(context)
+        cache.keys.toList().forEach { runCatching { cache.removeResource(it) } }
+        Index.all(context).filter { it.first.startsWith("s:") }.forEach { Index.remove(context, it.first) }
+    }
+
+    /** The titles known offline, newest first; heard ones that the limit pushed out are left out. */
+    fun titles(context: Context, account: String): List<Pair<Track, String>> {
+        val heard = played(context).keys
+        return Index.all(context).filter { (key, _) -> key.split(":").getOrNull(1) == account && (key.startsWith("d:") || key in heard) }
+            .sortedByDescending { it.second.optLong("at") }.map { (key, e) -> Index.decode(e) to e.optString("kind") }
+    }
+}
+
+/** Details of the titles that can be played offline (key → title as JSON, kind, when), in a private file. */
+object Index {
+    const val DOWNLOADED = "geladen"
+    const val HEARD = "gehoert"
+    private fun prefs(context: Context) = context.getSharedPreferences("offline", Context.MODE_PRIVATE)
+
+    @Synchronized fun add(context: Context, key: String, json: String, kind: String) {
+        val entry = runCatching { JSONObject(json) }.getOrNull() ?: return
+        prefs(context).edit().putString(key, entry.put("kind", kind).put("at", System.currentTimeMillis()).toString()).apply()
+    }
+    @Synchronized fun remove(context: Context, key: String) { prefs(context).edit().remove(key).apply() }
+    fun entry(context: Context, key: String): JSONObject? = prefs(context).getString(key, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+    fun all(context: Context): List<Pair<String, JSONObject>> =
+        prefs(context).all.mapNotNull { (k, v) -> (v as? String)?.let { runCatching { k to JSONObject(it) }.getOrNull() } }
+
+    fun encode(t: Track): JSONObject = JSONObject().put("id", t.id).put("title", t.title).put("artist", t.artist).put("album", t.album)
+        .put("albumId", t.albumId).put("duration", t.duration).put("number", t.number).put("disc", t.disc).put("year", t.year)
+        .put("coverId", t.coverId).put("artUrl", t.artUrl)
+    fun decode(j: JSONObject) = Track(j.getString("id"), j.optString("title"), j.optString("artist"), j.optString("album"), j.str("albumId"),
+        j.optInt("duration"), j.int("number"), j.int("disc"), j.int("year"), j.str("coverId"), artUrl = j.str("artUrl"))
+}
+
+/** Android's download service for "Laden": a notification with progress while titles come in. */
+class Downloads : DownloadService(7, DEFAULT_FOREGROUND_NOTIFICATION_UPDATE_INTERVAL, Offline.CHANNEL, R.string.downloads, R.string.downloads_text) {
+    override fun getDownloadManager(): DownloadManager = Offline.manager(this)
+    override fun getScheduler(): Scheduler? = null
+    override fun getForegroundNotification(downloads: MutableList<Download>, notMetRequirements: Int): Notification =
+        DownloadNotificationHelper(this, Offline.CHANNEL).buildProgressNotification(this, R.drawable.media3_notification_small_icon, null,
+            if (notMetRequirements != 0) "Wartet auf WLAN" else null, downloads, notMetRequirements)
+}
+

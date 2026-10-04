@@ -51,6 +51,7 @@ sealed interface Route {
     data object Tracks : Route
     data object Playlists : Route
     data object Servers : Route
+    data object Downloaded : Route
     data class ArtistPage(val id: String, val name: String) : Route
     data class AlbumPage(val id: String) : Route
     data class PlaylistPage(val id: String, val name: String) : Route
@@ -73,7 +74,9 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
     fun stack(tab: Tab = this.tab): List<Route> = stacks[tab] ?: listOfNotNull(tab.root)
     fun open(route: Route) { stacks[tab] = stack() + route }
     fun back(): Boolean { val s = stack(); if (s.size <= 1 && (tab.root != null || s.isEmpty())) return false; stacks[tab] = s.dropLast(1); return true }
-    fun use(account: Account) { accounts.save(account); this.account = account; stacks.clear(); generation++ }
+    fun use(account: Account) { accounts.save(account); this.account = account; playback.accountId = account.id; stacks.clear(); generation++ }
+
+    init { account?.let { playback.accountId = it.id } }
 }
 
 /** Loads something from the server off the main thread; error text in German, with "Erneut versuchen". */
@@ -137,6 +140,7 @@ private fun Screen(state: AppState, server: MusicServer, route: Route?) {
         Route.Tracks -> TracksScreen(state, server)
         Route.Playlists -> PlaylistsScreen(state, server)
         Route.Servers -> ServersScreen(state)
+        Route.Downloaded -> DownloadedScreen(state, server)
         is Route.ArtistPage -> ArtistScreen(state, server, route)
         is Route.AlbumPage -> AlbumScreen(state, server, route)
         is Route.PlaylistPage -> PlaylistScreen(state, server, route)

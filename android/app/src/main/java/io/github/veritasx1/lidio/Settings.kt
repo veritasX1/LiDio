@@ -16,16 +16,31 @@ class Settings(private val context: Context) {
         get() = prefs.getInt("mobil", 192)
         set(value) { prefs.edit().putInt("mobil", value).apply() }
 
-    /** The bitrate for now: mobile data (metered) or not. */
-    fun bitrate(): Int {
-        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return wifiBitrate
-        val caps = manager.getNetworkCapabilities(manager.activeNetwork) ?: return wifiBitrate
-        val metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-        return if (metered) mobileBitrate else wifiBitrate
+    /** Card 3: keep what was heard (fetched completely in the background), up to this many MB; load only on WLAN. */
+    var keepPlayed: Boolean
+        get() = prefs.getBoolean("gehoertBehalten", true)
+        set(value) { prefs.edit().putBoolean("gehoertBehalten", value).apply() }
+    var keepLimitMb: Int
+        get() = prefs.getInt("gehoertGrenze", 2048)
+        set(value) { prefs.edit().putInt("gehoertGrenze", value).apply() }
+    var wifiOnly: Boolean
+        get() = prefs.getBoolean("nurWlan", true)
+        set(value) { prefs.edit().putBoolean("nurWlan", value).apply() }
+
+    /** True on WLAN (or any network that isn't metered). */
+    fun unmetered(): Boolean {
+        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return true
+        val caps = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
+
+    /** The bitrate for now: mobile data (metered) or not. */
+    fun bitrate(): Int = if (unmetered()) wifiBitrate else mobileBitrate
 
     companion object {
         val BITRATES = listOf(0, 320, 256, 192, 128)
         fun label(kbit: Int) = if (kbit == 0) "Original" else "$kbit"
+        val LIMITS = listOf(1024, 2048, 5120, 10240)
+        fun size(mb: Int) = if (mb >= 1024) "${mb / 1024} GB" else "$mb MB"
     }
 }

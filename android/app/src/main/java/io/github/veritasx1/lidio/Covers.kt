@@ -33,7 +33,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Album art: memory first, then the disk cache (cacheDir/cover – Android may clear it), then the server. */
+/** Album art: memory first, then the app's cover folder (kept, so downloaded music has its art offline), then the server. */
 object Covers {
     private val memory = object : LruCache<String, Bitmap>(48 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
@@ -45,8 +45,11 @@ object Covers {
 
     suspend fun load(context: Context, url: String): Bitmap? = withContext(Dispatchers.IO) {
         cached(url)?.let { return@withContext it }
-        val file = File(File(context.cacheDir, "cover").apply { mkdirs() }, SubsonicServer.md5(cacheKey(url)) + ".jpg")
-        val bitmap = if (file.exists()) BitmapFactory.decodeFile(file.path) else runCatching {
+        val folder = File(context.filesDir, "cover").apply { mkdirs() }
+        // name = picture (any size) + this size: offline any stored size of the same cover will do.
+        val picture = SubsonicServer.md5(cacheKey(url, size = false))
+        val file = File(folder, picture + "-" + SubsonicServer.md5(cacheKey(url)) + ".jpg")
+        val bitmap = (if (file.exists()) BitmapFactory.decodeFile(file.path) else runCatching {
             val connection = URL(url).openConnection() as HttpURLConnection
             connection.connectTimeout = 10_000; connection.readTimeout = 20_000
             try {
@@ -54,12 +57,13 @@ object Covers {
                 val bytes = connection.inputStream.use { it.readBytes() }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.also { file.writeBytes(bytes) }
             } finally { connection.disconnect() }
-        }.getOrNull()
+        }.getOrNull()) ?: folder.listFiles { f -> f.name.startsWith("$picture-") }?.maxByOrNull { it.length() }?.let { BitmapFactory.decodeFile(it.path) }
         bitmap?.also { memory.put(url, it) }
     }
 
     /** The login (Subsonic's token and salt, Emby's api_key) changes per session; the picture does not. */
-    fun cacheKey(url: String): String = url.replace(Regex("([?&])(t|s|api_key)=[^&]*"), "$1")
+    fun cacheKey(url: String, size: Boolean = true): String =
+        url.replace(Regex(if (size) "([?&])(t|s|api_key|ApiKey)=[^&]*" else "([?&])(t|s|api_key|ApiKey|size|maxHeight|maxWidth|quality)=[^&]*"), "$1")
 
     /** Apple Music tints Now Playing with the artwork's colour: the average of a small copy, a little darker. */
     fun tint(bitmap: Bitmap): Color {

@@ -65,7 +65,7 @@ fun NavBar(state: AppState, title: String = "", trailing: (@Composable () -> Uni
 
 fun titleOf(route: Route): String = when (route) {
     Route.Library -> "Mediathek"; Route.Artists -> "Interpreten"; Route.Albums -> "Alben"; Route.Tracks -> "Titel"
-    Route.Playlists -> "Playlists"; Route.Servers -> "Server"
+    Route.Playlists -> "Playlists"; Route.Servers -> "Server"; Route.Downloaded -> "Geladen"
     is Route.ArtistPage -> route.name; is Route.AlbumPage -> "Album"; is Route.PlaylistPage -> route.name
 }
 
@@ -134,7 +134,12 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
                 else Label("${number ?: ""}", 15f, color = ink.secondary, tabular = true)
             }
         },
-        trailing = { Label(duration(track.duration), 13f, color = ink.secondary, tabular = true) })
+        trailing = {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            if (state.account?.let { Offline.stored(context, it.id, track) } != null)
+                SymbolIcon(Symbol.Downloaded, ink.secondary, 14.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = "Offline verfügbar" })
+            Label(duration(track.duration), 13f, color = ink.secondary, tabular = true)
+        })
 }
 
 // ---------- tabs ----------
@@ -148,9 +153,13 @@ fun StartScreen(state: AppState, server: MusicServer) {
         largeTitle("Start")
         if (recent.value?.isNotEmpty() == true) { item { SectionHeader("Zuletzt gespielt") }; item { AlbumRow(state, server, recent.value) } }
         item { SectionHeader("Neu hinzugefügt") }
-        loading(newest, retryNewest) { item { AlbumRow(state, server, it) } }
+        if (newest.error == null || recent.error == null) loading(newest, retryNewest) { item { AlbumRow(state, server, it) } }
         if (frequent.value?.isNotEmpty() == true && frequent.value != recent.value) { item { SectionHeader("Oft gehört") }; item { AlbumRow(state, server, frequent.value) } }
-        if (recent.error != null && newest.error != null) item { Failed(recent.error, retryRecent) }
+        if (recent.error != null && newest.error != null) item {
+            Failed(recent.error, retryRecent)
+            Label("Geladene Musik ansehen", 17f, 400, Ink.tint, Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                state.tab = Tab.Library; state.stacks[Tab.Library] = listOf(Route.Library, Route.Downloaded) }.padding(8.dp), align = TextAlign.Center)
+        }
         item { Spacer(Modifier.height(24.dp)) }
     }
 }
@@ -172,7 +181,7 @@ fun LibraryScreen(state: AppState, server: MusicServer) {
                 .semantics { contentDescription = "Server" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Server, ink.tint, 24.dp) }
         })
         val entries = listOf(Triple(Symbol.Playlists, "Playlists", Route.Playlists), Triple(Symbol.Artists, "Interpreten", Route.Artists),
-            Triple(Symbol.Albums, "Alben", Route.Albums), Triple(Symbol.Note, "Titel", Route.Tracks))
+            Triple(Symbol.Albums, "Alben", Route.Albums), Triple(Symbol.Note, "Titel", Route.Tracks), Triple(Symbol.Downloaded, "Geladen", Route.Downloaded))
         items(entries) { (symbol, label, route) ->
             ListRow(label, onClick = { state.open(route) }, height = 48.dp,
                 leading = { Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) { SymbolIcon(symbol, ink.tint, 24.dp) } },
@@ -266,7 +275,7 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
     val ink = Ink
     val (load, retry) = rememberLoad(server, route.id) { server.album(route.id) }
     Column(Modifier.fillMaxSize()) {
-        NavBar(state)
+        NavBar(state, trailing = load.value?.let { { DownloadButton(state, server, it.second) } })
         LazyColumn(Modifier.fillMaxSize()) {
             loading(load, retry) { (album, tracks) ->
                 item {
@@ -317,7 +326,7 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
     val ink = Ink
     val (load, retry) = rememberLoad(server, route.id) { server.playlist(route.id) }
     Column(Modifier.fillMaxSize()) {
-        NavBar(state)
+        NavBar(state, trailing = load.value?.let { { DownloadButton(state, server, it.second) } })
         LazyColumn(Modifier.fillMaxSize()) {
             loading(load, retry) { (playlist, tracks) ->
                 item {
@@ -419,6 +428,7 @@ fun ServersScreen(state: AppState) {
                 Label("„Original“ spielt die Datei, wie sie auf dem Server liegt. Kleinere Werte lässt der Server umrechnen – das spart Datenvolumen.",
                     13f, color = ink.secondary, lines = 4, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 20.dp))
             }
+            item { OfflineSettings(state) }
             item { Label("LiDio spricht nur mit den Servern, die du hier einträgst. Passwörter bleiben verschlüsselt auf diesem Gerät.",
                 13f, color = ink.secondary, lines = 4, modifier = Modifier.padding(horizontal = 32.dp)) }
         }
