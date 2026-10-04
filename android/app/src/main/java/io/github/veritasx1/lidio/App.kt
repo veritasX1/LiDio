@@ -68,6 +68,8 @@ enum class Tab(val label: String, val symbol: Symbol, val root: Route?) {
 /** The app's state: accounts, the server in use, the player and the way through each tab. */
 class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (Account) -> MusicServer = { it.server(accounts.context) }) {
     var account by mutableStateOf(accounts.active())
+    /** The address in use right now (WLAN or away). */
+    var address by mutableStateOf(account?.address ?: "")
     var tab by mutableStateOf(Tab.Start)
     val stacks = mutableStateMapOf<Tab, List<Route>>()
     var nowPlaying by mutableStateOf(false)
@@ -82,7 +84,19 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
     fun stack(tab: Tab = this.tab): List<Route> = stacks[tab] ?: listOfNotNull(tab.root)
     fun open(route: Route) { stacks[tab] = stack() + route }
     fun back(): Boolean { val s = stack(); if (s.size <= 1 && (tab.root != null || s.isEmpty())) return false; stacks[tab] = s.dropLast(1); return true }
-    fun use(account: Account) { accounts.save(account); this.account = account; playback.accountId = account.id; stacks.clear(); generation++ }
+    fun use(account: Account) { accounts.save(account); this.account = account; address = account.address; playback.accountId = account.id; stacks.clear(); generation++ }
+
+    /** Checks which address answers; on a change the screens reload and the playing queue moves over. */
+    suspend fun resolve() {
+        val a = account ?: return
+        val best = withContext(Dispatchers.IO) { Reach.best(a) }
+        if (best != address) {
+            val old = address
+            address = best
+            if (a.kind != ServerKind.Local) playback.moveTo(Reach.normal(old), Reach.normal(best))
+            generation++
+        }
+    }
 
     init { account?.let { playback.accountId = it.id } }
 }
@@ -124,6 +138,18 @@ fun LiDioApp(state: AppState) {
     }
     state.pickFolder = { folders.launch(null) }
 
+    // Home and away: look again whenever the network changes (WLAN joined or left).
+    LaunchedEffect(state.account) { state.resolve() }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val manager = context.getSystemService(android.net.ConnectivityManager::class.java)
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) { scope.launch { delay(800); state.resolve() } }
+            override fun onLost(network: android.net.Network) { scope.launch { delay(800); state.resolve() } }
+        }
+        runCatching { manager?.registerDefaultNetworkCallback(callback) }
+        onDispose { runCatching { manager?.unregisterNetworkCallback(callback) } }
+    }
+
     Box(Modifier.fillMaxSize().background(ink.background)) {
         val account = state.account
         if (account == null || state.adding) {
@@ -133,7 +159,7 @@ fun LiDioApp(state: AppState) {
                 .padding(horizontal = 24.dp, vertical = 18.dp)) { Label("Ordner wird durchsucht … $n Titel", 15f, 600) } }
             return@Box
         }
-        val server = remember(account, state.generation) { state.serverFor(account) }
+        val server = remember(account, state.address, state.generation) { state.serverFor(account.copy(address = state.address.ifEmpty { account.address })) }
         // Under Now Playing the rest is still drawn, but TalkBack must not read it (nor find a second "Pause").
         Column(Modifier.fillMaxSize().then(if (state.nowPlaying) Modifier.clearAndSetSemantics {} else Modifier)) {
             Box(Modifier.weight(1f)) {

@@ -53,6 +53,7 @@ fun Connect(onDone: (Account) -> Unit, onCancel: (() -> Unit)?, check: ((Account
     val scope = rememberCoroutineScope()
     var kind by remember { mutableStateOf(ServerKind.Emby) }
     var address by remember { mutableStateOf("") }
+    var external by remember { mutableStateOf("") }
     var user by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -65,12 +66,15 @@ fun Connect(onDone: (Account) -> Unit, onCancel: (() -> Unit)?, check: ((Account
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val clean = address.trim().trimEnd('/').let { if (it.startsWith("http")) it else "https://$it" }
-                    val account = if (kind == ServerKind.Navidrome) Account(java.util.UUID.randomUUID().toString(), kind, clean, user.trim(), password)
+                    val away = external.trim().trimEnd('/').let { if (it.isEmpty() || it.startsWith("http")) it else "https://$it" }
+                    // Signing in works through whichever address answers now (at home the WLAN one, away the other).
+                    val now = if (away.isNotEmpty() && !Reach.answers(kind, clean, 2500)) away else clean
+                    val account = if (kind == ServerKind.Navidrome) Account(java.util.UUID.randomUUID().toString(), kind, clean, user.trim(), password, external = away)
                     else {
-                        val (userId, token) = MediaBrowserServer.login(kind, clean, user.trim(), password)
-                        Account(java.util.UUID.randomUUID().toString(), kind, clean, user.trim(), token, userId = userId)
+                        val (userId, token) = MediaBrowserServer.login(kind, now, user.trim(), password)
+                        Account(java.util.UUID.randomUUID().toString(), kind, clean, user.trim(), token, userId = userId, external = away)
                     }
-                    account.copy(name = verify(account))
+                    account.copy(name = verify(account.copy(address = now)))
                 }
             }
             busy = false
@@ -94,12 +98,16 @@ fun Connect(onDone: (Account) -> Unit, onCancel: (() -> Unit)?, check: ((Account
             Segmented(kinds.map { it.label }, kinds.indexOf(kind), Modifier.padding(12.dp)) { kind = kinds[it] }
         }
         Group(null) {
-            Field("Adresse", address, { address = it }, placeholder = "musik.example.de", keyboard = KeyboardType.Uri)
+            Field("Adresse", address, { address = it }, placeholder = "im WLAN, z. B. 192.0.2.20:8096", keyboard = KeyboardType.Uri)
+            Line()
+            Field("Unterwegs", external, { external = it }, placeholder = "optional, z. B. musik.example.de", keyboard = KeyboardType.Uri)
             Line()
             Field("Benutzer", user, { user = it }, placeholder = "Name")
             Line()
             Field("Passwort", password, { password = it }, placeholder = "Passwort", secret = true)
         }
+        Label("Im WLAN nimmt LiDio die schnelle Adresse, unterwegs die zweite – ganz von selbst.", 13f, color = ink.secondary,
+            modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp), lines = 2)
         error?.let { Label(it, 15f, 500, Color(0xFFFF3B30), Modifier.padding(start = 32.dp, end = 32.dp, top = 10.dp), lines = 3) }
         Box(Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (busy) ink.fill else ink.tint)
             .clickable(enabled = !busy, role = Role.Button, onClick = ::connect).padding(vertical = 15.dp), contentAlignment = Alignment.Center) {

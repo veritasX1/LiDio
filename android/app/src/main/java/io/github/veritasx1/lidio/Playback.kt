@@ -162,6 +162,23 @@ class Playback(private val context: Context) {
         refresh()
     }
 
+    /** The network changed (WLAN ↔ away): every queued address moves to the other server address; the playing title
+     *  goes on where it was. */
+    fun moveTo(old: String, new: String) {
+        val c = controller ?: return
+        if (old.isEmpty() || new.isEmpty() || old == new) return
+        val current = c.currentMediaItemIndex; val position = c.currentPosition; val wasPlaying = c.playWhenReady
+        for (i in 0 until c.mediaItemCount) {
+            val item = c.getMediaItemAt(i)
+            val uri = item.localConfiguration?.uri?.toString() ?: continue
+            if (!uri.startsWith(old)) continue
+            c.replaceMediaItem(i, item.buildUpon().setUri(new + uri.removePrefix(old))
+                .setMediaMetadata(item.mediaMetadata.buildUpon().setArtworkUri(item.mediaMetadata.artworkUri?.toString()?.replace(old, new)?.let { Uri.parse(it) }).build()).build())
+        }
+        if (c.currentMediaItemIndex == current) { c.seekTo(current, position); c.playWhenReady = wasPlaying }
+        refresh()
+    }
+
     fun toggle() { controller?.run { if (isPlaying) pause() else { if (playbackState == Player.STATE_IDLE) prepare(); play() } }; refresh() }
     fun next() { controller?.seekToNextMediaItem(); refresh() }
     /** Back: to the start of the title, or – within the first 3 seconds – to the one before (iPhone behaviour). */

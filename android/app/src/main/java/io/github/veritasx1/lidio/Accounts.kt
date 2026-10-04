@@ -15,7 +15,9 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** A server the user connected: address, user and the secret (password for Navidrome, the access token for Jellyfin/Emby). */
 data class Account(val id: String, val kind: ServerKind, val address: String, val user: String, val secret: String,
-                   val name: String = "", val userId: String = "") {
+                   val name: String = "", val userId: String = "",
+                   /** The address from outside (e.g. https://…lisoftware.de) – used when the WLAN address doesn't answer. */
+                   val external: String = "") {
     fun server(context: Context): MusicServer = when (kind) {
         ServerKind.Navidrome -> SubsonicServer(address, user, secret)
         ServerKind.Jellyfin, ServerKind.Emby -> MediaBrowserServer(kind, address, userId, secret)
@@ -30,7 +32,7 @@ class Accounts(val context: Context) {
     fun all(): List<Account> = runCatching { JSONArray(prefs.getString("list", "[]")) }.getOrDefault(JSONArray()).objects().mapNotNull { j ->
         val secret = Vault.open(j.optString("secret")) ?: return@mapNotNull null
         Account(j.getString("id"), ServerKind.valueOf(j.getString("kind")), j.getString("address"), j.optString("user"), secret,
-            j.optString("name"), j.optString("userId"))
+            j.optString("name"), j.optString("userId"), j.optString("external"))
     }
 
     var activeId: String?
@@ -54,7 +56,7 @@ class Accounts(val context: Context) {
         val json = JSONArray()
         list.forEach { a ->
             json.put(JSONObject().put("id", a.id).put("kind", a.kind.name).put("address", a.address).put("user", a.user)
-                .put("secret", Vault.seal(a.secret)).put("name", a.name).put("userId", a.userId))
+                .put("secret", Vault.seal(a.secret)).put("name", a.name).put("userId", a.userId).put("external", a.external))
         }
         prefs.edit().putString("list", json.toString()).apply()
     }

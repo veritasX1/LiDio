@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -443,6 +444,7 @@ fun ServersScreen(state: AppState) {
                     }
                 }
             }
+            state.account?.takeIf { it.kind != ServerKind.Local }?.let { account -> item { AddressSettings(state, account) } }
             item {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 20.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
                     ListRow("Server hinzufügen", onClick = { state.adding = true }, titleColor = ink.tint, separator = true)
@@ -503,4 +505,39 @@ fun ServersScreen(state: AppState) {
                 13f, color = ink.secondary, lines = 4, modifier = Modifier.padding(horizontal = 32.dp)) }
         }
     }
+}
+
+/** Both addresses of the server in use, and which one is in use now. */
+@Composable
+fun AddressSettings(state: AppState, account: Account) {
+    val ink = Ink
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var home by remember(account.id) { mutableStateOf(account.address) }
+    var away by remember(account.id) { mutableStateOf(account.external) }
+    fun save() {
+        val clean = { a: String -> a.trim().trimEnd('/').let { if (it.isEmpty() || it.startsWith("http")) it else "https://$it" } }
+        val next = account.copy(address = clean(home).ifEmpty { account.address }, external = clean(away))
+        if (next != account) { state.accounts.save(next); state.account = next; scope.launch { state.resolve() } }
+    }
+    Label("ADRESSEN", 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, top = 20.dp, bottom = 6.dp))
+    Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
+        for ((label, value, set) in listOf(Triple("Im WLAN", home, { v: String -> home = v }), Triple("Unterwegs", away, { v: String -> away = v }))) {
+            Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Label(label, 15f, modifier = Modifier.width(96.dp))
+                Box(Modifier.weight(1f)) {
+                    if (value.isEmpty()) Label("optional", 15f, color = ink.tertiary)
+                    BasicTextField(value, set, singleLine = true, textStyle = style(15f, color = ink.label), cursorBrush = SolidColor(ink.tint),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { save() }),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri),
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Adresse $label" }
+                            .onFocusChanged { if (!it.isFocused) save() })
+                }
+                if (Reach.normal(state.address) == Reach.normal(value) && value.isNotEmpty())
+                    Label("in Benutzung", 13f, 600, Green, Modifier.padding(start = 8.dp))
+            }
+        }
+    }
+    Label("Im WLAN nimmt LiDio die schnelle Adresse, sonst die für unterwegs – beim Start und bei jedem Netzwechsel, auch während der Wiedergabe.",
+        13f, color = ink.secondary, lines = 3, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp))
 }
