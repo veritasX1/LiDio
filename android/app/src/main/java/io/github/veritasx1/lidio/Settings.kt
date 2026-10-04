@@ -21,6 +21,21 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("duplikate", true)
         set(value) { prefs.edit().putBoolean("duplikate", value).apply() }
 
+    /** Card 561fa339: public playlists – Deezer only when switched on (search words go there), Spotify with one's own app. */
+    var deezer: Boolean
+        get() = prefs.getBoolean("deezer", false)
+        set(value) { prefs.edit().putBoolean("deezer", value).apply() }
+    var spotifyId: String
+        get() = prefs.getString("spotifyId", "") ?: ""
+        set(value) { prefs.edit().putString("spotifyId", value.trim()).apply() }
+    var spotifySecret: String
+        get() = prefs.getString("spotifySecret", null)?.let { Vault.open(it) } ?: ""
+        set(value) { prefs.edit().putString("spotifySecret", if (value.isBlank()) null else Vault.seal(value.trim())).apply() }
+
+    fun publicSources(): List<PublicPlaylists> = listOfNotNull(
+        if (deezer) DeezerPlaylists() else null,
+        if (spotifyId.isNotEmpty() && spotifySecret.isNotEmpty()) SpotifyPlaylists(spotifyId, spotifySecret) else null)
+
     /** Card 3: keep what was heard (fetched completely in the background), up to this many MB; load only on WLAN. */
     var keepPlayed: Boolean
         get() = prefs.getBoolean("gehoertBehalten", true)

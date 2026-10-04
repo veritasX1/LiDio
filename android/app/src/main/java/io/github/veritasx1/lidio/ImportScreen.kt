@@ -103,7 +103,17 @@ fun ImportScreen(state: AppState, server: MusicServer, initial: List<Wanted> = e
                         Label("Oder Liste einfügen – eine Zeile je Titel, „Interpret – Titel“", 13f, color = ink.secondary, lines = 2)
                         Box(Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 88.dp).clip(RoundedCornerShape(8.dp)).background(ink.grouped).padding(10.dp)) {
                             if (pasted.isEmpty()) Label("Die Testtöne – Quinte\nKreis Quartett – Spirale", 15f, color = ink.tertiary, lines = 3)
-                            BasicTextField(pasted, { pasted = it; wanted = Lists.read(it); results.clear() }, textStyle = style(15f, color = ink.label),
+                            BasicTextField(pasted, { text ->
+                                pasted = text; results.clear()
+                                // A Deezer or Spotify playlist link: fetch its titles (only if that source is switched on).
+                                val link = Links.parse(text)
+                                val source = link?.let { l -> state.playback.settings.publicSources().firstOrNull { it.source == l.first } }
+                                if (link != null && source != null) scope.launch {
+                                    wanted = withContext(Dispatchers.IO) { runCatching { source.tracks(link.second) }.getOrDefault(emptyList()) }
+                                    message = if (wanted.isEmpty()) "Die Playlist ließ sich nicht laden." else null
+                                } else if (link != null) message = "${link.first.label}-Links gehen, wenn ${link.first.label} unter Mediathek → Server eingeschaltet ist."
+                                else wanted = Lists.read(text)
+                            }, textStyle = style(15f, color = ink.label),
                                 cursorBrush = SolidColor(ink.tint), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Liste" })
                         }
                     }

@@ -66,6 +66,7 @@ fun NavBar(state: AppState, title: String = "", trailing: (@Composable () -> Uni
 fun titleOf(route: Route): String = when (route) {
     Route.Library -> "Mediathek"; Route.Artists -> "Interpreten"; Route.Albums -> "Alben"; Route.Tracks -> "Titel"
     Route.Playlists -> "Playlists"; Route.Servers -> "Server"; Route.Downloaded -> "Geladen"; Route.Import -> "Importieren"
+    is Route.RemotePage -> route.list.name; is Route.ImportWith -> "Importieren"
     is Route.ArtistPage -> route.name; is Route.AlbumPage -> "Album"; is Route.PlaylistPage -> route.name
 }
 
@@ -356,6 +357,11 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     var asked by remember { mutableStateOf("") }
     LaunchedEffect(query) { delay(300); asked = query.trim() }
     val (result, retry) = rememberLoad(server, asked) { if (asked.isEmpty()) SearchResult() else server.search(asked) }
+    var sourcesOn by remember { mutableStateOf(state.playback.settings.publicSources().size) }
+    val (own, _) = rememberLoad(server, asked) { if (asked.isEmpty()) emptyList() else server.playlists().filter { it.name.contains(asked, true) } }
+    val (remote, _) = rememberLoad(asked, sourcesOn) {
+        if (asked.isEmpty()) emptyList() else state.playback.settings.publicSources().flatMap { src -> runCatching { src.search(asked) }.getOrElse { throw it } }
+    }
     LazyColumn(Modifier.fillMaxSize()) {
         largeTitle("Suchen")
         item {
@@ -372,7 +378,7 @@ fun SearchScreen(state: AppState, server: MusicServer) {
         }
         if (asked.isNotEmpty()) loading(result, retry) { found ->
             if (found.artists.isEmpty() && found.albums.isEmpty() && found.tracks.isEmpty())
-                item { Label("Keine Treffer für „$asked“.", 17f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
+                item { Label("Auf deinem Server nichts zu „$asked“.", 17f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
             if (found.artists.isNotEmpty()) item { SectionHeader("Interpreten") }
             items(found.artists, key = { "a" + it.id }) { artist ->
                 ListRow(artist.name, onClick = { state.open(Route.ArtistPage(artist.id, artist.name)) }, height = 60.dp,
@@ -382,6 +388,9 @@ fun SearchScreen(state: AppState, server: MusicServer) {
             items(found.albums, key = { "b" + it.id }) { album ->
                 ListRow(album.title, album.artist, onClick = { state.open(Route.AlbumPage(album.id)) }, height = 68.dp,
                     leading = { Cover(server.cover(album.coverId, 160), Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
+            }
+            publicPlaylists(state, server, asked, own.value.orEmpty(), if (sourcesOn > 0) remote else null) {
+                state.playback.settings.deezer = true; sourcesOn = state.playback.settings.publicSources().size
             }
             if (found.tracks.isNotEmpty()) item { SectionHeader("Titel") }
             itemsIndexed(found.tracks, key = { _, t -> "t" + t.id }) { i, track -> TrackRow(state, server, track) { state.playback.play(server, found.tracks, i) } }
@@ -444,6 +453,7 @@ fun ServersScreen(state: AppState) {
                 Spacer(Modifier.height(20.dp))
             }
             item { OfflineSettings(state) }
+            item { PublicSettings(state) }
             item { Label("LiDio spricht nur mit den Servern, die du hier einträgst. Passwörter bleiben verschlüsselt auf diesem Gerät.",
                 13f, color = ink.secondary, lines = 4, modifier = Modifier.padding(horizontal = 32.dp)) }
         }

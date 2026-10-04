@@ -13,7 +13,11 @@ object Http {
 
     fun post(url: String, body: String, headers: Map<String, String> = emptyMap()): String = request("POST", url, headers, body)
 
-    private fun request(method: String, url: String, headers: Map<String, String>, body: String?): String {
+    /** A form post (application/x-www-form-urlencoded), e.g. an OAuth token request. */
+    fun form(url: String, body: String, headers: Map<String, String> = emptyMap()): String =
+        request("POST", url, headers, body, "application/x-www-form-urlencoded")
+
+    private fun request(method: String, url: String, headers: Map<String, String>, body: String?, type: String = "application/json"): String {
         val connection = try { URL(url).openConnection() as HttpURLConnection }
             catch (e: Exception) { throw ServerError("Die Adresse ist ungültig.", e) }
         try {
@@ -24,7 +28,7 @@ object Http {
             headers.forEach { (k, v) -> connection.setRequestProperty(k, v) }
             if (body != null) {
                 connection.doOutput = true
-                connection.setRequestProperty("Content-Type", "application/json")
+                connection.setRequestProperty("Content-Type", type)
                 connection.outputStream.use { it.write(body.toByteArray()) }
             }
             val code = connection.responseCode
