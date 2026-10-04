@@ -59,9 +59,9 @@ class LocalLibrary(private val context: Context, private val accountId: String, 
 
     companion object {
         /** Raised when tag reading changes, so existing indexes are read again. */
-        const val VERSION = 3
+        const val VERSION = 6
         val AUDIO = setOf("mp3", "m4a", "m4b", "mp4", "aac", "flac", "ogg", "oga", "opus", "wav", "mka", "webm", "ac3", "dts", "alac",
-            "wma", "ape", "wv", "dsf", "dff", "mpc", "tak", "tta", "aiff", "aif")
+            "wma", "ape", "wv", "dsf", "dff", "mpc", "tak", "tta", "aiff", "aif", "mid", "midi", "kar", "rmi")
         val PICTURES = listOf("cover", "folder", "front", "albumart")
         fun encode(folders: List<Uri>) = JSONArray(folders.map { it.toString() }).toString()
         fun decode(text: String): List<Uri> = runCatching { JSONArray(text).let { a -> (0 until a.length()).map { Uri.parse(a.getString(it)) } } }.getOrDefault(emptyList())
@@ -117,9 +117,11 @@ class LocalLibrary(private val context: Context, private val accountId: String, 
     private fun read(e: Entry, pictures: Map<String, Uri>): Track {
         val suffix = e.name.substringAfterLast('.', "").lowercase()
         // Android's reader for what it knows, LiDio's FFmpeg for the rest – and for the gaps Android leaves (year, cover).
+        val midi = suffix in Midi.SUFFIXES
         val android = if (Formats.playable(suffix)) tags.read(context, e.uri) else null
-        val ffmpeg = if (android == null || android.year == null || android.picture == null) Ffmpeg.tags(context, e.uri) else null
-        val tag = merge(android, ffmpeg)
+        val ffmpeg = if (!midi && (android == null || android.year == null || android.picture == null)) Ffmpeg.tags(context, e.uri) else null
+        // MIDI: title from the file name, length from Sonivox.
+        val tag = if (midi) Tags(null, null, null, null, null, null, null, "MIDI", Midi.seconds(context, e.uri), null) else merge(android, ffmpeg)
         val base = e.name.substringBeforeLast('.')
         val split = Lists.split(base.replace(Regex("""^\d{1,3}[ ._-]+"""), ""))
         // Without tags the usual order of folders: …/Interpret/Album/Datei (or "Interpret - Album").
@@ -246,7 +248,11 @@ class LocalLibrary(private val context: Context, private val accountId: String, 
     /** The file itself (content://…); formats Android can't open go through LiDio's own FFmpeg when it's there. */
     override fun streamUrl(track: Track, maxBitrate: Int): String {
         val path = track.path ?: return ""
-        return if (!Formats.playable(track.suffix) && Ffmpeg.available) Ffmpeg.wrap(path) else path
+        return when {
+            track.suffix in Midi.SUFFIXES && Midi.available -> Midi.wrap(path)
+            !Formats.playable(track.suffix) && Ffmpeg.available -> Ffmpeg.wrap(path)
+            else -> path
+        }
     }
 
     override fun coverUrl(coverId: String, size: Int): String = File(coverDir, "$coverId.jpg").toURI().toString()

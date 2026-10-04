@@ -12,23 +12,41 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** LiDio's own small FFmpeg (native/lidio_ffmpeg.c, built by native/build-ffmpeg.sh): formats Android can't open. */
-object Ffmpeg {
-    val available: Boolean = runCatching { System.loadLibrary("lidioffmpeg") }.isSuccess
+/** LiDio's native part (native/, built by native/build-native.sh): liblidionative.so with FFmpeg and Sonivox. */
+object Native {
+    val loaded: Boolean = runCatching { System.loadLibrary("lidionative") }.isSuccess
+}
 
-    @JvmStatic external fun open(fd: Int): Long
-    @JvmStatic external fun sampleRate(handle: Long): Int
-    @JvmStatic external fun channels(handle: Long): Int
-    @JvmStatic external fun durationUs(handle: Long): Long
-    @JvmStatic external fun tags(handle: Long): Array<String?>
-    @JvmStatic external fun cover(handle: Long): ByteArray?
-    @JvmStatic external fun read(handle: Long, buffer: ByteArray, offset: Int, length: Int): Int
-    @JvmStatic external fun seek(handle: Long, sample: Long): Boolean
-    @JvmStatic external fun close(handle: Long)
+/** A native decoder that hands out 16-bit PCM: opened on a file descriptor, read in order, sought by sample. */
+interface PcmDecoder {
+    val scheme: String
+    fun open(fd: Int): Long
+    fun sampleRate(handle: Long): Int
+    fun channels(handle: Long): Int
+    fun durationUs(handle: Long): Long
+    fun read(handle: Long, buffer: ByteArray, offset: Int, length: Int): Int
+    fun seek(handle: Long, sample: Long): Boolean
+    fun close(handle: Long)
 
-    const val SCHEME = "lidio-ffmpeg"
-    fun wrap(uri: String) = "$SCHEME:" + Uri.encode(uri)
+    fun wrap(uri: String) = "$scheme:" + Uri.encode(uri)
     fun unwrap(uri: Uri): Uri = Uri.parse(Uri.decode(uri.encodedSchemeSpecificPart))   // decoded once – the inner address keeps its own %-codes
+}
+
+/** LiDio's own small FFmpeg: formats Android can't open (WMA, APE, WavPack, DSD, Musepack, TAK, TTA …). */
+object Ffmpeg : PcmDecoder {
+    val available: Boolean get() = Native.loaded
+    override val scheme = "lidio-ffmpeg"
+    const val SCHEME = "lidio-ffmpeg"
+
+    external override fun open(fd: Int): Long
+    external override fun sampleRate(handle: Long): Int
+    external override fun channels(handle: Long): Int
+    external override fun durationUs(handle: Long): Long
+    external fun tags(handle: Long): Array<String?>
+    external fun cover(handle: Long): ByteArray?
+    external override fun read(handle: Long, buffer: ByteArray, offset: Int, length: Int): Int
+    external override fun seek(handle: Long, sample: Long): Boolean
+    external override fun close(handle: Long)
 
     /** Tags through FFmpeg, for files Android's reader doesn't understand (or leaves gaps in, like the year). */
     fun tags(context: Context, uri: Uri): Tags? {
@@ -45,6 +63,28 @@ object Ffmpeg {
             }
         }.getOrNull()
     }
+}
+
+/** MIDI through Sonivox – Android's own General-MIDI synthesizer – as 44.1 kHz stereo. */
+object Midi : PcmDecoder {
+    val available: Boolean get() = Native.loaded
+    override val scheme = "lidio-midi"
+    val SUFFIXES = setOf("mid", "midi", "kar", "rmi", "smf")
+
+    external override fun open(fd: Int): Long
+    external override fun sampleRate(handle: Long): Int
+    external override fun channels(handle: Long): Int
+    external override fun durationUs(handle: Long): Long
+    external override fun read(handle: Long, buffer: ByteArray, offset: Int, length: Int): Int
+    external override fun seek(handle: Long, sample: Long): Boolean
+    external override fun close(handle: Long)
+
+    /** MIDI files rarely carry tags – the length is what matters for the list. */
+    fun seconds(context: Context, uri: Uri): Int = if (!available) 0 else runCatching {
+        context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+            val h = open(pfd.fd); if (h == 0L) 0 else try { (durationUs(h) / 1_000_000).toInt() } finally { close(h) }
+        } ?: 0
+    }.getOrDefault(0)
 }
 
 /** A 44-byte WAV header for 16-bit PCM. */
@@ -65,9 +105,9 @@ object Wav {
     fun sampleAt(position: Long, channels: Int) = ((position - HEADER).coerceAtLeast(0)) / (channels * 2)
 }
 
-/** Plays a file through LiDio's FFmpeg: the player sees a WAV stream; a jump to a byte position becomes a jump to the
- *  exact sample. */
-class FfmpegDataSource(private val context: Context) : BaseDataSource(false) {
+/** Plays a file through one of LiDio's decoders: the player sees a WAV stream; a jump to a byte position becomes a jump to
+ *  the exact sample. */
+class NativeDataSource(private val context: Context, private val decoder: PcmDecoder) : BaseDataSource(false) {
     private var handle = 0L
     private var pfd: android.os.ParcelFileDescriptor? = null
     private var header = ByteArray(0)
@@ -79,16 +119,16 @@ class FfmpegDataSource(private val context: Context) : BaseDataSource(false) {
     override fun open(dataSpec: DataSpec): Long {
         transferInitializing(dataSpec)
         uri = dataSpec.uri
-        val file = Ffmpeg.unwrap(dataSpec.uri)
+        val file = decoder.unwrap(dataSpec.uri)
         pfd = context.contentResolver.openFileDescriptor(file, "r") ?: throw IOException("Datei nicht lesbar")
-        handle = Ffmpeg.open(pfd!!.fd)
-        if (handle == 0L) throw IOException("FFmpeg kann die Datei nicht öffnen")
-        val rate = Ffmpeg.sampleRate(handle); channels = Ffmpeg.channels(handle)
-        val samples = Ffmpeg.durationUs(handle) * rate / 1_000_000
+        handle = decoder.open(pfd!!.fd)
+        if (handle == 0L) throw IOException("Die Datei lässt sich nicht öffnen")
+        val rate = decoder.sampleRate(handle); channels = decoder.channels(handle)
+        val samples = decoder.durationUs(handle) * rate / 1_000_000
         header = Wav.header(rate, channels, samples)
         val total = Wav.HEADER + samples * channels * 2
         position = dataSpec.position
-        if (position > Wav.HEADER) Ffmpeg.seek(handle, Wav.sampleAt(position, channels))
+        if (position > Wav.HEADER) decoder.seek(handle, Wav.sampleAt(position, channels))
         remaining = if (dataSpec.length != C.LENGTH_UNSET.toLong()) dataSpec.length else (total - position).coerceAtLeast(0)
         transferStarted(dataSpec)
         return remaining
@@ -102,7 +142,7 @@ class FfmpegDataSource(private val context: Context) : BaseDataSource(false) {
             n = minOf(length, (Wav.HEADER - position).toInt())
             System.arraycopy(header, position.toInt(), buffer, offset, n)
         } else {
-            n = Ffmpeg.read(handle, buffer, offset, minOf(length.toLong(), remaining).toInt())
+            n = decoder.read(handle, buffer, offset, minOf(length.toLong(), remaining).toInt())
             if (n <= 0) return C.RESULT_END_OF_INPUT
         }
         position += n; remaining -= n
@@ -113,13 +153,13 @@ class FfmpegDataSource(private val context: Context) : BaseDataSource(false) {
     override fun getUri(): Uri? = uri
 
     override fun close() {
-        if (handle != 0L) { Ffmpeg.close(handle); handle = 0L }
+        if (handle != 0L) { decoder.close(handle); handle = 0L }
         pfd?.close(); pfd = null
         if (uri != null) { uri = null; transferEnded() }
     }
 }
 
-/** Files on the phone go straight to their source – FFmpeg for lidio-ffmpeg:, Android for content:/file: – and never through
+/** Files on the phone go straight to their source – FFmpeg / Sonivox for lidio-ffmpeg: / lidio-midi:, Android for content: and file: – and never through
  *  the caches (copying what is already on the phone would only fill "Zuletzt gehört"); http(s) goes through the caches. */
 class RoutingDataSource(private val context: Context, private val cached: DataSource, private val direct: DataSource) : DataSource {
     private var current: DataSource = cached
@@ -128,7 +168,8 @@ class RoutingDataSource(private val context: Context, private val cached: DataSo
     }
     override fun open(dataSpec: DataSpec): Long {
         current = when (dataSpec.uri.scheme) {
-            Ffmpeg.SCHEME -> FfmpegDataSource(context)
+            Ffmpeg.scheme -> NativeDataSource(context, Ffmpeg)
+            Midi.scheme -> NativeDataSource(context, Midi)
             "content", "file" -> direct
             else -> cached
         }
