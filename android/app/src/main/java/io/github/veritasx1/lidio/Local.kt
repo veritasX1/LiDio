@@ -59,7 +59,7 @@ class LocalLibrary(private val context: Context, private val accountId: String, 
 
     companion object {
         /** Raised when tag reading changes, so existing indexes are read again. */
-        const val VERSION = 2
+        const val VERSION = 3
         val AUDIO = setOf("mp3", "m4a", "m4b", "mp4", "aac", "flac", "ogg", "oga", "opus", "wav", "mka", "webm", "ac3", "dts", "alac",
             "wma", "ape", "wv", "dsf", "dff", "mpc", "tak", "tta", "aiff", "aif")
         val PICTURES = listOf("cover", "folder", "front", "albumart")
@@ -115,7 +115,11 @@ class LocalLibrary(private val context: Context, private val accountId: String, 
     private fun stamp(t: Track) = stamps[t.path] ?: 0L
 
     private fun read(e: Entry, pictures: Map<String, Uri>): Track {
-        val tag = tags.read(context, e.uri)
+        val suffix = e.name.substringAfterLast('.', "").lowercase()
+        // Android's reader for what it knows, LiDio's FFmpeg for the rest – and for the gaps Android leaves (year, cover).
+        val android = if (Formats.playable(suffix)) tags.read(context, e.uri) else null
+        val ffmpeg = if (android == null || android.year == null || android.picture == null) Ffmpeg.tags(context, e.uri) else null
+        val tag = merge(android, ffmpeg)
         val base = e.name.substringBeforeLast('.')
         val split = Lists.split(base.replace(Regex("""^\d{1,3}[ ._-]+"""), ""))
         // Without tags the usual order of folders: …/Interpret/Album/Datei (or "Interpret - Album").
@@ -140,6 +144,10 @@ class LocalLibrary(private val context: Context, private val accountId: String, 
     }
 
     private fun albumArtist(t: Track) = t.albumArtist ?: t.artist
+
+    private fun merge(a: Tags?, b: Tags?): Tags? = if (a == null) b else if (b == null) a else Tags(a.title ?: b.title, a.artist ?: b.artist,
+        a.albumArtist ?: b.albumArtist, a.album ?: b.album, a.number ?: b.number, a.disc ?: b.disc, a.year ?: b.year, a.genre ?: b.genre,
+        if (a.seconds > 0) a.seconds else b.seconds, a.picture ?: b.picture)
 
     private fun load(): List<Track> = cache ?: runCatching {
         JSONArray(indexFile.readText()).objects().map { j ->
@@ -236,7 +244,10 @@ class LocalLibrary(private val context: Context, private val accountId: String, 
     }
 
     /** The file itself (content://…); formats Android can't open go through LiDio's own FFmpeg when it's there. */
-    override fun streamUrl(track: Track, maxBitrate: Int): String = track.path ?: ""
+    override fun streamUrl(track: Track, maxBitrate: Int): String {
+        val path = track.path ?: return ""
+        return if (!Formats.playable(track.suffix) && Ffmpeg.available) Ffmpeg.wrap(path) else path
+    }
 
     override fun coverUrl(coverId: String, size: Int): String = File(coverDir, "$coverId.jpg").toURI().toString()
 

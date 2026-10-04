@@ -52,11 +52,13 @@ object Offline {
     private val http: DataSource.Factory = DefaultHttpDataSource.Factory().setUserAgent("LiDio").setAllowCrossProtocolRedirects(true)
 
     /** For the player: the downloads first, then what was heard, then the server (which also fills "Zuletzt gehört"). */
-    fun playerSource(context: Context): DataSource.Factory = CacheDataSource.Factory()
-        .setCache(downloads(context)).setCacheWriteDataSinkFactory(null)
-        .setUpstreamDataSourceFactory(CacheDataSource.Factory().setCache(played(context))
-            // content:// and file:// (local folders) as well as http(s).
-            .setUpstreamDataSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(context, http)))
+    fun playerSource(context: Context): DataSource.Factory {
+        val cached = CacheDataSource.Factory().setCache(downloads(context)).setCacheWriteDataSinkFactory(null)
+            .setUpstreamDataSourceFactory(CacheDataSource.Factory().setCache(played(context)).setUpstreamDataSourceFactory(http))
+        val direct = androidx.media3.datasource.DefaultDataSource.Factory(context, http)
+        // Local files (and FFmpeg's) past the caches, server streams through them.
+        return DataSource.Factory { RoutingDataSource(context, cached.createDataSource(), direct.createDataSource()) }
+    }
 
     @Synchronized fun manager(context: Context): DownloadManager = manager ?: DownloadManager(context.applicationContext, database(context),
         downloads(context), http, Executors.newFixedThreadPool(2)).apply {
