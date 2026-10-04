@@ -161,11 +161,20 @@ class WinampSettings(context: Context) {
     var balance by mutableFloatStateOf(prefs.getFloat("balance", 0f))
     var remaining by mutableStateOf(prefs.getBoolean("rest", false))
     var skin by mutableStateOf(prefs.getString("skin", "") ?: "")
+    /** The visualizer: 0 analyzer, 1 oscilloscope, 2 off – a tap on it goes round, as in Winamp. */
+    var vis by mutableIntStateOf(prefs.getInt("vis", 0))
+    /** Winamp 2's visualization options: analyzer 0 normal, 1 fire, 2 line; peaks; thick bands; scope 0 dots, 1 lines, 2 solid. */
+    var visStyle by mutableIntStateOf(prefs.getInt("visStil", 0))
+    var visPeaks by mutableStateOf(prefs.getBoolean("visSpitzen", true))
+    var visThick by mutableStateOf(prefs.getBoolean("visBreit", false))
+    var scopeStyle by mutableIntStateOf(prefs.getInt("oszi", 1))
 
     fun save() {
         prefs.edit().putBoolean("an", on).putBoolean("eq", eq).putBoolean("pl", playlist).putBoolean("eqAn", eqOn)
             .putBoolean("eqAuto", eqAuto).putFloat("pre", preamp).putFloat("balance", balance).putBoolean("rest", remaining)
-            .putString("skin", skin).apply { bands.forEachIndexed { i, v -> putFloat("b$i", v) } }.apply()
+            .putString("skin", skin).putInt("vis", vis).putInt("visStil", visStyle).putBoolean("visSpitzen", visPeaks)
+            .putBoolean("visBreit", visThick).putInt("oszi", scopeStyle).apply { bands.forEachIndexed { i, v -> putFloat("b$i", v) } }.apply()
+        Dsp.set(eqOn, preamp, bands.toList(), balance)
     }
 }
 
@@ -335,6 +344,8 @@ private fun MainWindow(state: AppState, skin: Skin, k: Scale, onLibrary: () -> U
         marquee = 0
         if (title.length > 30) while (true) { delay(220); marquee = (marquee + 1) % (title.length + 5) }
     }
+    var visOptions by remember { mutableStateOf(false) }
+    if (visOptions) VisOptions(w) { visOptions = false }
     var blink by remember { mutableStateOf(true) }
     LaunchedEffect(p.playing, track) { blink = true; if (!p.playing && track != null) while (true) { delay(1000); blink = !blink } }
 
@@ -347,7 +358,9 @@ private fun MainWindow(state: AppState, skin: Skin, k: Scale, onLibrary: () -> U
             at(skin, k, if (p.buffering) "MAIN_NOT_WORKING_INDICATOR" else "MAIN_WORKING_INDICATOR", 24, 28)
             // Time: elapsed or (tap) remaining; blinks while paused, as in Winamp.
             if (track != null && blink) {
-                val ex = skin.has("nums_ex") && Sprites.find("DIGIT_0_EX") != null
+                // A real nums_ex.bmp is 108 wide (digits, blank, minus); a skin without one has only numbers.bmp,
+                // whose minus is a 5 × 1 line drawn left of the minutes.
+                val ex = (skin.sheet("nums_ex")?.width ?: 0) >= 108
                 val shown = if (w.remaining) (p.length - p.position).coerceAtLeast(0) else p.position
                 val (m, s) = clock(shown)
                 val suffix = if (ex) "_EX" else ""
@@ -380,6 +393,7 @@ private fun MainWindow(state: AppState, skin: Skin, k: Scale, onLibrary: () -> U
                 at(skin, k, if (seeking != null) "MAIN_POSITION_SLIDER_THUMB_SELECTED" else "MAIN_POSITION_SLIDER_THUMB", 16 + (f * 219).roundToInt(), 72)
             }
         }
+        Visualizer(skin, k, p.playing && p.controller != null, w, onOptions = { visOptions = true })   // previews have no sound
         // Title bar.
         SkinButton(skin, k, "MAIN_OPTIONS_BUTTON", 6, 3, "Optionen", "MAIN_OPTIONS_BUTTON_DEPRESSED", onClick = onMenu)
         SkinButton(skin, k, "MAIN_MINIMIZE_BUTTON", 244, 3, "Mediathek", "MAIN_MINIMIZE_BUTTON_DEPRESSED", onClick = onLibrary)
@@ -391,7 +405,7 @@ private fun MainWindow(state: AppState, skin: Skin, k: Scale, onLibrary: () -> U
         // Volume, balance, position.
         Box(Modifier.place(k, 107, 57, 68, 13).slide({ p.volume }, "Lautstärke", change = { p.changeVolume(it) }))
         Box(Modifier.place(k, 177, 57, 38, 13).slide({ (w.balance + 1) / 2 }, "Balance", change = { v ->
-            w.balance = (v * 2 - 1).let { if (abs(it) < 0.08f) 0f else it } }, release = { w.save() }))
+            w.balance = (v * 2 - 1).let { if (abs(it) < 0.08f) 0f else it }; Dsp.set(w.eqOn, w.preamp, w.bands.toList(), w.balance) }, release = { w.save() }))
         Box(Modifier.place(k, 16, 72, 248, 10).slide({ if (p.length > 0) p.position.toFloat() / p.length else 0f }, "Position",
             change = { seeking = it }, release = { seeking?.let { f -> p.seek((f * p.length).toLong()) }; seeking = null }))
         // Windows.
@@ -418,6 +432,87 @@ private fun MainWindow(state: AppState, skin: Skin, k: Scale, onLibrary: () -> U
             if (repeat) "MAIN_REPEAT_BUTTON_SELECTED_DEPRESSED" else "MAIN_REPEAT_BUTTON_DEPRESSED", if (repeat) "an" else "aus") {
             // Winamp knows only on/off: all titles, or nothing.
             p.controller?.repeatMode = if (repeat) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ALL; p.refresh()
+        }
+    }
+}
+
+/** Winamp's visualizer at (24, 43), 76 × 16, in the skin's colours (viscolor.txt): 0 background, 1 dots,
+ *  2–17 the analyzer from top to bottom, 18–22 the oscilloscope, 23 the peaks. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun Visualizer(skin: Skin, k: Scale, playing: Boolean, w: WinampSettings, onOptions: () -> Unit) {
+    val analyzer = remember(w.visThick) { Analyzer(if (w.visThick) 10 else 19) }
+    var frame by remember { mutableIntStateOf(0) }
+    LaunchedEffect(playing, w.vis, analyzer) {
+        if (w.vis == 2) return@LaunchedEffect
+        while (true) {
+            androidx.compose.runtime.withFrameNanos { }
+            analyzer.step(playing); frame++
+            if (!playing && analyzer.quiet) break
+        }
+    }
+    val c = skin.vis
+    fun colour(i: Int) = c.getOrElse(i) { c.lastOrNull() ?: Color.Green }
+    Canvas(Modifier.place(k, 24, 43, 76, 16)
+        .combinedClickable(role = Role.Button, onClickLabel = "Anzeige wechseln", onLongClickLabel = "Optionen", onLongClick = onOptions) {
+            w.vis = (w.vis + 1) % 3; w.save()
+        }
+        .semantics { contentDescription = "Visualisierung: " + listOf("Spektrum", "Oszilloskop", "aus")[w.vis] }) {
+        frame   // read, so every frame draws
+        if (w.vis == 2) return@Canvas
+        val px = size.width / 76f; val py = size.height / 16f
+        fun dot(x: Int, y: Int, w: Int, h: Int, colour: Color) = drawRect(colour, androidx.compose.ui.geometry.Offset(x * px, y * py),
+            androidx.compose.ui.geometry.Size(w * px, h * py))
+        dot(0, 0, 76, 16, colour(0))
+        for (y in 1 until 16 step 2) for (x in 1 until 76 step 2) dot(x, y, 1, 1, colour(1))
+        if (w.vis == 0) {
+            val count = analyzer.bars.size
+            val width = if (count == 10) 7 else 3; val pitch = width + 1
+            for (b in 0 until count) {
+                val h = analyzer.bars[b].roundToInt()
+                for (y in 16 - h until 16) {
+                    // Normal: colour by height on screen. Fire: from each bar's top down. Line: the whole bar in its top's colour.
+                    val index = when (w.visStyle) { 1 -> 2 + (y - (16 - h)); 2 -> 2 + (16 - h); else -> 2 + y }
+                    dot(b * pitch, y, width, 1, colour(index.coerceIn(2, 17)))
+                }
+                val peak = analyzer.peaks[b].roundToInt()
+                if (w.visPeaks && peak > 0) dot(b * pitch, (16 - peak).coerceIn(0, 15), width, 1, colour(23))
+            }
+        } else {
+            var last = -1
+            for (x in 0 until 76) {
+                val y = (8 - analyzer.wave[x] * 8f).roundToInt().coerceIn(0, 15)
+                val shade = { yy: Int -> colour(18 + (abs(yy - 8) / 2).coerceAtMost(4)) }
+                when (w.scopeStyle) {
+                    0 -> dot(x, y, 1, 1, shade(y))                                                      // dots
+                    2 -> for (yy in minOf(8, y)..maxOf(8, y)) dot(x, yy, 1, 1, shade(yy))               // solid
+                    else -> { val from = if (last < 0) y else last                                       // lines
+                        for (yy in minOf(from, y)..maxOf(from, y)) dot(x, yy, 1, 1, shade(yy)) }
+                }
+                last = y
+            }
+        }
+    }
+}
+
+/** Winamp's right-click "Visualization options", as an Apple sheet: one tap per choice. */
+@Composable
+private fun VisOptions(w: WinampSettings, onClose: () -> Unit) {
+    val ink = Ink
+    fun pick(title: String, labels: List<String>, selected: Int, set: (Int) -> Unit) = @Composable {
+        Label(title, 13f, color = ink.secondary, modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 6.dp))
+        Segmented(labels, selected, Modifier.padding(horizontal = 12.dp)) { set(it); w.save() }
+    }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+        Column(Modifier.widthIn(max = 340.dp).clip(RoundedCornerShape(14.dp)).background(ink.elevated).padding(bottom = 8.dp)) {
+            Label("Visualisierung", 17f, 600, modifier = Modifier.padding(start = 16.dp, top = 16.dp))
+            pick("ANZEIGE", listOf("Spektrum", "Oszilloskop", "Aus"), w.vis) { w.vis = it }()
+            pick("SPEKTRUM", listOf("Normal", "Fire", "Line"), w.visStyle) { w.visStyle = it }()
+            pick("BALKEN", listOf("Dünn", "Dick"), if (w.visThick) 1 else 0) { w.visThick = it == 1 }()
+            pick("OSZILLOSKOP", listOf("Dots", "Lines", "Solid"), w.scopeStyle) { w.scopeStyle = it }()
+            ListRow("Spitzen", height = 48.dp, separator = false, modifier = Modifier.padding(top = 8.dp),
+                trailing = { IosSwitch(w.visPeaks, "Spitzen") { w.visPeaks = it; w.save() } })
+            ListRow("Fertig", titleColor = ink.tint, separator = false, onClick = onClose)
         }
     }
 }
@@ -455,9 +550,9 @@ private fun EqWindow(state: AppState, skin: Skin, k: Scale) {
         SkinButton(skin, k, "EQ_CLOSE_BUTTON", 264, 3, "Equalizer ausblenden", "EQ_CLOSE_BUTTON_ACTIVE") { w.eq = false; w.save() }
         fun db(v: Float) = ((v * 24f - 12f) * 2).roundToInt() / 2f   // half-dB steps; 0 snaps
         Box(Modifier.place(k, 21, 38, 14, 63).slide({ (w.preamp + 12f) / 24f }, "Vorverstärkung", vertical = true,
-            change = { dragging = -1; w.preamp = db(it) }, release = { dragging = -2; w.save() }))
+            change = { dragging = -1; w.preamp = db(it); Dsp.set(w.eqOn, w.preamp, w.bands.toList(), w.balance) }, release = { dragging = -2; w.save() }))
         for (i in 0 until 10) Box(Modifier.place(k, 78 + i * 18, 38, 14, 63).slide({ (w.bands[i] + 12f) / 24f }, "${EQ_BANDS[i]} Hz",
-            vertical = true, change = { dragging = i; w.bands[i] = db(it) }, release = { dragging = -2; w.save() }))
+            vertical = true, change = { dragging = i; w.bands[i] = db(it); Dsp.set(w.eqOn, w.preamp, w.bands.toList(), w.balance) }, release = { dragging = -2; w.save() }))
     }
 }
 
