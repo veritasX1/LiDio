@@ -407,6 +407,9 @@ private fun MainWindow(state: AppState, skin: Skin, k: Scale, onLibrary: () -> U
         SkinButton(skin, k, "MAIN_PAUSE_BUTTON", 62, 88, "Pause") { if (p.playing) p.toggle() else if (track != null) p.toggle() }
         SkinButton(skin, k, "MAIN_STOP_BUTTON", 85, 88, "Stopp") { p.controller?.run { pause(); seekTo(0) }; p.refresh() }
         SkinButton(skin, k, "MAIN_NEXT_BUTTON", 108, 88, "Weiter") { p.next() }
+        // Winamp's lightning bolt (the "about" corner): back to LiDio's normal view.
+        Box(Modifier.place(k, 253, 91, 13, 15).clickable(role = Role.Button) { w.on = false; w.save() }
+            .semantics { contentDescription = "Zur normalen Ansicht" })
         SkinButton(skin, k, "MAIN_EJECT_BUTTON", 136, 89, "Titel aus der Mediathek wählen", onClick = onLibrary)
         val shuffle = p.shuffle; val repeat = p.repeat != Player.REPEAT_MODE_OFF
         SkinButton(skin, k, if (shuffle) "MAIN_SHUFFLE_BUTTON_SELECTED" else "MAIN_SHUFFLE_BUTTON", 164, 89, "Zufall",
@@ -564,7 +567,7 @@ private fun WinampMenu(state: AppState, onLibrary: () -> Unit, onClose: () -> Un
             ListRow(if (w.playlist) "Playlist ausblenden" else "Playlist einblenden", onClick = { w.playlist = !w.playlist; w.save(); onClose() })
             ListRow("Skin wählen …", onClick = { onClose(); onLibrary(); state.open(Route.Skins) })
             ListRow("Mediathek", onClick = { onClose(); onLibrary() })
-            ListRow("Winamp-Modus beenden", separator = false, titleColor = ink.tint, onClick = { w.on = false; w.save(); onClose() })
+            ListRow("Zur normalen Ansicht", separator = false, titleColor = ink.tint, onClick = { w.on = false; w.save(); onClose() })
         }
     }
 }

@@ -505,12 +505,10 @@ fun ServersScreen(state: AppState) {
                 val w = state.winamp
                 Label("DARSTELLUNG", 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))
                 Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
-                    ListRow("Winamp-Modus", "Hauptfenster, Equalizer und Playlist wie Winamp 2", height = 60.dp,
-                        separator = w.on, trailing = { IosSwitch(w.on, "Winamp-Modus") { w.on = it; w.save() } })
-                    if (w.on) ListRow("Skin", height = 48.dp, separator = false, onClick = { state.open(Route.Skins) }, trailing = {
+                    ListRow("Winamp-Skin", height = 48.dp, separator = false, onClick = { state.open(Route.Skins) }, trailing = {
                         Label(SkinLibrary.nameOf(state.accounts.context, w.skin), 17f, color = ink.secondary, modifier = Modifier.padding(end = 6.dp)); Chevron() })
                 }
-                Label("Mit Skins von Winamp 2. Die Wiedergabe öffnet sich dann im Winamp-Look, die Mediathek bleibt, wie sie ist.",
+                Label("Der Blitz unten in „Jetzt läuft“ wechselt in die Winamp-Ansicht, der Blitz im Winamp-Fenster wieder zurück. LiDio merkt sich, welche Ansicht du zuletzt hattest.",
                     13f, color = ink.secondary, lines = 3, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 20.dp))
             }
             item { OfflineSettings(state) }

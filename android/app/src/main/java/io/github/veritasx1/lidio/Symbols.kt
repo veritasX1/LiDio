@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 enum class Symbol {
     Play, Pause, Forward, Backward, Shuffle, Repeat, RepeatOne, Queue, Search, Note, Playlists, Artists, Albums,
     Home, Library, Downloaded, Ellipsis, ChevronLeft, ChevronRight, ChevronDown, Gear, SpeakerLow, SpeakerHigh, Plus,
-    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast,
+    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt,
 }
 
 @Composable
@@ -128,6 +128,8 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
         }
         Symbol.PlayNext -> { triangle(3.5f, 4f, 10f, 8f, 3.5f, 12f); shape { m(13f, 8f); l(20.5f, 8f); m(4f, 16f); l(20.5f, 16f); m(4f, 20.5f); l(20.5f, 20.5f) } }
         Symbol.PlayLast -> { shape { m(4f, 4f); l(20.5f, 4f); m(4f, 8.5f); l(20.5f, 8.5f) }; triangle(3.5f, 12f, 10f, 16f, 3.5f, 20f); shape { m(13f, 16f); l(20.5f, 16f) } }
+        // Like SF Symbols' "bolt" – and a nod to Winamp's lightning bolt.
+        Symbol.Bolt -> shape(filled) { m(13.6f, 2.5f); l(4.8f, 13.6f); l(11.2f, 13.6f); l(10.2f, 21.5f); l(19.2f, 10.2f); l(12.8f, 10.2f); close() }
         Symbol.Missing -> {
             drawCircle(color, 9.2f * u, p(12f, 12f), style = stroke)
             shape { m(12f, 7f); l(12f, 13f) }; drawCircle(color, 1.2f * u, p(12f, 16.6f))

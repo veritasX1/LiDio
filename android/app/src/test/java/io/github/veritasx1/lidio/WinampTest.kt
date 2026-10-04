@@ -133,7 +133,25 @@ class WinampTest {
         compose.waitForIdle()
         assertTrue(state.nowPlaying)
         compose.onNodeWithContentDescription("Optionen").performClick()
-        compose.onNodeWithText("Winamp-Modus beenden").performClick()
+        compose.onNodeWithText("Zur normalen Ansicht").performClick()
         assertFalse(state.winamp.on)
+        // Still in the player – now Apple's; its bolt goes back to Winamp, Winamp's bolt back again.
+        assertTrue(state.nowPlaying)
+        compose.onNodeWithContentDescription("Winamp-Ansicht").performClick()
+        assertTrue(state.winamp.on)
+        compose.onNodeWithContentDescription("Zur normalen Ansicht").performClick()
+        assertFalse(state.winamp.on)
+        shot("w5-player-mit-blitz")
+    }
+
+    @Test
+    fun appleViewStaysWhenPlaying() {
+        val state = state()
+        state.winamp.on = false
+        compose.setContent { LiDioTheme(dark = true) { LiDioApp(state) } }
+        compose.waitForIdle()
+        state.playback.preview(server.tracks[4], server.tracks.take(6))
+        compose.waitForIdle()
+        assertFalse(state.nowPlaying)   // Apple's way: playing doesn't open the player
     }
 }
