@@ -16,6 +16,11 @@ class Settings(private val context: Context) {
         get() = prefs.getInt("mobil", 192)
         set(value) { prefs.edit().putInt("mobil", value).apply() }
 
+    /** Card 4: one copy of the same title (and of the same album) in lists. */
+    var hideDuplicates: Boolean
+        get() = prefs.getBoolean("duplikate", true)
+        set(value) { prefs.edit().putBoolean("duplikate", value).apply() }
+
     /** Card 3: keep what was heard (fetched completely in the background), up to this many MB; load only on WLAN. */
     var keepPlayed: Boolean
         get() = prefs.getBoolean("gehoertBehalten", true)

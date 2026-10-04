@@ -47,8 +47,12 @@ class FakeServer : MusicServer {
     override fun playlists() = listOf(Playlist("p1", "Lieblingstöne", 4, 60, "a3"))
     override fun playlist(id: String) = playlists().first() to tracks.filter { it.title.length < 6 }.take(4)
     override fun search(query: String) = SearchResult(artists().filter { it.name.contains(query, true) },
-        albums.filter { it.title.contains(query, true) }, tracks.filter { it.title.contains(query, true) })
+        albums.filter { it.title.contains(query, true) },
+        // Like real servers: titles are found by their title, artist or album.
+        tracks.filter { t -> listOf(t.title, t.artist, t.album, "${t.artist} ${t.title}").any { it.contains(query, true) } })
     override fun streamUrl(track: Track, maxBitrate: Int) = "fake://stream/${track.id}"
+    val created = mutableListOf<Pair<String, List<Track>>>()
+    override fun createPlaylist(name: String, tracks: List<Track>) = Playlist("neu${created.size}", name, tracks.size).also { created += name to tracks }
     // Size is left out on purpose: every size of a cover is the same test picture.
     override fun coverUrl(coverId: String, size: Int) = "fake://cover/$coverId"
 }

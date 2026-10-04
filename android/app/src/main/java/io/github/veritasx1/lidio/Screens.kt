@@ -65,7 +65,7 @@ fun NavBar(state: AppState, title: String = "", trailing: (@Composable () -> Uni
 
 fun titleOf(route: Route): String = when (route) {
     Route.Library -> "Mediathek"; Route.Artists -> "Interpreten"; Route.Albums -> "Alben"; Route.Tracks -> "Titel"
-    Route.Playlists -> "Playlists"; Route.Servers -> "Server"; Route.Downloaded -> "Geladen"
+    Route.Playlists -> "Playlists"; Route.Servers -> "Server"; Route.Downloaded -> "Geladen"; Route.Import -> "Importieren"
     is Route.ArtistPage -> route.name; is Route.AlbumPage -> "Album"; is Route.PlaylistPage -> route.name
 }
 
@@ -111,7 +111,8 @@ fun AlbumTile(server: MusicServer, album: Album, width: Dp?, onClick: () -> Unit
 }
 
 fun LazyListScope.albumGrid(state: AppState, server: MusicServer, albums: List<Album>) {
-    items(albums.chunked(2)) { row ->
+    val shown = if (state.playback.settings.hideDuplicates) Duplicates.albums(albums) else albums
+    items(shown.chunked(2)) { row ->
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             row.forEach { album -> Box(Modifier.weight(1f)) { AlbumTile(server, album, null) { state.open(Route.AlbumPage(album.id)) } } }
             if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -165,7 +166,8 @@ fun StartScreen(state: AppState, server: MusicServer) {
 }
 
 @Composable
-private fun AlbumRow(state: AppState, server: MusicServer, albums: List<Album>) {
+private fun AlbumRow(state: AppState, server: MusicServer, all: List<Album>) {
+    val albums = if (state.playback.settings.hideDuplicates) Duplicates.albums(all) else all
     LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(albums, key = { it.id }) { album -> AlbumTile(server, album, 160.dp) { state.open(Route.AlbumPage(album.id)) } }
     }
@@ -229,7 +231,7 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
 
 @Composable
 fun TracksScreen(state: AppState, server: MusicServer) {
-    val (tracks, retry) = rememberLoad(server, state.generation) { server.tracks(500) }
+    val (tracks, retry) = rememberLoad(server, state.generation) { server.tracks(500).let { if (state.playback.settings.hideDuplicates) Duplicates.tracks(it) else it } }
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
         LazyColumn(Modifier.fillMaxSize()) {
@@ -248,7 +250,10 @@ fun PlaylistsScreen(state: AppState, server: MusicServer) {
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
         LazyColumn(Modifier.fillMaxSize()) {
-            largeTitle("Playlists", topInset = false)
+            largeTitle("Playlists", topInset = false, trailing = {
+                Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Playlist importieren") { state.open(Route.Import) }
+                    .semantics { contentDescription = "Playlist importieren" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Plus, Ink.tint, 24.dp, weight = 2.2f) }
+            })
             loading(lists, retry) { list ->
                 if (list.isEmpty()) item { Label("Noch keine Playlists auf diesem Server.", 15f, color = Ink.secondary, modifier = Modifier.padding(16.dp)) }
                 items(list, key = { it.id }) { playlist ->
@@ -277,7 +282,8 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
     Column(Modifier.fillMaxSize()) {
         NavBar(state, trailing = load.value?.let { { DownloadButton(state, server, it.second) } })
         LazyColumn(Modifier.fillMaxSize()) {
-            loading(load, retry) { (album, tracks) ->
+            loading(load, retry) { (album, all) ->
+                val tracks = if (state.playback.settings.hideDuplicates) Duplicates.tracks(all) else all
                 item {
                     Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Cover(server.cover(album.coverId, 600), Modifier.size(260.dp), 10.dp)
@@ -427,6 +433,15 @@ fun ServersScreen(state: AppState) {
                 }
                 Label("„Original“ spielt die Datei, wie sie auf dem Server liegt. Kleinere Werte lässt der Server umrechnen – das spart Datenvolumen.",
                     13f, color = ink.secondary, lines = 4, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 20.dp))
+            }
+            item {
+                var hide by remember { mutableStateOf(state.playback.settings.hideDuplicates) }
+                Label("MEDIATHEK", 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))
+                Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
+                    ListRow("Duplikate ausblenden", "Gleicher Titel vom gleichen Interpreten nur einmal", height = 60.dp, separator = false,
+                        trailing = { IosSwitch(hide, "Duplikate ausblenden") { hide = it; state.playback.settings.hideDuplicates = it; state.generation++ } })
+                }
+                Spacer(Modifier.height(20.dp))
             }
             item { OfflineSettings(state) }
             item { Label("LiDio spricht nur mit den Servern, die du hier einträgst. Passwörter bleiben verschlüsselt auf diesem Gerät.",

@@ -52,6 +52,7 @@ sealed interface Route {
     data object Playlists : Route
     data object Servers : Route
     data object Downloaded : Route
+    data object Import : Route
     data class ArtistPage(val id: String, val name: String) : Route
     data class AlbumPage(val id: String) : Route
     data class PlaylistPage(val id: String, val name: String) : Route
@@ -141,6 +142,7 @@ private fun Screen(state: AppState, server: MusicServer, route: Route?) {
         Route.Playlists -> PlaylistsScreen(state, server)
         Route.Servers -> ServersScreen(state)
         Route.Downloaded -> DownloadedScreen(state, server)
+        Route.Import -> ImportScreen(state, server)
         is Route.ArtistPage -> ArtistScreen(state, server, route)
         is Route.AlbumPage -> AlbumScreen(state, server, route)
         is Route.PlaylistPage -> PlaylistScreen(state, server, route)

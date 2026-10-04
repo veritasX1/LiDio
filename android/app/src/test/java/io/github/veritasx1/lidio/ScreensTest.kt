@@ -124,4 +124,19 @@ class ScreensTest {
         compose.onNodeWithText("Erster Ton").performClick()
         assertEquals(true, state.nowPlaying)
     }
+
+    @Test
+    fun importPastedList() {
+        val state = state()
+        state.tab = Tab.Library; state.stacks[Tab.Library] = listOf(Route.Library, Route.Playlists, Route.Import)
+        compose.setContent { LiDioTheme(dark = false) { LiDioApp(state) } }
+        compose.onNodeWithContentDescription("Liste").performTextInput("Die Testtöne – Quinte\nKreis Quartett – Spiralen\nQueen – Bohemian Rhapsody")
+        compose.onNodeWithText("3 Titel mit dem Server abgleichen").performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("2 gefunden").fetchSemanticsNodes().isNotEmpty() }   // "Spiralen" found via the artist
+        compose.onNodeWithText("1 fehlen").assertExists()
+        shot("09-import-hell")
+        compose.onNodeWithText("Als Playlist anlegen (2 Titel)").performClick()
+        compose.waitUntil(3000) { server.created.isNotEmpty() }
+        assertEquals(listOf("Quinte", "Spirale"), server.created.single().second.map { it.title })
+    }
 }

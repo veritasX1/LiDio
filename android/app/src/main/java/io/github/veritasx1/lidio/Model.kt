@@ -40,6 +40,9 @@ interface MusicServer {
     fun streamUrl(track: Track, maxBitrate: Int = 0): String
     fun coverUrl(coverId: String, size: Int): String
 
+    /** Creates a playlist on the server from these titles (card 4: imported lists). */
+    fun createPlaylist(name: String, tracks: List<Track>): Playlist
+
     /** Tells the server a track was played (its "zuletzt gespielt" and play counts). Best effort. */
     fun played(track: Track) {}
 }

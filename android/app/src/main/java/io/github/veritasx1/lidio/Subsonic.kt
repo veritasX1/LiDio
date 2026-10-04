@@ -136,6 +136,15 @@ class SubsonicServer(base: String, private val user: String, private val passwor
 
     override fun played(track: Track) { runCatching { call("scrobble", "id" to track.id, "submission" to true) } }
 
+    override fun createPlaylist(name: String, tracks: List<Track>): Playlist {
+        val chunks = tracks.map { it.id }.chunked(100)
+        val reply = call("createPlaylist", "name" to name, *(chunks.firstOrNull() ?: emptyList()).map { "songId" to it }.toTypedArray())
+        val id = reply.optJSONObject("playlist")?.str("id") ?: playlists().lastOrNull { it.name == name }?.id
+            ?: throw ServerError("Die Playlist wurde nicht angelegt.")
+        chunks.drop(1).forEach { chunk -> call("updatePlaylist", "playlistId" to id, *chunk.map { "songIdToAdd" to it }.toTypedArray()) }
+        return Playlist(id, name, tracks.size, tracks.sumOf { it.duration })
+    }
+
     private fun artist(j: JSONObject) = Artist(j.getString("id"), j.str("name") ?: "Unbekannt", j.optInt("albumCount"), j.str("coverArt"))
 
     private fun album(j: JSONObject) = Album(j.getString("id"), j.str("name") ?: j.str("title") ?: "Unbekanntes Album",

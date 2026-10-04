@@ -91,4 +91,22 @@ class ServerApiTest {
         val error = runCatching { SubsonicServer("http://127.0.0.1:1", "a", "b").check() }.exceptionOrNull()
         assertEquals("Keine Verbindung zum Server.", error?.message)
     }
+
+    @Test
+    fun playlistsAreCreatedInChunks() {
+        answers["/rest/createPlaylist"] = """{"subsonic-response":{"status":"ok","playlist":{"id":"pl1","name":"Import"}}}"""
+        answers["/rest/updatePlaylist"] = """{"subsonic-response":{"status":"ok"}}"""
+        val tracks = (1..150).map { Track("s$it", "T$it", "A", "") }
+        val made = SubsonicServer(base, "test", "pw").createPlaylist("Import", tracks)
+        assertEquals("pl1", made.id); assertEquals(150, made.trackCount)
+        assertEquals(100, Regex("songId=").findAll(seen[0].first).count())
+        assertEquals(50, Regex("songIdToAdd=").findAll(seen[1].first).count())
+
+        answers["/emby/Playlists"] = """{"Id":"epl"}"""
+        answers["/emby/Playlists/epl/Items"] = ""
+        val emby = MediaBrowserServer(ServerKind.Emby, base, "u1", "tok").createPlaylist("Import", tracks)
+        assertEquals("epl", emby.id)
+        assertTrue(seen.any { it.first.startsWith("/emby/Playlists?Name=Import") && it.first.contains("MediaType=Audio") })
+        assertTrue(seen.any { it.first.startsWith("/emby/Playlists/epl/Items?Ids=s101,") })
+    }
 }

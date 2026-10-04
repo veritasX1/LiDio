@@ -84,6 +84,17 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     override fun coverUrl(coverId: String, size: Int): String =
         "$base/Items/$coverId/Images/Primary?maxHeight=$size&maxWidth=$size&quality=90&$keyParam=${Http.encode(token)}"
 
+    override fun createPlaylist(name: String, tracks: List<Track>): Playlist {
+        val chunks = tracks.map { it.id }.chunked(100)
+        val first = chunks.firstOrNull().orEmpty()
+        val query = listOf("Name" to name, "Ids" to first.joinToString(","), "UserId" to userId, "MediaType" to "Audio")
+            .joinToString("&") { (k, v) -> "$k=${Http.encode(v)}" }
+        val body = JSONObject().put("Name", name).put("Ids", org.json.JSONArray(first)).put("UserId", userId).put("MediaType", "Audio").toString()
+        val id = JSONObject(Http.post("$base/Playlists?$query", body, headers)).str("Id") ?: throw ServerError("Die Playlist wurde nicht angelegt.")
+        chunks.drop(1).forEach { chunk -> Http.post("$base/Playlists/$id/Items?Ids=${chunk.joinToString(",")}&UserId=$userId", "{}", headers) }
+        return Playlist(id, name, tracks.size, tracks.sumOf { it.duration })
+    }
+
     override fun played(track: Track) { runCatching { Http.post("$base/Users/$userId/PlayedItems/${track.id}", "{}", headers) } }
 
     private fun artist(j: JSONObject) = Artist(j.id(), j.str("Name") ?: "Unbekannt", (j.int("ChildCount") ?: 0),
