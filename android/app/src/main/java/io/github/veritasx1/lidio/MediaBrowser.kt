@@ -95,6 +95,12 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         return Playlist(id, name, tracks.size, tracks.sumOf { it.duration })
     }
 
+    /** Emby often has the cover in the titles (embedded) but none on the album – then the first title with one. */
+    override fun albumCoverFallback(albumId: String, size: Int): String? = runCatching {
+        items("ParentId" to albumId, "IncludeItemTypes" to "Audio", "Limit" to 5, "Fields" to "PrimaryImageAspectRatio")
+            .firstOrNull { it.obj("ImageTags")?.has("Primary") == true }?.let { coverUrl(it.id(), size) }
+    }.getOrNull()
+
     override fun played(track: Track) { runCatching { Http.post("$base/Users/$userId/PlayedItems/${track.id}", "{}", headers) } }
 
     private fun artist(j: JSONObject) = Artist(j.id(), j.str("Name") ?: "Unbekannt", (j.int("ChildCount") ?: 0),

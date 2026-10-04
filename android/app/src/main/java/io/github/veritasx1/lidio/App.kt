@@ -237,3 +237,29 @@ suspend fun scanLocal(state: AppState, account: Account) {
     state.adding = false
     state.use(account.copy(name = "Auf diesem Gerät · $count Titel"))
 }
+
+/** A long list from the server in pages (Emby: 12 000 albums, 35 000 titles): the next page comes when the end is near. */
+class Pages<T>(private val pageSize: Int, private val fetch: (offset: Int, size: Int) -> List<T>) {
+    var items by mutableStateOf<List<T>>(emptyList()); private set
+    var loading by mutableStateOf(false); private set
+    var error by mutableStateOf<String?>(null); private set
+    var done by mutableStateOf(false); private set
+
+    suspend fun more() {
+        if (loading || done) return
+        loading = true; error = null
+        try {
+            val page = withContext(Dispatchers.IO) { fetch(items.size, pageSize) }
+            items = items + page
+            if (page.size < pageSize) done = true
+        } catch (e: ServerError) { error = e.message } catch (e: Exception) { error = "Unerwartete Antwort vom Server." }
+        loading = false
+    }
+}
+
+@Composable
+fun <T> rememberPages(vararg keys: Any?, pageSize: Int = 200, fetch: (Int, Int) -> List<T>): Pages<T> {
+    val pages = remember(*keys) { Pages(pageSize, fetch) }
+    LaunchedEffect(pages) { pages.more() }
+    return pages
+}

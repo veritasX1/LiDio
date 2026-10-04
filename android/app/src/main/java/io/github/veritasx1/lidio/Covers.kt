@@ -63,6 +63,10 @@ object Covers {
         bitmap?.also { memory.put(url, it) }
     }
 
+    private val alternatives = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /** Looks up (once per key) where a missing picture can be found instead. */
+    fun alternative(key: String, find: () -> String?): String? = alternatives[key] ?: find()?.also { if (key.isNotEmpty()) alternatives[key] = it }
+
     /** The login (Subsonic's token and salt, Emby's api_key) changes per session; the picture does not. */
     fun cacheKey(url: String, size: Boolean = true): String =
         url.replace(Regex(if (size) "([?&])(t|s|api_key|ApiKey)=[^&]*" else "([?&])(t|s|api_key|ApiKey|size|maxHeight|maxWidth|quality)=[^&]*"), "$1")
@@ -79,13 +83,17 @@ object Covers {
 
 /** A cover with rounded corners; while loading (or without art) Apple's grey square with a note. */
 @Composable
-fun Cover(url: String?, modifier: Modifier = Modifier, corner: Dp = 6.dp, onTint: ((Color) -> Unit)? = null) {
+fun Cover(url: String?, modifier: Modifier = Modifier, corner: Dp = 6.dp, onTint: ((Color) -> Unit)? = null,
+          fallback: (() -> String?)? = null) {
     val context = LocalContext.current
     val preview = LocalInspectionMode.current
     var image by remember(url) { mutableStateOf<ImageBitmap?>(url?.let { Covers.cached(it) }?.asImageBitmap()) }
     LaunchedEffect(url) {
-        if (url == null || preview) return@LaunchedEffect
-        val bitmap = Covers.load(context, url) ?: return@LaunchedEffect
+        if (preview) return@LaunchedEffect
+        // No picture of its own (or it fails): a second address, e.g. a title's embedded cover – remembered per album.
+        val bitmap = url?.let { Covers.load(context, it) }
+            ?: fallback?.let { f -> withContext(kotlinx.coroutines.Dispatchers.IO) { Covers.alternative(url ?: "", f) } }?.let { Covers.load(context, it) }
+            ?: return@LaunchedEffect
         image = bitmap.asImageBitmap()
         onTint?.invoke(Covers.tint(bitmap))
     }

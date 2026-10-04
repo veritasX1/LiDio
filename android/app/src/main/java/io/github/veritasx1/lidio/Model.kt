@@ -42,6 +42,9 @@ interface MusicServer {
     fun streamUrl(track: Track, maxBitrate: Int = 0): String
     fun coverUrl(coverId: String, size: Int): String
 
+    /** An album without its own picture: the picture of one of its titles (embedded cover), when there is one. */
+    fun albumCoverFallback(albumId: String, size: Int): String? = null
+
     /** Creates a playlist on the server from these titles (card 4: imported lists). */
     fun createPlaylist(name: String, tracks: List<Track>): Playlist
 

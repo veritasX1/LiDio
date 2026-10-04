@@ -106,7 +106,8 @@ fun <T> LazyListScope.loading(load: Load<T>, retry: () -> Unit, content: LazyLis
 fun AlbumTile(server: MusicServer, album: Album, width: Dp?, onClick: () -> Unit) {
     Column((if (width != null) Modifier.width(width) else Modifier).clickable(role = Role.Button, onClick = onClick)
         .semantics { contentDescription = "${album.title} von ${album.artist}" }) {
-        Cover(server.cover(album.coverId, 400), Modifier.fillMaxWidth().aspectRatio(1f), 8.dp)
+        Cover(server.cover(album.coverId, 400), Modifier.fillMaxWidth().aspectRatio(1f), 8.dp,
+            fallback = if (album.coverId == null) ({ server.albumCoverFallback(album.id, 400) }) else null)
         Label(album.title, 13f, 500, modifier = Modifier.padding(top = 6.dp))
         Label(album.artist, 13f, color = Ink.secondary)
     }
@@ -217,31 +218,51 @@ fun ArtistsScreen(state: AppState, server: MusicServer) {
 @Composable
 fun AlbumsScreen(state: AppState, server: MusicServer) {
     var order by remember { mutableStateOf(AlbumOrder.Newest) }
-    val (albums, retry) = rememberLoad(server, state.generation, order) { server.albums(order, 500) }
+    val pages = rememberPages(server, state.generation, order) { offset, size -> server.albums(order, size, offset) }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    // Near the end: the next page.
+    LaunchedEffect(list, pages) {
+        androidx.compose.runtime.snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .collect { last -> if (last >= list.layoutInfo.totalItemsCount - 6) pages.more() }
+    }
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), state = list) {
             largeTitle("Alben", topInset = false)
             item {
                 Segmented(listOf("Zuletzt hinzugefügt", "Titel", "Gespielt"), listOf(AlbumOrder.Newest, AlbumOrder.Alphabetical, AlbumOrder.Recent).indexOf(order),
                     Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { order = listOf(AlbumOrder.Newest, AlbumOrder.Alphabetical, AlbumOrder.Recent)[it] }
             }
-            loading(albums, retry) { albumGrid(state, server, it) }
+            albumGrid(state, server, pages.items)
+            pageFooter(pages)
         }
+    }
+}
+
+fun LazyListScope.pageFooter(pages: Pages<*>) {
+    when {
+        pages.error != null -> item { Failed(pages.error!!) { } }
+        pages.loading -> item { Waiting() }
     }
 }
 
 @Composable
 fun TracksScreen(state: AppState, server: MusicServer) {
-    val (tracks, retry) = rememberLoad(server, state.generation) { server.tracks(500).let { if (state.playback.settings.hideDuplicates) Duplicates.tracks(it) else it } }
+    val pages = rememberPages(server, state.generation) { offset, size ->
+        server.tracks(size, offset).let { if (state.playback.settings.hideDuplicates) Duplicates.tracks(it) else it }
+    }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(list, pages) {
+        androidx.compose.runtime.snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .collect { last -> if (last >= list.layoutInfo.totalItemsCount - 10) pages.more() }
+    }
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), state = list) {
             largeTitle("Titel", topInset = false)
-            loading(tracks, retry) { list ->
-                item { PlayButtons(state, server, list) }
-                itemsIndexed(list, key = { _, t -> t.id }) { i, track -> TrackRow(state, server, track) { state.playback.play(server, list, i) } }
-            }
+            if (pages.items.isNotEmpty()) item { PlayButtons(state, server, pages.items) }
+            itemsIndexed(pages.items, key = { i, t -> "$i-${t.id}" }) { i, track -> TrackRow(state, server, track) { state.playback.play(server, pages.items, i) } }
+            pageFooter(pages)
         }
     }
 }
@@ -288,7 +309,8 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
                 val tracks = if (state.playback.settings.hideDuplicates) Duplicates.tracks(all) else all
                 item {
                     Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Cover(server.cover(album.coverId, 600), Modifier.size(260.dp), 10.dp)
+                        Cover(server.cover(album.coverId, 600) ?: tracks.firstOrNull { it.coverId != null }?.let { server.cover(it, 600) },
+                            Modifier.size(260.dp), 10.dp)
                         Label(album.title, 22f, 700, modifier = Modifier.padding(top = 16.dp, start = 24.dp, end = 24.dp), lines = 2, align = TextAlign.Center)
                         Label(album.artist, 22f, 400, ink.tint, Modifier.clickable(enabled = album.artistId != null) {
                             album.artistId?.let { state.open(Route.ArtistPage(it, album.artist)) } })
@@ -388,7 +410,8 @@ fun SearchScreen(state: AppState, server: MusicServer) {
             if (found.albums.isNotEmpty()) item { SectionHeader("Alben") }
             items(found.albums, key = { "b" + it.id }) { album ->
                 ListRow(album.title, album.artist, onClick = { state.open(Route.AlbumPage(album.id)) }, height = 68.dp,
-                    leading = { Cover(server.cover(album.coverId, 160), Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
+                    leading = { Cover(server.cover(album.coverId, 160), Modifier.size(56.dp), 6.dp,
+                        fallback = if (album.coverId == null) ({ server.albumCoverFallback(album.id, 160) }) else null) }, trailing = { Chevron() })
             }
             publicPlaylists(state, server, asked, own.value.orEmpty(), if (sourcesOn > 0) remote else null) {
                 state.playback.settings.deezer = true; sourcesOn = state.playback.settings.publicSources().size
