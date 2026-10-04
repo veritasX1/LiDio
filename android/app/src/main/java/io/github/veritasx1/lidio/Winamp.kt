@@ -562,6 +562,7 @@ private fun WinampMenu(state: AppState, onLibrary: () -> Unit, onClose: () -> Un
         Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(14.dp)).background(ink.elevated)) {
             ListRow(if (w.eq) "Equalizer ausblenden" else "Equalizer einblenden", onClick = { w.eq = !w.eq; w.save(); onClose() })
             ListRow(if (w.playlist) "Playlist ausblenden" else "Playlist einblenden", onClick = { w.playlist = !w.playlist; w.save(); onClose() })
+            ListRow("Skin wählen …", onClick = { onClose(); onLibrary(); state.open(Route.Skins) })
             ListRow("Mediathek", onClick = { onClose(); onLibrary() })
             ListRow("Winamp-Modus beenden", separator = false, titleColor = ink.tint, onClick = { w.on = false; w.save(); onClose() })
         }

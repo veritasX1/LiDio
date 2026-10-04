@@ -292,6 +292,45 @@ def pledit_bmp():
 VIS = [(0, 0, 0), (24, 24, 26)] + [tuple(int(PINK[c] + (VIOLET[c] - PINK[c]) * i / 15) for c in range(3)) for i in range(16)] + \
       [(255, 255, 255), (90, 90, 94), (120, 120, 128), (150, 150, 158), (180, 180, 188), (255, 120, 150)]
 
+def preview():
+    """A picture like the museum's screenshots (275×348: main window, equalizer, playlist)."""
+    out = Image.new("RGB", (275, 348), (0, 0, 0))
+    def put(name, x, y):
+        sheet, sx, sy, w, h = S[name]; out.paste(IMG[sheet].crop((sx, sy, sx + w, sy + h)), (x, y))
+    put("MAIN_WINDOW_BACKGROUND", 0, 0); put("MAIN_TITLE_BAR_SELECTED", 0, 0); put("MAIN_CLUTTER_BAR_BACKGROUND", 10, 22)
+    put("MAIN_PLAYING_INDICATOR", 26, 28)
+    for d, x in zip((0, 1, 2, 3), (48, 60, 78, 90)): put(f"DIGIT_{(1, 0, 4, 2)[d]}", x, 26)
+    t = IMG["main"]; img = out
+    for i, ch in enumerate("LIDIO - WINAMP-MODUS"):
+        if ch.lower() in FONT or ch in FONT:
+            r, c = FONT.get(ch.lower(), FONT.get(ch))
+            img.paste(IMG["text"].crop((c * 5, r * 6, c * 5 + 5, r * 6 + 6)), (111 + i * 5, 24))
+    put("MAIN_STEREO_SELECTED", 239, 41); put("MAIN_MONO", 212, 41)
+    out.paste(IMG["volume"].crop((0, 20 * 15, 68, 20 * 15 + 13)), (107, 57)); put("MAIN_VOLUME_THUMB", 107 + 40, 58)
+    out.paste(IMG["balance"].crop((9, 0, 47, 13)), (177, 57)); put("MAIN_BALANCE_THUMB", 189, 58)
+    put("MAIN_EQ_BUTTON_SELECTED", 219, 58); put("MAIN_PLAYLIST_BUTTON_SELECTED", 242, 58)
+    put("MAIN_POSITION_SLIDER_BACKGROUND", 16, 72); put("MAIN_POSITION_SLIDER_THUMB", 90, 72)
+    for n, x in (("PREVIOUS", 16), ("PLAY", 39), ("PAUSE", 62), ("STOP", 85), ("NEXT", 108)): put(f"MAIN_{n}_BUTTON", x, 88)
+    put("MAIN_EJECT_BUTTON", 136, 89); put("MAIN_SHUFFLE_BUTTON", 164, 89); put("MAIN_REPEAT_BUTTON", 210, 89)
+    put("EQ_WINDOW_BACKGROUND", 0, 116); put("EQ_TITLE_BAR_SELECTED", 0, 116)
+    put("EQ_ON_BUTTON_SELECTED", 14, 134); put("EQ_AUTO_BUTTON", 40, 134); put("EQ_PRESETS_BUTTON", 217, 134); put("EQ_GRAPH_BACKGROUND", 86, 133)
+    _, ex, ey, _, _ = S["EQ_SLIDER_BACKGROUND"]
+    for i, (x, f) in enumerate(zip([21] + [78 + 18 * b for b in range(10)], (14, 18, 20, 17, 13, 11, 13, 16, 19, 21, 22))):
+        out.paste(IMG["eqmain"].crop((ex + (f % 14) * 15, ey + (f // 14) * 65, ex + (f % 14) * 15 + 14, ey + (f // 14) * 65 + 63)), (x, 154))
+        put("EQ_SLIDER_THUMB", x + 1, 154 + round((27 - f) / 27 * 51))
+    put("PLAYLIST_TOP_LEFT_SELECTED", 0, 232)
+    for x in range(25, 250, 25): put("PLAYLIST_TOP_TILE_SELECTED", x, 232)
+    put("PLAYLIST_TITLE_BAR_SELECTED", 87, 232); put("PLAYLIST_TOP_RIGHT_CORNER_SELECTED", 250, 232)
+    for y in (252, 281): put("PLAYLIST_LEFT_TILE", 0, y); put("PLAYLIST_RIGHT_TILE", 255, y)
+    ImageDraw.Draw(out).rectangle([12, 252, 254, 309], fill=BG0)
+    for i, line in enumerate(("1. LIDIO - GRAPHIT", "2. WINAMP - CLASSIC", "3. SKIN - MUSEUM")):
+        for j, ch in enumerate(line):
+            if ch.lower() in FONT or ch in FONT:
+                r, c = FONT.get(ch.lower(), FONT.get(ch))
+                out.paste(IMG["text"].crop((c * 5, r * 6, c * 5 + 5, r * 6 + 6)), (16 + j * 5, 258 + i * 12))
+    put("PLAYLIST_BOTTOM_LEFT_CORNER", 0, 310); put("PLAYLIST_BOTTOM_RIGHT_CORNER", 125, 310)
+    return out
+
 def build():
     text_bmp(); numbers_bmp(); main_bmp(); titlebar_bmp(); cbuttons_bmp(); posbar_bmp(); volume_balance_bmp(); shufrep_bmp()
     monoster_bmp(); playpaus_bmp(); eqmain_bmp(); eq_ex_bmp(); pledit_bmp()
@@ -302,6 +341,7 @@ def build():
         z.writestr("viscolor.txt", "\n".join(f"{r},{g},{b}" for r, g, b in VIS) + "\n")
         z.writestr("pledit.txt", "[Text]\nNormal=#EBEBF5\nCurrent=#FF375F\nNormalBG=#1C1C1E\nSelectedBG=#3A3A3C\nFont=Inter\n")
         z.writestr("readme.txt", "LiDio Graphit – LiDio's own Winamp 2 skin. GPL-3.0, (C) 2026 LiSoftware.\n")
+    preview().save(OUT.replace(".wsz", ".png"))
     return OUT
 
 if __name__ == "__main__":

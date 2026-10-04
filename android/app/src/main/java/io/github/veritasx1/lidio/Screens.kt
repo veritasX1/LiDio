@@ -67,7 +67,7 @@ fun NavBar(state: AppState, title: String = "", trailing: (@Composable () -> Uni
 
 fun titleOf(route: Route): String = when (route) {
     Route.Library -> "Mediathek"; Route.Artists -> "Interpreten"; Route.Albums -> "Alben"; Route.Tracks -> "Titel"
-    Route.Playlists -> "Playlists"; Route.Servers -> "Server"; Route.Downloaded -> "Geladen"; Route.Import -> "Importieren"
+    Route.Playlists -> "Playlists"; Route.Servers -> "Server"; Route.Downloaded -> "Geladen"; Route.Import -> "Importieren"; Route.Skins -> "Skins"
     is Route.RemotePage -> route.list.name; is Route.ImportWith -> "Importieren"
     is Route.ArtistPage -> route.name; is Route.AlbumPage -> "Album"; is Route.PlaylistPage -> route.name
 }
@@ -505,8 +505,10 @@ fun ServersScreen(state: AppState) {
                 val w = state.winamp
                 Label("DARSTELLUNG", 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))
                 Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
-                    ListRow("Winamp-Modus", "Hauptfenster, Equalizer und Playlist wie Winamp 2", height = 60.dp, separator = false,
-                        trailing = { IosSwitch(w.on, "Winamp-Modus") { w.on = it; w.save() } })
+                    ListRow("Winamp-Modus", "Hauptfenster, Equalizer und Playlist wie Winamp 2", height = 60.dp,
+                        separator = w.on, trailing = { IosSwitch(w.on, "Winamp-Modus") { w.on = it; w.save() } })
+                    if (w.on) ListRow("Skin", height = 48.dp, separator = false, onClick = { state.open(Route.Skins) }, trailing = {
+                        Label(SkinLibrary.nameOf(state.accounts.context, w.skin), 17f, color = ink.secondary, modifier = Modifier.padding(end = 6.dp)); Chevron() })
                 }
                 Label("Mit Skins von Winamp 2. Die Wiedergabe öffnet sich dann im Winamp-Look, die Mediathek bleibt, wie sie ist.",
                     13f, color = ink.secondary, lines = 3, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 20.dp))
