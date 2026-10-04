@@ -109,4 +109,14 @@ class ServerApiTest {
         assertTrue(seen.any { it.first.startsWith("/emby/Playlists?Name=Import") && it.first.contains("MediaType=Audio") })
         assertTrue(seen.any { it.first.startsWith("/emby/Playlists/epl/Items?Ids=s101,") })
     }
+
+    @Test
+    fun formatsThePhoneCantOpenComeConverted() {
+        val server = SubsonicServer("http://x", "u", "p")
+        assertFalse(server.streamUrl(Track("1", "a", "b", "", suffix = "flac")).contains("format="))
+        assertTrue(server.streamUrl(Track("2", "a", "b", "", suffix = "wma")).contains("format=mp3"))
+        assertTrue(server.streamUrl(Track("3", "a", "b", "", suffix = "APE"), 128).contains("maxBitRate=128"))
+        assertTrue(server.streamUrl(Track("4", "a", "b", "", suffix = "wv")).contains("maxBitRate=320"))
+        assertTrue(Formats.playable("Opus") && Formats.playable(null) && !Formats.playable("dsf"))
+    }
 }

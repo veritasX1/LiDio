@@ -67,3 +67,11 @@ fun summary(tracks: Int, seconds: Int): String {
     }
     return "$tracks Titel, $time"
 }
+
+/** File types LiDio opens on the phone itself (Media3's extractors; decoding by the phone or FFmpeg). Everything else –
+ *  WMA, APE, WavPack, DSD, Musepack … – the server converts before sending (card b697496c). */
+object Formats {
+    val PLAYABLE = setOf("mp3", "m4a", "m4b", "mp4", "aac", "adts", "flac", "ogg", "oga", "opus", "wav", "mka", "webm", "ac3", "eac3", "ec3",
+        "dts", "amr", "awb", "3gp", "alac", "mid", "midi")
+    fun playable(suffix: String?) = suffix.isNullOrEmpty() || suffix.lowercase() in PLAYABLE
+}

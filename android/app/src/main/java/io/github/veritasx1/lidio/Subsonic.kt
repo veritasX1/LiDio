@@ -133,8 +133,10 @@ class SubsonicServer(base: String, private val user: String, private val passwor
             json.optJSONArray("song").objects().map(::track))
     }
 
+    /** Formats the phone can't open (WMA, APE, WavPack, DSD …) come converted to MP3 – Navidrome uses ffmpeg for that. */
     override fun streamUrl(track: Track, maxBitrate: Int): String =
-        url("stream", "id" to track.id, "maxBitRate" to maxBitrate.takeIf { it > 0 })
+        if (Formats.playable(track.suffix)) url("stream", "id" to track.id, "maxBitRate" to maxBitrate.takeIf { it > 0 })
+        else url("stream", "id" to track.id, "format" to "mp3", "maxBitRate" to (if (maxBitrate in 1..319) maxBitrate else 320))
 
     override fun coverUrl(coverId: String, size: Int): String = url("getCoverArt", "id" to coverId, "size" to size)
 
