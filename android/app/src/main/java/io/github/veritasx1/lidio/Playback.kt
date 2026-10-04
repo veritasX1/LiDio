@@ -1,0 +1,195 @@
+package io.github.veritasx1.lidio
+
+import android.app.PendingIntent
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaController
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionToken
+
+/** Plays in the background: ExoPlayer in a MediaSessionService – Android shows its controls on the lock screen and in
+ *  the notification, headphones and Bluetooth buttons work, other apps' sound pauses LiDio (audio focus). */
+class PlaybackService : MediaSessionService() {
+    private var session: MediaSession? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val player = ExoPlayer.Builder(this)
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
+            .setHandleAudioBecomingNoisy(true)   // headphones out → pause, like the iPhone
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build()
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        session = MediaSession.Builder(this, player).setSessionActivity(open).build()
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(item: MediaItem?, reason: Int) { item?.let { Played.note(this@PlaybackService, it) } }
+        })
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    /** Swiped away from the recent apps while paused: stop entirely (nothing left running). */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val player = session?.player
+        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) stopSelf()
+    }
+
+    override fun onDestroy() {
+        session?.run { player.release(); release() }
+        session = null
+        super.onDestroy()
+    }
+}
+
+/** Remembers which server a playing track belongs to, so the service can report "played" (scrobble). */
+object Played {
+    var server: MusicServer? = null
+    fun note(context: Context, item: MediaItem) {
+        val track = item.localConfiguration?.tag as? Track ?: return
+        val server = server ?: return
+        Thread { server.played(track) }.start()
+    }
+}
+
+/** The app's side of playback: a MediaController with the state the screens show. */
+class Playback(private val context: Context) {
+    var controller: MediaController? by mutableStateOf(null)
+        private set
+    var current by mutableStateOf<Track?>(null)
+        private set
+    var playing by mutableStateOf(false)
+        private set
+    var buffering by mutableStateOf(false)
+        private set
+    var position by mutableLongStateOf(0L)
+    var length by mutableLongStateOf(0L)
+        private set
+    var queue by mutableStateOf<List<Track>>(emptyList())
+        private set
+    var index by mutableIntStateOf(0)
+        private set
+    var shuffle by mutableStateOf(false)
+        private set
+    var repeat by mutableIntStateOf(Player.REPEAT_MODE_OFF)
+        private set
+    var volume by mutableFloatStateOf(1f)
+    var error by mutableStateOf<String?>(null)
+
+    private val tracks = mutableMapOf<String, Track>()
+
+    fun connect() {
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val future = MediaController.Builder(context, token).buildAsync()
+        future.addListener({
+            val c = runCatching { future.get() }.getOrNull() ?: return@addListener
+            controller = c
+            c.addListener(object : Player.Listener {
+                override fun onEvents(player: Player, events: Player.Events) = refresh()
+                override fun onPlayerError(e: androidx.media3.common.PlaybackException) {
+                    error = "Wiedergabe nicht möglich – ${if (e.errorCode in 2000..2999) "keine Verbindung zum Server" else "Format nicht unterstützt"}."
+                }
+            })
+            refresh()
+        }, context.mainExecutor)
+    }
+
+    fun release() { controller?.release(); controller = null }
+
+    /** Tests and previews: shows a title as playing without a player behind it. */
+    fun preview(track: Track, list: List<Track> = listOf(track), playing: Boolean = true) {
+        list.forEach { tracks[it.id] = it }
+        current = track; queue = list; index = list.indexOf(track).coerceAtLeast(0); this.playing = playing
+        length = track.duration * 1000L; position = length / 3
+    }
+
+    /** Reads the controller's state into Compose state (also called every half second for the position). */
+    fun refresh() {
+        val c = controller ?: return
+        playing = c.isPlaying
+        buffering = c.playbackState == Player.STATE_BUFFERING
+        position = c.currentPosition.coerceAtLeast(0)
+        length = c.duration.takeIf { it > 0 } ?: ((current?.duration ?: 0) * 1000L)
+        index = c.currentMediaItemIndex
+        shuffle = c.shuffleModeEnabled
+        repeat = c.repeatMode
+        volume = systemVolume()
+        val items = (0 until c.mediaItemCount).map { c.getMediaItemAt(it) }
+        queue = items.map { tracks.getOrPut(it.mediaId) { fromMetadata(it) } }
+        current = c.currentMediaItem?.let { tracks.getOrPut(it.mediaId) { fromMetadata(it) } }
+    }
+
+    /** Plays these tracks from `start` on (Apple Music: tap a title → the album or list from there). */
+    fun play(server: MusicServer, list: List<Track>, start: Int = 0, shuffled: Boolean = false) {
+        val c = controller ?: return
+        Played.server = server
+        list.forEach { tracks[it.id] = it }
+        c.setMediaItems(list.map { item(server, it) }, if (shuffled) 0 else start, 0L)
+        c.shuffleModeEnabled = shuffled
+        c.prepare()
+        c.play()
+        error = null
+        refresh()
+    }
+
+    fun toggle() { controller?.run { if (isPlaying) pause() else { if (playbackState == Player.STATE_IDLE) prepare(); play() } }; refresh() }
+    fun next() { controller?.seekToNextMediaItem(); refresh() }
+    /** Back: to the start of the title, or – within the first 3 seconds – to the one before (iPhone behaviour). */
+    fun previous() { controller?.run { if (currentPosition > 3000) seekTo(0) else seekToPreviousMediaItem() }; refresh() }
+    fun seek(ms: Long) { controller?.seekTo(ms); position = ms }
+    fun jump(i: Int) { controller?.seekTo(i, 0); refresh() }
+    fun toggleShuffle() { controller?.run { shuffleModeEnabled = !shuffleModeEnabled }; refresh() }
+    /** Off → whole list → this title → off (Apple Music's repeat button). */
+    fun cycleRepeat() {
+        controller?.run { repeatMode = when (repeatMode) { Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL; Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE; else -> Player.REPEAT_MODE_OFF } }
+        refresh()
+    }
+    /** The slider is the phone's music volume – the same as the volume keys (like on the iPhone). */
+    private val audio = context.getSystemService(android.media.AudioManager::class.java)
+    private fun systemVolume(): Float = audio?.let { it.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() /
+        it.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1) } ?: 1f
+    fun changeVolume(v: Float) {
+        audio?.let { it.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, Math.round(v * it.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)), 0) }
+        volume = v
+    }
+    fun playNext(server: MusicServer, track: Track) { tracks[track.id] = track; controller?.run { addMediaItem((currentMediaItemIndex + 1).coerceAtMost(mediaItemCount), item(server, track)) }; refresh() }
+    fun addToQueue(server: MusicServer, track: Track) { tracks[track.id] = track; controller?.addMediaItem(item(server, track)); refresh() }
+
+    companion object {
+        /** The app was closed while the service kept playing: the titles come back from the player's own metadata. */
+        fun fromMetadata(item: MediaItem): Track {
+            val m = item.mediaMetadata
+            return Track(item.mediaId, m.title?.toString() ?: "", m.artist?.toString() ?: "", m.albumTitle?.toString() ?: "",
+                m.extras?.getString("albumId"), number = m.trackNumber, artUrl = m.artworkUri?.toString())
+        }
+
+        fun item(server: MusicServer, track: Track): MediaItem = MediaItem.Builder()
+            .setMediaId(track.id)
+            .setUri(Uri.parse(server.streamUrl(track)))
+            .setTag(track)
+            .setMediaMetadata(MediaMetadata.Builder()
+                .setTitle(track.title).setArtist(track.artist).setAlbumTitle(track.album)
+                .setArtworkUri(track.coverId?.let { Uri.parse(server.coverUrl(it, 600)) })
+                .setTrackNumber(track.number)
+                .setIsPlayable(true).setIsBrowsable(false)
+                .setExtras(Bundle().apply { putString("albumId", track.albumId) })
+                .build())
+            .build()
+    }
+}

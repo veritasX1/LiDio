@@ -1,0 +1,141 @@
+package io.github.veritasx1.lidio
+
+import org.json.JSONObject
+
+/** Emby and Jellyfin – Jellyfin began as a fork of Emby, so both speak the same "MediaBrowser" API. Differences: Emby lives
+ *  under /emby and takes the token as X-Emby-Token; Jellyfin under / with "Authorization: MediaBrowser … Token=". */
+class MediaBrowserServer(override val kind: ServerKind, address: String, private val userId: String, private val token: String,
+                         private val deviceId: String = DEVICE) : MusicServer {
+    private val base = root(kind, address)
+
+    private val headers get() = auth(kind, deviceId, token)
+
+    private fun get(path: String, vararg params: Pair<String, Any?>): JSONObject {
+        val query = params.filter { it.second != null }.joinToString("&") { (k, v) -> "$k=${Http.encode(v.toString())}" }
+        return JSONObject(Http.get("$base$path${if (query.isEmpty()) "" else "?$query"}", headers))
+    }
+
+    private fun items(vararg params: Pair<String, Any?>): List<JSONObject> =
+        get("/Users/$userId/Items", "Recursive" to true, "Fields" to FIELDS, *params).optJSONArray("Items").objects()
+
+    override fun check(): String {
+        val info = get("/System/Info")
+        return "${kind.label} ${info.str("Version") ?: ""}".trim()
+    }
+
+    override fun artists(): List<Artist> =
+        get("/Artists/AlbumArtists", "UserId" to userId, "Recursive" to true, "SortBy" to "SortName", "Fields" to "ChildCount")
+            .optJSONArray("Items").objects().map(::artist)
+
+    override fun artist(id: String): Pair<Artist, List<Album>> {
+        val artist = artist(get("/Users/$userId/Items/$id"))
+        val albums = items("IncludeItemTypes" to "MusicAlbum", "AlbumArtistIds" to id, "SortBy" to "ProductionYear,SortName",
+            "SortOrder" to "Descending").map(::album)
+        return artist to albums
+    }
+
+    override fun albums(order: AlbumOrder, size: Int, offset: Int): List<Album> {
+        val (sort, direction) = when (order) {
+            AlbumOrder.Newest -> "DateCreated" to "Descending"
+            AlbumOrder.Recent -> "DatePlayed" to "Descending"
+            AlbumOrder.Alphabetical -> "SortName" to "Ascending"
+            AlbumOrder.Frequent -> "PlayCount" to "Descending"
+        }
+        return items("IncludeItemTypes" to "MusicAlbum", "SortBy" to sort, "SortOrder" to direction, "Limit" to size, "StartIndex" to offset)
+            .map(::album)
+    }
+
+    override fun album(id: String): Pair<Album, List<Track>> {
+        val album = album(get("/Users/$userId/Items/$id"))
+        val tracks = items("ParentId" to id, "IncludeItemTypes" to "Audio", "SortBy" to "ParentIndexNumber,IndexNumber,SortName").map(::track)
+        return album.copy(trackCount = tracks.size, duration = tracks.sumOf { it.duration }) to tracks
+    }
+
+    override fun tracks(size: Int, offset: Int): List<Track> =
+        items("IncludeItemTypes" to "Audio", "SortBy" to "SortName", "Limit" to size, "StartIndex" to offset).map(::track)
+
+    override fun playlists(): List<Playlist> =
+        items("IncludeItemTypes" to "Playlist", "SortBy" to "SortName").filter { it.str("MediaType") != "Video" }.map(::playlist)
+
+    override fun playlist(id: String): Pair<Playlist, List<Track>> {
+        val playlist = playlist(get("/Users/$userId/Items/$id"))
+        val tracks = get("/Playlists/$id/Items", "UserId" to userId, "Fields" to FIELDS).optJSONArray("Items").objects().map(::track)
+        return playlist.copy(trackCount = tracks.size, duration = tracks.sumOf { it.duration }) to tracks
+    }
+
+    override fun search(query: String): SearchResult {
+        val artists = get("/Artists/AlbumArtists", "UserId" to userId, "SearchTerm" to query, "Limit" to 10).optJSONArray("Items").objects().map(::artist)
+        val albums = items("IncludeItemTypes" to "MusicAlbum", "SearchTerm" to query, "Limit" to 20).map(::album)
+        val tracks = items("IncludeItemTypes" to "Audio", "SearchTerm" to query, "Limit" to 50).map(::track)
+        return SearchResult(artists, albums, tracks)
+    }
+
+    /** The "universal" stream: the original file when the phone plays it, else the server converts (e.g. WMA → MP3). */
+    override fun streamUrl(track: Track, maxBitrate: Int): String {
+        val params = listOf("UserId" to userId, "DeviceId" to deviceId, "api_key" to token,
+            "Container" to "mp3,aac,m4a|aac,m4b|aac,flac,alac,m4a|alac,ogg,oga,opus,webm|opus,wav,mka",
+            "TranscodingContainer" to "mp3", "TranscodingProtocol" to "http", "AudioCodec" to "mp3",
+            "MaxStreamingBitrate" to (if (maxBitrate > 0) maxBitrate * 1000 else 140_000_000))
+        return "$base/Audio/${track.id}/universal?" + params.joinToString("&") { (k, v) -> "$k=${Http.encode(v.toString())}" }
+    }
+
+    override fun coverUrl(coverId: String, size: Int): String =
+        "$base/Items/$coverId/Images/Primary?maxHeight=$size&maxWidth=$size&quality=90&api_key=${Http.encode(token)}"
+
+    override fun played(track: Track) { runCatching { Http.post("$base/Users/$userId/PlayedItems/${track.id}", "{}", headers) } }
+
+    private fun artist(j: JSONObject) = Artist(j.getString("Id"), j.str("Name") ?: "Unbekannt", j.optInt("ChildCount"),
+        if (j.optJSONObject("ImageTags")?.has("Primary") == true) j.getString("Id") else null)
+
+    private fun album(j: JSONObject): Album {
+        val artist = j.optJSONArray("AlbumArtists").objects().firstOrNull()
+        return Album(j.getString("Id"), j.str("Name") ?: "Unbekanntes Album", j.str("AlbumArtist") ?: artist?.str("Name") ?: "Unbekannt",
+            artist?.str("Id"), j.int("ProductionYear"), if (j.optJSONObject("ImageTags")?.has("Primary") == true) j.getString("Id") else null,
+            j.optInt("ChildCount"), ticks(j), j.optJSONArray("Genres")?.optString(0)?.takeIf { it.isNotEmpty() },
+            (j.str("AlbumArtist") ?: "").equals("Various Artists", true) || (j.str("AlbumArtist") ?: "").equals("Verschiedene Interpreten", true))
+    }
+
+    private fun track(j: JSONObject): Track {
+        val artists = j.optJSONArray("Artists")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
+        val cover = when {
+            j.optJSONObject("ImageTags")?.has("Primary") == true -> j.getString("Id")
+            j.str("AlbumPrimaryImageTag") != null -> j.str("AlbumId")
+            else -> null
+        }
+        val source = j.optJSONArray("MediaSources").objects().firstOrNull()
+        return Track(j.getString("Id"), j.str("Name") ?: "Unbekannt", artists.joinToString(", ").ifEmpty { j.str("AlbumArtist") ?: "Unbekannt" },
+            j.str("Album") ?: "", j.str("AlbumId"), ticks(j), j.int("IndexNumber"), j.int("ParentIndexNumber"), j.int("ProductionYear"),
+            cover, j.str("Path"), source?.optLong("Size") ?: 0, j.str("Container"))
+    }
+
+    private fun playlist(j: JSONObject) = Playlist(j.getString("Id"), j.str("Name") ?: "Playlist", j.optInt("ChildCount"), ticks(j),
+        if (j.optJSONObject("ImageTags")?.has("Primary") == true) j.getString("Id") else null)
+
+    private fun ticks(j: JSONObject) = (j.optLong("RunTimeTicks") / 10_000_000L).toInt()
+
+    companion object {
+        const val FIELDS = "ChildCount,Genres,ProductionYear,Path,MediaSources,DateCreated,AlbumArtist,AlbumArtists,Artists"
+        /** Replaced by the app with this installation's own id (Accounts/App); servers list the device under it. */
+        var DEVICE = "lidio-test"
+
+        fun root(kind: ServerKind, address: String): String {
+            val clean = address.trim().trimEnd('/').let { if (it.startsWith("http")) it else "http://$it" }
+            return if (kind == ServerKind.Emby && !clean.endsWith("/emby", true)) "$clean/emby" else clean
+        }
+
+        fun auth(kind: ServerKind, device: String, token: String?): Map<String, String> {
+            val header = "MediaBrowser Client=\"LiDio\", Device=\"Android\", DeviceId=\"$device\", Version=\"0.1\"" +
+                (token?.let { ", Token=\"$it\"" } ?: "")
+            return if (kind == ServerKind.Emby) mapOf("X-Emby-Authorization" to header) + (token?.let { mapOf("X-Emby-Token" to it) } ?: emptyMap())
+            else mapOf("Authorization" to header)
+        }
+
+        /** Signs in with name and password; returns the user's id and the access token (the password is not kept). */
+        fun login(kind: ServerKind, address: String, user: String, password: String, device: String = DEVICE): Pair<String, String> {
+            val body = JSONObject().put("Username", user).put("Pw", password).toString()
+            val reply = JSONObject(Http.post("${root(kind, address)}/Users/AuthenticateByName", body, auth(kind, device, null)))
+            val token = reply.str("AccessToken") ?: throw ServerError("Anmeldung abgelehnt.")
+            return reply.getJSONObject("User").getString("Id") to token
+        }
+    }
+}

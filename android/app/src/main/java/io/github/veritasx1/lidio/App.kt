@@ -1,0 +1,191 @@
+package io.github.veritasx1.lidio
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+/** Where one is inside a tab – each tab keeps its own way back, like on the iPhone. */
+sealed interface Route {
+    data object Library : Route
+    data object Artists : Route
+    data object Albums : Route
+    data object Tracks : Route
+    data object Playlists : Route
+    data object Servers : Route
+    data class ArtistPage(val id: String, val name: String) : Route
+    data class AlbumPage(val id: String) : Route
+    data class PlaylistPage(val id: String, val name: String) : Route
+}
+
+enum class Tab(val label: String, val symbol: Symbol, val root: Route?) {
+    Start("Start", Symbol.Home, null), Library("Mediathek", Symbol.Library, Route.Library), Search("Suchen", Symbol.Search, null)
+}
+
+/** The app's state: accounts, the server in use, the player and the way through each tab. */
+class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (Account) -> MusicServer = { it.server() }) {
+    var account by mutableStateOf(accounts.active())
+    var tab by mutableStateOf(Tab.Start)
+    val stacks = mutableStateMapOf<Tab, List<Route>>()
+    var nowPlaying by mutableStateOf(false)
+    var adding by mutableStateOf(false)
+    /** Bumped to reload the screens after switching server. */
+    var generation by mutableStateOf(0)
+
+    fun stack(tab: Tab = this.tab): List<Route> = stacks[tab] ?: listOfNotNull(tab.root)
+    fun open(route: Route) { stacks[tab] = stack() + route }
+    fun back(): Boolean { val s = stack(); if (s.size <= 1 && (tab.root != null || s.isEmpty())) return false; stacks[tab] = s.dropLast(1); return true }
+    fun use(account: Account) { accounts.save(account); this.account = account; stacks.clear(); generation++ }
+}
+
+/** Loads something from the server off the main thread; error text in German, with "Erneut versuchen". */
+class Load<T>(val value: T?, val error: String?, val loading: Boolean)
+
+@Composable
+fun <T> rememberLoad(vararg keys: Any?, block: () -> T): Pair<Load<T>, () -> Unit> {
+    var attempt by remember { mutableStateOf(0) }
+    var state by remember(*keys, attempt) { mutableStateOf(Load<T>(null, null, true)) }
+    LaunchedEffect(*keys, attempt) {
+        state = try { Load(withContext(Dispatchers.IO) { block() }, null, false) }
+        catch (e: ServerError) { Load(null, e.message, false) }
+        catch (e: Exception) { Load(null, "Unerwartete Antwort vom Server.", false) }
+    }
+    return state to { attempt++ }
+}
+
+@Composable
+fun LiDioApp(state: AppState) {
+    val ink = Ink
+    val playback = state.playback
+    LaunchedEffect(playback.controller) { while (true) { playback.refresh(); delay(500) } }
+    BackHandler(enabled = state.nowPlaying) { state.nowPlaying = false }
+    BackHandler(enabled = !state.nowPlaying && state.stack().size > 1) { state.back() }
+
+    Box(Modifier.fillMaxSize().background(ink.background)) {
+        val account = state.account
+        if (account == null || state.adding) {
+            Connect(onDone = { state.use(it); state.adding = false }, onCancel = if (account != null) ({ state.adding = false }) else null)
+            return@Box
+        }
+        val server = remember(account, state.generation) { state.serverFor(account) }
+        // Under Now Playing the rest is still drawn, but TalkBack must not read it (nor find a second "Pause").
+        Column(Modifier.fillMaxSize().then(if (state.nowPlaying) Modifier.clearAndSetSemantics {} else Modifier)) {
+            Box(Modifier.weight(1f)) {
+                val route = state.stack().lastOrNull()
+                Screen(state, server, route)
+            }
+            MiniPlayer(state, server)
+            TabBar(state)
+        }
+        AnimatedVisibility(state.nowPlaying, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
+            NowPlaying(state, server) { state.nowPlaying = false }
+        }
+        playback.error?.let { text ->
+            Box(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 8.dp, start = 16.dp, end = 16.dp)
+                .clip(RoundedCornerShape(14.dp)).background(ink.elevated).clickable { playback.error = null }.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Label(text, 15f, 500, lines = 3)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Screen(state: AppState, server: MusicServer, route: Route?) {
+    when (route) {
+        null -> if (state.tab == Tab.Search) SearchScreen(state, server) else StartScreen(state, server)
+        Route.Library -> LibraryScreen(state, server)
+        Route.Artists -> ArtistsScreen(state, server)
+        Route.Albums -> AlbumsScreen(state, server)
+        Route.Tracks -> TracksScreen(state, server)
+        Route.Playlists -> PlaylistsScreen(state, server)
+        Route.Servers -> ServersScreen(state)
+        is Route.ArtistPage -> ArtistScreen(state, server, route)
+        is Route.AlbumPage -> AlbumScreen(state, server, route)
+        is Route.PlaylistPage -> PlaylistScreen(state, server, route)
+    }
+}
+
+/** The tab bar: translucent, a hairline on top, the chosen tab in the tint colour. */
+@Composable
+private fun TabBar(state: AppState) {
+    val ink = Ink
+    Column(Modifier.fillMaxWidth().background(ink.bar)) {
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(ink.separator))
+        Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).height(54.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Tab.entries.forEach { tab ->
+                val on = tab == state.tab
+                Column(Modifier.weight(1f).clickable(role = Role.Tab) {
+                    // Tapping the tab you're on goes back to its start (iOS).
+                    if (on) state.stacks.remove(tab) else state.tab = tab
+                }.padding(top = 6.dp).semantics { contentDescription = tab.label }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    SymbolIcon(tab.symbol, if (on) ink.tint else ink.secondary, 26.dp, filled = on)
+                    Label(tab.label, 10f, 600, if (on) ink.tint else ink.secondary, Modifier.padding(top = 2.dp))
+                }
+            }
+        }
+    }
+}
+
+/** The mini player above the tab bar: art, title, play/pause, next – a tap opens Now Playing. */
+@Composable
+private fun MiniPlayer(state: AppState, server: MusicServer) {
+    val ink = Ink
+    val playback = state.playback
+    val track = playback.current ?: return
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).shadow(10.dp, RoundedCornerShape(14.dp))
+        .clip(RoundedCornerShape(14.dp)).background(if (ink.dark) Color(0xFF2C2C2E) else Color(0xFFF9F9F9))
+        .clickable(onClickLabel = "Wiedergabe öffnen") { state.nowPlaying = true }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Cover(server.cover(track, 120), Modifier.size(40.dp), 6.dp)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Label(track.title, 15f, 500)
+            Label(track.artist, 13f, color = ink.secondary)
+        }
+        Box(Modifier.size(40.dp).clickable(role = Role.Button, onClickLabel = if (playback.playing) "Pause" else "Wiedergabe") { playback.toggle() }
+            .semantics { contentDescription = if (playback.playing) "Pause" else "Wiedergabe" }, contentAlignment = Alignment.Center) {
+            SymbolIcon(if (playback.playing) Symbol.Pause else Symbol.Play, ink.label, 22.dp)
+        }
+        Box(Modifier.size(40.dp).clickable(role = Role.Button, onClickLabel = "Nächster Titel") { playback.next() }
+            .semantics { contentDescription = "Nächster Titel" }, contentAlignment = Alignment.Center) {
+            SymbolIcon(Symbol.Forward, ink.label, 24.dp)
+        }
+        Spacer(Modifier.width(2.dp))
+    }
+}

@@ -1,0 +1,146 @@
+package io.github.veritasx1.lidio
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.media3.common.Player
+
+/** Now Playing as on the iPhone: the artwork's colour behind everything, big art that shrinks when paused, the
+ *  scrubber, the three big buttons, volume; the queue ("Als Nächstes") with shuffle and repeat behind the list button.
+ *  Always light-on-dark, like Apple's. Swipe down (or the grabber) closes it. */
+@Composable
+fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
+    val playback = state.playback
+    val track = playback.current
+    var tint by remember { mutableStateOf(Color(0xFF3A3A3C)) }
+    var showQueue by remember { mutableStateOf(false) }
+    var drag by remember { mutableFloatStateOf(0f) }
+    var scrubbing by remember { mutableStateOf<Float?>(null) }
+    val white = Color.White
+    val soft = Color.White.copy(alpha = 0.55f)
+
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint, Color(0xFF111111))))
+        .pointerInput(Unit) {
+            detectVerticalDragGestures(onDragEnd = { if (drag > 220f) onClose(); drag = 0f }) { _, dy -> drag = (drag + dy).coerceAtLeast(0f) }
+        }
+        .windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 28.dp)) {
+        Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp).clickable(onClickLabel = "Schließen", onClick = onClose), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(36.dp, 5.dp).clip(CircleShape).background(soft))
+        }
+        if (track == null) { Spacer(Modifier.weight(1f)); return@Column }
+
+        if (showQueue) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Cover(server.cover(track, 200), Modifier.size(64.dp), 6.dp, onTint = { tint = it })
+                Column(Modifier.weight(1f).padding(start = 12.dp)) { Label(track.title, 17f, 600, white); Label(track.artist, 15f, color = soft) }
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Toggle(Symbol.Shuffle, "Zufall", playback.shuffle, Modifier.weight(1f)) { playback.toggleShuffle() }
+                Toggle(if (playback.repeat == Player.REPEAT_MODE_ONE) Symbol.RepeatOne else Symbol.Repeat, "Wiederholen",
+                    playback.repeat != Player.REPEAT_MODE_OFF, Modifier.weight(1f)) { playback.cycleRepeat() }
+            }
+            Label("Als Nächstes", 17f, 700, white, Modifier.padding(top = 4.dp, bottom = 6.dp))
+            LazyColumn(Modifier.weight(1f)) {
+                val upcoming = playback.queue.withIndex().drop(playback.index + 1)
+                itemsIndexed(upcoming, key = { _, it -> "${it.index}-${it.value.id}" }) { _, (i, t) ->
+                    Row(Modifier.fillMaxWidth().clickable { playback.jump(i) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Cover(server.cover(t, 120), Modifier.size(44.dp), 5.dp)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) { Label(t.title, 15f, 500, white); Label(t.artist, 13f, color = soft) }
+                    }
+                }
+            }
+        } else {
+            // The art: full width while playing, a step smaller when paused (Apple's spring).
+            val inset: Dp by animateDpAsState(if (playback.playing) 0.dp else 28.dp, spring(dampingRatio = 0.6f), label = "Cover")
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Cover(server.cover(track, 900), Modifier.padding(inset).fillMaxWidth().aspectRatio(1f).shadow(if (playback.playing) 24.dp else 10.dp, RoundedCornerShape(10.dp)),
+                    10.dp, onTint = { tint = it })
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Label(track.title, 22f, 700, white); Label(track.artist, 20f, 400, soft) }
+            }
+        }
+
+        // Scrubber with times – live while dragging, the jump happens on release.
+        val length = playback.length.coerceAtLeast(1)
+        val fraction = scrubbing ?: (playback.position.toFloat() / length).coerceIn(0f, 1f)
+        IosSlider(fraction, { scrubbing = it }, "Position im Titel", Modifier.padding(top = 18.dp), fill = white.copy(alpha = 0.9f),
+            track = white.copy(alpha = 0.25f), thumb = false, onRelease = { scrubbing?.let { playback.seek((it * length).toLong()) }; scrubbing = null })
+        Row(Modifier.fillMaxWidth()) {
+            Label(duration(((fraction * length) / 1000).toInt()), 12f, 500, soft, tabular = true)
+            Spacer(Modifier.weight(1f))
+            Label("-" + duration(((length - fraction * length) / 1000).toInt().coerceAtLeast(0)), 12f, 500, soft, tabular = true)
+        }
+
+        Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            Big(Symbol.Backward, "Zurück", 40.dp) { playback.previous() }
+            Big(if (playback.playing) Symbol.Pause else Symbol.Play, if (playback.playing) "Pause" else "Wiedergabe", 52.dp) { playback.toggle() }
+            Big(Symbol.Forward, "Weiter", 40.dp) { playback.next() }
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SymbolIcon(Symbol.SpeakerLow, soft, 16.dp)
+            IosSlider(playback.volume, { playback.changeVolume(it) }, "Lautstärke", Modifier.weight(1f).padding(horizontal = 10.dp),
+                fill = white.copy(alpha = 0.9f), track = white.copy(alpha = 0.25f), thumb = false)
+            SymbolIcon(Symbol.SpeakerHigh, soft, 18.dp)
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.End) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(if (showQueue) white.copy(alpha = 0.25f) else Color.Transparent)
+                .clickable(role = Role.Button, onClickLabel = "Als Nächstes") { showQueue = !showQueue }.semantics { contentDescription = "Als Nächstes" },
+                contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Queue, if (showQueue) white else soft, 22.dp) }
+        }
+    }
+}
+
+@Composable
+private fun Big(symbol: Symbol, label: String, size: Dp, onClick: () -> Unit) {
+    Box(Modifier.size(size + 24.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+        .semantics { contentDescription = label }, contentAlignment = Alignment.Center) { SymbolIcon(symbol, Color.White, size) }
+}
+
+@Composable
+private fun Toggle(symbol: Symbol, label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Row(modifier.clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = if (on) 0.9f else 0.15f))
+        .clickable(role = Role.Switch, onClick = onClick).semantics { contentDescription = "$label ${if (on) "an" else "aus"}" }.padding(vertical = 10.dp),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        SymbolIcon(symbol, if (on) Color.Black else Color.White, 20.dp)
+    }
+}

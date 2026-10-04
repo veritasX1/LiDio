@@ -1,0 +1,411 @@
+package io.github.veritasx1.lidio
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+
+// ---------- building blocks ----------
+
+/** The navigation bar of a pushed page: "‹ Mediathek" in tint on the left, the title small in the middle. */
+@Composable
+fun NavBar(state: AppState, title: String = "", trailing: (@Composable () -> Unit)? = null) {
+    val ink = Ink
+    val stack = state.stack()
+    val previous = stack.getOrNull(stack.size - 2)?.let(::titleOf) ?: state.tab.label
+    Box(Modifier.fillMaxWidth().background(ink.background).windowInsetsPadding(WindowInsets.statusBars).height(44.dp)) {
+        Row(Modifier.align(Alignment.CenterStart).clickable(role = Role.Button, onClickLabel = "Zurück") { state.back() }
+            .padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            SymbolIcon(Symbol.ChevronLeft, ink.tint, 22.dp, weight = 2.4f)
+            Label(previous, 17f, 400, ink.tint, Modifier.padding(start = 2.dp).width(120.dp))
+        }
+        Label(title, 17f, 600, modifier = Modifier.align(Alignment.Center).width(180.dp), align = TextAlign.Center)
+        trailing?.let { Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) { it() } }
+    }
+}
+
+fun titleOf(route: Route): String = when (route) {
+    Route.Library -> "Mediathek"; Route.Artists -> "Interpreten"; Route.Albums -> "Alben"; Route.Tracks -> "Titel"
+    Route.Playlists -> "Playlists"; Route.Servers -> "Server"
+    is Route.ArtistPage -> route.name; is Route.AlbumPage -> "Album"; is Route.PlaylistPage -> route.name
+}
+
+fun LazyListScope.largeTitle(text: String, trailing: (@Composable () -> Unit)? = null, topInset: Boolean = true) {
+    item {
+        Row(Modifier.fillMaxWidth().then(if (topInset) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier)
+            .padding(start = 16.dp, end = 16.dp, top = if (topInset) 12.dp else 0.dp, bottom = 6.dp), verticalAlignment = Alignment.Bottom) {
+            Label(text, 34f, 700, modifier = Modifier.weight(1f).semantics { heading() })
+            trailing?.invoke()
+        }
+    }
+}
+
+@Composable
+fun Waiting() = Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { Label("Wird geladen …", 15f, color = Ink.secondary) }
+
+@Composable
+fun Failed(text: String, retry: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        SymbolIcon(Symbol.Missing, Ink.secondary, 40.dp)
+        Label(text, 17f, 500, modifier = Modifier.padding(top = 12.dp), lines = 3, align = TextAlign.Center)
+        Label("Erneut versuchen", 17f, 400, Ink.tint, Modifier.padding(top = 12.dp).clickable(role = Role.Button, onClick = retry))
+    }
+}
+
+fun <T> LazyListScope.loading(load: Load<T>, retry: () -> Unit, content: LazyListScope.(T) -> Unit) {
+    when {
+        load.value != null -> content(load.value)
+        load.error != null -> item { Failed(load.error, retry) }
+        else -> item { Waiting() }
+    }
+}
+
+/** An album tile: square art, title, artist (Apple Music's grid). */
+@Composable
+fun AlbumTile(server: MusicServer, album: Album, width: Dp?, onClick: () -> Unit) {
+    Column((if (width != null) Modifier.width(width) else Modifier).clickable(role = Role.Button, onClick = onClick)
+        .semantics { contentDescription = "${album.title} von ${album.artist}" }) {
+        Cover(server.cover(album.coverId, 400), Modifier.fillMaxWidth().aspectRatio(1f), 8.dp)
+        Label(album.title, 13f, 500, modifier = Modifier.padding(top = 6.dp))
+        Label(album.artist, 13f, color = Ink.secondary)
+    }
+}
+
+fun LazyListScope.albumGrid(state: AppState, server: MusicServer, albums: List<Album>) {
+    items(albums.chunked(2)) { row ->
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            row.forEach { album -> Box(Modifier.weight(1f)) { AlbumTile(server, album, null) { state.open(Route.AlbumPage(album.id)) } } }
+            if (row.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+/** A title row: art (or the number on album pages), title, artist; the playing one marked in tint. */
+@Composable
+fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = null, showArt: Boolean = true,
+             subtitle: String? = if (number == null) track.artist else null, onClick: () -> Unit) {
+    val ink = Ink
+    val playing = state.playback.current?.id == track.id
+    ListRow(track.title, subtitle,
+        onClick = onClick, titleColor = if (playing) ink.tint else ink.label, height = if (showArt) 60.dp else 48.dp,
+        leading = {
+            if (showArt) Cover(server.cover(track, 120), Modifier.size(48.dp), 5.dp)
+            else Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) {
+                if (playing) SymbolIcon(Symbol.SpeakerHigh, ink.tint, 16.dp)
+                else Label("${number ?: ""}", 15f, color = ink.secondary, tabular = true)
+            }
+        },
+        trailing = { Label(duration(track.duration), 13f, color = ink.secondary, tabular = true) })
+}
+
+// ---------- tabs ----------
+
+@Composable
+fun StartScreen(state: AppState, server: MusicServer) {
+    val (recent, retryRecent) = rememberLoad(server, state.generation) { server.albums(AlbumOrder.Recent, 20) }
+    val (newest, retryNewest) = rememberLoad(server, state.generation) { server.albums(AlbumOrder.Newest, 20) }
+    val (frequent, _) = rememberLoad(server, state.generation) { server.albums(AlbumOrder.Frequent, 20) }
+    LazyColumn(Modifier.fillMaxSize()) {
+        largeTitle("Start")
+        if (recent.value?.isNotEmpty() == true) { item { SectionHeader("Zuletzt gespielt") }; item { AlbumRow(state, server, recent.value) } }
+        item { SectionHeader("Neu hinzugefügt") }
+        loading(newest, retryNewest) { item { AlbumRow(state, server, it) } }
+        if (frequent.value?.isNotEmpty() == true && frequent.value != recent.value) { item { SectionHeader("Oft gehört") }; item { AlbumRow(state, server, frequent.value) } }
+        if (recent.error != null && newest.error != null) item { Failed(recent.error, retryRecent) }
+        item { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+@Composable
+private fun AlbumRow(state: AppState, server: MusicServer, albums: List<Album>) {
+    LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(albums, key = { it.id }) { album -> AlbumTile(server, album, 160.dp) { state.open(Route.AlbumPage(album.id)) } }
+    }
+}
+
+@Composable
+fun LibraryScreen(state: AppState, server: MusicServer) {
+    val ink = Ink
+    val (newest, retry) = rememberLoad(server, state.generation) { server.albums(AlbumOrder.Newest, 24) }
+    LazyColumn(Modifier.fillMaxSize()) {
+        largeTitle("Mediathek", trailing = {
+            Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Server") { state.open(Route.Servers) }
+                .semantics { contentDescription = "Server" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Server, ink.tint, 24.dp) }
+        })
+        val entries = listOf(Triple(Symbol.Playlists, "Playlists", Route.Playlists), Triple(Symbol.Artists, "Interpreten", Route.Artists),
+            Triple(Symbol.Albums, "Alben", Route.Albums), Triple(Symbol.Note, "Titel", Route.Tracks))
+        items(entries) { (symbol, label, route) ->
+            ListRow(label, onClick = { state.open(route) }, height = 48.dp,
+                leading = { Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) { SymbolIcon(symbol, ink.tint, 24.dp) } },
+                trailing = { Chevron() }, titleColor = ink.label)
+        }
+        item { SectionHeader("Zuletzt hinzugefügt") }
+        loading(newest, retry) { albumGrid(state, server, it) }
+        item { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+@Composable
+fun ArtistsScreen(state: AppState, server: MusicServer) {
+    val (artists, retry) = rememberLoad(server, state.generation) { server.artists() }
+    Column(Modifier.fillMaxSize()) {
+        NavBar(state)
+        LazyColumn(Modifier.fillMaxSize()) {
+            largeTitle("Interpreten", topInset = false)
+            loading(artists, retry) { list ->
+                items(list, key = { it.id }) { artist ->
+                    ListRow(artist.name, onClick = { state.open(Route.ArtistPage(artist.id, artist.name)) }, height = 60.dp,
+                        leading = { Cover(server.cover(artist.coverId, 120), Modifier.size(48.dp), 24.dp) }, trailing = { Chevron() })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AlbumsScreen(state: AppState, server: MusicServer) {
+    var order by remember { mutableStateOf(AlbumOrder.Newest) }
+    val (albums, retry) = rememberLoad(server, state.generation, order) { server.albums(order, 500) }
+    Column(Modifier.fillMaxSize()) {
+        NavBar(state)
+        LazyColumn(Modifier.fillMaxSize()) {
+            largeTitle("Alben", topInset = false)
+            item {
+                Segmented(listOf("Zuletzt hinzugefügt", "Titel", "Gespielt"), listOf(AlbumOrder.Newest, AlbumOrder.Alphabetical, AlbumOrder.Recent).indexOf(order),
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { order = listOf(AlbumOrder.Newest, AlbumOrder.Alphabetical, AlbumOrder.Recent)[it] }
+            }
+            loading(albums, retry) { albumGrid(state, server, it) }
+        }
+    }
+}
+
+@Composable
+fun TracksScreen(state: AppState, server: MusicServer) {
+    val (tracks, retry) = rememberLoad(server, state.generation) { server.tracks(500) }
+    Column(Modifier.fillMaxSize()) {
+        NavBar(state)
+        LazyColumn(Modifier.fillMaxSize()) {
+            largeTitle("Titel", topInset = false)
+            loading(tracks, retry) { list ->
+                item { PlayButtons(state, server, list) }
+                itemsIndexed(list, key = { _, t -> t.id }) { i, track -> TrackRow(state, server, track) { state.playback.play(server, list, i) } }
+            }
+        }
+    }
+}
+
+@Composable
+fun PlaylistsScreen(state: AppState, server: MusicServer) {
+    val (lists, retry) = rememberLoad(server, state.generation) { server.playlists() }
+    Column(Modifier.fillMaxSize()) {
+        NavBar(state)
+        LazyColumn(Modifier.fillMaxSize()) {
+            largeTitle("Playlists", topInset = false)
+            loading(lists, retry) { list ->
+                if (list.isEmpty()) item { Label("Noch keine Playlists auf diesem Server.", 15f, color = Ink.secondary, modifier = Modifier.padding(16.dp)) }
+                items(list, key = { it.id }) { playlist ->
+                    ListRow(playlist.name, "${playlist.trackCount} Titel", onClick = { state.open(Route.PlaylistPage(playlist.id, playlist.name)) }, height = 68.dp,
+                        leading = { Cover(server.cover(playlist.coverId, 160), Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PlayButtons(state: AppState, server: MusicServer, tracks: List<Track>) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Capsule(Symbol.Play, "Wiedergabe", Modifier.weight(1f)) { if (tracks.isNotEmpty()) state.playback.play(server, tracks) }
+        Capsule(Symbol.Shuffle, "Zufall", Modifier.weight(1f)) { if (tracks.isNotEmpty()) state.playback.play(server, tracks, shuffled = true) }
+    }
+}
+
+// ---------- pages ----------
+
+@Composable
+fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
+    val ink = Ink
+    val (load, retry) = rememberLoad(server, route.id) { server.album(route.id) }
+    Column(Modifier.fillMaxSize()) {
+        NavBar(state)
+        LazyColumn(Modifier.fillMaxSize()) {
+            loading(load, retry) { (album, tracks) ->
+                item {
+                    Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Cover(server.cover(album.coverId, 600), Modifier.size(260.dp), 10.dp)
+                        Label(album.title, 22f, 700, modifier = Modifier.padding(top = 16.dp, start = 24.dp, end = 24.dp), lines = 2, align = TextAlign.Center)
+                        Label(album.artist, 22f, 400, ink.tint, Modifier.clickable(enabled = album.artistId != null) {
+                            album.artistId?.let { state.open(Route.ArtistPage(it, album.artist)) } })
+                        Label(listOfNotNull(album.genre, album.year?.toString()).joinToString(" · "), 13f, 600, ink.secondary, Modifier.padding(top = 4.dp))
+                    }
+                }
+                item { PlayButtons(state, server, tracks) }
+                item { Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(0.5.dp).background(ink.separator)) }
+                val discs = tracks.mapNotNull { it.disc }.toSet().size > 1
+                itemsIndexed(tracks, key = { _, t -> t.id }) { i, track ->
+                    if (discs && (i == 0 || tracks[i - 1].disc != track.disc)) Label("CD ${track.disc}", 15f, 600, ink.secondary, Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
+                    TrackRow(state, server, track, number = track.number ?: (i + 1), showArt = false,
+                        subtitle = track.artist.takeIf { album.compilation || it != album.artist }) { state.playback.play(server, tracks, i) }
+                }
+                item {
+                    Column(Modifier.padding(16.dp)) {
+                        album.year?.let { Label("Erschienen $it", 13f, color = ink.secondary) }
+                        Label(summary(tracks.size, tracks.sumOf { it.duration }), 13f, color = ink.secondary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) {
+    val (load, retry) = rememberLoad(server, route.id) { server.artist(route.id) }
+    Column(Modifier.fillMaxSize()) {
+        NavBar(state)
+        LazyColumn(Modifier.fillMaxSize()) {
+            largeTitle(route.name, topInset = false)
+            loading(load, retry) { (_, albums) ->
+                item { SectionHeader("Alben") }
+                albumGrid(state, server, albums)
+            }
+        }
+    }
+}
+
+@Composable
+fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPage) {
+    val ink = Ink
+    val (load, retry) = rememberLoad(server, route.id) { server.playlist(route.id) }
+    Column(Modifier.fillMaxSize()) {
+        NavBar(state)
+        LazyColumn(Modifier.fillMaxSize()) {
+            loading(load, retry) { (playlist, tracks) ->
+                item {
+                    Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Cover(server.cover(playlist.coverId ?: tracks.firstOrNull()?.coverId, 600), Modifier.size(240.dp), 10.dp)
+                        Label(playlist.name, 22f, 700, modifier = Modifier.padding(top = 16.dp, start = 24.dp, end = 24.dp), lines = 2, align = TextAlign.Center)
+                        Label(summary(tracks.size, tracks.sumOf { it.duration }), 13f, color = ink.secondary, modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+                item { PlayButtons(state, server, tracks) }
+                itemsIndexed(tracks, key = { i, t -> "$i-${t.id}" }) { i, track -> TrackRow(state, server, track) { state.playback.play(server, tracks, i) } }
+            }
+        }
+    }
+}
+
+@Composable
+fun SearchScreen(state: AppState, server: MusicServer) {
+    val ink = Ink
+    var query by remember { mutableStateOf("") }
+    var asked by remember { mutableStateOf("") }
+    LaunchedEffect(query) { delay(300); asked = query.trim() }
+    val (result, retry) = rememberLoad(server, asked) { if (asked.isEmpty()) SearchResult() else server.search(asked) }
+    LazyColumn(Modifier.fillMaxSize()) {
+        largeTitle("Suchen")
+        item {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(ink.fill.copy(alpha = if (ink.dark) 0.5f else 0.25f))
+                .padding(horizontal = 8.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                SymbolIcon(Symbol.Search, ink.secondary, 18.dp)
+                Box(Modifier.weight(1f).padding(start = 6.dp)) {
+                    if (query.isEmpty()) Label("Interpreten, Alben, Titel", 17f, color = ink.secondary)
+                    BasicTextField(query, { query = it }, singleLine = true, textStyle = style(17f, color = ink.label), cursorBrush = SolidColor(ink.tint),
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Suchbegriff" })
+                }
+                if (query.isNotEmpty()) Box(Modifier.clickable(role = Role.Button, onClickLabel = "Löschen") { query = "" }) { SymbolIcon(Symbol.Close, ink.secondary, 16.dp) }
+            }
+        }
+        if (asked.isNotEmpty()) loading(result, retry) { found ->
+            if (found.artists.isEmpty() && found.albums.isEmpty() && found.tracks.isEmpty())
+                item { Label("Keine Treffer für „$asked“.", 17f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
+            if (found.artists.isNotEmpty()) item { SectionHeader("Interpreten") }
+            items(found.artists, key = { "a" + it.id }) { artist ->
+                ListRow(artist.name, onClick = { state.open(Route.ArtistPage(artist.id, artist.name)) }, height = 60.dp,
+                    leading = { Cover(server.cover(artist.coverId, 120), Modifier.size(48.dp), 24.dp) }, trailing = { Chevron() })
+            }
+            if (found.albums.isNotEmpty()) item { SectionHeader("Alben") }
+            items(found.albums, key = { "b" + it.id }) { album ->
+                ListRow(album.title, album.artist, onClick = { state.open(Route.AlbumPage(album.id)) }, height = 68.dp,
+                    leading = { Cover(server.cover(album.coverId, 160), Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
+            }
+            if (found.tracks.isNotEmpty()) item { SectionHeader("Titel") }
+            itemsIndexed(found.tracks, key = { _, t -> "t" + t.id }) { i, track -> TrackRow(state, server, track) { state.playback.play(server, found.tracks, i) } }
+        }
+        item { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+@Composable
+fun ServersScreen(state: AppState) {
+    val ink = Ink
+    var all by remember(state.account) { mutableStateOf(state.accounts.all()) }
+    Column(Modifier.fillMaxSize()) {
+        NavBar(state)
+        LazyColumn(Modifier.fillMaxSize().background(ink.grouped)) {
+            largeTitle("Server", topInset = false)
+            item { Label("VERBUNDEN", 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, top = 16.dp, bottom = 6.dp)) }
+            item {
+                Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
+                    all.forEachIndexed { i, account ->
+                        ListRow(account.name.ifEmpty { account.address }, "${account.kind.label} · ${account.user}", height = 60.dp,
+                            separator = i < all.lastIndex, onClick = { state.use(account) },
+                            leading = { SymbolIcon(Symbol.Server, ink.tint, 24.dp) },
+                            trailing = { if (account.id == state.account?.id) SymbolIcon(Symbol.Check, ink.tint, 18.dp, weight = 2.4f) })
+                    }
+                }
+            }
+            item {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 20.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
+                    ListRow("Server hinzufügen", onClick = { state.adding = true }, titleColor = ink.tint, separator = true)
+                    ListRow("Diesen Server abmelden", onClick = {
+                        state.account?.let { state.accounts.remove(it.id) }
+                        state.playback.controller?.stop()
+                        all = state.accounts.all(); state.account = state.accounts.active(); state.stacks.clear(); state.generation++
+                    }, titleColor = androidx.compose.ui.graphics.Color(0xFFFF3B30), separator = false)
+                }
+            }
+            item { Label("LiDio spricht nur mit den Servern, die du hier einträgst. Passwörter bleiben verschlüsselt auf diesem Gerät.",
+                13f, color = ink.secondary, lines = 4, modifier = Modifier.padding(horizontal = 32.dp)) }
+        }
+    }
+}

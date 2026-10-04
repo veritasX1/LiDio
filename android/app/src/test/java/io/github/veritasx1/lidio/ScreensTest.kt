@@ -1,0 +1,127 @@
+package io.github.veritasx1.lidio
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Card 1: the screens after Apple Music, light and dark. Pictures with -Pshots=<folder>. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w393dp-h852dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ScreensTest {
+    @get:Rule val compose = createComposeRule()
+    private val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+    private val out = System.getProperty("lidio.shots")
+    private val server = FakeServer()
+
+    private fun shot(name: String) {
+        compose.waitForIdle()
+        if (out != null) compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst().captureRoboImage("$out/$name.png")
+    }
+
+    private fun state(): AppState {
+        val accounts = Accounts(context)
+        accounts.save(Account("test", ServerKind.Navidrome, "http://test", "test", "geheim", "Navidrome (Test)"))
+        return AppState(accounts, Playback(context)) { server }
+    }
+
+    @Before
+    fun clean() { context.getSharedPreferences("konten", 0).edit().clear().commit() }
+
+    @Test
+    fun welcomeAsksForAServer() {
+        val state = AppState(Accounts(context), Playback(context)) { server }
+        compose.setContent { LiDioTheme(dark = true) { LiDioApp(state) } }
+        compose.onNodeWithText("Willkommen bei LiDio").assertExists()
+        compose.onNodeWithText("Emby").assertExists()
+        shot("01-willkommen")
+        // Without address the form says what is missing instead of trying.
+        compose.onNodeWithText("Verbinden").performClick()
+        compose.onNodeWithText("Bitte Adresse und Benutzername eintragen.").assertExists()
+    }
+
+    @Test
+    fun startAndLibrary() {
+        val state = state()
+        compose.setContent { LiDioTheme(dark = false) { LiDioApp(state) } }
+        compose.onNodeWithText("Zuletzt gespielt").assertExists()
+        compose.onNodeWithText("Neu hinzugefügt").assertExists()
+        shot("02-start-hell")
+        compose.onNodeWithContentDescription("Mediathek").performClick()
+        compose.onNodeWithText("Interpreten").assertExists()
+        shot("03-mediathek-hell")
+        compose.onNodeWithText("Interpreten").performClick()
+        compose.onNodeWithText("Kreis Quartett").assertExists()
+        compose.onAllNodesWithText("Mediathek").assertCountEquals(2)   // the way back in the nav bar, and the tab
+        shot("04-interpreten-hell")
+    }
+
+    @Test
+    fun albumPlaysFromTheTappedTitle() {
+        val state = state()
+        compose.setContent { LiDioTheme(dark = true) { LiDioApp(state) } }
+        compose.onAllNodesWithContentDescription("Sinus & Söhne von Die Testtöne").onFirst().performClick()
+        compose.onNodeWithText("Wiedergabe").assertExists()
+        state.playback.preview(server.tracks[2], server.tracks.take(6))
+        shot("05-album-dunkel")
+    }
+
+    @Test
+    fun compilationShowsTheArtists() {
+        val state = state()
+        compose.setContent { LiDioTheme(dark = true) { LiDioApp(state) } }
+        state.open(Route.AlbumPage("a5"))
+        compose.onAllNodesWithText("Kreis Quartett").onFirst().assertExists()
+    }
+
+    @Test
+    fun nowPlaying() {
+        val state = state()
+        state.playback.preview(server.tracks[2], server.tracks.take(6))
+        state.nowPlaying = true
+        compose.setContent { LiDioTheme(dark = true) { LiDioApp(state) } }
+        compose.onNodeWithContentDescription("Pause").assertExists()
+        compose.onNodeWithContentDescription("Position im Titel").assertExists()
+        shot("06-wiedergabe")
+        compose.onNodeWithContentDescription("Als Nächstes").performClick()
+        compose.onNodeWithText("Oktave").assertExists()
+        shot("07-als-naechstes")
+    }
+
+    @Test
+    fun search() {
+        val state = state()
+        compose.setContent { LiDioTheme(dark = false) { LiDioApp(state) } }
+        compose.onNodeWithContentDescription("Suchen").performClick()
+        compose.onNodeWithContentDescription("Suchbegriff").performTextInput("Kreis")
+        compose.mainClock.advanceTimeBy(600)
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Kreis Quartett").fetchSemanticsNodes().isNotEmpty() }
+        shot("08-suche-hell")
+    }
+
+    @Test
+    fun miniPlayerOpensNowPlaying() {
+        val state = state()
+        state.playback.preview(server.tracks[0])
+        compose.setContent { LiDioTheme(dark = false) { LiDioApp(state) } }
+        compose.onNodeWithText("Erster Ton").assertExists()
+        compose.onNodeWithText("Erster Ton").performClick()
+        assertEquals(true, state.nowPlaying)
+    }
+}

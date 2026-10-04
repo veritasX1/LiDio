@@ -1,0 +1,66 @@
+package io.github.veritasx1.lidio
+
+/** What a music server offers – the same few things for Navidrome, Jellyfin and Emby, so the screens never ask which one. */
+data class Artist(val id: String, val name: String, val albumCount: Int = 0, val coverId: String? = null)
+
+data class Album(val id: String, val title: String, val artist: String, val artistId: String? = null, val year: Int? = null,
+                 val coverId: String? = null, val trackCount: Int = 0, val duration: Int = 0, val genre: String? = null,
+                 val compilation: Boolean = false)
+
+data class Track(val id: String, val title: String, val artist: String, val album: String, val albumId: String? = null,
+                 val duration: Int = 0, val number: Int? = null, val disc: Int? = null, val year: Int? = null,
+                 val coverId: String? = null, val path: String? = null, val size: Long = 0, val suffix: String? = null,
+                 /** The cover's full address when only that is known (a track rebuilt from the player after a restart). */
+                 val artUrl: String? = null)
+
+data class Playlist(val id: String, val name: String, val trackCount: Int = 0, val duration: Int = 0, val coverId: String? = null)
+
+/** The search results, in Apple Music's order. */
+data class SearchResult(val artists: List<Artist> = emptyList(), val albums: List<Album> = emptyList(), val tracks: List<Track> = emptyList())
+
+/** How albums are listed (Apple Music: "Zuletzt hinzugefügt", alphabetical; plus "Zuletzt gespielt"). */
+enum class AlbumOrder { Newest, Recent, Alphabetical, Frequent }
+
+/** A music server: every call is made off the main thread and throws ServerError when it fails. */
+interface MusicServer {
+    val kind: ServerKind
+
+    /** Checks address and login; returns the server's own name/version for the account list. */
+    fun check(): String
+    fun artists(): List<Artist>
+    fun artist(id: String): Pair<Artist, List<Album>>
+    fun albums(order: AlbumOrder, size: Int = 60, offset: Int = 0): List<Album>
+    fun album(id: String): Pair<Album, List<Track>>
+    fun tracks(size: Int = 500, offset: Int = 0): List<Track>
+    fun playlists(): List<Playlist>
+    fun playlist(id: String): Pair<Playlist, List<Track>>
+    fun search(query: String): SearchResult
+
+    /** Where the player streams the track from (address with login, so ExoPlayer needs no extra headers). */
+    fun streamUrl(track: Track, maxBitrate: Int = 0): String
+    fun coverUrl(coverId: String, size: Int): String
+
+    /** Tells the server a track was played (its "zuletzt gespielt" and play counts). Best effort. */
+    fun played(track: Track) {}
+}
+
+enum class ServerKind(val label: String) { Navidrome("Navidrome"), Jellyfin("Jellyfin"), Emby("Emby") }
+
+class ServerError(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** "3:07" or "1:02:45". */
+fun duration(seconds: Int): String {
+    val h = seconds / 3600; val m = seconds % 3600 / 60; val s = seconds % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+}
+
+/** "12 Titel, 48 Minuten" like Apple Music under an album. */
+fun summary(tracks: Int, seconds: Int): String {
+    val minutes = (seconds + 30) / 60
+    val time = when {
+        minutes >= 60 -> "${minutes / 60} Std. ${minutes % 60} Min."
+        minutes == 1 -> "1 Minute"
+        else -> "$minutes Minuten"
+    }
+    return "$tracks Titel, $time"
+}

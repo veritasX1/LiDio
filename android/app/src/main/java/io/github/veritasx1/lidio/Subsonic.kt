@@ -1,0 +1,149 @@
+package io.github.veritasx1.lidio
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.security.MessageDigest
+
+/** Plain HTTP for the servers: JSON in, German errors out. No library – Android's own HttpURLConnection. */
+object Http {
+    fun get(url: String, headers: Map<String, String> = emptyMap()): String = request("GET", url, headers, null)
+
+    fun post(url: String, body: String, headers: Map<String, String> = emptyMap()): String = request("POST", url, headers, body)
+
+    private fun request(method: String, url: String, headers: Map<String, String>, body: String?): String {
+        val connection = try { URL(url).openConnection() as HttpURLConnection }
+            catch (e: Exception) { throw ServerError("Die Adresse ist ungültig.", e) }
+        try {
+            connection.requestMethod = method
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 30_000
+            connection.setRequestProperty("Accept", "application/json")
+            headers.forEach { (k, v) -> connection.setRequestProperty(k, v) }
+            if (body != null) {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.outputStream.use { it.write(body.toByteArray()) }
+            }
+            val code = connection.responseCode
+            if (code == 401 || code == 403) throw ServerError("Anmeldung abgelehnt – Benutzername oder Passwort stimmen nicht.")
+            if (code !in 200..299) throw ServerError("Der Server antwortet mit Fehler $code.")
+            return connection.inputStream.bufferedReader().use { it.readText() }
+        } catch (e: ServerError) {
+            throw e
+        } catch (e: java.net.UnknownHostException) {
+            throw ServerError("Server nicht gefunden – Adresse prüfen.", e)
+        } catch (e: java.net.SocketTimeoutException) {
+            throw ServerError("Der Server antwortet nicht.", e)
+        } catch (e: java.io.IOException) {
+            throw ServerError("Keine Verbindung zum Server.", e)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
+}
+
+fun JSONObject.str(key: String): String? = if (has(key) && !isNull(key)) optString(key).takeIf { it.isNotEmpty() } else null
+fun JSONObject.int(key: String): Int? = if (has(key) && !isNull(key)) optInt(key) else null
+fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).map { getJSONObject(it) }
+
+/** Navidrome (and every Subsonic server) through the Subsonic API with token login – the password never travels in the clear. */
+class SubsonicServer(base: String, private val user: String, private val password: String,
+                     private val salt: String = randomSalt()) : MusicServer {
+    override val kind = ServerKind.Navidrome
+    private val base = base.trimEnd('/')
+    private val token = md5(password + salt)
+
+    private fun url(method: String, vararg params: Pair<String, Any?>): String {
+        val query = (listOf("u" to user, "t" to token, "s" to salt, "v" to "1.16.1", "c" to "LiDio", "f" to "json") + params)
+            .filter { it.second != null }.joinToString("&") { (k, v) -> "$k=${Http.encode(v.toString())}" }
+        return "$base/rest/$method?$query"
+    }
+
+    private fun call(method: String, vararg params: Pair<String, Any?>): JSONObject {
+        val reply = JSONObject(Http.get(url(method, *params))).getJSONObject("subsonic-response")
+        if (reply.optString("status") != "ok") {
+            val error = reply.optJSONObject("error")
+            throw when (error?.optInt("code")) {
+                40, 41 -> ServerError("Anmeldung abgelehnt – Benutzername oder Passwort stimmen nicht.")
+                70 -> ServerError("Nicht gefunden.")
+                else -> ServerError(error?.optString("message")?.takeIf { it.isNotEmpty() } ?: "Der Server hat abgelehnt.")
+            }
+        }
+        return reply
+    }
+
+    override fun check(): String {
+        val reply = call("ping")
+        return listOfNotNull(reply.str("type")?.replaceFirstChar { it.uppercase() }, reply.str("serverVersion") ?: reply.str("version")).joinToString(" ")
+    }
+
+    override fun artists(): List<Artist> =
+        call("getArtists").getJSONObject("artists").optJSONArray("index").objects()
+            .flatMap { it.optJSONArray("artist").objects() }.map(::artist)
+
+    override fun artist(id: String): Pair<Artist, List<Album>> {
+        val json = call("getArtist", "id" to id).getJSONObject("artist")
+        return artist(json) to json.optJSONArray("album").objects().map(::album)
+    }
+
+    override fun albums(order: AlbumOrder, size: Int, offset: Int): List<Album> {
+        val type = when (order) {
+            AlbumOrder.Newest -> "newest"; AlbumOrder.Recent -> "recent"
+            AlbumOrder.Alphabetical -> "alphabeticalByName"; AlbumOrder.Frequent -> "frequent"
+        }
+        return call("getAlbumList2", "type" to type, "size" to size, "offset" to offset)
+            .getJSONObject("albumList2").optJSONArray("album").objects().map(::album)
+    }
+
+    override fun album(id: String): Pair<Album, List<Track>> {
+        val json = call("getAlbum", "id" to id).getJSONObject("album")
+        return album(json) to json.optJSONArray("song").objects().map(::track)
+    }
+
+    override fun tracks(size: Int, offset: Int): List<Track> =
+        call("search3", "query" to "", "songCount" to size, "songOffset" to offset, "artistCount" to 0, "albumCount" to 0)
+            .getJSONObject("searchResult3").optJSONArray("song").objects().map(::track)
+
+    override fun playlists(): List<Playlist> =
+        call("getPlaylists").getJSONObject("playlists").optJSONArray("playlist").objects().map(::playlist)
+
+    override fun playlist(id: String): Pair<Playlist, List<Track>> {
+        val json = call("getPlaylist", "id" to id).getJSONObject("playlist")
+        return playlist(json) to json.optJSONArray("entry").objects().map(::track)
+    }
+
+    override fun search(query: String): SearchResult {
+        val json = call("search3", "query" to query, "artistCount" to 10, "albumCount" to 20, "songCount" to 50).getJSONObject("searchResult3")
+        return SearchResult(json.optJSONArray("artist").objects().map(::artist), json.optJSONArray("album").objects().map(::album),
+            json.optJSONArray("song").objects().map(::track))
+    }
+
+    override fun streamUrl(track: Track, maxBitrate: Int): String =
+        url("stream", "id" to track.id, "maxBitRate" to maxBitrate.takeIf { it > 0 })
+
+    override fun coverUrl(coverId: String, size: Int): String = url("getCoverArt", "id" to coverId, "size" to size)
+
+    override fun played(track: Track) { runCatching { call("scrobble", "id" to track.id, "submission" to true) } }
+
+    private fun artist(j: JSONObject) = Artist(j.getString("id"), j.str("name") ?: "Unbekannt", j.optInt("albumCount"), j.str("coverArt"))
+
+    private fun album(j: JSONObject) = Album(j.getString("id"), j.str("name") ?: j.str("title") ?: "Unbekanntes Album",
+        j.str("artist") ?: "Unbekannt", j.str("artistId"), j.int("year")?.takeIf { it > 0 }, j.str("coverArt"),
+        j.optInt("songCount"), j.optInt("duration"), j.str("genre"), j.optBoolean("isCompilation"))
+
+    private fun track(j: JSONObject) = Track(j.getString("id"), j.str("title") ?: "Unbekannt", j.str("artist") ?: "Unbekannt",
+        j.str("album") ?: "", j.str("albumId"), j.optInt("duration"), j.int("track"), j.int("discNumber"), j.int("year")?.takeIf { it > 0 },
+        j.str("coverArt"), j.str("path"), j.optLong("size"), j.str("suffix"))
+
+    private fun playlist(j: JSONObject) = Playlist(j.getString("id"), j.str("name") ?: "Playlist", j.optInt("songCount"), j.optInt("duration"), j.str("coverArt"))
+
+    companion object {
+        fun md5(text: String): String = MessageDigest.getInstance("MD5").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+        fun randomSalt(): String = java.util.UUID.randomUUID().toString().replace("-", "").take(12)
+    }
+}
