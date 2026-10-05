@@ -26,7 +26,8 @@ class Application(Adw.Application):
         for name, cb, keys in [("quit", lambda *_: self.quit(), ["<Control>q"]), ("servers", lambda *_: self.server_dialog(), []),
                                ("about", lambda *_: self.about(), []),
                                ("import", lambda *_: self.window and self.window.choose_import_file(), ["<Control><Shift>o"]),
-                               ("settings", lambda *_: self.settings_dialog(), ["<Control>comma"]), ("lyrics-online", None, [])]:
+                               ("settings", lambda *_: self.settings_dialog(), ["<Control>comma"]),
+                               ("mini", lambda *_: self.open_mini(), ["<Control><Shift>m"]), ("lyrics-online", None, [])]:
             if cb:
                 a = Gio.SimpleAction.new(name, None); a.connect("activate", cb); self.add_action(a)
             if keys:
@@ -37,6 +38,7 @@ class Application(Adw.Application):
 
     def menu_model(self):
         m = Gio.Menu()
+        m.append("Mini-Player", "app.mini")
         m.append("Playlist importieren …", "app.import")
         m.append("Einstellungen …", "app.settings")
         m.append("Server …", "app.servers")
@@ -107,6 +109,19 @@ class Application(Adw.Application):
             GLib.idle_add(lambda: (self.window.show_lyrics(lines) if self.player.current is t else None, False)[1])
         threading.Thread(target=work, daemon=True).start()
 
+    def open_mini(self):
+        """Music's MiniPlayer – or, with "Winamp" chosen in the settings, Winamp's windows with a real skin."""
+        from .mini import MiniPlayer, WinampWindow
+        old = getattr(self, "mini", None)
+        if old:
+            old.close()
+        self.mini = (WinampWindow if self._setting("klein", "apple") == "winamp" else MiniPlayer)(self)
+        self.mini.present()
+        if self.window and self.window.get_visible():
+            self.window.set_visible(False)
+            if self.player.playing and not self._held:
+                self.hold(); self._held = True
+
     def spotify_key(self):
         """The user's own Spotify app (developer.spotify.com): the id in the settings, the secret in the keyring."""
         from gi.repository import Secret
@@ -127,6 +142,11 @@ class Application(Adw.Application):
         dup = Adw.SwitchRow(title="Doppelte ausblenden", subtitle="Gleicher Titel vom gleichen Interpreten nur einmal", active=self._setting("doppelte", True))
         dup.connect("notify::active", lambda r, _: self._set("doppelte", r.get_active()))
         look.add(dup)
+        small = Adw.ComboRow(title="Mini-Player", subtitle="Strg+Umschalt+M. Winamp: mit echten Winamp-2-Skins aus dem Skin-Museum",
+                             model=Gtk.StringList.new(["Wie Musik (Apple)", "Winamp"]))
+        small.set_selected(1 if self._setting("klein", "apple") == "winamp" else 0)
+        small.connect("notify::selected", lambda r, _: self._set("klein", "winamp" if r.get_selected() == 1 else "apple"))
+        look.add(small)
         page.add(look)
         lyr = Adw.PreferencesGroup(title="Liedtexte")
         net = Adw.SwitchRow(title="Liedtexte aus dem Netz", subtitle="Fehlt einer auf dem Server, fragt LiDio lrclib.net (nur Titel und Interpret).",

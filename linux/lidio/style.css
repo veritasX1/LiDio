@@ -100,3 +100,20 @@ window.modern .red-button { border-radius: 999px; padding: 7px 24px; }
 window.modern .tracklist row { border-radius: 10px; }
 window.modern .mix-tile, window.modern .genre-tile { border-radius: 16px; }
 window.modern .large-title { font-size: 32px; }
+
+/* Mini-Player (Music's MiniPlayer) */
+window.mini { background: transparent; border-radius: 14px; }
+.mini-glass { background: linear-gradient(to bottom, alpha(black, 0), alpha(black, 0.72) 30%); padding: 34px 14px 10px 14px;
+  border-radius: 0 0 14px 14px; opacity: 0; transition: opacity 200ms; }
+window.mini.hover .mini-glass, window.mini .mini-glass:focus-within { opacity: 1; }
+.mini-top { opacity: 0; transition: opacity 200ms; }
+window.mini.hover .mini-top { opacity: 1; }
+.mini-title { color: white; font-weight: 700; }
+.mini-artist { color: alpha(white, 0.75); font-size: 12px; }
+.mini-glass image { color: white; }
+.mini-glass scale trough { background: alpha(white, 0.3); min-height: 4px; }
+.mini-glass scale highlight { background: white; }
+.mini-glass scale slider { opacity: 0; }
+.mini-play { min-width: 46px; min-height: 46px; }
+.mini-play image { -gtk-icon-size: 28px; }
+.mini-round { background: alpha(black, 0.45); color: white; min-width: 28px; min-height: 28px; }

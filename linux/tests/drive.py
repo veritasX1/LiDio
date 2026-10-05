@@ -129,6 +129,18 @@ def step(i=0):
         app._set("modern", False); w.apply_look()
     elif s == "modern":
         app._set("modern", True); w.apply_look()
+    elif s.startswith("mini:"):
+        app._set("klein", "winamp" if arg == "winamp" else "apple"); app.open_mini()
+    elif s.startswith("minishot:"):
+        m = app.mini
+        width, height = m.get_width(), m.get_height()
+        pt = Gtk.WidgetPaintable.new(m); snap = Gtk.Snapshot(); pt.snapshot(snap, width, height)
+        node = snap.to_node()
+        print("mini", width, height, m.get_mapped(), node, flush=True)
+        if node:
+            m.get_renderer().render_texture(node, Graphene.Rect().init(0, 0, width, height)).save_to_png(os.path.join(out, arg + ".png")); print("Bild:", arg, flush=True)
+    elif s == "hover":
+        app.mini.add_css_class("hover")
     elif s == "unload:all":
         app.offline.remove(app.offline.tracks())
     elif s.startswith("search"):
