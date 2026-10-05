@@ -28,6 +28,7 @@ class Application(Adw.Application):
                                ("import", lambda *_: self.window and self.window.choose_import_file(), ["<Control><Shift>o"]),
                                ("settings", lambda *_: self.settings_dialog(), ["<Control>comma"]),
                                ("mini", lambda *_: self.open_mini(), ["<Control><Shift>m"]),
+                               ("milkdrop", lambda *_: self.open_milkdrop(), ["<Control><Shift>v"]),
                                ("help", lambda *_: self.show_help(), ["F1"]), ("lyrics-online", None, [])]:
             if cb:
                 a = Gio.SimpleAction.new(name, None); a.connect("activate", cb); self.add_action(a)
@@ -40,6 +41,7 @@ class Application(Adw.Application):
     def menu_model(self):
         m = Gio.Menu()
         m.append("Mini-Player", "app.mini")
+        m.append("Milkdrop", "app.milkdrop")
         m.append("Playlist importieren …", "app.import")
         m.append("Einstellungen …", "app.settings")
         m.append("Server …", "app.servers")
@@ -110,6 +112,17 @@ class Application(Adw.Application):
             lines = lyrics.load(server, t, online)
             GLib.idle_add(lambda: (self.window.show_lyrics(lines) if self.player.current is t else None, False)[1])
         threading.Thread(target=work, daemon=True).start()
+
+    def open_milkdrop(self):
+        from . import milk
+        if not milk.available():
+            if self.window:
+                self.window.toast("Milkdrop fehlt: native/build-milk.sh einmal ausführen (siehe LIESMICH).")
+            return
+        w = getattr(self, "milk", None)
+        if not w or not w.get_visible():
+            self.milk = milk.MilkWindow(self)
+        self.milk.present()
 
     def show_help(self):
         from .help import guide

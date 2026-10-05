@@ -26,12 +26,17 @@ class Player:
         bin_ = Gst.Bin.new("filter")
         self.eq = Gst.ElementFactory.make("equalizer-10bands", "eq")
         conv = Gst.ElementFactory.make("audioconvert", None)
+        # Float samples from here on: Milkdrop reads them right after the spectrum (card ef3a3dfb).
+        caps = Gst.ElementFactory.make("capsfilter", None)
+        caps.set_property("caps", Gst.Caps.from_string("audio/x-raw,format=F32LE"))
         spec = Gst.ElementFactory.make("spectrum", "spectrum")
         spec.set_property("bands", 75); spec.set_property("interval", 50_000_000); spec.set_property("threshold", -80)
         spec.set_property("post-messages", True); spec.set_property("message-magnitude", True)
-        for e in (self.eq, conv, spec):
+        for e in (self.eq, conv, caps, spec):
             bin_.add(e)
-        self.eq.link(conv); conv.link(spec)
+        self.eq.link(conv); conv.link(caps); caps.link(spec)
+        self.pcm_listeners = []          # f(bytes of interleaved float32, channels) – only while Milkdrop is open
+        spec.get_static_pad("src").add_probe(Gst.PadProbeType.BUFFER, self._pcm)
         bin_.add_pad(Gst.GhostPad.new("sink", self.eq.get_static_pad("sink")))
         bin_.add_pad(Gst.GhostPad.new("src", spec.get_static_pad("src")))
         self.playbin.set_property("audio-filter", bin_)
@@ -200,6 +205,18 @@ class Player:
         threading.Thread(target=work, daemon=True).start()
 
     # ---------- GStreamer ----------
+    def _pcm(self, pad, info):
+        if self.pcm_listeners:
+            buf = info.get_buffer()
+            caps = pad.get_current_caps()
+            ch = caps.get_structure(0).get_value("channels") if caps else 2
+            ok, m = buf.map(Gst.MapFlags.READ)
+            if ok:
+                data = bytes(m.data); buf.unmap(m)
+                for f in list(self.pcm_listeners):
+                    f(data, ch)
+        return Gst.PadProbeReturn.OK
+
     def _about_to_finish(self, playbin):
         # Gapless: the next title's address goes in before this one ends.
         if self.repeat == REPEAT_ONE:

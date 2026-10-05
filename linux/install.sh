@@ -28,4 +28,12 @@ for size in (32, 48, 64, 128, 256, 512):
 PY
 # -t: the user icon folder has no index.theme; without it the cache is not rebuilt.
 gtk-update-icon-cache -q -f -t "$DATA/icons/hicolor" 2>/dev/null || true
+# Milkdrop (optional): projectM 4 is built once from source – needs cmake, g++ and libgl-dev.
+if [ ! -f lib/libprojectM-4.so.4 ]; then
+  if command -v cmake >/dev/null && command -v g++ >/dev/null; then
+    ./native/build-milk.sh || echo "Milkdrop übersprungen (Bauen ging nicht) – LiDio läuft trotzdem."
+  else
+    echo "Milkdrop übersprungen: für die Visualisierung einmal 'sudo apt install cmake g++ libgl-dev' und install.sh erneut."
+  fi
+fi
 echo "LiDio installiert – im Anwendungsmenü oder mit: lidio"
