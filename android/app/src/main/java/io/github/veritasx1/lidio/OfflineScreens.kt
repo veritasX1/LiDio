@@ -58,15 +58,17 @@ fun DownloadButton(state: AppState, server: MusicServer, tracks: List<Track>) {
     val account = state.account?.id ?: return
     val (done, running) = rememberDownloadState(account, tracks)
     var asking by remember { mutableStateOf(false) }
-    val complete = tracks.isNotEmpty() && done == tracks.size
-    val label = when { complete -> "Geladen – entfernen"; running > 0 -> "Wird geladen, $done von ${tracks.size}"; else -> "Laden" }
+    // A title may stand twice in a playlist – it is one download (2Pac Top 30: 26 rows, 25 titles), so count distinct titles.
+    val total = remember(tracks) { tracks.distinctBy { it.id }.size }
+    val complete = total > 0 && done >= total
+    val label = when { complete -> "Geladen – entfernen"; running > 0 -> "Wird geladen, $done von $total"; else -> "Laden" }
     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label) {
         // Like the App Store: tapping while it loads stops it (and removes what was loaded of this list).
         if (complete || running > 0 || done > 0) asking = true else Offline.download(context, account, server, tracks)
     }.semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         when {
             complete -> SymbolIcon(Symbol.Check, ink.tint, 20.dp, weight = 2.6f)
-            running > 0 || done > 0 -> Label("$done/${tracks.size}", 12f, 600, ink.tint, tabular = true)
+            running > 0 || done > 0 -> Label("$done/$total", 12f, 600, ink.tint, tabular = true)
             else -> SymbolIcon(Symbol.Downloaded, ink.tint, 24.dp)
         }
     }
