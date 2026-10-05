@@ -61,7 +61,8 @@ fun DownloadButton(state: AppState, server: MusicServer, tracks: List<Track>) {
     val complete = tracks.isNotEmpty() && done == tracks.size
     val label = when { complete -> "Geladen – entfernen"; running > 0 -> "Wird geladen, $done von ${tracks.size}"; else -> "Laden" }
     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label) {
-        if (complete) asking = true else if (running == 0) Offline.download(context, account, server, tracks)
+        // Like the App Store: tapping while it loads stops it (and removes what was loaded of this list).
+        if (complete || running > 0 || done > 0) asking = true else Offline.download(context, account, server, tracks)
     }.semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         when {
             complete -> SymbolIcon(Symbol.Check, ink.tint, 20.dp, weight = 2.6f)
@@ -69,7 +70,9 @@ fun DownloadButton(state: AppState, server: MusicServer, tracks: List<Track>) {
             else -> SymbolIcon(Symbol.Downloaded, ink.tint, 24.dp)
         }
     }
-    if (asking) Ask("Geladene Titel entfernen?", "Sie bleiben auf dem Server und lassen sich jederzeit wieder laden.", "Entfernen",
+    if (asking) Ask(if (complete) "Geladene Titel entfernen?" else "Laden abbrechen?",
+        if (complete) "Sie bleiben auf dem Server und lassen sich jederzeit wieder laden." else "Was schon geladen ist, wird wieder entfernt. Auf dem Server bleibt alles.",
+        if (complete) "Entfernen" else "Laden stoppen",
         onYes = { asking = false; Offline.remove(context, tracks.map { Offline.downloadKey(account, it) }) }, onNo = { asking = false })
 }
 

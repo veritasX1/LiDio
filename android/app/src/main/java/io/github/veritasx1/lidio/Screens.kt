@@ -188,7 +188,7 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
                 SymbolIcon(Symbol.Downloaded, ink.secondary, 14.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = "Offline verfügbar" })
             if (track.duration > 0) Label(duration(track.duration), 13f, color = ink.secondary, tabular = true)
             // From the internet: tap plays (streamed), ↓ loads it into "Aus dem Netz" (card 6c9ba022).
-            if (server.kind == ServerKind.Web) Box(Modifier.padding(start = 4.dp)) { WebLoadButton(track.asHit(server)) }
+            if (server.kind == ServerKind.Web) Box(Modifier.padding(start = 4.dp)) { WebLoadButton(track.asHit(server), state) }
         })
         }
     }
@@ -482,7 +482,7 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                 if (playlist.missing.isNotEmpty()) item { MissingHeader(state, playlist.missing) }
                 itemsIndexed(rows, key = { i, r -> if (r is Track) "$i-${r.id}" else "m$i-$r" }) { _, r ->
                     if (r is Track) TrackRow(state, server, r) { state.playback.play(server, tracks, tracks.indexOf(r)) }
-                    else MissingTrackRow(state, r as String)
+                    else MissingTrackRow(state, r as String, playlist.id)
                 }
             }
         }

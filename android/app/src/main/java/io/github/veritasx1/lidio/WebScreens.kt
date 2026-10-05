@@ -64,17 +64,59 @@ fun SourceBadge(source: WebSource, modifier: Modifier = Modifier) {
 
 /** The App Store's download button: arrow → ring filling up (tap stops) → tick; red "!" when it failed (tap tries again). */
 @Composable
-fun WebLoadButton(hit: WebHit) {
+fun WebLoadButton(hit: WebHit, state: AppState? = null, playlistId: String? = null, line: String? = null, position: Int? = null) {
     val ink = Ink
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val job = WebDownloads.jobs.lastOrNull { it.hit.key == hit.key }
+    // Card a984b806: ↓ asks where to – this phone or the own server (LiDio-Lader on the Pi), like an iOS action sheet.
+    var asking by remember { mutableStateOf(false) }
+    var laderThere by remember { mutableStateOf<Boolean?>(null) }
+    val server = Lader.jobs[hit.key]
+    if (server != null) {
+        val (st, note) = server
+        LaunchedEffect(st) {
+            while (state != null && st !in setOf("fertig", "fehler")) {
+                kotlinx.coroutines.delay(3000)
+                val a = state.account ?: break
+                withContext(Dispatchers.IO) { Lader.poll(a, state.address) }
+                if (Lader.jobs[hit.key]?.first != st) break
+            }
+            if (st == "fertig") { state?.generation = (state?.generation ?: 0) + 1 }
+        }
+        Box(Modifier.size(36.dp).semantics { contentDescription = when (st) { "fertig" -> "Auf dem Server"; "fehler" -> "Auf den Server laden ging nicht: $note"; else -> "Wird auf den Server geladen" } },
+            contentAlignment = Alignment.Center) {
+            when (st) {
+                "fertig" -> SymbolIcon(Symbol.Server, ink.secondary, 18.dp)
+                "fehler" -> Label("!", 20f, 700, Red)
+                else -> ProgressRing(null, ink.tint)
+            }
+        }
+        return
+    }
+    if (asking && state != null) MenuSheet("Laden", hit.title, { asking = false }) {
+        MenuRow("Auf dieses Gerät", Symbol.Downloaded) { asking = false; WebDownloads.add(context, listOf(hit)) }
+        val ok = laderThere == true
+        ListRow(if (playlistId != null) "Auf den Server – in diese Playlist" else "Auf den Server",
+            if (ok) "In deine Mediathek auf dem Server" else if (laderThere == null) "Prüft …" else "Braucht den LiDio-Lader auf dem Pi",
+            separator = false, height = 60.dp, titleColor = if (ok) ink.label else ink.tertiary,
+            onClick = if (!ok) null else ({
+                asking = false
+                val a = state.account ?: return@ListRow
+                scope.launch {
+                    val err = withContext(Dispatchers.IO) { runCatching { Lader.load(a, state.address, hit, playlistId, line, position) }.exceptionOrNull() }
+                    if (err != null) state.notice = err.message ?: "Der Lader hat abgelehnt."
+                }
+            }), trailing = { SymbolIcon(Symbol.Server, if (ok) ink.label else ink.tertiary, 20.dp) })
+        LaunchedEffect(Unit) { laderThere = withContext(Dispatchers.IO) { Lader.available(state.account, state.address) } }
+    }
     val description = when (job?.state) {
         null -> "Laden"; WebJob.State.Waiting -> "Wartet – antippen bricht ab"; WebJob.State.Loading -> "Wird geladen – antippen bricht ab"
         WebJob.State.Converting -> "Wird umgewandelt"; WebJob.State.Done -> "Geladen"; WebJob.State.Failed -> "Fehlgeschlagen – erneut versuchen"
     }
     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) {
         when (job?.state) {
-            null -> WebDownloads.add(context, listOf(hit))
+            null -> if (state != null && Variant.PRIVATE) asking = true else WebDownloads.add(context, listOf(hit))
             WebJob.State.Failed -> WebDownloads.retry(context, job.id)
             WebJob.State.Waiting, WebJob.State.Loading -> WebDownloads.remove(context, job.id, deleteFile = true)
             else -> {}
@@ -330,7 +372,7 @@ object MissingTick { val value = androidx.compose.runtime.mutableIntStateOf(0) }
 /** A missing title in its place: greyed like an unavailable title in Apple Music; cover and length as soon as known. LiDio privat:
  *  a tap plays it from the internet, ↓ loads it. */
 @Composable
-fun MissingTrackRow(state: AppState, line: String) {
+fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null) {
     val ink = Ink
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -352,7 +394,7 @@ fun MissingTrackRow(state: AppState, line: String) {
         found?.duration?.takeIf { it > 0 }?.let { Label(duration(it), 13f, color = ink.tertiary, tabular = true, modifier = Modifier.padding(end = 4.dp)) }
         if (web != null) {
             val hit = found?.asHit(web)
-            if (hit != null) WebLoadButton(hit)
+            if (hit != null) WebLoadButton(hit, state, playlistId, line, MissingNote.position(line))
             else if (!MissingHits.nothing(line)) Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) {
                     scope.launch { withContext(Dispatchers.IO) { MissingHits.find(context, line) }?.let { t -> found = t; WebDownloads.add(context, listOf(t.asHit(web))) } } }
                 .semantics { contentDescription = "Aus dem Netz laden" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Downloaded, ink.tint, 26.dp) }
