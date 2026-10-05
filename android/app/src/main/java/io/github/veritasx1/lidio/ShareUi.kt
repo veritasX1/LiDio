@@ -43,6 +43,9 @@ fun TrackMenu(state: AppState, server: MusicServer, track: Track, onClose: () ->
             Box(Modifier.fillMaxWidth().height(0.5.dp).background(ink.separator))
             ListRow("Als Nächstes spielen", onClick = { state.playback.playNext(server, track); onClose() }, trailing = { SymbolIcon(Symbol.PlayNext, ink.label, 20.dp) })
             ListRow("Zuletzt spielen", onClick = { state.playback.addToQueue(server, track); onClose() }, trailing = { SymbolIcon(Symbol.PlayLast, ink.label, 20.dp) })
+            val fav = state.playback.isFavorite(track)
+            ListRow(if (fav) "Aus Favoriten entfernen" else "Favorit", onClick = { state.playback.toggleFavorite(track, server); onClose() },
+                trailing = { SymbolIcon(Symbol.Star, ink.label, 20.dp, filled = fav) })
             val stored = state.account?.let { Offline.stored(context, it.id, track) }
             ListRow("Teilen …", separator = stored != null, onClick = { onClose(); scope.launch { shareTrack(context, state, server, track) } },
                 trailing = { SymbolIcon(Symbol.Share, ink.label, 20.dp) })

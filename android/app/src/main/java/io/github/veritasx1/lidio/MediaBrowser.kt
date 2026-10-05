@@ -160,8 +160,21 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         val source = j.arr("MediaSources").objects().firstOrNull()
         return Track(j.id(), j.str("Name") ?: "Unbekannt", artists.joinToString(", ").ifEmpty { j.str("AlbumArtist") ?: "Unbekannt" },
             j.str("Album") ?: "", j.str("AlbumId"), ticks(j), j.int("IndexNumber"), j.int("ParentIndexNumber"), j.int("ProductionYear"),
-            cover, j.str("Path"), source?.long("Size") ?: 0, j.str("Container"))
+            cover, j.str("Path"), source?.long("Size") ?: 0, j.str("Container"),
+            favorite = j.obj("UserData")?.optBoolean("IsFavorite"))
     }
+
+    override fun setFavorite(track: Track, on: Boolean): Boolean = runCatching {
+        Http.send(if (on) "POST" else "DELETE", "$base/Users/$userId/FavoriteItems/${track.id}", if (on) "" else null, "application/json", headers)
+    }.isSuccess
+
+    override fun favorites(): List<Track> =
+        items("IncludeItemTypes" to "Audio", "Filters" to "IsFavorite", "SortBy" to "DatePlayed,SortName", "SortOrder" to "Descending").map(::track)
+
+    /** Emby's and Jellyfin's "Instant Mix": similar titles from the own library. */
+    override fun similar(track: Track, count: Int): List<Track> =
+        get("/Items/${track.id}/InstantMix", "UserId" to userId, "Limit" to count, "Fields" to FIELDS).arr("Items").objects().map(::track)
+            .filter { it.id != track.id }
 
     private fun playlist(j: JSONObject) = Playlist(j.id(), j.str("Name") ?: "Playlist", (j.int("ChildCount") ?: 0), ticks(j),
         j.obj("ImageTags")?.str("Primary")?.let { tag -> "${j.id()}#$tag" }, MissingNote.read(j.str("Overview")),

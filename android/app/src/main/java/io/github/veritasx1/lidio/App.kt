@@ -60,6 +60,8 @@ sealed interface Route {
     data object Skins : Route
     /** "Aus dem Netz" – only LiDio privat (card 1843f577). */
     data object Web : Route
+    /** "Lieblingstitel" – the ★ titles (card 81b01b4a). */
+    data object Favorites : Route
     data class RemotePage(val list: RemoteList) : Route
     /** cover: the source's playlist picture (Deezer, Spotify) – goes to the server with the new playlist. */
     data class ImportWith(val name: String, val wanted: List<Wanted>, val cover: String? = null) : Route
@@ -376,6 +378,7 @@ private fun Screen(state: AppState, server: MusicServer, route: Route?) {
         Route.Import -> ImportScreen(state, server)
         Route.Skins -> SkinsScreen(state)
         Route.Web -> WebScreen(state)
+        Route.Favorites -> FavoritesScreen(state, server)
         is Route.RemotePage -> RemoteScreen(state, server, route)
         is Route.ImportWith -> ImportScreen(state, server, route.wanted, route.name, route.cover)
         is Route.ArtistPage -> ArtistScreen(state, webOr(route.web, server), route)

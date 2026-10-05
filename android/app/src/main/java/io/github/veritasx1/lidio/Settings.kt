@@ -58,6 +58,11 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("liedtexteNetz", Variant.PRIVATE)
         set(value) { prefs.edit().putBoolean("liedtexteNetz", value).apply() }
 
+    /** Autoplay ∞ (card 81b01b4a): when the queue ends, similar music goes on – on by default, like Apple Music. */
+    var autoplay: Boolean
+        get() = prefs.getBoolean("autoplay", true)
+        set(value) { prefs.edit().putBoolean("autoplay", value).apply() }
+
     /** True on WLAN (or any network that isn't metered). */
     fun unmetered(): Boolean {
         val manager = context.getSystemService(ConnectivityManager::class.java) ?: return true

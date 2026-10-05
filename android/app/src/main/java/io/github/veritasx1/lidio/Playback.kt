@@ -116,6 +116,13 @@ class Playback(private val context: Context) {
     var repeat by mutableIntStateOf(Player.REPEAT_MODE_OFF)
         private set
     var volume by mutableFloatStateOf(1f)
+    /** Titles Autoplay added (shown under "Autoplay" in the queue, like iOS). */
+    val autoplayed = androidx.compose.runtime.mutableStateListOf<String>()
+    var autoplay by mutableStateOf(settings.autoplay)
+        private set
+    /** ★ changed in this session (the server's answer may come later). */
+    val favorites = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+    private var autoplayFor: String? = null
     var error by mutableStateOf<String?>(null)
 
     private val tracks = mutableMapOf<String, Track>()
@@ -160,6 +167,42 @@ class Playback(private val context: Context) {
         // The whole title travels in the item's extras – a second screen (the lock screen) gets it complete, length too.
         queue = items.map { tracks.getOrPut(it.mediaId) { trackOf(it) ?: fromMetadata(it) } }
         current = c.currentMediaItem?.let { tracks.getOrPut(it.mediaId) { trackOf(it) ?: fromMetadata(it) } }
+        autoplayIfNeeded()
+    }
+
+    /** Autoplay ∞: the last title is playing and nothing repeats – similar titles are put behind it, quietly (no message on failure). */
+    private fun autoplayIfNeeded() {
+        val now = current ?: return
+        val server = Played.server ?: return
+        if (!autoplay || repeat != Player.REPEAT_MODE_OFF || queue.isEmpty() || index != queue.lastIndex || autoplayFor == now.id) return
+        autoplayFor = now.id
+        val known = queue.map { it.id }.toSet()
+        Thread {
+            val more = runCatching { server.similar(now, 25) }.getOrDefault(emptyList()).filter { it.id !in known }
+            if (more.isEmpty()) return@Thread
+            context.mainExecutor.execute {
+                val c = controller ?: return@execute
+                if (c.currentMediaItem?.mediaId != now.id) return@execute
+                more.forEach { tracks[it.id] = it }
+                c.addMediaItems(more.map { item(server, it, settings.bitrate()) })
+                autoplayed.addAll(more.map { it.id })
+                refresh()
+            }
+        }.start()
+    }
+
+    fun toggleAutoplay() { autoplay = !autoplay; settings.autoplay = autoplay; if (autoplay) { autoplayFor = null; refresh() } }
+
+    /** Drag in the queue: a title moves to another place. */
+    fun move(from: Int, to: Int) { controller?.run { if (from in 0 until mediaItemCount && to in 0 until mediaItemCount) moveMediaItem(from, to) }; refresh() }
+
+    fun isFavorite(track: Track) = favorites[track.id] ?: track.favorite ?: false
+    /** ★: at once on screen, then on the server (Played.server – the one the title came from). */
+    fun toggleFavorite(track: Track, server: MusicServer? = Played.server) {
+        val on = !isFavorite(track)
+        favorites[track.id] = on
+        val s = server ?: return
+        Thread { if (!runCatching { s.setFavorite(track, on) }.getOrDefault(false)) context.mainExecutor.execute { favorites[track.id] = !on } }.start()
     }
 
     /** Plays these tracks from `start` on (Apple Music: tap a title → the album or list from there). */
@@ -168,6 +211,7 @@ class Playback(private val context: Context) {
         Played.server = server
         list.forEach { tracks[it.id] = it }
         val kbit = settings.bitrate()
+        autoplayed.clear(); autoplayFor = null
         c.setMediaItems(list.map { item(server, it, kbit) }, if (shuffled) 0 else start, 0L)
         c.shuffleModeEnabled = shuffled
         c.prepare()

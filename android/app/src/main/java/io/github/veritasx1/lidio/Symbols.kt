@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 enum class Symbol {
     Play, Pause, Forward, Backward, Shuffle, Repeat, RepeatOne, Queue, Search, Note, Playlists, Artists, Albums,
     Home, Library, Downloaded, Ellipsis, ChevronLeft, ChevronRight, ChevronDown, Gear, SpeakerLow, SpeakerHigh, Plus,
-    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote,
+    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote, Infinity, Grip, Star,
 }
 
 @Composable
@@ -141,6 +141,14 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
             shape(true) { m(8f, 12.5f); q(8f, 9f, 11f, 8f); l(11f, 9.2f); q(9.6f, 9.8f, 9.6f, 10.6f); l(10.8f, 10.6f); l(10.8f, 12.8f); l(8f, 12.8f); close()
                 m(12.6f, 12.5f); q(12.6f, 9f, 15.6f, 8f); l(15.6f, 9.2f); q(14.2f, 9.8f, 14.2f, 10.6f); l(15.4f, 10.6f); l(15.4f, 12.8f); l(12.6f, 12.8f); close() }
         }
+        // SF Symbols "infinity": Autoplay.
+        Symbol.Infinity -> shape { m(12f, 12f); q(9f, 7.5f, 6.5f, 7.5f); q(3f, 7.5f, 3f, 12f); q(3f, 16.5f, 6.5f, 16.5f); q(9f, 16.5f, 12f, 12f)
+            q(15f, 7.5f, 17.5f, 7.5f); q(21f, 7.5f, 21f, 12f); q(21f, 16.5f, 17.5f, 16.5f); q(15f, 16.5f, 12f, 12f) }
+        // "line.3.horizontal": the handle to drag a title in the queue.
+        Symbol.Grip -> shape { m(4f, 8f); l(20f, 8f); m(4f, 12f); l(20f, 12f); m(4f, 16f); l(20f, 16f) }
+        // "star" / "star.fill": favourite.
+        Symbol.Star -> shape(filled) { m(12f, 3f); l(14.6f, 8.9f); l(21f, 9.5f); l(16.1f, 13.7f); l(17.6f, 20f); l(12f, 16.6f); l(6.4f, 20f)
+            l(7.9f, 13.7f); l(3f, 9.5f); l(9.4f, 8.9f); close() }
         Symbol.Video -> { box(2.5f, 5f, 19f, 14f, 3.5f); triangle(10f, 9f, 15.5f, 12f, 10f, 15f) }
         Symbol.Trash -> shape { m(4f, 6.5f); l(20f, 6.5f); m(9.5f, 6.5f); l(9.5f, 4.5f); q(9.5f, 3.5f, 10.5f, 3.5f); l(13.5f, 3.5f)
             q(14.5f, 3.5f, 14.5f, 4.5f); l(14.5f, 6.5f); m(6f, 6.5f); l(7f, 19f); q(7.2f, 20.5f, 8.7f, 20.5f); l(15.3f, 20.5f)

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -34,6 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
@@ -110,17 +115,10 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                 Toggle(Symbol.Shuffle, "Zufall", playback.shuffle, Modifier.weight(1f)) { playback.toggleShuffle() }
                 Toggle(if (playback.repeat == Player.REPEAT_MODE_ONE) Symbol.RepeatOne else Symbol.Repeat, "Wiederholen",
                     playback.repeat != Player.REPEAT_MODE_OFF, Modifier.weight(1f)) { playback.cycleRepeat() }
+                // iOS: the third button – Autoplay ∞ goes on with similar music when the queue ends.
+                Toggle(Symbol.Infinity, "Autoplay", playback.autoplay, Modifier.weight(1f)) { playback.toggleAutoplay() }
             }
-            Label("Als Nächstes", 17f, 700, white, Modifier.padding(top = 4.dp, bottom = 6.dp))
-            LazyColumn(Modifier.weight(1f)) {
-                val upcoming = playback.queue.withIndex().drop(playback.index + 1)
-                itemsIndexed(upcoming, key = { _, it -> "${it.index}-${it.value.id}" }) { _, (i, t) ->
-                    Row(Modifier.fillMaxWidth().clickable { playback.jump(i) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Cover(server.cover(t, 120), Modifier.size(44.dp), 5.dp)
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) { Label(t.title, 15f, 500, white); Label(t.artist, 13f, color = soft) }
-                    }
-                }
-            }
+            QueueView(playback, server, Modifier.weight(1f))
         } else {
             // The art: full width while playing, a step smaller when paused (Apple's spring).
             val inset: Dp by animateDpAsState(if (playback.playing) 0.dp else 28.dp, spring(dampingRatio = 0.6f), label = "Cover")
@@ -133,6 +131,13 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                 Column(Modifier.weight(1f)) { Label(track.title, 22f, 700, white); Label(track.artist, 20f, 400, soft) }
                 // Like Music on iOS: "•••" opens the title's menu (share, go to the album, the music video).
                 var more by remember { mutableStateOf(false) }
+                // ★ like iOS: the favourite, kept on the server.
+                val fav = playback.isFavorite(track)
+                Box(Modifier.padding(end = 10.dp).size(32.dp).clip(CircleShape).background(white.copy(alpha = 0.15f))
+                    .clickable(role = Role.Button) { playback.toggleFavorite(track) }
+                    .semantics { contentDescription = if (fav) "Aus Favoriten entfernen" else "Favorit" }, contentAlignment = Alignment.Center) {
+                    SymbolIcon(Symbol.Star, white, 16.dp, filled = fav)
+                }
                 Box {
                     Box(Modifier.size(32.dp).clip(CircleShape).background(white.copy(alpha = 0.15f))
                         .clickable(role = Role.Button, onClickLabel = "Mehr") { more = true }
@@ -239,6 +244,73 @@ private fun LyricsView(lines: List<LyricLine>, position: Long, modifier: Modifie
             val alpha by androidx.compose.animation.core.animateFloatAsState(if (!synced || now) 1f else 0.35f, label = "Zeile")
             Label(line.text.ifEmpty { "♪" }, if (synced) 26f else 22f, 700, Color.White.copy(alpha = alpha),
                 Modifier.fillMaxWidth().clickable(enabled = line.ms != null) { line.ms?.let(onSeek) }.padding(vertical = 8.dp), lines = 6)
+        }
+    }
+}
+
+/** The queue like Music on iOS (card 81b01b4a): "Verlauf" above (scroll up), "Als Nächstes", then what Autoplay added.
+ *  ≡ on the right drags a title to another place; swiping a title to the left removes it. */
+@Composable
+private fun QueueView(playback: Playback, server: MusicServer, modifier: Modifier) {
+    val white = Color.White
+    val soft = Color.White.copy(alpha = 0.55f)
+    val queue = playback.queue
+    val now = playback.index
+    val history = queue.withIndex().take(now).toList()
+    val upcoming = queue.withIndex().drop(now + 1).toList()
+    val next = upcoming.filter { it.value.id !in playback.autoplayed }
+    val auto = upcoming.filter { it.value.id in playback.autoplayed }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = if (history.isEmpty()) 0 else history.size + 1)
+    var dragging by remember { mutableStateOf<Int?>(null) }
+    var dragY by remember { mutableFloatStateOf(0f) }
+    val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { 60.dp.toPx() }
+    @Composable fun row(i: Int, t: Track, dim: Boolean, movable: Boolean) {
+        var swipe by remember(i, t.id) { mutableFloatStateOf(0f) }
+        val y = if (dragging == i) dragY else 0f
+        Box(Modifier.fillMaxWidth().height(60.dp).graphicsLayer { translationY = y }.zIndex(if (dragging == i) 1f else 0f)) {
+            if (swipe < 0f) Box(Modifier.matchParentSize().background(Color(0xFFFF3B30)), contentAlignment = Alignment.CenterEnd) {
+                Label("Entfernen", 15f, 600, white, Modifier.padding(end = 16.dp))
+            }
+            Row(Modifier.fillMaxSize().graphicsLayer { translationX = swipe }.background(if (swipe < 0f) Color(0xFF1C1C1E) else Color.Transparent)
+                .pointerInput(i, t.id) {
+                    detectHorizontalDragGestures(onDragEnd = { if (swipe < -size.width * 0.35f) playback.remove(i); swipe = 0f },
+                        onDragCancel = { swipe = 0f }) { _, dx -> swipe = (swipe + dx).coerceIn(-size.width.toFloat(), 0f) }
+                }
+                .clickable { playback.jump(i) }.semantics { contentDescription = "${t.title} von ${t.artist}" },
+                verticalAlignment = Alignment.CenterVertically) {
+                Cover(server.cover(t, 120), Modifier.size(44.dp).graphicsLayer { alpha = if (dim) 0.5f else 1f }, 5.dp)
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Label(t.title, 15f, 500, if (dim) soft else white); Label(t.artist, 13f, color = soft)
+                }
+                if (movable) Box(Modifier.size(44.dp).pointerInput(i) {
+                        detectDragGestures(onDragStart = { dragging = i; dragY = 0f },
+                            onDragEnd = {
+                                val to = (i + Math.round(dragY / rowPx)).coerceIn(now + 1, queue.lastIndex)
+                                dragging = null; dragY = 0f
+                                if (to != i) playback.move(i, to)
+                            }, onDragCancel = { dragging = null; dragY = 0f }) { _, d -> dragY += d.y }
+                    }.semantics { contentDescription = "Verschieben" }, contentAlignment = Alignment.Center) {
+                    SymbolIcon(Symbol.Grip, soft, 20.dp)
+                }
+            }
+        }
+    }
+    LazyColumn(modifier.fillMaxWidth(), state = list) {
+        if (history.isNotEmpty()) {
+            item { Label("Verlauf", 17f, 700, white, Modifier.padding(top = 4.dp, bottom = 6.dp)) }
+            items(history, key = { "h${it.index}-${it.value.id}" }) { (i, t) -> row(i, t, dim = true, movable = false) }
+        }
+        item { Label("Als Nächstes", 17f, 700, white, Modifier.padding(top = 8.dp, bottom = 6.dp)) }
+        if (next.isEmpty()) item { Label(if (playback.autoplay) "Danach geht es mit Ähnlichem weiter." else "Nichts mehr in der Warteschlange.", 13f, color = soft, modifier = Modifier.padding(bottom = 8.dp)) }
+        items(next, key = { "n${it.index}-${it.value.id}" }) { (i, t) -> row(i, t, dim = false, movable = true) }
+        if (auto.isNotEmpty()) {
+            item {
+                Column(Modifier.padding(top = 12.dp, bottom = 6.dp)) {
+                    Label("Autoplay", 17f, 700, white)
+                    Label("Ähnliche Titel – läuft weiter, wenn die Warteschlange zu Ende ist", 13f, color = soft, lines = 2)
+                }
+            }
+            items(auto, key = { "a${it.index}-${it.value.id}" }) { (i, t) -> row(i, t, dim = false, movable = true) }
         }
     }
 }

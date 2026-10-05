@@ -13,7 +13,9 @@ data class Track(val id: String, val title: String, val artist: String, val albu
                  /** The cover's full address when only that is known (a track rebuilt from the player after a restart). */
                  val artUrl: String? = null,
                  /** The album's artist when it differs from the title's (compilations, featured artists). */
-                 val albumArtist: String? = null)
+                 val albumArtist: String? = null,
+                 /** Marked as a favourite on the server (the ★ in Now Playing); null = not known. */
+                 val favorite: Boolean? = null)
 
 data class Playlist(val id: String, val name: String, val trackCount: Int = 0, val duration: Int = 0, val coverId: String? = null,
                     /** Titles the playlist should have but the server lacks ("Interpret – Titel"), from its description. */
@@ -93,6 +95,13 @@ interface MusicServer {
     fun lyrics(track: Track): String? = null
     /** Keeps a found text on the server, where the server allows it. */
     fun saveLyrics(track: Track, lrc: String): Boolean = false
+
+    /** The ★ (card 81b01b4a): keeps a title as favourite on the server. False where it can't. */
+    fun setFavorite(track: Track, on: Boolean): Boolean = false
+    /** The favourite titles ("Lieblingstitel" in the Mediathek). */
+    fun favorites(): List<Track> = emptyList()
+    /** Autoplay ∞: titles like this one, to go on with when the queue ends. */
+    fun similar(track: Track, count: Int = 30): List<Track> = emptyList()
 
     /** Tells the server a track was played (its "zuletzt gespielt" and play counts). Best effort. */
     fun played(track: Track) {}

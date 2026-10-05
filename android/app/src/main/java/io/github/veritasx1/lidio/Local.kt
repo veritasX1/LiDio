@@ -273,6 +273,22 @@ class LocalLibrary(private val context: Context, private val accountId: String, 
 
     override fun coverUrl(coverId: String, size: Int): String = File(coverDir, "$coverId.jpg").toURI().toString()
 
+    override fun favorites(): List<Track> {
+        val ids = plays.getStringSet("favoriten", emptySet()).orEmpty()
+        return load().filter { it.id in ids }.map { it.copy(favorite = true) }
+    }
+    override fun setFavorite(track: Track, on: Boolean): Boolean {
+        val ids = plays.getStringSet("favoriten", emptySet()).orEmpty().toMutableSet()
+        if (on) ids += track.id else ids -= track.id
+        plays.edit().putStringSet("favoriten", ids).apply(); return true
+    }
+    /** Autoplay ∞ on the phone: more by the same artist, then the rest of the folders, shuffled. */
+    override fun similar(track: Track, count: Int): List<Track> {
+        val all = load().filter { it.id != track.id }
+        val same = all.filter { albumArtist(it) == albumArtist(track) }.shuffled()
+        return (same + all.shuffled()).distinctBy { it.id }.take(count)
+    }
+
     override fun played(track: Track) {
         val id = track.albumId ?: return
         plays.edit().putLong("zuletzt_$id", System.currentTimeMillis()).putInt("anzahl_$id", plays.getInt("anzahl_$id", 0) + 1).apply()

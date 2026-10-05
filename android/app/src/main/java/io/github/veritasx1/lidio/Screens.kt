@@ -82,7 +82,7 @@ fun NavBar(state: AppState, title: String = "", trailing: (@Composable () -> Uni
 
 fun titleOf(route: Route): String = when (route) {
     Route.Library -> "Mediathek"; Route.Artists -> "Interpreten"; Route.Albums -> "Alben"; Route.Tracks -> "Titel"
-    Route.Playlists -> "Playlists"; Route.Servers -> "Server"; Route.Downloaded -> "Geladen"; Route.Import -> "Importieren"; Route.Skins -> "Skins"; Route.Web -> "Aus dem Netz"
+    Route.Playlists -> "Playlists"; Route.Servers -> "Server"; Route.Downloaded -> "Geladen"; Route.Import -> "Importieren"; Route.Skins -> "Skins"; Route.Web -> "Aus dem Netz"; Route.Favorites -> "Lieblingstitel"
     is Route.RemotePage -> route.list.name; is Route.ImportWith -> "Importieren"
     is Route.ArtistPage -> route.name; is Route.AlbumPage -> "Album"; is Route.PlaylistPage -> route.name
 }
@@ -226,7 +226,7 @@ fun LibraryScreen(state: AppState, server: MusicServer) {
                 .semantics { contentDescription = "Server" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Server, ink.tint, 24.dp) }
         })
         val entries = listOf(Triple(Symbol.Playlists, "Playlists", Route.Playlists), Triple(Symbol.Artists, "Interpreten", Route.Artists),
-            Triple(Symbol.Albums, "Alben", Route.Albums), Triple(Symbol.Note, "Titel", Route.Tracks), Triple(Symbol.Downloaded, "Geladen", Route.Downloaded)) +
+            Triple(Symbol.Albums, "Alben", Route.Albums), Triple(Symbol.Note, "Titel", Route.Tracks), Triple(Symbol.Star, "Lieblingstitel", Route.Favorites), Triple(Symbol.Downloaded, "Geladen", Route.Downloaded)) +
             (if (Variant.PRIVATE) listOf(Triple(Symbol.Globe, "Aus dem Netz", Route.Web)) else emptyList())
         items(entries) { (symbol, label, route) ->
             ListRow(label, onClick = { state.open(route) }, height = 48.dp,
@@ -772,4 +772,26 @@ fun AddressSettings(state: AppState, account: Account) {
     }
     Label("Im WLAN nimmt LiDio die schnelle Adresse, sonst die für unterwegs – beim Start und bei jedem Netzwechsel, auch während der Wiedergabe.",
         13f, color = ink.secondary, lines = 3, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp))
+}
+
+/** "Lieblingstitel": everything marked with ★, from the server (Emby/Jellyfin favourites, Navidrome stars). */
+@Composable
+fun FavoritesScreen(state: AppState, server: MusicServer) {
+    val hide = state.playback.settings.hideDuplicates
+    val (load, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:favoriten:$hide", server, state.generation) {
+        server.favorites().let { if (hide) Duplicates.tracks(it) else it } }
+    Column(Modifier.fillMaxSize()) {
+        NavBar(state)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
+            largeTitle("Lieblingstitel", topInset = false)
+            loading(load, retry) { all ->
+                val tracks = all.filter { state.playback.isFavorite(it) }
+                if (tracks.isEmpty()) item {
+                    Label("Noch keine Lieblingstitel. Tippe in „Jetzt läuft“ auf ★ oder halte einen Titel gedrückt → Favorit.", 15f,
+                        color = Ink.secondary, lines = 3, modifier = Modifier.padding(16.dp))
+                } else item { PlayButtons(state, server, tracks) }
+                itemsIndexed(tracks, key = { _, t -> "f" + t.id }) { i, t -> TrackRow(state, server, t) { state.playback.play(server, tracks, i) } }
+            }
+        }
+    }
 }

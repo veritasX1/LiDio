@@ -13,7 +13,7 @@ object Http {
 
     fun post(url: String, body: String, headers: Map<String, String> = emptyMap()): String = request("POST", url, headers, body)
     fun text(url: String, body: String, headers: Map<String, String> = emptyMap()): String = request("POST", url, headers, body, "text/plain")
-    fun send(method: String, url: String, body: String, type: String, headers: Map<String, String> = emptyMap()): String = request(method, url, headers, body, type)
+    fun send(method: String, url: String, body: String?, type: String, headers: Map<String, String> = emptyMap()): String = request(method, url, headers, body, type)
 
     /** A form post (application/x-www-form-urlencoded), e.g. an OAuth token request. */
     fun form(url: String, body: String, headers: Map<String, String> = emptyMap()): String =
@@ -177,7 +177,17 @@ class SubsonicServer(base: String, private val user: String, private val passwor
 
     private fun track(j: JSONObject) = Track(j.getString("id"), j.str("title") ?: "Unbekannt", j.str("artist") ?: "Unbekannt",
         j.str("album") ?: "", j.str("albumId"), j.optInt("duration"), j.int("track"), j.int("discNumber"), j.int("year")?.takeIf { it > 0 },
-        j.str("coverArt"), j.str("path"), j.optLong("size"), j.str("suffix"))
+        j.str("coverArt"), j.str("path"), j.optLong("size"), j.str("suffix"), favorite = j.has("starred"))
+
+    override fun setFavorite(track: Track, on: Boolean): Boolean = runCatching { call(if (on) "star" else "unstar", "id" to track.id) }.isSuccess
+
+    override fun favorites(): List<Track> = call("getStarred2").optJSONObject("starred2")?.optJSONArray("song").objects().map(::track)
+
+    /** Navidrome: similar titles (Last.fm, if set up there), else more by the same artist. */
+    override fun similar(track: Track, count: Int): List<Track> =
+        runCatching { call("getSimilarSongs2", "id" to track.id, "count" to count).optJSONObject("similarSongs2")?.optJSONArray("song").objects().map(::track) }
+            .getOrNull()?.takeIf { it.isNotEmpty() }
+            ?: runCatching { call("getRandomSongs", "size" to count).optJSONObject("randomSongs")?.optJSONArray("song").objects().map(::track) }.getOrDefault(emptyList())
 
     private fun playlist(j: JSONObject) = Playlist(j.getString("id"), j.str("name") ?: "Playlist", j.optInt("songCount"), j.optInt("duration"), j.str("coverArt"),
         MissingNote.read(j.str("comment")), MissingNote.origin(j.str("comment")))
