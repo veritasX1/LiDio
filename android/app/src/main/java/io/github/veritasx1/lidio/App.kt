@@ -322,6 +322,12 @@ fun LiDioApp(state: AppState) {
         }
         // While on the fallback: look for the own server again every minute.
         LaunchedEffect(state.fallback) { while (state.fallback) { delay(60_000); state.resolve() } }
+        // How long music stays on the phone (Olaf 05.10.2026): tidied quietly a while after the start, at most once a day.
+        LaunchedEffect(account.id, state.fallback) {
+            if (state.fallback) return@LaunchedEffect
+            delay(20_000)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { Keep.tidy(context, account.id, server) } }
+        }
         // Under Now Playing the rest is still drawn, but TalkBack must not read it (nor find a second "Pause").
         if (state.modern) {
             // "Modern" (card d894cc42): the screens fill everything, the glass bars float above and blur what scrolls beneath.

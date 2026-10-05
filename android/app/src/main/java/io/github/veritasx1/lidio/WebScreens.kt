@@ -86,7 +86,7 @@ fun WebLoadButton(hit: WebHit, state: AppState? = null, playlistId: String? = nu
                 withContext(Dispatchers.IO) { Lader.poll(a, state.address) }
                 if (Lader.jobs[hit.key]?.first != st) break
             }
-            if (st == "fertig") { state?.generation = (state?.generation ?: 0) + 1 }
+            if (st == "fertig") { Keep.onServer(context, hit.key); state?.generation = (state?.generation ?: 0) + 1 }
         }
         Box(Modifier.size(36.dp).semantics { contentDescription = when (st) { "fertig" -> tr("Auf dem Server"); "fehler" -> tr("Auf den Server laden ging nicht: {note}", "note" to note); else -> tr("Wird auf den Server geladen") } },
             contentAlignment = Alignment.Center) {
@@ -426,7 +426,7 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
                 kotlinx.coroutines.delay(4000)
                 withContext(Dispatchers.IO) { runCatching { Lader.poll(a, state.address) } }
             }
-            if (Lader.jobs[hit.key]?.first == "fertig") state.generation++
+            if (Lader.jobs[hit.key]?.first == "fertig") { Keep.onServer(context, hit.key); state.generation++ }
         }
     }
     Row(Modifier.fillMaxWidth().clickable(enabled = web != null, role = Role.Button, onClickLabel = tr("Spielen und laden")) {

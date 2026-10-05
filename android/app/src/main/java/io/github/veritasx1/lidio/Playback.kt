@@ -94,6 +94,8 @@ object Played {
     var server: MusicServer? = null
     fun note(context: Context, item: MediaItem) {
         val track = trackOf(item) ?: return
+        // The cache key "s:<account>:<id>:…" / "d:<account>:<id>" names the user who is listening.
+        item.localConfiguration?.customCacheKey?.split(":")?.getOrNull(1)?.let { Keep.heard(context, it, track.id) }
         val server = server ?: return
         Thread { server.played(track) }.start()
     }
