@@ -88,7 +88,7 @@ fun NavBar(state: AppState, title: String = "", trailing: (@Composable () -> Uni
 
 fun titleOf(route: Route): String = when (route) {
     Route.Library -> "Mediathek"; Route.Artists -> "Interpreten"; Route.Albums -> "Alben"; Route.Tracks -> "Titel"
-    Route.Playlists -> "Playlists"; Route.Servers -> "Server"; Route.Downloaded -> "Geladen"; Route.Import -> "Importieren"; Route.Skins -> "Skins"; Route.Web -> "Aus dem Netz"; Route.Favorites -> "Lieblingstitel"; is Route.GenrePage -> route.genre.name; is Route.MixPage -> if (route.kind == "favoriten") "Lieblings-Mix" else "Neu entdecken"
+    Route.Playlists -> "Playlists"; Route.Servers -> "Server"; Route.Downloaded -> "Geladen"; Route.Import -> "Importieren"; Route.Skins -> "Skins"; Route.Web -> "Aus dem Netz"; Route.Favorites -> "Lieblingstitel"; is Route.GenrePage -> route.genre.name; is Route.MixPage -> if (route.kind == "favoriten") "Lieblings-Mix" else "Neu entdecken"; Route.Guide -> "Anleitung"
     is Route.RemotePage -> route.list.name; is Route.ImportWith -> "Importieren"
     is Route.ArtistPage -> route.name; is Route.AlbumPage -> "Album"; is Route.PlaylistPage -> route.name
 }
@@ -785,6 +785,13 @@ fun ServersScreen(state: AppState) {
                 }
                 Label("Für Liedtexte gehen Titel und Interpret an lrclib.net – frei, ohne Konto und Werbung.", 13f, color = ink.secondary, lines = 2,
                     modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp))
+                Spacer(Modifier.height(20.dp))
+            }
+            item {
+                Label("HILFE", 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))
+                Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
+                    ListRow("Anleitung", "Rundgang, Kapitel, PDF, Datenschutz", height = 60.dp, separator = false, onClick = { state.open(Route.Guide) }, trailing = { Chevron() })
+                }
                 Spacer(Modifier.height(20.dp))
             }
             item {

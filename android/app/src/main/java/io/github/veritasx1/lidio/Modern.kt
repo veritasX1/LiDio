@@ -88,7 +88,7 @@ fun ModernChrome(state: AppState, server: MusicServer, modifier: Modifier = Modi
         .animateContentSize(spring(dampingRatio = 0.8f, stiffness = 400f))) {
         val track = playback.current
         if (track != null && !small) {
-            MiniCapsule(state, server, track, Modifier.fillMaxWidth())
+            MiniCapsule(state, server, track, Modifier.fillMaxWidth().tourAnchor("miniplayer"))
             Spacer(Modifier.height(10.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -104,14 +104,14 @@ fun ModernChrome(state: AppState, server: MusicServer, modifier: Modifier = Modi
                 Spacer(Modifier.width(10.dp))
             } else {
                 Row(Modifier.weight(1f).height(62.dp).glass(RoundedCornerShape(31.dp)).padding(4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Tab.entries.filter { it != Tab.Search }.forEach { tab -> ModernTab(state, tab, Modifier.weight(1f)) }
+                    Tab.entries.filter { it != Tab.Search }.forEach { tab -> ModernTab(state, tab, Modifier.weight(1f).tourAnchor(if (tab == Tab.Start) "start" else "mediathek")) }
                 }
                 Spacer(Modifier.width(12.dp))
             }
             // Search sits apart, a circle of its own (iOS 26).
             val on = state.tab == Tab.Search
             val size = if (small) 56.dp else 62.dp
-            Box(Modifier.size(size).glass(CircleShape).clickable(role = Role.Tab) { select(state, Tab.Search) }
+            Box(Modifier.size(size).tourAnchor("suchen").glass(CircleShape).clickable(role = Role.Tab) { select(state, Tab.Search) }
                 .semantics { contentDescription = Tab.Search.label }, contentAlignment = Alignment.Center) {
                 SymbolIcon(Symbol.Search, if (on) ink.tint else ink.label, 26.dp, weight = 2.2f)
             }

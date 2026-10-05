@@ -187,6 +187,11 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                 contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Queue, if (showQueue) white else soft, 22.dp) }
         }
     }
+    // Card 5ef5e3c8: short hints the first time(s), per help level.
+    var hint by remember { mutableStateOf(if (Help.hint(context, "jetztLaeuft")) "Nach unten wischen schließt „Jetzt läuft“." else null) }
+    LaunchedEffect(showQueue) { if (showQueue && Help.hint(context, "warteschlange")) hint = "Am Griff ≡ ziehen sortiert um, nach links wischen entfernt." }
+    LaunchedEffect(hint) { if (hint != null) { kotlinx.coroutines.delay(4000); hint = null } }
+    hint?.let { HintPill(it, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 24.dp)) }
     if (video && track != null) VideoScreen(state, track) { video = false }
     }
 }

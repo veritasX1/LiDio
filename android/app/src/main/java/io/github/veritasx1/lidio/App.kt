@@ -64,6 +64,8 @@ sealed interface Route {
     data object Favorites : Route
     data class GenrePage(val genre: Genre, val web: Boolean = false) : Route
     data class MixPage(val kind: String) : Route
+    /** Card 5ef5e3c8: the guide. */
+    data object Guide : Route
     data class RemotePage(val list: RemoteList) : Route
     /** cover: the source's playlist picture (Deezer, Spotify) – goes to the server with the new playlist. */
     data class ImportWith(val name: String, val wanted: List<Wanted>, val cover: String? = null) : Route
@@ -103,6 +105,8 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
     var modern by mutableStateOf(playback.settings.modern)
     /** iOS 26: scrolling down shrinks the tab bar to the current tab, the mini player moves up beside it. */
     var chromeSmall by mutableStateOf(false)
+    /** The tour's current step (card 5ef5e3c8), null = no tour. */
+    var tour by mutableStateOf<Int?>(null)
     var adding by mutableStateOf(false)
     /** While a local folder is being read: how many titles so far (card 2d0c9407). */
     var scanning by mutableStateOf<Int?>(null)
@@ -288,6 +292,14 @@ fun LiDioApp(state: AppState) {
         onDispose { runCatching { manager?.unregisterNetworkCallback(callback) } }
     }
 
+    // Card 5ef5e3c8: the tour's targets report where they are; on the very first start the tour begins by itself.
+    val anchors = remember { androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>() }
+    LaunchedEffect(state.account) {
+        if (state.account != null && !Help.tourOffered(context) && Help.level(context) != HelpLevel.Off && android.os.Build.FINGERPRINT != "robolectric") {
+            Help.markTourOffered(context); delay(800); state.tour = 0
+        }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalTourAnchors provides anchors) {
     Box(Modifier.fillMaxSize().background(ink.background)) {
         val account = state.account
         if (account == null || state.adding) {
@@ -353,12 +365,16 @@ fun LiDioApp(state: AppState) {
         }
         // Short notes go away by themselves, like iOS's banners (errors stay until tapped).
         LaunchedEffect(state.notice) { if (state.notice != null) { delay(3000); state.notice = null } }
+        state.tour?.let { i ->
+            TourOverlay(i, anchors, onNext = { state.tour = if (i < Tour.steps().lastIndex) i + 1 else null }, onSkip = { state.tour = null })
+        }
         (playback.error ?: state.notice)?.let { text ->
             Box(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 8.dp, start = 16.dp, end = 16.dp)
                 .clip(RoundedCornerShape(14.dp)).background(ink.elevated).clickable { playback.error = null; state.notice = null }.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Label(text, 15f, 500, lines = 3)
             }
         }
+    }
     }
 }
 
@@ -385,6 +401,7 @@ private fun Screen(state: AppState, server: MusicServer, route: Route?) {
         Route.Favorites -> FavoritesScreen(state, server)
         is Route.GenrePage -> GenreScreen(state, webOr(route.web, server), route.genre)
         is Route.MixPage -> MixScreen(state, server, route.kind)
+        Route.Guide -> GuideScreen(state)
         is Route.RemotePage -> RemoteScreen(state, server, route)
         is Route.ImportWith -> ImportScreen(state, server, route.wanted, route.name, route.cover)
         is Route.ArtistPage -> ArtistScreen(state, webOr(route.web, server), route)
@@ -402,7 +419,7 @@ private fun TabBar(state: AppState) {
         Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).height(54.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             Tab.entries.forEach { tab ->
                 val on = tab == state.tab
-                Column(Modifier.weight(1f).clickable(role = Role.Tab) {
+                Column(Modifier.weight(1f).tourAnchor(when (tab) { Tab.Start -> "start"; Tab.Library -> "mediathek"; Tab.Search -> "suchen" }).clickable(role = Role.Tab) {
                     // Tapping the tab you're on goes back to its start (iOS).
                     if (on) state.stacks.remove(tab) else state.tab = tab
                 }.padding(top = 6.dp).semantics { contentDescription = tab.label }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -420,7 +437,7 @@ private fun MiniPlayer(state: AppState, server: MusicServer) {
     val ink = Ink
     val playback = state.playback
     val track = playback.current ?: return
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).shadow(10.dp, RoundedCornerShape(14.dp))
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).tourAnchor("miniplayer").shadow(10.dp, RoundedCornerShape(14.dp))
         .clip(RoundedCornerShape(14.dp)).background(if (ink.dark) Color(0xFF2C2C2E) else Color(0xFFF9F9F9))
         .clickable(onClickLabel = "Wiedergabe öffnen") { state.nowPlaying = true }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Cover(server.cover(track, 120), Modifier.size(40.dp), 6.dp)
