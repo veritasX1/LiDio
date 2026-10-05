@@ -41,7 +41,9 @@ class MainActivity : ComponentActivity() {
         if (intent.action == android.content.Intent.ACTION_SEND) {
             val text = intent.getStringExtra(android.content.Intent.EXTRA_TEXT) ?: return
             val link = Regex("""https?://\S+""").find(text)?.value ?: return
-            state.nowPlaying = false; state.searchFor = link; state.searchWeb = true; state.stacks[Tab.Search] = emptyList(); state.tab = Tab.Search
+            state.nowPlaying = false; state.searchWeb = true; state.tab = Tab.Search
+            Links.parse(link)?.let { (src, id) -> state.stacks[Tab.Search] = listOf(Route.RemotePage(RemoteList(src, id, ""))); return }
+            state.searchFor = link; state.stacks[Tab.Search] = emptyList()
         }
     }
 

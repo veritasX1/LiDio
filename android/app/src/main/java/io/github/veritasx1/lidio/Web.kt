@@ -26,6 +26,9 @@ enum class WebSource(val label: String, val color: Color, val hosts: List<String
     YouTubeMusic("YouTube Music", Color(0xFFFF0033), listOf("music.youtube.com"), true),
     YouTube("YouTube", Color(0xFFFF0000), listOf("youtube.com", "youtu.be", "youtube-nocookie.com"), true),
     SoundCloud("SoundCloud", Color(0xFFFF5500), listOf("soundcloud.com", "snd.sc"), true),
+    /** Playlists only (card 146a2d74): searched there, transferred via the own server or loaded from YouTube Music. */
+    Deezer("Deezer", Color(0xFFA238FF), listOf("deezer.com", "deezer.page.link"), true),
+    Spotify("Spotify", Color(0xFF1DB954), listOf("open.spotify.com", "spotify.link"), true),
     Bandcamp("Bandcamp", Color(0xFF1DA0C3), listOf("bandcamp.com"), false),
     Vimeo("Vimeo", Color(0xFF1AB7EA), listOf("vimeo.com"), false),
     Mixcloud("Mixcloud", Color(0xFF5000FF), listOf("mixcloud.com"), false),

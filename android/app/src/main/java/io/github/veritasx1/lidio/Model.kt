@@ -15,7 +15,23 @@ data class Track(val id: String, val title: String, val artist: String, val albu
                  /** The album's artist when it differs from the title's (compilations, featured artists). */
                  val albumArtist: String? = null)
 
-data class Playlist(val id: String, val name: String, val trackCount: Int = 0, val duration: Int = 0, val coverId: String? = null)
+data class Playlist(val id: String, val name: String, val trackCount: Int = 0, val duration: Int = 0, val coverId: String? = null,
+                    /** Titles the playlist should have but the server lacks ("Interpret – Titel"), from its description. */
+                    val missing: List<String> = emptyList())
+
+/** What a playlist lacks is kept in its description on the server (Emby/Jellyfin "Overview", Navidrome "comment") – readable in
+ *  every app, and LiDio privat offers it for loading (Olaf 05.10.2026). Block format: a heading line, then one "♪ " line each. */
+object MissingNote {
+    const val HEADING = "Fehlt auf dem Server (LiDio):"
+    fun read(text: String?): List<String> = text?.substringAfter(HEADING, "")?.lines()?.map { it.trim() }
+        ?.filter { it.startsWith("♪ ") }?.map { it.removePrefix("♪ ").trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+    /** The description with the block replaced (or removed when nothing is missing). */
+    fun write(text: String?, missing: List<String>): String {
+        val rest = (text ?: "").substringBefore(HEADING).trim()
+        return if (missing.isEmpty()) rest else (rest + "\n\n" + HEADING + "\n" + missing.joinToString("\n") { "♪ $it" }).trim()
+    }
+    fun wanted(line: String): Wanted = if (" – " in line) line.split(" – ", limit = 2).let { Wanted(it[1], it[0]) } else Wanted(line)
+}
 
 /** The search results, in Apple Music's order. */
 data class SearchResult(val artists: List<Artist> = emptyList(), val albums: List<Album> = emptyList(), val tracks: List<Track> = emptyList())
@@ -55,6 +71,10 @@ interface MusicServer {
 
     /** Creates a playlist on the server from these titles (card 4: imported lists). */
     fun createPlaylist(name: String, tracks: List<Track>): Playlist
+    /** Notes in the playlist's description what it lacks (see MissingNote); false where the server can't. */
+    fun noteMissing(playlistId: String, missing: List<String>): Boolean = false
+    /** Gives a playlist its picture (JPEG); false where the server can't (Navidrome). */
+    fun setPlaylistCover(playlistId: String, jpeg: ByteArray): Boolean = false
 
     /** The song's text as the server has it (.lrc beside the file, embedded …), as LRC or plain text; null when none (card 7ac89c11). */
     fun lyrics(track: Track): String? = null

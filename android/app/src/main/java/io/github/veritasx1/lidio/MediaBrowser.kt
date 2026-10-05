@@ -87,8 +87,13 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         return "$base/Audio/${track.id}/universal?" + params.joinToString("&") { (k, v) -> "$k=${Http.encode(v.toString())}" }
     }
 
-    override fun coverUrl(coverId: String, size: Int): String =
-        "$base/Items/$coverId/Images/Primary?maxHeight=$size&maxWidth=$size&quality=90&$keyParam=${Http.encode(token)}"
+    /** "id#tag": the picture's tag makes a new address when the picture changes (e.g. a Deezer cover set on the server), so the
+     *  phone's cover store loads it again instead of showing the old one forever. */
+    override fun coverUrl(coverId: String, size: Int): String {
+        val id = coverId.substringBefore('#'); val tag = coverId.substringAfter('#', "")
+        return "$base/Items/$id/Images/Primary?maxHeight=$size&maxWidth=$size&quality=90" + (if (tag.isNotEmpty()) "&tag=$tag" else "") +
+            "&$keyParam=${Http.encode(token)}"
+    }
 
     override fun track(id: String): Track? = runCatching { track(get("/Users/$userId/Items/$id", "Fields" to FIELDS)) }.getOrNull()
 
@@ -158,7 +163,22 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     }
 
     private fun playlist(j: JSONObject) = Playlist(j.id(), j.str("Name") ?: "Playlist", (j.int("ChildCount") ?: 0), ticks(j),
-        if (j.obj("ImageTags")?.has("Primary") == true) j.id() else null)
+        j.obj("ImageTags")?.str("Primary")?.let { tag -> "${j.id()}#$tag" }, MissingNote.read(j.str("Overview")))
+
+    /** Emby and Jellyfin take the picture base64-encoded. */
+    override fun setPlaylistCover(playlistId: String, jpeg: ByteArray): Boolean = runCatching {
+        Http.send("POST", "$base/Items/$playlistId/Images/Primary", android.util.Base64.encodeToString(jpeg, android.util.Base64.NO_WRAP), "image/jpeg", headers)
+    }.isSuccess
+
+    /** The item as the server has it, the description changed, the field locked so a library scan keeps it. */
+    override fun noteMissing(playlistId: String, missing: List<String>): Boolean = runCatching {
+        val item = get("/Users/$userId/Items/$playlistId")
+        item.put("Overview", MissingNote.write(item.str("Overview"), missing))
+        val locked = item.optJSONArray("LockedFields") ?: org.json.JSONArray()
+        if ((0 until locked.length()).none { locked.optString(it) == "Overview" }) locked.put("Overview")
+        item.put("LockedFields", locked)
+        Http.post("$base/Items/$playlistId", item.toString(), headers)
+    }.isSuccess
 
     private fun ticks(j: JSONObject) = (j.long("RunTimeTicks") / 10_000_000L).toInt()
 

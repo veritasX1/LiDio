@@ -264,3 +264,62 @@ fun WebListButton(hits: List<WebHit>) {
         }
     }
 }
+
+/** Below a playlist: what it should have but the server lacks (from its description, MissingNote). LiDio privat offers each title
+ *  from the sources – a tap plays the best YouTube Music match, ↓ loads it, "Alle laden" all of them (Olaf 05.10.2026: then I
+ *  load the missing ones myself). The public LiDio only lists them. */
+fun LazyListScope.missingSection(state: AppState, missing: List<String>) {
+    item {
+        val context = LocalContext.current
+        var asking by remember { mutableStateOf<String?>(null) }
+        SectionHeader("Fehlt auf dem Server", if (Variant.PRIVATE) asking ?: "Alle laden" else null) {
+            if (asking == null) {
+                asking = "Sucht …"
+                WebDownloads.addSearched(context, missing.map(MissingNote::wanted)) { done, total ->
+                    asking = if (done < total) "Sucht … $done/$total" else "In der Warteschlange"
+                }
+            }
+        }
+        Label("${missing.size} Titel sind in dieser Playlist vorgesehen, liegen aber nicht auf dem Server." +
+            if (Variant.PRIVATE) " Antippen spielt sie aus dem Netz, ↓ lädt sie." else "",
+            13f, color = Ink.secondary, lines = 3, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+    }
+    items(missing, key = { "m$it" }) { line -> MissingRow(state, line) }
+}
+
+@Composable
+private fun MissingRow(state: AppState, line: String) {
+    val ink = Ink
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val wanted = remember(line) { MissingNote.wanted(line) }
+    var found by remember(line) { mutableStateOf<Track?>(null) }
+    var looking by remember(line) { mutableStateOf(false) }
+    var none by remember(line) { mutableStateOf(false) }
+    val web = remember { Variant.webServer(context) }
+    /** The best YouTube Music match, looked for only when wanted (a tap), then remembered. */
+    suspend fun find(): Track? = found ?: run {
+        val server = web ?: return null
+        looking = true
+        val t = withContext(Dispatchers.IO) { runCatching { server.search(listOf(wanted.artist, wanted.title).filter { it.isNotEmpty() }.joinToString(" ")).tracks.firstOrNull() }.getOrNull() }
+        looking = false; none = t == null; found = t; t
+    }
+    Row(Modifier.fillMaxWidth().clickable(enabled = web != null, role = Role.Button, onClickLabel = "Aus dem Netz spielen") {
+            scope.launch { find()?.let { t -> web?.let { state.playback.play(it, listOf(t)) } } } }
+        .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(48.dp).clip(RoundedCornerShape(5.dp)).background(ink.fill.copy(alpha = 0.3f)), contentAlignment = Alignment.Center) {
+            found?.let { t -> Cover(web?.cover(t, 120), Modifier.size(48.dp), 5.dp) } ?: SymbolIcon(Symbol.Missing, ink.secondary, 22.dp)
+        }
+        Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
+            Label(wanted.title, 17f, color = ink.secondary)
+            Label(when { none -> "Bei YouTube Music nicht gefunden"; found != null -> "${found!!.artist} · YouTube Music"; else -> wanted.artist }, 13f, color = ink.secondary)
+        }
+        if (web != null) when {
+            looking -> ProgressRing(null, ink.tint)
+            found != null -> WebLoadButton(found!!.asHit(web))
+            !none -> Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) {
+                    scope.launch { find()?.let { t -> WebDownloads.add(context, listOf(t.asHit(web))) } } }
+                .semantics { contentDescription = "Aus dem Netz laden" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Downloaded, ink.tint, 26.dp) }
+        }
+    }
+}

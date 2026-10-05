@@ -13,6 +13,7 @@ object Http {
 
     fun post(url: String, body: String, headers: Map<String, String> = emptyMap()): String = request("POST", url, headers, body)
     fun text(url: String, body: String, headers: Map<String, String> = emptyMap()): String = request("POST", url, headers, body, "text/plain")
+    fun send(method: String, url: String, body: String, type: String, headers: Map<String, String> = emptyMap()): String = request(method, url, headers, body, type)
 
     /** A form post (application/x-www-form-urlencoded), e.g. an OAuth token request. */
     fun form(url: String, body: String, headers: Map<String, String> = emptyMap()): String =
@@ -178,7 +179,13 @@ class SubsonicServer(base: String, private val user: String, private val passwor
         j.str("album") ?: "", j.str("albumId"), j.optInt("duration"), j.int("track"), j.int("discNumber"), j.int("year")?.takeIf { it > 0 },
         j.str("coverArt"), j.str("path"), j.optLong("size"), j.str("suffix"))
 
-    private fun playlist(j: JSONObject) = Playlist(j.getString("id"), j.str("name") ?: "Playlist", j.optInt("songCount"), j.optInt("duration"), j.str("coverArt"))
+    private fun playlist(j: JSONObject) = Playlist(j.getString("id"), j.str("name") ?: "Playlist", j.optInt("songCount"), j.optInt("duration"), j.str("coverArt"),
+        MissingNote.read(j.str("comment")))
+
+    override fun noteMissing(playlistId: String, missing: List<String>): Boolean = runCatching {
+        val old = call("getPlaylist", "id" to playlistId).getJSONObject("playlist").str("comment")
+        call("updatePlaylist", "playlistId" to playlistId, "comment" to MissingNote.write(old, missing))
+    }.isSuccess
 
     companion object {
         fun md5(text: String): String = MessageDigest.getInstance("MD5").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }

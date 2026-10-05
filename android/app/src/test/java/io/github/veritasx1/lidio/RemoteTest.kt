@@ -51,8 +51,8 @@ class RemoteTest {
     @Test
     fun playlistLinks() {
         assertEquals(Source.Deezer to "908622995", Links.parse("Hör mal: https://www.deezer.com/de/playlist/908622995?utm=x"))
-        assertEquals(Source.Spotify to "37i9dQZF1DX", Links.parse("https://open.spotify.com/intl-de/playlist/37i9dQZF1DX?si=abc"))
-        assertEquals(Source.Spotify to "abc123", Links.parse("spotify:playlist:abc123"))
+        assertEquals(Source.Spotify to "37i9dQZF1DXcBWIGoYBM5M", Links.parse("https://open.spotify.com/intl-de/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc"))
+        assertEquals(Source.Spotify to "4rOoJ6Egrf8K2IrywzwOMk", Links.parse("spotify:playlist:4rOoJ6Egrf8K2IrywzwOMk"))
         assertEquals(null, Links.parse("Die Testtöne – Quinte"))
     }
 

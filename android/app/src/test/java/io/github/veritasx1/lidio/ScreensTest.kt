@@ -38,7 +38,8 @@ class ScreensTest {
     private fun state(): AppState {
         val accounts = Accounts(context)
         accounts.save(Account("test", ServerKind.Navidrome, "http://test", "test", "geheim", "Navidrome (Test)"))
-        return AppState(accounts, Playback(context)) { server }.apply { probe = { _, _ -> true } }
+        // "Klassisch" unless a test switches to "Modern" itself (Modern is the default since 05.10.2026).
+        return AppState(accounts, Playback(context)) { server }.apply { probe = { _, _ -> true }; modern = false }
     }
 
     @Before

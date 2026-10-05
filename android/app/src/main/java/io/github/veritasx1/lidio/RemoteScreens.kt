@@ -71,9 +71,9 @@ fun LazyListScope.publicPlaylists(state: AppState, server: MusicServer, query: S
 @Composable
 fun RemoteScreen(state: AppState, server: MusicServer, route: Route.RemotePage) {
     val ink = Ink
-    val list = route.list
-    val source = state.playback.settings.publicSources().firstOrNull { it.source == list.source }
-    val (load, retry) = rememberLoad(list.source, list.id) { source?.tracks(list.id) ?: throw ServerError("${list.source.label} ist ausgeschaltet.") }
+    val (load, retry) = rememberLoad(route.list.source, route.list.id) { RemoteTracks.load(state.playback.settings, route.list) }
+    // A pasted or shared link knows only the id – name, owner and picture come with the titles.
+    val list = load.value?.first ?: route.list
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
@@ -87,10 +87,10 @@ fun RemoteScreen(state: AppState, server: MusicServer, route: Route.RemotePage) 
                     }
                 }
             }
-            loading(load, retry) { wanted ->
+            loading(load, retry) { (_, wanted) ->
                 item {
                     Box(Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(ink.tint)
-                        .clickable(role = Role.Button) { state.open(Route.ImportWith(list.name, wanted)) }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                        .clickable(role = Role.Button) { state.open(Route.ImportWith(list.name, wanted, list.cover)) }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
                         Label("Übertragen – mit dem Server abgleichen", 17f, 600, Color.White)
                     }
                     Label("LiDio stellt die Playlist aus den Titeln deines Servers zusammen. Was fehlt, bekommst du als Liste.",

@@ -50,7 +50,7 @@ val Red = Color(0xFFFF3B30)
 /** "Playlist importieren" (card 4): a file or pasted text → compared with the server → a playlist of what's there, and
  *  the missing ones as text. Nothing is downloaded from anywhere. */
 @Composable
-fun ImportScreen(state: AppState, server: MusicServer, initial: List<Wanted> = emptyList(), initialName: String = "") {
+fun ImportScreen(state: AppState, server: MusicServer, initial: List<Wanted> = emptyList(), initialName: String = "", cover: String? = null) {
     val ink = Ink
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -85,7 +85,13 @@ fun ImportScreen(state: AppState, server: MusicServer, initial: List<Wanted> = e
         val tracks = results.mapNotNull { if (it.match != Match.Missing) it.track else null }
         if (tracks.isEmpty()) return
         scope.launch {
-            val made = withContext(Dispatchers.IO) { runCatching { server.createPlaylist(name.trim().ifEmpty { "Importiert" }, tracks) } }
+            val missing = results.filter { it.match == Match.Missing }.map { it.wanted.toString() }
+            val made = withContext(Dispatchers.IO) { runCatching {
+                server.createPlaylist(name.trim().ifEmpty { "Importiert" }, tracks).also { made ->
+                    if (missing.isNotEmpty()) server.noteMissing(made.id, missing)
+                    // Olaf 05.10.2026: the playlist keeps the picture it has at Deezer/Spotify (best effort, quietly).
+                    cover?.let { url -> runCatching { java.net.URL(url).openStream().use { it.readBytes() } }.getOrNull()?.let { server.setPlaylistCover(made.id, it) } }
+                } } }
             made.onSuccess { state.back(); state.open(Route.PlaylistPage(it.id, it.name)) }
                 .onFailure { message = (it as? ServerError)?.message ?: "Die Playlist ließ sich nicht anlegen." }
         }
@@ -107,11 +113,12 @@ fun ImportScreen(state: AppState, server: MusicServer, initial: List<Wanted> = e
                                 pasted = text; results.clear()
                                 // A Deezer or Spotify playlist link: fetch its titles (only if that source is switched on).
                                 val link = Links.parse(text)
-                                val source = link?.let { l -> state.playback.settings.publicSources().firstOrNull { it.source == l.first } }
-                                if (link != null && source != null) scope.launch {
-                                    wanted = withContext(Dispatchers.IO) { runCatching { source.tracks(link.second) }.getOrDefault(emptyList()) }
-                                    message = if (wanted.isEmpty()) "Die Playlist ließ sich nicht laden." else null
-                                } else if (link != null) message = "${link.first.label}-Links gehen, wenn ${link.first.label} unter Mediathek → Server eingeschaltet ist."
+                                if (link != null) scope.launch {
+                                    val got = withContext(Dispatchers.IO) { runCatching { RemoteTracks.load(state.playback.settings, RemoteList(link.first, link.second, "")) } }
+                                    wanted = got.getOrNull()?.second.orEmpty()
+                                    got.getOrNull()?.first?.name?.takeIf { it.isNotEmpty() && name.isEmpty() }?.let { name = it }
+                                    message = got.exceptionOrNull()?.message ?: if (wanted.isEmpty()) "Die Playlist ließ sich nicht laden." else null
+                                }
                                 else wanted = Lists.read(text)
                             }, textStyle = style(15f, color = ink.label),
                                 cursorBrush = SolidColor(ink.tint), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Liste" })

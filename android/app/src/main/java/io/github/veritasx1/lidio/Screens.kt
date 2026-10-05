@@ -415,6 +415,7 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                 }
                 item { PlayButtons(state, server, tracks) }
                 itemsIndexed(tracks, key = { i, t -> "$i-${t.id}" }) { i, track -> TrackRow(state, server, track) { state.playback.play(server, tracks, i) } }
+                if (playlist.missing.isNotEmpty()) missingSection(state, playlist.missing)
             }
         }
     }
@@ -439,6 +440,17 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     var scope by remember { mutableStateOf(SearchScope.Top) }
     val webServer = remember { Variant.webServer(context) }
     val musicSearch = web && source == WebSource.YouTubeMusic && !isLink(asked)
+    // Deezer / Spotify in "Im Netz": their playlists (card 146a2d74).
+    val playlistSource = web && !isLink(asked) && (source == WebSource.Deezer || source == WebSource.Spotify)
+    val (found, foundRetry) = rememberLoad(asked, source, playlistSource) {
+        if (!playlistSource || asked.isEmpty()) emptyList() else when (source) {
+            WebSource.Deezer -> DeezerPlaylists().search(asked)
+            else -> state.playback.settings.publicSources().firstOrNull { it.source == Source.Spotify }?.search(asked)
+                ?: throw ServerError("Die Spotify-Suche braucht eine eigene, kostenlose Spotify-App (Client-ID) unter Mediathek → Server. Links gehen auch ohne: einfügen oder aus Spotify teilen.")
+        }
+    }
+    // A Deezer or Spotify playlist link (pasted, or shared from their apps): open it right away.
+    LaunchedEffect(asked) { Links.parse(asked)?.let { (src, id) -> query = ""; asked = ""; state.open(Route.RemotePage(RemoteList(src, id, ""))) } }
     val searchServer = if (musicSearch) webServer ?: server else server
     val (result, retry) = rememberLoad(searchServer, asked, web, musicSearch) {
         if (asked.isEmpty() || (web && !musicSearch)) SearchResult() else searchServer.search(asked)
@@ -479,7 +491,18 @@ fun SearchScreen(state: AppState, server: MusicServer) {
             ScopeBar(scope, if (web && !musicSearch) listOf(SearchScope.Top) else SearchScope.entries, if (web) source else null,
                 onSource = { source = it; prefs.edit().putString("quelle", it.name).apply() }) { scope = it }
         }
-        if (web && !musicSearch) webSearch(state, asked, source, webResult, webRetry)
+        if (playlistSource) {
+            if (asked.isNotEmpty()) loading(found, foundRetry) { lists ->
+                if (lists.isEmpty()) item { Label("Bei ${source.label} keine Playlist zu „$asked“.", 17f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
+                else item { SectionHeader("Playlists") }
+                items(lists, key = { "r" + it.source + it.id }) { p ->
+                    ListRow(p.name, listOfNotNull(p.owner.takeIf { it.isNotEmpty() }, if (p.count > 0) "${p.count} Titel" else null).joinToString(" · "),
+                        onClick = { state.open(Route.RemotePage(p)) }, height = 68.dp,
+                        leading = { Cover(p.cover, Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
+                }
+            }
+        }
+        else if (web && !musicSearch) webSearch(state, asked, source, webResult, webRetry)
         else if (asked.isNotEmpty()) loading(result, retry) { found ->
             val playlists = lists.value.orEmpty()
             val top = scope == SearchScope.Top

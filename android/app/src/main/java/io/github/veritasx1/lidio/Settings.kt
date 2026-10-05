@@ -49,7 +49,7 @@ class Settings(private val context: Context) {
 
     /** Card d894cc42: "Klassisch" (iOS 18 and before) or "Modern" (iOS 26: glass, floating tab bar) – independent of Winamp. */
     var modern: Boolean
-        get() = prefs.getBoolean("modern", false)
+        get() = prefs.getBoolean("modern", true)
         set(value) { prefs.edit().putBoolean("modern", value).apply() }
 
     /** Card 7ac89c11: look for lyrics at LRCLIB when the server has none – LiDio privat by itself; the public LiDio only when

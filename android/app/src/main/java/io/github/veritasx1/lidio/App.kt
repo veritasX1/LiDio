@@ -61,7 +61,8 @@ sealed interface Route {
     /** "Aus dem Netz" – only LiDio privat (card 1843f577). */
     data object Web : Route
     data class RemotePage(val list: RemoteList) : Route
-    data class ImportWith(val name: String, val wanted: List<Wanted>) : Route
+    /** cover: the source's playlist picture (Deezer, Spotify) – goes to the server with the new playlist. */
+    data class ImportWith(val name: String, val wanted: List<Wanted>, val cover: String? = null) : Route
     /** web = from "Im Netz" (YouTube Music) while the own server is in use. */
     data class ArtistPage(val id: String, val name: String, val web: Boolean = false) : Route
     data class AlbumPage(val id: String, val web: Boolean = false) : Route
@@ -232,14 +233,15 @@ object PlaylistDisk : DiskCache<Pair<Playlist, List<Track>>> {
         java.io.File(java.io.File(context.cacheDir, "playlists").apply { mkdirs() }, SubsonicServer.md5(key) + ".json")
     override fun read(context: android.content.Context, key: String): Pair<Playlist, List<Track>>? = runCatching {
         val j = org.json.JSONObject(file(context, key).readText())
-        Playlist(j.getString("id"), j.optString("name"), j.optInt("count"), j.optInt("duration"), j.str("cover")) to
+        Playlist(j.getString("id"), j.optString("name"), j.optInt("count"), j.optInt("duration"), j.str("cover"),
+            j.optJSONArray("missing").let { a -> if (a == null) emptyList() else (0 until a.length()).map(a::getString) }) to
             j.getJSONArray("tracks").objects().map { Index.decode(it).copy(path = it.str("path"), suffix = it.str("suffix")) }
     }.getOrNull()
     override fun write(context: android.content.Context, key: String, value: Pair<Playlist, List<Track>>) {
         val (p, tracks) = value
         runCatching {
             file(context, key).writeText(org.json.JSONObject().put("id", p.id).put("name", p.name).put("count", p.trackCount).put("duration", p.duration)
-                .put("cover", p.coverId).put("tracks", org.json.JSONArray(tracks.map { Index.encode(it).put("path", it.path).put("suffix", it.suffix) })).toString())
+                .put("cover", p.coverId).put("missing", org.json.JSONArray(p.missing)).put("tracks", org.json.JSONArray(tracks.map { Index.encode(it).put("path", it.path).put("suffix", it.suffix) })).toString())
         }
     }
 }
@@ -375,7 +377,7 @@ private fun Screen(state: AppState, server: MusicServer, route: Route?) {
         Route.Skins -> SkinsScreen(state)
         Route.Web -> WebScreen(state)
         is Route.RemotePage -> RemoteScreen(state, server, route)
-        is Route.ImportWith -> ImportScreen(state, server, route.wanted, route.name)
+        is Route.ImportWith -> ImportScreen(state, server, route.wanted, route.name, route.cover)
         is Route.ArtistPage -> ArtistScreen(state, webOr(route.web, server), route)
         is Route.AlbumPage -> AlbumScreen(state, webOr(route.web, server), route)
         is Route.PlaylistPage -> PlaylistScreen(state, webOr(route.web, server), route)
