@@ -127,9 +127,10 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         val source = item.arr("MediaSources").objects().firstOrNull() ?: return null
         val stream = (source.arr("MediaStreams").objects() + item.arr("MediaStreams").objects())
             .firstOrNull { it.optString("Type") == "Subtitle" || it.optString("Type") == "Lyrics" } ?: return null
-        val format = stream.str("Codec")?.lowercase()?.takeIf { it in setOf("lrc", "txt") } ?: "lrc"
-        return runCatching { Http.get("$base/Videos/${track.id}/${source.optString("Id")}/Subtitles/${stream.optInt("Index")}/Stream.$format", headers) }
-            .getOrNull()?.takeIf { it.isNotBlank() }
+        // Emby hands an .lrc out empty as "Stream.lrc" – as SRT it keeps the times (checked on Olaf's Emby 05.10.2026); plain text as last resort.
+        val stream0 = "$base/Videos/${track.id}/${source.optString("Id")}/Subtitles/${stream.optInt("Index")}/Stream"
+        runCatching { Http.get("$stream0.srt", headers) }.getOrNull()?.let(Lyrics::fromSrt)?.takeIf { it.isNotEmpty() }?.let { return Lyrics.toLrc(it) }
+        return runCatching { Http.get("$stream0.txt", headers) }.getOrNull()?.removePrefix("\uFEFF")?.takeIf { it.isNotBlank() }
     }
 
     /** Jellyfin keeps an uploaded text as .lrc beside the file (needs the right to manage lyrics); Emby has no upload. */

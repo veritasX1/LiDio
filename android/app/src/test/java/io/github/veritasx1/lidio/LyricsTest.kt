@@ -37,4 +37,11 @@ class LyricsTest {
         val again = Lyrics.parse(Lyrics.toLrc(Lyrics.parse(lrc)))
         assertEquals(Lyrics.parse(lrc).map { it.ms }, again.map { it.ms })
     }
+
+    @Test fun srtFromEmby() {
+        val srt = "\uFEFF1\n00:00:00,030 --> 00:00:07,310\nOoh-oh, oh-oh\n\n2\n00:00:07,310 --> 00:00:14,570\nNow listen to me baby\n\n3\n01:02:03,5 --> 01:02:04,000\nLang\n"
+        val lines = Lyrics.fromSrt(srt)
+        assertEquals(listOf(30L, 7_310L, 3_723_500L), lines.map { it.ms })
+        assertEquals("Now listen to me baby", lines[1].text)
+    }
 }

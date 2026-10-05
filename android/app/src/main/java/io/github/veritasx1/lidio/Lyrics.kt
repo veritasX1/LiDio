@@ -32,6 +32,15 @@ object Lyrics {
         return if (lines.any { it.ms != null }) lines.filter { it.ms != null }.sortedBy { it.ms } else lines
     }
 
+    /** SubRip ("1 / 00:00:07,310 --> 00:00:14,570 / text") – how Emby hands out a song's .lrc. */
+    fun fromSrt(text: String): List<LyricLine> = text.removePrefix("\uFEFF").replace("\r", "").split(Regex("""\n\s*\n""")).mapNotNull { block ->
+        val lines = block.trim().lines()
+        val i = lines.indexOfFirst { "-->" in it }.takeIf { it >= 0 } ?: return@mapNotNull null
+        val m = Regex("""(\d+):(\d{2}):(\d{2})[,.](\d{1,3})""").find(lines[i]) ?: return@mapNotNull null
+        val (h, min, s, ms) = m.destructured
+        LyricLine(((h.toLong() * 60 + min.toLong()) * 60 + s.toLong()) * 1000 + ms.padEnd(3, '0').toLong(), lines.drop(i + 1).joinToString(" ").trim())
+    }
+
     fun toLrc(lines: List<LyricLine>): String = lines.joinToString("\n") { l ->
         l.ms?.let { "[%02d:%02d.%02d] ".format(it / 60000, it / 1000 % 60, it % 1000 / 10) + l.text } ?: l.text
     }
