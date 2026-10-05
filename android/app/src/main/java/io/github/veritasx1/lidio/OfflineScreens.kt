@@ -85,9 +85,12 @@ fun DownloadedScreen(state: AppState, server: MusicServer) {
         Offline.titles(context, account).filter { it.second == (if (kind == 0) Index.DOWNLOADED else Index.HEARD) }.map { it.first }
     }
     LaunchedEffect(Unit) { while (true) { delay(2000); version++ } }
-    // Albums in the order they came in, their titles by number (disc, then track).
-    val albums = titles.groupBy { it.albumId ?: it.album }.mapValues { (_, list) -> list.sortedWith(compareBy({ it.disc ?: 1 }, { it.number ?: 0 })) }
-    val ordered = albums.values.flatten()
+    // "Geladen": albums in the order they came in, their titles by number (disc, then track); a heading only for albums with
+    // more than one title – a single title under its own album heading looked like the same song twice (card 29c6affc).
+    // "Zuletzt gehört": simply the titles, last heard first, like iOS. Single titles go via the long-press menu.
+    val albums = if (kind == 1) titles.map { listOf(it) }
+        else titles.groupBy { it.albumId ?: it.album }.values.map { list -> list.sortedWith(compareBy({ it.disc ?: 1 }, { it.number ?: 0 })) }
+    val ordered = albums.flatten()
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
         LazyColumn(Modifier.fillMaxSize()) {
@@ -99,24 +102,29 @@ fun DownloadedScreen(state: AppState, server: MusicServer) {
                 Label(if (kind == 0) "Noch nichts geladen. Tippe auf einem Album oder einer Playlist auf den Pfeil."
                     else "Hier landet, was du gehört hast – wenn „Gehörtes behalten“ an ist.", 15f, color = ink.secondary, lines = 3,
                     modifier = Modifier.padding(16.dp))
-            } else item { PlayButtons(state, server, ordered) }
-            albums.forEach { (_, list) ->
-                item(key = "h" + list.first().id) {
+            } else item {
+                PlayButtons(state, server, ordered)
+                Label("Halte einen Titel gedrückt, um ihn vom Gerät zu entfernen.", 13f, color = ink.secondary, lines = 2,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            }
+            albums.forEach { list ->
+                if (list.size > 1) item(key = "h" + list.first().id) {
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Cover(server.cover(list.first(), 160), Modifier.size(44.dp), 6.dp)
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Label(list.first().album.ifEmpty { "Einzelne Titel" }, 17f, 600)
-                            Label(list.first().artist, 13f, color = ink.secondary)
+                            Label(list.first().albumArtist ?: list.first().artist, 13f, color = ink.secondary)
                         }
-                        Label("Entfernen", 15f, 400, Color(0xFFFF3B30), Modifier.clickable(role = Role.Button) {
-                            Offline.remove(context, Offline.titles(context, account).filter { t -> t.first in list }.map { t ->
-                                if (t.second == Index.DOWNLOADED) Offline.downloadKey(account, t.first)
-                                else Index.all(context).first { e -> e.first.startsWith("s:$account:${t.first.id}:") }.first })
+                        Label("Entfernen", 15f, 400, Red, Modifier.clickable(role = Role.Button) {
+                            Offline.remove(context, list.mapNotNull { t -> Offline.stored(context, account, t)?.first })
                             version++
                         })
                     }
                 }
-                items(list, key = { "t" + it.id }) { track -> TrackRow(state, server, track) { state.playback.play(server, ordered, ordered.indexOf(track)) } }
+                items(list, key = { "t" + it.id }) { track ->
+                    TrackRow(state, server, track, subtitle = if (list.size > 1) track.artist else listOf(track.artist, track.album).filter { it.isNotEmpty() }.joinToString(" · ")) {
+                        state.playback.play(server, ordered, ordered.indexOf(track)) }
+                }
             }
             item { Spacer(Modifier.height(24.dp)) }
         }

@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 enum class Symbol {
     Play, Pause, Forward, Backward, Shuffle, Repeat, RepeatOne, Queue, Search, Note, Playlists, Artists, Albums,
     Home, Library, Downloaded, Ellipsis, ChevronLeft, ChevronRight, ChevronDown, Gear, SpeakerLow, SpeakerHigh, Plus,
-    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt,
+    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash,
 }
 
 @Composable
@@ -128,6 +128,9 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
         }
         Symbol.PlayNext -> { triangle(3.5f, 4f, 10f, 8f, 3.5f, 12f); shape { m(13f, 8f); l(20.5f, 8f); m(4f, 16f); l(20.5f, 16f); m(4f, 20.5f); l(20.5f, 20.5f) } }
         Symbol.PlayLast -> { shape { m(4f, 4f); l(20.5f, 4f); m(4f, 8.5f); l(20.5f, 8.5f) }; triangle(3.5f, 12f, 10f, 16f, 3.5f, 20f); shape { m(13f, 16f); l(20.5f, 16f) } }
+        Symbol.Trash -> shape { m(4f, 6.5f); l(20f, 6.5f); m(9.5f, 6.5f); l(9.5f, 4.5f); q(9.5f, 3.5f, 10.5f, 3.5f); l(13.5f, 3.5f)
+            q(14.5f, 3.5f, 14.5f, 4.5f); l(14.5f, 6.5f); m(6f, 6.5f); l(7f, 19f); q(7.2f, 20.5f, 8.7f, 20.5f); l(15.3f, 20.5f)
+            q(16.8f, 20.5f, 17f, 19f); l(18f, 6.5f); m(10f, 10f); l(10.3f, 17f); m(14f, 10f); l(13.7f, 17f) }
         // Like SF Symbols' "bolt" – and a nod to Winamp's lightning bolt.
         Symbol.Bolt -> shape(filled) { m(13.6f, 2.5f); l(4.8f, 13.6f); l(11.2f, 13.6f); l(10.2f, 21.5f); l(19.2f, 10.2f); l(12.8f, 10.2f); close() }
         Symbol.Missing -> {

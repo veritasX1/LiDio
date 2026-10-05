@@ -28,7 +28,7 @@ suspend fun shareTrack(context: Context, state: AppState, server: MusicServer, t
     context.startActivity(Intent.createChooser(send, "Lied teilen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
-/** The context menu of a title (long press), like iOS: play next, play last, share. */
+/** The context menu of a title (long press), like iOS: play next, play last, share, remove the download. */
 @Composable
 fun TrackMenu(state: AppState, server: MusicServer, track: Track, onClose: () -> Unit) {
     val ink = Ink
@@ -43,8 +43,12 @@ fun TrackMenu(state: AppState, server: MusicServer, track: Track, onClose: () ->
             Box(Modifier.fillMaxWidth().height(0.5.dp).background(ink.separator))
             ListRow("Als Nächstes spielen", onClick = { state.playback.playNext(server, track); onClose() }, trailing = { SymbolIcon(Symbol.PlayNext, ink.label, 20.dp) })
             ListRow("Zuletzt spielen", onClick = { state.playback.addToQueue(server, track); onClose() }, trailing = { SymbolIcon(Symbol.PlayLast, ink.label, 20.dp) })
-            ListRow("Teilen …", separator = false, onClick = { onClose(); scope.launch { shareTrack(context, state, server, track) } },
+            val stored = state.account?.let { Offline.stored(context, it.id, track) }
+            ListRow("Teilen …", separator = stored != null, onClick = { onClose(); scope.launch { shareTrack(context, state, server, track) } },
                 trailing = { SymbolIcon(Symbol.Share, ink.label, 20.dp) })
+            // Like iOS: "Download entfernen" in red, only when the title is on the phone.
+            if (stored != null) ListRow("Download entfernen", separator = false, titleColor = Red, onClick = { Offline.remove(context, listOf(stored.first)); onClose() },
+                trailing = { SymbolIcon(Symbol.Trash, Red, 20.dp) })
         }
     }
 }
