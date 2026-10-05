@@ -17,7 +17,8 @@ APP_ID = "io.github.veritasx1.LiDio"
 
 class Application(Adw.Application):
     def __init__(self):
-        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_OPEN)
+        self._pending_share = None
         self.player = Player()
         self.offline = Offline(); self.player.offline = self.offline
         self.window = None
@@ -81,6 +82,76 @@ class Application(Adw.Application):
 
     def do_activate(self):
         self.present_window()
+
+    def do_open(self, files, n, hint):
+        """lidio://t#… (from the link page "In LiDio öffnen") or https://exampleserver.lisoftware.de/lidio/t#…: play that title."""
+        from .share import Shared
+        self.present_window()
+        for f in files:
+            shared = Shared.parse(f.get_uri())
+            if shared:
+                self.open_shared(shared); break
+
+    # ---------- shared titles ----------
+    def share_id(self, account, server):
+        """The id a link from this account carries: the server's own id; for Navidrome its outside address (or the home one)."""
+        if account["kind"] == "local":
+            return ""
+        if account["kind"] == "navidrome":
+            from .servers import Subsonic
+            return Subsonic(account.get("external") or account["address"], "", "").server_id()
+        ids = self._setting("serverkennung", {})
+        if account["id"] not in ids:
+            sid = server.server_id()
+            if sid:
+                ids[account["id"]] = sid; self._set("serverkennung", ids)
+            return sid
+        return ids[account["id"]]
+
+    def _ids_of(self, account):
+        if account["kind"] == "local":
+            return set()
+        if account["kind"] == "navidrome":
+            from .servers import Subsonic
+            return {Subsonic(a, "", "").server_id() for a in (account["address"], account.get("external")) if a}
+        ids = self._setting("serverkennung", {})
+        if account["id"] not in ids:
+            try:
+                self.share_id(account, accounts.server_for(account, accounts.reachable(account)))
+            except Exception:      # noqa: BLE001
+                pass
+            ids = self._setting("serverkennung", {})
+        return {ids.get(account["id"], "")} - {""}
+
+    def open_shared(self, shared):
+        from .window import run
+        from . import importing as I
+
+        def work():
+            for acc in accounts.all_accounts():
+                if shared.server and shared.server in self._ids_of(acc):
+                    server = accounts.server_for(acc, accounts.reachable(acc))
+                    t = server.track(shared.id)
+                    if t:
+                        return acc, server, t
+            acc = accounts.active()
+            if not acc:
+                return None, None, None
+            server = accounts.server_for(acc, accounts.reachable(acc))
+            r = I.match(server, [I.Wanted(shared.title, shared.artist, shared.album)])[0]
+            return acc, server, (r.track if r.match != I.MISSING else None)
+
+        def done(r):
+            acc, server, t = r
+            if not t:
+                self.window.toast(f"„{shared.title}“ von {shared.artist} ist nicht in deiner Mediathek." if acc else
+                                  f"Für „{shared.title}“ zuerst einen Server verbinden.")
+                return
+            if acc["id"] != (accounts.active() or {}).get("id"):
+                accounts.set_active(acc["id"]); self.window.connect_account()
+            self.player.play(server, [t])
+            self.window.toast(f"Spielt „{t.title}“ – geteilt von jemandem mit LiDio")
+        run(work, done, lambda m: self.window.toast(m))
 
     def present_window(self):
         from .window import Window

@@ -24,7 +24,7 @@ class MainActivity : ComponentActivity() {
         setContent { LiDioTheme { LiDioApp(state) } }
     }
 
-    /** A shared link (https://exampleserver.lisoftware.de/t#… from Signal & Co.) while LiDio is open. */
+    /** A shared link (https://exampleserver.lisoftware.de/lidio/t#… from Signal & Co.) while LiDio is open. */
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         handle(intent)

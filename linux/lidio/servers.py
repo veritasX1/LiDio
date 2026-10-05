@@ -259,6 +259,12 @@ class MediaBrowser:
     def delete_playlist(self, playlist_id):
         _request(f"{self.base}/Items/{playlist_id}", self._auth(), None, "DELETE")
 
+    def track(self, track_id):
+        try:
+            return self._track(self._get(f"/Users/{self.user_id}/Items/{track_id}", Fields=self.TRACK_FIELDS))
+        except (ServerError, KeyError):
+            return None
+
     def wait_filled(self, playlist_id, count, seconds=40):
         """Emby writes a playlist's file from its database whenever the item is saved – save description or picture only once
         it has all titles, or it writes the playlist back empty (lesson of 05.10.2026)."""
@@ -478,6 +484,12 @@ class Subsonic:
 
     def wait_filled(self, playlist_id, count, seconds=0):
         return True
+
+    def track(self, track_id):
+        try:
+            return self._track(self._call("getSong", id=track_id)["song"])
+        except (ServerError, KeyError):
+            return None
 
     def set_playlist_cover(self, playlist_id, jpeg):
         pass       # Subsonic has no way to set a playlist picture

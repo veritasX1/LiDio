@@ -24,17 +24,17 @@ class ShareTest {
     fun linkRoundTrip() {
         val shared = Shared("ae0c2c1c", "t42", "Weißes Rauschen & mehr", "Erika Analog", "Rauschen #1")
         val link = shared.link()
-        assertTrue(link.startsWith("https://exampleserver.lisoftware.de/t#"))
+        assertTrue(link.startsWith("https://exampleserver.lisoftware.de/lidio/t#"))
         assertEquals(shared, Shared.parse(Uri.parse(link)))
         assertTrue("Text: $link", shared.text().contains("„Weißes Rauschen & mehr“ von Erika Analog"))
         // The details are in the fragment: a browser never sends them to the web server.
-        assertEquals("/t", Uri.parse(link).path)
+        assertEquals("/lidio/t", Uri.parse(link).path)
     }
 
     @Test
     fun otherLinksAreNotOurs() {
         assertNull(Shared.parse(Uri.parse("https://example.com/t#n=x")))
-        assertNull(Shared.parse(Uri.parse("https://exampleserver.lisoftware.de/")))
+        assertNull(Shared.parse(Uri.parse("https://exampleserver.lisoftware.de/lidio/")))
         assertEquals("Quinte", Shared.parse(Uri.parse("lidio://t#n=Quinte&a=Die%20Testt%C3%B6ne"))?.title)
     }
 

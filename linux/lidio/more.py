@@ -25,7 +25,8 @@ class MoreMixin:
                          ("t-fav", self._toggle_favorite), ("t-album", self._go_album), ("t-artist", self._go_artist),
                          ("t-load", lambda: self.app.offline.download(self._ctx["tracks"])),
                          ("t-unload", lambda: self.app.offline.remove(self._ctx["tracks"])),
-                         ("t-remove", self._remove_from_playlist), ("lcd-fav", self._lcd_favorite)]:
+                         ("t-remove", self._remove_from_playlist), ("lcd-fav", self._lcd_favorite),
+                         ("t-share", self._share)]:
             a = Gio.SimpleAction.new(name, None); a.connect("activate", lambda a, p, cb=cb: cb()); self.add_action(a)
         add = Gio.SimpleAction.new("t-add", GLib.VariantType.new("s"))
         add.connect("activate", lambda a, p: self._add_to_playlist(p.get_string()))
@@ -72,6 +73,8 @@ class MoreMixin:
             if t.album_id:
                 s4.append("Zum Album", "win.t-album")
             s4.append("Zum Interpreten", "win.t-artist")
+            if getattr(self.server, "kind", "") != "local":
+                s4.append("Teilen – Link kopieren", "win.t-share")
             m.append_section(None, s4)
         pop = Gtk.PopoverMenu.new_from_model(m)
         pop.set_has_arrow(False); pop.set_parent(widget)
@@ -79,6 +82,14 @@ class MoreMixin:
         pop.set_pointing_to(r)
         pop.connect("closed", lambda p: GLib.idle_add(lambda: (p.unparent(), False)[1]))
         pop.popup()
+
+    def _share(self):
+        """Card 287d55cf: the link goes to the clipboard – paste it into Signal & Co.; there it opens LiDio and plays."""
+        from .share import Shared
+        from .window import run
+        t, acc, server = self._ctx["tracks"][0], self.account, self.server
+        run(lambda: self.app.share_id(acc, server), lambda sid: (self.get_clipboard().set(Shared(sid, t.id, t.title, t.artist, t.album).text()),
+                                                                 self.toast("Link kopiert – zum Beispiel in Signal einfügen")), self.toast)
 
     def _toggle_favorite(self, tracks=None):
         tracks = tracks or self._ctx["tracks"]

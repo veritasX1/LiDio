@@ -133,3 +133,13 @@ class LocalTest(unittest.TestCase):
             lib.set_favorite(tracks[0], True); self.assertEqual(len(lib.favorites()), 1)
             self.assertEqual(lib.search("quin").tracks[0].title, "Quinte")
             self.assertEqual(lib.genres()[0].name, "Electronic")
+
+
+class ShareTest(unittest.TestCase):
+    def test_round_trip_matches_android(self):
+        from lidio.share import Shared
+        s = Shared("ae0c2c1c", "t42", "Weißes Rauschen & mehr", "Erika Analog", "Rauschen #1")
+        self.assertTrue(s.link().startswith("https://exampleserver.lisoftware.de/lidio/t#s=ae0c2c1c&t=t42&n=Wei%C3%9Fes%20Rauschen%20%26%20mehr"))
+        self.assertEqual(Shared.parse(s.link()), s)
+        self.assertEqual(Shared.parse("lidio://t#n=Quinte&a=Die%20Testt%C3%B6ne").artist, "Die Testtöne")
+        self.assertIsNone(Shared.parse("https://example.com/t#n=x"))

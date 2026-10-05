@@ -357,4 +357,8 @@ class LocalLibrary:
         raise ServerError("Ordner auf diesem Computer lassen sich nicht freigeben.")
 
     def server_id(self):
-        return "lokal-" + self.account_id
+        return ""
+
+    def track(self, track_id):
+        e = self._all().get(track_id)
+        return self._track(track_id, e) if e else None
