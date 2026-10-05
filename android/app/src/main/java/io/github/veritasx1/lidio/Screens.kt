@@ -158,6 +158,8 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
              subtitle: String? = if (number == null) track.artist else null, onClick: () -> Unit) {
     val ink = Ink
     val playing = state.playback.current?.id == track.id
+    // Card 2c35cd98 / Olaf 05.10.2026: what the source cannot deliver is grey and does not pretend to play or load.
+    val unavailable = state.playback.isUnavailable(track)
     var menu by remember { mutableStateOf(false) }
     if (menu) TrackMenu(state, server, track) { menu = false }
     // iOS: swipe a title to the right → "Als Nächstes", to the left → "Zuletzt spielen".
@@ -175,10 +177,12 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
             SymbolIcon(if (swipe > 0) Symbol.PlayNext else Symbol.PlayLast, Color.White, 22.dp)
         }
         Box(Modifier.graphicsLayer { translationX = swipe }.background(if (swipe != 0f) ink.background else Color.Transparent)) {
-    ListRow(track.title, subtitle,
-        onClick = onClick, onLongClick = { menu = true }, titleColor = if (playing) ink.tint else ink.label, height = if (showArt) 60.dp else 48.dp,
+    ListRow(track.title, if (unavailable) tr("Nicht verfügbar") else subtitle,
+        onClick = if (unavailable) ({ state.notice = tr("„{title}“ ist zurzeit nicht verfügbar.", "title" to track.title) }) else onClick,
+        onLongClick = { if (!unavailable) menu = true },
+        titleColor = if (unavailable) ink.tertiary else if (playing) ink.tint else ink.label, height = if (showArt) 60.dp else 48.dp,
         leading = {
-            if (showArt) Cover(server.cover(track, 120), Modifier.size(48.dp), 5.dp)
+            if (showArt) Cover(server.cover(track, 120), Modifier.size(48.dp).graphicsLayer { alpha = if (unavailable) 0.35f else 1f }, 5.dp)
             else Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) {
                 if (playing) SymbolIcon(Symbol.SpeakerHigh, ink.tint, 16.dp)
                 else Label("${number ?: ""}", 15f, color = ink.secondary, tabular = true)
@@ -189,6 +193,7 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
             // Card 2aaf09ce: loading → a filling ring, waiting → a still dotted ring, loaded → the small arrow.
             val key = state.account?.let { Offline.downloadKey(it.id, track) }
             when {
+                unavailable -> {}
                 // Neither on the server nor on the phone – out in the internet: a cloud (Olaf 05.10.2026).
                 server.kind == ServerKind.Web ->
                     SymbolIcon(Symbol.Cloud, ink.tertiary, 15.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = tr("Im Internet") })
@@ -208,7 +213,7 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
             }
             if (track.duration > 0) Label(duration(track.duration), 13f, color = ink.secondary, tabular = true)
             // From the internet: tap plays (streamed), ↓ loads it into "Aus dem Netz" (card 6c9ba022).
-            if (server.kind == ServerKind.Web) Box(Modifier.padding(start = 4.dp)) { WebLoadButton(track.asHit(server), state) }
+            if (server.kind == ServerKind.Web && !unavailable) Box(Modifier.padding(start = 4.dp)) { WebLoadButton(track.asHit(server), state) }
         })
         }
     }
@@ -255,6 +260,22 @@ private fun AlbumRow(state: AppState, server: MusicServer, all: List<Album>) {
     val albums = if (state.playback.settings.hideDuplicates) Duplicates.albums(all) else all
     LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(albums, key = { it.id }) { album -> AlbumTile(server, album, 160.dp, state) { state.open(Route.AlbumPage(album.id, web = server.kind == ServerKind.Web)) } }
+    }
+}
+
+/** Playlists as tiles, two per row down the page (a category with nothing else on it). */
+fun LazyListScope.playlistGrid(state: AppState, server: MusicServer, lists: List<Playlist>) {
+    items(lists.chunked(2), key = { row -> "pg" + row.first().id }) { row ->
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            row.forEach { p ->
+                Column(Modifier.weight(1f).clickable(role = Role.Button) { state.open(Route.PlaylistPage(p.id, p.name, web = server.kind == ServerKind.Web)) }) {
+                    Cover(server.cover(p.coverId, 400), Modifier.fillMaxWidth().aspectRatio(1f), 8.dp)
+                    Label(p.name, 15f, 500, modifier = Modifier.padding(top = 6.dp), lines = 2)
+                    if (p.trackCount > 0) Label(tr("{trackCount} Titel", "trackCount" to p.trackCount), 13f, color = Ink.secondary)
+                }
+            }
+            if (row.size == 1) Spacer(Modifier.weight(1f))
+        }
     }
 }
 
@@ -412,6 +433,12 @@ fun PlaylistsScreen(state: AppState, server: MusicServer) {
 
 @Composable
 fun PlayButtons(state: AppState, server: MusicServer, tracks: List<Track>) {
+    // Olaf 05.10.2026: from the internet, every title is checked in the background – what cannot be played turns grey,
+    // so fast that the user notices nothing (about a second for a long list).
+    if (server.kind == ServerKind.Web) LaunchedEffect(tracks.map { it.id }) {
+        val bad = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { server.unplayable(tracks) }.getOrDefault(emptySet()) }
+        bad.forEach { state.playback.unplayable[it] = true }
+    }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Capsule(Symbol.Play, tr("Wiedergabe"), Modifier.weight(1f)) { if (tracks.isNotEmpty()) state.playback.play(server, tracks) }
         Capsule(Symbol.Shuffle, tr("Zufall"), Modifier.weight(1f)) { if (tracks.isNotEmpty()) state.playback.play(server, tracks, shuffled = true) }
@@ -922,7 +949,13 @@ fun GenreScreen(state: AppState, server: MusicServer, genre: Genre) {
         NavBar(state)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             largeTitle(GenreNames.local(genre.name), topInset = false)
-            lists.value?.takeIf { it.isNotEmpty() }?.let { item { SectionHeader(tr("Playlists")) }; item { PlaylistRow(state, server, it) } }
+            // Card 8fa32042: a mood from the web has only playlists – then they fill the page as a grid (like Apple's
+            // category pages) instead of one row to the right with nothing below it.
+            val onlyLists = albums.value?.isEmpty() == true || server.kind == ServerKind.Web
+            lists.value?.takeIf { it.isNotEmpty() }?.let {
+                item { SectionHeader(tr("Playlists")) }
+                if (onlyLists) playlistGrid(state, server, it) else item { PlaylistRow(state, server, it) }
+            }
             loading(albums, retry) { a -> if (a.isNotEmpty()) { item { SectionHeader(tr("Alben")) }; albumGrid(state, server, a) } }
         }
     }

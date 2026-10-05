@@ -129,6 +129,11 @@ class Playback(private val context: Context) {
 
     private val tracks = mutableMapOf<String, Track>()
 
+    /** Titles that failed to play from the internet this session (card 2c35cd98): grey from then on, skipped. */
+    val unplayable = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+
+    fun isUnavailable(track: Track) = track.unavailable || unplayable[track.id] == true
+
     fun connect() {
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val future = MediaController.Builder(context, token).buildAsync()
@@ -138,6 +143,15 @@ class Playback(private val context: Context) {
             c.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) = refresh()
                 override fun onPlayerError(e: androidx.media3.common.PlaybackException) {
+                    // A title from the internet that cannot be fetched (removed, blocked here): it turns grey and the
+                    // next one plays – quietly, the listener goes on (Olaf 05.10.2026). A lost connection is not its fault.
+                    val now = current
+                    val network = e.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                        e.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+                    if (now != null && !network && now.path?.startsWith("https://") == true) {
+                        unplayable[now.id] = true
+                        if (c.hasNextMediaItem()) { c.seekToNextMediaItem(); c.prepare(); c.play(); return }
+                    }
                     error = tr("Wiedergabe nicht möglich – {if}.", "if" to (if (e.errorCode in 2000..2999) "keine Verbindung zum Server" else "Format nicht unterstützt"))
                 }
             })
@@ -208,8 +222,14 @@ class Playback(private val context: Context) {
     }
 
     /** Plays these tracks from `start` on (Apple Music: tap a title → the album or list from there). */
-    fun play(server: MusicServer, list: List<Track>, start: Int = 0, shuffled: Boolean = false) {
+    fun play(server: MusicServer, all: List<Track>, start: Int = 0, shuffled: Boolean = false) {
         val c = controller ?: return
+        // Grey titles are left out; the tapped one keeps its place among the rest.
+        val wanted = all.getOrNull(start)
+        if (wanted != null && isUnavailable(wanted) && !shuffled) return
+        val list = all.filterNot { isUnavailable(it) }
+        if (list.isEmpty()) return
+        @Suppress("NAME_SHADOWING") val start = wanted?.let { w -> list.indexOfFirst { it.id == w.id } }?.coerceAtLeast(0) ?: 0
         Played.server = server
         list.forEach { tracks[it.id] = it }
         val kbit = settings.bitrate()

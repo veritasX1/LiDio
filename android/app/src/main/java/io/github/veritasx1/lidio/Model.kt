@@ -17,7 +17,9 @@ data class Track(val id: String, val title: String, val artist: String, val albu
                  /** The album's artist when it differs from the title's (compilations, featured artists). */
                  val albumArtist: String? = null,
                  /** Marked as a favourite on the server (the ★ in Now Playing); null = not known. */
-                 val favorite: Boolean? = null)
+                 val favorite: Boolean? = null,
+                 /** The source says it cannot be played (e.g. removed, not in this country): shown grey, skipped. */
+                 val unavailable: Boolean = false)
 
 data class Playlist(val id: String, val name: String, val trackCount: Int = 0, val duration: Int = 0, val coverId: String? = null,
                     /** Titles the playlist should have but the server lacks ("Interpret – Titel"), from its description. */
@@ -69,6 +71,10 @@ enum class AlbumOrder(val label: String) { Newest(tr("Zuletzt hinzugefügt")), R
 /** A music server: every call is made off the main thread and throws ServerError when it fails. */
 interface MusicServer {
     val kind: ServerKind
+
+    /** Titles of [tracks] the source cannot play right now (only sources from the internet check this; quick, in the
+     *  background – the list is shown before, grey rows follow quietly). */
+    fun unplayable(tracks: List<Track>): Set<String> = emptySet()
 
     /** Checks address and login; returns the server's own name/version for the account list. */
     fun check(): String
