@@ -38,7 +38,7 @@ class ScreensTest {
     private fun state(): AppState {
         val accounts = Accounts(context)
         accounts.save(Account("test", ServerKind.Navidrome, "http://test", "test", "geheim", "Navidrome (Test)"))
-        return AppState(accounts, Playback(context)) { server }
+        return AppState(accounts, Playback(context)) { server }.apply { probe = { _, _ -> true } }
     }
 
     @Before
@@ -46,7 +46,9 @@ class ScreensTest {
 
     @Test
     fun welcomeAsksForAServer() {
-        val state = AppState(Accounts(context), Playback(context)) { server }
+        // LiDio privat has no welcome form – it starts with YouTube Music (FallbackTest).
+        org.junit.Assume.assumeFalse(Variant.PRIVATE)
+        val state = AppState(Accounts(context), Playback(context)) { server }.apply { probe = { _, _ -> true } }
         compose.setContent { LiDioTheme(dark = true) { LiDioApp(state) } }
         compose.onNodeWithText("Willkommen bei LiDio").assertExists()
         compose.onNodeWithText("Emby").assertExists()

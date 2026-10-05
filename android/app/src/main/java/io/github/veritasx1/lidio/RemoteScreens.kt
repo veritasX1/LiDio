@@ -48,7 +48,7 @@ fun LazyListScope.publicPlaylists(state: AppState, server: MusicServer, query: S
     if (own.isEmpty() && remote?.value.isNullOrEmpty() && hasRemote && remote?.loading != true) return
     item { SectionHeader("Playlists") }
     items(own, key = { "op" + it.id }) { p ->
-        ListRow(p.name, "${p.trackCount} Titel", onClick = { state.open(Route.PlaylistPage(p.id, p.name)) }, height = 68.dp,
+        ListRow(p.name, "${p.trackCount} Titel", onClick = { state.open(Route.PlaylistPage(p.id, p.name, web = server.kind == ServerKind.Web)) }, height = 68.dp,
             leading = { Cover(server.cover(p.coverId, 160), Modifier.size(56.dp), 6.dp) }, trailing = { SourceMark(Source.Server) })
     }
     remote?.value?.let { list ->

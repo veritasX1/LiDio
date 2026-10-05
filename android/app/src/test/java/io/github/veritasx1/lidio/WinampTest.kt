@@ -46,7 +46,7 @@ class WinampTest {
     private fun state(): AppState {
         val accounts = Accounts(context)
         accounts.save(Account("test", ServerKind.Navidrome, "http://test", "test", "geheim", "Navidrome (Test)"))
-        return AppState(accounts, Playback(context)) { server }.also {
+        return AppState(accounts, Playback(context)) { server }.apply { probe = { _, _ -> true } }.also {
             it.winamp.on = true
             it.playback.preview(server.tracks[2], server.tracks.take(12))
         }

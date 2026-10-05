@@ -43,7 +43,7 @@ class ShareTest {
         val server = FakeServer()
         val accounts = Accounts(context)
         accounts.save(Account("a1", ServerKind.Navidrome, "http://test", "u", "p"))
-        val state = AppState(accounts, Playback(context)) { server }
+        val state = AppState(accounts, Playback(context)) { server }.apply { probe = { _, _ -> true } }
         val id = state.shareId(accounts.active()!!, server)
         state.openShared(Shared(id, "a3t2", "Spirale", "Kreis Quartett"))
         assertEquals(true, state.nowPlaying)
@@ -55,7 +55,7 @@ class ShareTest {
         val server = FakeServer()
         val accounts = Accounts(context)
         accounts.save(Account("a1", ServerKind.Navidrome, "http://test", "u", "p"))
-        val state = AppState(accounts, Playback(context)) { server }
+        val state = AppState(accounts, Playback(context)) { server }.apply { probe = { _, _ -> true } }
         state.openShared(Shared("fremder-server", "x9", "Spirale", "Kreis Quartett"))
         assertEquals(true, state.nowPlaying)
         state.nowPlaying = false

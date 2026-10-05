@@ -62,9 +62,10 @@ sealed interface Route {
     data object Web : Route
     data class RemotePage(val list: RemoteList) : Route
     data class ImportWith(val name: String, val wanted: List<Wanted>) : Route
-    data class ArtistPage(val id: String, val name: String) : Route
-    data class AlbumPage(val id: String) : Route
-    data class PlaylistPage(val id: String, val name: String) : Route
+    /** web = from "Im Netz" (YouTube Music) while the own server is in use. */
+    data class ArtistPage(val id: String, val name: String, val web: Boolean = false) : Route
+    data class AlbumPage(val id: String, val web: Boolean = false) : Route
+    data class PlaylistPage(val id: String, val name: String, val web: Boolean = false) : Route
 }
 
 enum class Tab(val label: String, val symbol: Symbol, val root: Route?) {
@@ -73,7 +74,19 @@ enum class Tab(val label: String, val symbol: Symbol, val root: Route?) {
 
 /** The app's state: accounts, the server in use, the player and the way through each tab. */
 class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (Account) -> MusicServer = { it.server(accounts.context) }) {
-    var account by mutableStateOf(accounts.active())
+    var account by mutableStateOf(accounts.active() ?: withoutServer())
+    /** LiDio privat (card d1f83bf9): the own server doesn't answer (moving house, new phone …) – YouTube Music plays meanwhile. */
+    var fallback by mutableStateOf(false)
+    /** Whether the own server answers (replaced in tests, whose servers are made up). */
+    var probe: (ServerKind, String) -> Boolean = { kind, address -> Reach.answers(kind, address, 2500) }
+
+    /** LiDio privat on a new phone: no form, music at once – YouTube Music is the first source; a server can come later. */
+    private fun withoutServer(): Account? {
+        if (!Variant.PRIVATE) return null
+        val web = Account("netz", ServerKind.Web, "", "", "", "YouTube Music")
+        accounts.save(web); accounts.activeId = web.id
+        return web
+    }
     /** The address in use right now (WLAN or away). */
     var address by mutableStateOf(account?.address ?: "")
     var tab by mutableStateOf(Tab.Start)
@@ -109,7 +122,7 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
     /** The id a link from this account carries: the server's own id, for Navidrome its outside address (or the WLAN one). */
     fun shareId(account: Account, server: MusicServer): String = when (account.kind) {
         ServerKind.Navidrome -> SubsonicServer(account.external.ifEmpty { account.address }, "", "").serverId()
-        ServerKind.Local -> ""
+        ServerKind.Local, ServerKind.Web -> ""
         else -> serverIdOf(account) { server.serverId() }
     }
 
@@ -121,7 +134,7 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
     /** The ids an account answers to (Navidrome: both addresses). */
     private fun idsOf(account: Account): Set<String> = when (account.kind) {
         ServerKind.Navidrome -> listOf(account.address, account.external).filter { it.isNotBlank() }.map { SubsonicServer(it, "", "").serverId() }.toSet()
-        ServerKind.Local -> emptySet()
+        ServerKind.Local, ServerKind.Web -> emptySet()
         else -> setOf(serverIdOf(account) { runCatching { serverFor(account.copy(address = Reach.best(account))).serverId() }.getOrDefault("") })
     }
 
@@ -147,6 +160,15 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
     suspend fun resolve() {
         val a = account ?: return
         val best = withContext(Dispatchers.IO) { Reach.best(a) }
+        // LiDio privat: no answer from the own server at all → the fallback, quietly; back as soon as it answers again.
+        if (Variant.PRIVATE && a.kind != ServerKind.Local && a.kind != ServerKind.Web) {
+            val answers = withContext(Dispatchers.IO) { probe(a.kind, best) }
+            if (!answers != fallback) {
+                fallback = !answers
+                notice = if (fallback) "Dein Server ist gerade nicht erreichbar – LiDio spielt solange aus dem Netz (YouTube Music)." else "Dein Server ist wieder da."
+                generation++
+            }
+        }
         if (best != address) {
             val old = address
             address = best
@@ -220,7 +242,12 @@ fun LiDioApp(state: AppState) {
                 .padding(horizontal = 24.dp, vertical = 18.dp)) { Label("Ordner wird durchsucht … $n Titel", 15f, 600) } }
             return@Box
         }
-        val server = remember(account, state.address, state.generation) { state.serverFor(account.copy(address = state.address.ifEmpty { account.address })) }
+        val server = remember(account, state.address, state.generation, state.fallback) {
+            if (state.fallback) Variant.webServer(context) ?: state.serverFor(account)
+            else state.serverFor(account.copy(address = state.address.ifEmpty { account.address }))
+        }
+        // While on the fallback: look for the own server again every minute.
+        LaunchedEffect(state.fallback) { while (state.fallback) { delay(60_000); state.resolve() } }
         // Under Now Playing the rest is still drawn, but TalkBack must not read it (nor find a second "Pause").
         if (state.modern) {
             // "Modern" (card d894cc42): the screens fill everything, the glass bars float above and blur what scrolls beneath.
@@ -279,6 +306,12 @@ fun LiDioApp(state: AppState) {
 }
 
 @Composable
+private fun webOr(web: Boolean, server: MusicServer): MusicServer {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return if (web) remember { Variant.webServer(context) } ?: server else server
+}
+
+@Composable
 private fun Screen(state: AppState, server: MusicServer, route: Route?) {
     when (route) {
         null -> if (state.tab == Tab.Search) SearchScreen(state, server) else StartScreen(state, server)
@@ -294,9 +327,9 @@ private fun Screen(state: AppState, server: MusicServer, route: Route?) {
         Route.Web -> WebScreen(state)
         is Route.RemotePage -> RemoteScreen(state, server, route)
         is Route.ImportWith -> ImportScreen(state, server, route.wanted, route.name)
-        is Route.ArtistPage -> ArtistScreen(state, server, route)
-        is Route.AlbumPage -> AlbumScreen(state, server, route)
-        is Route.PlaylistPage -> PlaylistScreen(state, server, route)
+        is Route.ArtistPage -> ArtistScreen(state, webOr(route.web, server), route)
+        is Route.AlbumPage -> AlbumScreen(state, webOr(route.web, server), route)
+        is Route.PlaylistPage -> PlaylistScreen(state, webOr(route.web, server), route)
     }
 }
 

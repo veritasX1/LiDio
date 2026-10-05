@@ -121,27 +121,13 @@ fun WebHitRow(hit: WebHit, showSource: Boolean = true) {
     }
 }
 
-/** "Im Netz" below the search field: pick the source, results with their source, ↓ per title; a link opens what is behind it. */
-fun LazyListScope.webSearch(state: AppState, asked: String, source: WebSource, results: Load<Pair<String, List<WebHit>>>, retry: () -> Unit,
-                            onSource: (WebSource) -> Unit) {
-    item {
-        val ink = Ink
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            WebSource.entries.filter { it.searchable }.forEach { s ->
-                val on = s == source && !isLink(asked)
-                Row(Modifier.clip(RoundedCornerShape(16.dp)).background(if (on) ink.tint else ink.fill.copy(alpha = if (ink.dark) 0.5f else 0.25f))
-                    .clickable(role = Role.Tab) { onSource(s) }.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (on) Color.White else s.color))
-                    Label(s.label, 15f, 600, if (on) Color.White else ink.label, Modifier.padding(start = 6.dp))
-                }
-            }
-        }
-    }
+/** "Im Netz" with YouTube, SoundCloud or a link (yt-dlp): every title plays at once – streamed, like Apple Music – and loads
+ *  only with ↓ (card 6c9ba022: listen first, so nothing fills the phone or the server by mistake). */
+fun LazyListScope.webSearch(state: AppState, asked: String, source: WebSource, results: Load<Pair<String, List<WebHit>>>, retry: () -> Unit) {
     if (asked.isEmpty()) {
         item {
             Label("Suche bei YouTube Music, YouTube oder SoundCloud – oder füge einen Link ein: Titel, Album oder Playlist von YouTube, " +
-                "SoundCloud, Bandcamp, Vimeo, Mixcloud, Audiomack und vielen mehr. Geladenes findest du in der Mediathek unter „Aus dem Netz“.",
+                "SoundCloud, Bandcamp, Vimeo, Mixcloud, Audiomack und vielen mehr. Antippen spielt, ↓ lädt in „Aus dem Netz“.",
                 15f, color = Ink.secondary, lines = 6, modifier = Modifier.padding(16.dp))
         }
         return
@@ -163,12 +149,20 @@ fun LazyListScope.webSearch(state: AppState, asked: String, source: WebSource, r
             }
         }
         else item {
-            Label("Gefunden bei ${if (isLink(asked)) hits.first().source.label else source.label}. Tippe auf einen Titel, um ihn zu laden.",
+            Label("Gefunden bei ${if (isLink(asked)) hits.first().source.label else source.label}. Antippen spielt, ↓ lädt.",
                 13f, color = Ink.secondary, lines = 2, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         }
-        items(hits, key = { "w" + it.url }) { WebHitRow(it, showSource = false) }
+        val tracks = hits.map { it.asTrack() }
+        itemsIndexed(tracks, key = { _, t -> "w" + t.id }) { i, track ->
+            val context = LocalContext.current
+            val web = remember { Variant.webServer(context) } ?: return@itemsIndexed
+            TrackRow(state, web, track) { state.playback.play(web, tracks, i) }
+        }
     }
 }
+
+/** A found title as a title of the player (the page address is its path; the stream comes when it plays). */
+fun WebHit.asTrack() = Track(key, title, artist, album ?: "", duration = duration, path = url, artUrl = thumbnail)
 
 /** "Aus dem Netz" in the Mediathek: what is being loaded right now (with source and progress) and everything loaded. */
 @Composable
@@ -245,5 +239,28 @@ private fun JobRow(job: WebJob) {
         WebLoadButton(job.hit)
         if (job.state == WebJob.State.Failed) Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { WebDownloads.remove(context, job.id) }
             .semantics { contentDescription = "Aus der Liste nehmen" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Close, ink.secondary, 14.dp) }
+    }
+}
+
+/** A title of a source in the internet as something to load ("Aus dem Netz"). */
+fun Track.asHit(server: MusicServer) = WebHit(path ?: "https://music.youtube.com/watch?v=$id", title, artist, album.ifEmpty { null }, duration,
+    server.cover(this, 544))
+
+/** Album/playlist from the internet: the App Store's ↓ in the navigation bar loads all its titles; a ring while they come in. */
+@Composable
+fun WebListButton(hits: List<WebHit>) {
+    val ink = Ink
+    val context = LocalContext.current
+    val jobs = WebDownloads.jobs.filter { j -> hits.any { it.key == j.hit.key } }
+    val done = jobs.count { it.state == WebJob.State.Done }
+    val busy = jobs.any { it.state == WebJob.State.Waiting || it.state == WebJob.State.Loading || it.state == WebJob.State.Converting }
+    Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, enabled = !busy && done < hits.size) { WebDownloads.add(context, hits) }
+        .semantics { contentDescription = when { done == hits.size -> "Alle geladen"; busy -> "Wird geladen, $done von ${hits.size}"; else -> "Alle ${hits.size} laden" } },
+        contentAlignment = Alignment.Center) {
+        when {
+            hits.isNotEmpty() && done == hits.size -> SymbolIcon(Symbol.Check, ink.secondary, 18.dp, weight = 2.4f)
+            busy -> ProgressRing(done.toFloat() / hits.size.coerceAtLeast(1), ink.tint)
+            else -> SymbolIcon(Symbol.Downloaded, ink.tint, 26.dp)
+        }
     }
 }

@@ -37,6 +37,8 @@ interface MusicServer {
     fun playlists(): List<Playlist>
     fun playlist(id: String): Pair<Playlist, List<Track>>
     fun search(query: String): SearchResult
+    /** Playlists for a search (card 324583b9); a server's own by name, YouTube Music's from its search. */
+    fun searchPlaylists(query: String): List<Playlist> = playlists().filter { Matcher.normal(it.name).contains(Matcher.normal(query)) }
 
     /** Where the player streams the track from (address with login, so ExoPlayer needs no extra headers). */
     fun streamUrl(track: Track, maxBitrate: Int = 0): String
@@ -58,7 +60,9 @@ interface MusicServer {
     fun played(track: Track) {}
 }
 
-enum class ServerKind(val label: String) { Navidrome("Navidrome"), Jellyfin("Jellyfin"), Emby("Emby"), Local("Auf diesem Gerät") }
+enum class ServerKind(val label: String) { Navidrome("Navidrome"), Jellyfin("Jellyfin"), Emby("Emby"), Local("Auf diesem Gerät"),
+    /** LiDio privat: YouTube Music as a source of its own – streaming, and the fallback without a server (cards 6c9ba022, d1f83bf9). */
+    Web("YouTube Music") }
 
 class ServerError(message: String, cause: Throwable? = null) : Exception(message, cause)
 

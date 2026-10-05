@@ -14,7 +14,7 @@ object Reach {
         val probe = when (kind) {
             ServerKind.Navidrome -> "${normal(address)}/rest/ping.view"
             ServerKind.Emby, ServerKind.Jellyfin -> "${MediaBrowserServer.root(kind, address)}/System/Info/Public"
-            ServerKind.Local -> return true
+            ServerKind.Local, ServerKind.Web -> return true
         }
         return runCatching {
             val c = URL(probe).openConnection() as HttpURLConnection
@@ -25,7 +25,7 @@ object Reach {
 
     /** The address to use now: the WLAN one if it answers, else the one for away (if any), else the WLAN one anyway. */
     fun best(account: Account, check: (ServerKind, String) -> Boolean = { k, a -> answers(k, a) }): String = when {
-        account.kind == ServerKind.Local || account.external.isBlank() -> account.address
+        account.kind == ServerKind.Local || account.kind == ServerKind.Web || account.external.isBlank() -> account.address
         check(account.kind, account.address) -> account.address
         check(account.kind, account.external) -> account.external
         else -> account.address

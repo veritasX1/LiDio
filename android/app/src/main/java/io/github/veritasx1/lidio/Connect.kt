@@ -94,7 +94,7 @@ fun Connect(onDone: (Account) -> Unit, onCancel: (() -> Unit)?, check: ((Account
                 lines = 2, align = TextAlign.Center)
         }
         Group("SERVER") {
-            val kinds = ServerKind.entries.filter { it != ServerKind.Local }
+            val kinds = ServerKind.entries.filter { it != ServerKind.Local && it != ServerKind.Web }
             Segmented(kinds.map { it.label }, kinds.indexOf(kind), Modifier.padding(12.dp)) { kind = kinds[it] }
         }
         Group(null) {

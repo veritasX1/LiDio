@@ -194,7 +194,7 @@ private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, o
             val album = track.albumId?.takeIf { track.path?.contains("/Aus dem Netz/") != true }
             row("Teilen …", Symbol.Share, last = album == null && !Variant.PRIVATE) { scope.launch { shareTrack(context, state, server, track) } }
             if (album != null) row("Zum Album", Symbol.Albums, last = !Variant.PRIVATE) {
-                onClose(); state.tab = Tab.Library; state.stacks[Tab.Library] = listOf(Route.Library, Route.AlbumPage(album))
+                onClose(); state.tab = Tab.Library; state.stacks[Tab.Library] = listOf(Route.Library, Route.AlbumPage(album, web = track.path?.startsWith("https://") == true))
             }
             if (Variant.PRIVATE) row("Musikvideo", Symbol.Video, last = true, action = onVideo)
         }

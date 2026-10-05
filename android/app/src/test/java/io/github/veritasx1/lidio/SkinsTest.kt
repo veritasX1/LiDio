@@ -87,7 +87,7 @@ class SkinsTest {
     fun pageChoosesClassic() {
         val accounts = Accounts(context)
         accounts.save(Account("test", ServerKind.Navidrome, "http://test", "test", "geheim", "Navidrome (Test)"))
-        val state = AppState(accounts, Playback(context)) { FakeServer() }
+        val state = AppState(accounts, Playback(context)) { FakeServer() }.apply { probe = { _, _ -> true } }
         state.winamp.on = true
         compose.setContent { LiDioTheme(dark = true) { SkinsScreen(state) } }
         compose.waitUntil(5000) { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Purple Haze v2")).fetchSemanticsNodes().isNotEmpty() }

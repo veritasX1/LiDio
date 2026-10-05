@@ -170,6 +170,7 @@ class RoutingDataSource(private val context: Context, private val cached: DataSo
         current = when (dataSpec.uri.scheme) {
             Ffmpeg.scheme -> NativeDataSource(context, Ffmpeg)
             Midi.scheme -> NativeDataSource(context, Midi)
+            NetStream.scheme -> NetDataSource(context)
             "content", "file" -> direct
             else -> cached
         }

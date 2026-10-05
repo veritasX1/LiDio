@@ -6,4 +6,5 @@ import android.content.Context
 object Variant {
     const val PRIVATE = false
     fun engine(context: Context): WebEngine? = null
+    fun webServer(context: Context): MusicServer? = null
 }

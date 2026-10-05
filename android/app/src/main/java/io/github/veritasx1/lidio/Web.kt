@@ -71,6 +71,8 @@ interface WebEngine {
     fun musicVideo(title: String, artist: String): WebHit?
     /** What the player streams for a video: one or two parts (picture, sound), each with the headers the site wants. */
     fun stream(hit: WebHit): List<StreamPart>
+    /** Only the sound of a title, to listen before loading (card 6c9ba022). */
+    fun audio(url: String): StreamPart
     /** Brings the loader (yt-dlp) up to date – the sites change often. Returns its version. */
     fun update(): String
     fun version(): String
