@@ -224,7 +224,7 @@ fun StartScreen(state: AppState, server: MusicServer) {
         largeTitle("Start")
         if (recent.value?.isNotEmpty() == true) { item { SectionHeader("Zuletzt gespielt") }; item { AlbumRow(state, server, recent.value) } }
         if (server.kind == ServerKind.Web) {
-            // LiDio privat without server (card d1f83bf9): what is current – the charts and YouTube Music's playlists first.
+            // LiDio privat without server (card d1f83bf9): what is current – the charts and the web source's playlists first.
             item { SectionHeader("Charts & Playlists") }
             loading(lists, retryLists) { item { PlaylistRow(state, server, it) } }
         }
@@ -256,7 +256,7 @@ private fun AlbumRow(state: AppState, server: MusicServer, all: List<Album>) {
     }
 }
 
-/** Playlists as large tiles in a row (Start of YouTube Music). */
+/** Playlists as large tiles in a row. */
 @Composable
 fun PlaylistRow(state: AppState, server: MusicServer, lists: List<Playlist>) {
     LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -525,7 +525,7 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     // LiDio privat: "Im Netz" beside the own library, like Apple Music's "Apple Music | Deine Mediathek" (card 1843f577).
     val context = androidx.compose.ui.platform.LocalContext.current
     val engine = remember { Variant.engine(context) }
-    // Without an own server (YouTube Music is the library) everything is "Im Netz" – no scope to choose.
+    // Without an own server (the web source is the library) everything is "Im Netz" – no scope to choose.
     val onlyWeb = server.kind == ServerKind.Web
     val web = engine != null && (onlyWeb || state.searchWeb || isLink(asked))
     val prefs = remember { context.getSharedPreferences("netz", android.content.Context.MODE_PRIVATE) }
@@ -534,13 +534,13 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     var scope by remember { mutableStateOf(SearchScope.Top) }
     val webServer = remember { Variant.webServer(context) }
     val everywhere = web && source == WebSource.All
-    val musicSearch = web && (source == WebSource.YouTubeMusic || everywhere) && !isLink(asked)
-    // "Alle Quellen": YouTube, SoundCloud (titles) and Deezer, Spotify (playlists) besides YouTube Music – side by side.
+    val musicSearch = web && (source == WebSource.Music || everywhere) && !isLink(asked)
+    // "Alle Quellen": video and sound sites (titles) and Deezer, Spotify (playlists) besides the music source – side by side.
     val (more, _) = rememberLoad(asked, web, everywhere) {
         if (!web || !everywhere || asked.isEmpty() || isLink(asked) || engine == null) Triple(emptyList<WebHit>(), emptyList<WebHit>(), emptyList<RemoteList>())
         else kotlinx.coroutines.runBlocking(Dispatchers.IO) {
-            val yt = async { runCatching { engine.search(WebSource.YouTube, asked, 8) }.getOrDefault(emptyList()) }
-            val sc = async { runCatching { engine.search(WebSource.SoundCloud, asked, 8) }.getOrDefault(emptyList()) }
+            val yt = async { runCatching { engine.search(WebSource.Video, asked, 8) }.getOrDefault(emptyList()) }
+            val sc = async { runCatching { engine.search(WebSource.Sounds, asked, 8) }.getOrDefault(emptyList()) }
             val dz = async { runCatching { DeezerPlaylists().search(asked).take(8) }.getOrDefault(emptyList()) }
             val sp = async { runCatching { state.playback.settings.publicSources().firstOrNull { it.source == Source.Spotify }?.search(asked)?.take(8) }.getOrNull().orEmpty() }
             Triple(yt.await(), sc.await(), dz.await() + sp.await())
@@ -564,7 +564,7 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     val (lists, _) = rememberLoad(searchServer, asked, web, musicSearch) {
         if (asked.isEmpty() || (web && !musicSearch)) emptyList() else searchServer.searchPlaylists(asked)
     }
-    // YouTube, SoundCloud and links: yt-dlp's list; every title plays at once (streamed) and loads with ↓.
+    // Video and sound sites and links: the loader's list; every title plays at once (streamed) and loads with ↓.
     val (webResult, webRetry) = rememberLoad(asked, source, web, musicSearch) {
         when {
             engine == null || !web || musicSearch || asked.isEmpty() -> "" to emptyList()
@@ -626,11 +626,11 @@ fun SearchScreen(state: AppState, server: MusicServer) {
             val playlists = lists.value.orEmpty()
             val top = scope == SearchScope.Top
             if (found.artists.isEmpty() && found.albums.isEmpty() && found.tracks.isEmpty() && playlists.isEmpty() && !lists.loading)
-                item { Label(if (everywhere) "Nirgends etwas zu „$asked“." else if (web) "Bei YouTube Music nichts zu „$asked“." else "Auf deinem Server nichts zu „$asked“.", 17f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
+                item { Label(if (everywhere) "Nirgends etwas zu „$asked“." else if (web) "Bei ${Variant.MUSIC} nichts zu „$asked“." else "Auf deinem Server nichts zu „$asked“.", 17f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
             val tracks = if (top) found.tracks.take(6) else found.tracks
             if ((top || scope == SearchScope.Titel) && tracks.isNotEmpty()) {
                 item { SectionHeader("Titel", if (top && found.tracks.size > 6) "Alle anzeigen" else null) { scope = SearchScope.Titel } }
-                itemsIndexed(tracks, key = { _, t -> "t" + t.id }) { i, track -> TrackRow(state, searchServer, track, subtitle = if (everywhere) "${track.artist} · YouTube Music" else track.artist) { state.playback.play(searchServer, tracks, i) } }
+                itemsIndexed(tracks, key = { _, t -> "t" + t.id }) { i, track -> TrackRow(state, searchServer, track, subtitle = if (everywhere) "${track.artist} · ${Variant.MUSIC}" else track.artist) { state.playback.play(searchServer, tracks, i) } }
             }
             more.value?.let { (yt, sc, _) ->
                 val others = (if (top) yt.take(3) + sc.take(3) else yt + sc).map { it to it.asTrack() }
@@ -656,7 +656,7 @@ fun SearchScreen(state: AppState, server: MusicServer) {
                     val shown = if (top) playlists.take(4) else playlists
                     if (shown.isNotEmpty()) item { SectionHeader("Playlists", if (top && playlists.size > 4) "Alle anzeigen" else null) { scope = SearchScope.Playlists } }
                     items(shown, key = { "p" + it.id }) { p ->
-                        ListRow(p.name, listOfNotNull(if (p.trackCount > 0) "${p.trackCount} Titel" else "Playlist", if (everywhere) "YouTube Music" else null).joinToString(" · "),
+                        ListRow(p.name, listOfNotNull(if (p.trackCount > 0) "${p.trackCount} Titel" else "Playlist", if (everywhere) Variant.MUSIC else null).joinToString(" · "),
                             onClick = { state.open(Route.PlaylistPage(p.id, p.name, web = true)) },
                             height = 68.dp, leading = { Cover(searchServer.cover(p.coverId, 160), Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
                     }
@@ -903,7 +903,7 @@ fun FavoritesScreen(state: AppState, server: MusicServer) {
     }
 }
 
-/** A genre/mood: its albums (own library) or playlists (YouTube Music), as tiles. */
+/** A genre/mood: its albums (own library) or playlists (web source), as tiles. */
 @Composable
 fun GenreScreen(state: AppState, server: MusicServer, genre: Genre) {
     val (albums, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:genre:${genre.id}", server, genre.id) { server.genreAlbums(genre) }

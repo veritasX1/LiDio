@@ -10,8 +10,8 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.TransferListener
 
 /** Listening before loading (card 6c9ba022), LiDio privat: a title from the internet is "lidionetz:<page address>". Only when the
- *  player opens it – on its own loading thread, a little before the title's turn – yt-dlp finds the sound's real address, which
- *  is kept for a while (YouTube's addresses hold about six hours). */
+ *  player opens it – on its own loading thread, a little before the title's turn – the loader finds the sound's real address, which
+ *  is kept for a while (such addresses hold some hours). */
 object NetStream {
     const val scheme = "lidionetz"
     fun wrap(page: String): String = "$scheme:" + Uri.encode(page)

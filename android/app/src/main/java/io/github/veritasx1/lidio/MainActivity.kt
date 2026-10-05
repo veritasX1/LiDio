@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra("netz", false)) {
             state.nowPlaying = false; state.tab = Tab.Library; state.stacks[Tab.Library] = listOf(Route.Library, Route.Web)
         }
-        // … and a link shared from YouTube, SoundCloud & Co. ("Teilen → LiDio privat") opens in Suchen → Im Netz.
+        // … and a link shared from a site the variant knows opens in Suchen → Im Netz.
         if (intent.action == android.content.Intent.ACTION_SEND) {
             val text = intent.getStringExtra(android.content.Intent.EXTRA_TEXT) ?: return
             val link = Regex("""https?://\S+""").find(text)?.value ?: return

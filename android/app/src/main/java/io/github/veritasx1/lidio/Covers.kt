@@ -117,6 +117,6 @@ private fun Placeholder() {
     }
 }
 
-/** A cover id that is already a full address (titles from YouTube Music & Co.) is used as it is – any screen may show them. */
+/** A cover id that is already a full address (titles from the internet) is used as it is – any screen may show them. */
 fun MusicServer.cover(id: String?, size: Int = 300): String? = id?.let { if (it.startsWith("http")) it else coverUrl(it, size) }
 fun MusicServer.cover(track: Track, size: Int = 300): String? = track.coverId?.let { if (it.startsWith("http")) it else coverUrl(it, size) } ?: track.artUrl

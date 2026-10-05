@@ -78,13 +78,13 @@ interface MusicServer {
     fun playlists(): List<Playlist>
     fun playlist(id: String): Pair<Playlist, List<Track>>
     fun search(query: String): SearchResult
-    /** Playlists for a search (card 324583b9); a server's own by name, YouTube Music's from its search. */
+    /** Playlists for a search (card 324583b9); a server's own by name, the web source's from its search. */
     /** "Neu entdecken" (Start → Mixe für dich): titles not played yet, at random. */
     fun discover(count: Int = 50): List<Track> = emptyList()
 
     /** Genres/moods for the search's start page, most used first. */
     fun genres(): List<Genre> = emptyList()
-    /** A genre's albums (own library) – or, for YouTube Music's moods, its playlists. */
+    /** A genre's albums (own library) – or, for the web source's moods, its playlists. */
     fun genreAlbums(genre: Genre): List<Album> = emptyList()
     fun genrePlaylists(genre: Genre): List<Playlist> = emptyList()
     fun searchPlaylists(query: String): List<Playlist> = playlists().filter { Matcher.normal(it.name).contains(Matcher.normal(query)) }
@@ -133,8 +133,8 @@ interface MusicServer {
 }
 
 enum class ServerKind(val label: String) { Navidrome("Navidrome"), Jellyfin("Jellyfin"), Emby("Emby"), Local("Auf diesem Gerät"),
-    /** LiDio privat: YouTube Music as a source of its own – streaming, and the fallback without a server (cards 6c9ba022, d1f83bf9). */
-    Web("YouTube Music") }
+    /** The web source as a source of its own (cards 6c9ba022, d1f83bf9) – only where the variant has one. */
+    Web(Variant.MUSIC) }
 
 class ServerError(message: String, cause: Throwable? = null) : Exception(message, cause)
 

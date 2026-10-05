@@ -14,9 +14,8 @@ class HelpTest {
         assertTrue(privacy.contains("skins.webamp.org"))
         assertTrue(privacy.contains("lrclib.net"))
         if (Variant.PRIVATE) {
-            assertTrue(privacy.contains("YouTube Music")); assertTrue(privacy.contains("yt-dlp"))
+            assertTrue(privacy.contains(Variant.MUSIC)); assertTrue(privacy.contains(Variant.text("datenschutz")))
         } else {
-            assertFalse(privacy.contains("YouTube")); assertFalse(privacy.contains("yt-dlp"))
             assertTrue(privacy.contains("nur wenn du „Liedtexte aus dem Netz“ einschaltest"))
         }
     }

@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** "Im Netz" in Suchen and "Aus dem Netz" in the Mediathek – only "LiDio privat" (card 1843f577). Olaf: the user must always see
- *  what is available, where it comes from (YouTube …), what is happening right now – and load single titles, not only lists. */
+ *  what is available, where it comes from, what is happening right now – and load single titles, not only lists. */
 
 fun isLink(text: String) = text.trim().let { it.startsWith("http://") || it.startsWith("https://") || it.startsWith("www.") }
 
@@ -181,13 +181,12 @@ fun WebHitRow(hit: WebHit, showSource: Boolean = true) {
     }
 }
 
-/** "Im Netz" with YouTube, SoundCloud or a link (yt-dlp): every title plays at once – streamed, like Apple Music – and loads
+/** "Im Netz" with a site or a link (the loader): every title plays at once – streamed, like Apple Music – and loads
  *  only with ↓ (card 6c9ba022: listen first, so nothing fills the phone or the server by mistake). */
 fun LazyListScope.webSearch(state: AppState, asked: String, source: WebSource, results: Load<Pair<String, List<WebHit>>>, retry: () -> Unit) {
     if (asked.isEmpty()) {
         item {
-            Label("Suche bei YouTube Music, YouTube oder SoundCloud – oder füge einen Link ein: Titel, Album oder Playlist von YouTube, " +
-                "SoundCloud, Bandcamp, Vimeo, Mixcloud, Audiomack und vielen mehr. Antippen spielt, ↓ lädt in „Aus dem Netz“.",
+            Label(Variant.text("netz-hinweis"),
                 15f, color = Ink.secondary, lines = 6, modifier = Modifier.padding(16.dp))
         }
         return
@@ -252,7 +251,7 @@ fun WebScreen(state: AppState) {
             val tracks = load.value.orEmpty()
             item { SectionHeader("Geladen") }
             if (tracks.isEmpty() && !load.loading) item {
-                Label("Noch nichts. Unter Suchen → „Im Netz“ findest du Titel bei YouTube Music, YouTube und SoundCloud oder fügst einen Link ein.",
+                Label(Variant.text("netz-leer"),
                     15f, color = ink.secondary, lines = 4, modifier = Modifier.padding(horizontal = 16.dp))
             } else if (tracks.isNotEmpty()) item { PlayButtons(state, library, tracks) }
             itemsIndexed(tracks, key = { _, t -> "t" + t.id }) { i, track ->
@@ -261,7 +260,7 @@ fun WebScreen(state: AppState) {
             }
             item {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 24.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
-                    ListRow("Lader (yt-dlp)", version ?: "…", height = 56.dp, trailing = {
+                    ListRow(Variant.text("lader"), version ?: "…", height = 56.dp, trailing = {
                         Label(if (updating) "Wird aktualisiert …" else "Aktualisieren", 17f, color = ink.tint, modifier = Modifier.clickable(role = Role.Button, enabled = !updating) {
                             updating = true
                             scope.launch { version = withContext(Dispatchers.IO) { runCatching { engine.update() }.getOrElse { "Aktualisieren ging nicht" } }; updating = false }
@@ -293,7 +292,7 @@ private fun JobRow(job: WebJob) {
                     else -> job.note
                 }, 13f, color = if (job.state == WebJob.State.Failed) Red else ink.secondary, modifier = Modifier.padding(start = 6.dp))
             }
-            // The reason in German; yt-dlp's own line stays in the queue file for questions.
+            // The reason in German; the loader's own line stays in the queue file for questions.
             if (job.state == WebJob.State.Failed) Label(job.note.substringBefore("\n"), 13f, color = ink.secondary, lines = 3)
         }
         WebLoadButton(job.hit)
@@ -303,7 +302,7 @@ private fun JobRow(job: WebJob) {
 }
 
 /** A title of a source in the internet as something to load ("Aus dem Netz"). */
-fun Track.asHit(server: MusicServer) = WebHit(path ?: "https://music.youtube.com/watch?v=$id", title, artist, album.ifEmpty { null }, duration,
+fun Track.asHit(server: MusicServer) = WebHit(path ?: Variant.watch(id), title, artist, album.ifEmpty { null }, duration,
     server.cover(this, 544))
 
 /** Album/playlist from the internet: the App Store's ↓ in the navigation bar loads all its titles; a ring while they come in. */
@@ -334,7 +333,7 @@ fun withMissing(tracks: List<Track>, missing: List<String>): List<Any> {
     return out
 }
 
-/** Found once, kept: the best YouTube Music title for a missing line (cover, length, address), on the phone (card 02ec07ef). */
+/** Found once, kept: the best web title for a missing line (cover, length, address), on the phone (card 02ec07ef). */
 object MissingHits {
     private val memory = java.util.concurrent.ConcurrentHashMap<String, Track>()
     private val none = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -351,7 +350,7 @@ object MissingHits {
     }
     fun known(context: android.content.Context, line: String): Track? { load(context); return memory[MissingNote.label(line)] }
     fun nothing(line: String) = MissingNote.label(line) in none
-    /** Blocking: looks the title up at YouTube Music (only in LiDio privat). */
+    /** Blocking: looks the title up at the music source (only where the variant has one). */
     fun find(context: android.content.Context, line: String): Track? {
         known(context, line)?.let { return it }
         val server = Variant.webServer(context) ?: return null
@@ -413,7 +412,7 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
             Label(wanted.artist.ifEmpty { found?.artist ?: "" }, 13f, color = if (dim) ink.tertiary else ink.secondary)
         }
         // Cloud: out in the internet. Crossed out (grey): nowhere to be had – the public LiDio loads nothing from the internet,
-        // LiDio privat found nothing at YouTube Music, or loading failed (e.g. blocked in Germany).
+        // Nothing found at the music source, or loading failed (e.g. blocked in Germany).
         val failed = found?.let { t -> web?.let { w -> WebDownloads.jobs.lastOrNull { it.hit.key == t.asHit(w).key }?.state == WebJob.State.Failed } } == true
         val nowhere = web == null || MissingHits.nothing(line) || failed
         SymbolIcon(if (nowhere) Symbol.CloudOff else Symbol.Cloud, ink.tertiary, 15.dp, modifier = Modifier.padding(end = 8.dp)

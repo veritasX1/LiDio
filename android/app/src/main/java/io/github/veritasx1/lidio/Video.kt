@@ -50,13 +50,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** The music video to the playing title (LiDio privat, card d894cc42) – like Apple Music's video: found on YouTube, streamed,
+/** The music video to the playing title (LiDio privat, card d894cc42) – like Apple Music's video: found on the internet, streamed,
  *  the music pauses meanwhile. Black, the picture as large as it goes, simple controls; a tap shows or hides them. */
 @Composable
 fun VideoScreen(state: AppState, track: Track, onClose: () -> Unit) {
     val context = LocalContext.current
     val engine = remember { Variant.engine(context) } ?: return
-    var status by remember { mutableStateOf<String?>("Sucht das Video bei YouTube …") }
+    var status by remember { mutableStateOf<String?>("Sucht das Video …") }
     var title by remember { mutableStateOf("") }
     var ratio by remember { mutableFloatStateOf(16f / 9f) }
     var playing by remember { mutableStateOf(false) }
@@ -77,7 +77,7 @@ fun VideoScreen(state: AppState, track: Track, onClose: () -> Unit) {
         try {
             val (hit, parts) = withContext(Dispatchers.IO) {
                 val hit = engine.musicVideo(track.title, track.artist) ?: throw ServerError("Kein Video zu diesem Titel gefunden.")
-                status = "Lädt „${hit.title}“ von YouTube …"
+                status = "Lädt „${hit.title}“ …"
                 hit to engine.stream(hit)
             }
             title = hit.title
@@ -118,7 +118,7 @@ fun VideoScreen(state: AppState, track: Track, onClose: () -> Unit) {
                     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                         Label(track.title, 17f, 600, Color.White)
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp)) {
-                            SourceBadge(WebSource.YouTube)
+                            SourceBadge(WebSource.Video)
                             if (title.isNotEmpty()) Label(title, 13f, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(start = 6.dp))
                         }
                         IosSlider(position, { position = it; controls = true }, "Position im Video", fill = Color.White, track = Color.White.copy(alpha = 0.3f), thumb = false,

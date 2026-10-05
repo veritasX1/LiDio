@@ -12,6 +12,8 @@ val keystoreProperties = Properties().apply {
     if (file.exists()) file.inputStream().use { load(it) }
 }
 
+val hasExtension = file("privat.gradle.kts").exists()
+
 android {
     namespace = "io.github.veritasx1.lidio"
     compileSdk = 36
@@ -24,19 +26,16 @@ android {
         versionName = "0.1b"
     }
 
-    // Two apps from one code (Olaf 05.10.2026): "LiDio" for everyone (F-Droid) – music only from the own server and the own
-    // folders; "LiDio privat" for Olaf and Erika – additionally loads music from YouTube, SoundCloud & Co. (yt-dlp). The private
-    // one is never published; the public APK contains none of its code (src/privat).
+    // "oeffentlich" is LiDio as published. A further variant exists only where its own build file is present (privat.gradle.kts).
     flavorDimensions += "variante"
     productFlavors {
         create("oeffentlich") {
             dimension = "variante"
         }
-        create("privat") {
+        if (hasExtension) create("privat") {
             dimension = "variante"
             applicationIdSuffix = ".privat"
             versionNameSuffix = "-privat"
-            // yt-dlp brings Python and FFmpeg as native programs – only the phone's own ABI keeps the APK small.
             ndk { abiFilters += listOf("arm64-v8a") }
         }
     }
@@ -81,7 +80,7 @@ android {
 
     packaging {
         resources.excludes.add("/META-INF/{AL2.0,LGPL2.1}")
-        // yt-dlp's Python and FFmpeg are unpacked from these .so files at runtime – they must stay as files.
+        // Native programs are unpacked from these .so files at runtime – they must stay as files.
         jniLibs.useLegacyPackaging = true
     }
 }
@@ -105,10 +104,6 @@ dependencies {
     implementation("androidx.media3:media3-database:$media3")
     // FFmpeg decoders (Jellyfin's build, GPL-3.0): AC3/E-AC3, DTS, TrueHD, ALAC, FLAC … when the phone lacks them.
     implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
-    // Only in "LiDio privat": yt-dlp (with Python) and FFmpeg for loading from YouTube, SoundCloud & Co.
-    val ytdl = "0.18.1"
-    "privatImplementation"("io.github.junkfood02.youtubedl-android:library:$ytdl")
-    "privatImplementation"("io.github.junkfood02.youtubedl-android:ffmpeg:$ytdl")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.13")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.32.2")
@@ -116,3 +111,5 @@ dependencies {
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+
+if (hasExtension) apply(from = "privat.gradle.kts")

@@ -81,7 +81,7 @@ fun RemoteScreen(state: AppState, server: MusicServer, route: Route.RemotePage) 
     // A pasted or shared link knows only the id – name, owner and picture come with the titles.
     val list = load.value?.first ?: route.list
     val web = androidx.compose.runtime.remember { Variant.webServer(context) }
-    /** Card 970f3578: playing from here – LiDio privat through YouTube Music (one title found after the other, the first plays at once);
+    /** Card 970f3578: playing from here – through the variant's music source (one title found after the other, the first plays at once);
      *  the public LiDio from the own server, as far as it has the titles. */
     fun playAll(wanted: List<Wanted>, from: Int = 0, shuffled: Boolean = false, started: Track? = null) {
         val order = (if (shuffled) wanted.shuffled() else wanted.drop(from) + wanted.take(from))
@@ -90,7 +90,7 @@ fun RemoteScreen(state: AppState, server: MusicServer, route: Route.RemotePage) 
                 val lines = order.map { it.toString() }
                 // A tapped title already plays (started): the others follow behind it.
                 val first = started ?: lines.firstNotNullOfOrNull { l -> withContext(Dispatchers.IO) { MissingHits.find(context, l) } }
-                    ?: run { state.notice = "Bei YouTube Music nichts davon gefunden."; return@launch }
+                    ?: run { state.notice = "Bei ${Variant.MUSIC} nichts davon gefunden."; return@launch }
                 if (started == null) state.playback.play(web, listOf(first))
                 lines.forEach { l -> withContext(Dispatchers.IO) { MissingHits.find(context, l) }?.let { t ->
                     if (t.id != first.id && state.playback.current != null) state.playback.addToQueue(web, t) } }
@@ -125,7 +125,7 @@ fun RemoteScreen(state: AppState, server: MusicServer, route: Route.RemotePage) 
                         Capsule(Symbol.Play, "Wiedergabe", Modifier.weight(1f)) { playAll(wanted) }
                         Capsule(Symbol.Shuffle, "Zufall", Modifier.weight(1f)) { playAll(wanted, shuffled = true) }
                     }
-                    Label(if (web != null) "Antippen spielt einen Titel über YouTube Music, ↓ lädt ihn. Oben rechts überträgst du die ganze Playlist auf deinen Server."
+                    Label(if (web != null) "Antippen spielt einen Titel über ${Variant.MUSIC}, ↓ lädt ihn. Oben rechts überträgst du die ganze Playlist auf deinen Server."
                         else "Antippen spielt einen Titel von deinem Server, wenn er dort liegt. Oben rechts überträgst du die Playlist auf deinen Server.",
                         13f, color = ink.secondary, lines = 3, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
                 }

@@ -20,27 +20,21 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
 
-/** Music from the internet – only in "LiDio privat" (card 1843f577; Olaf 05.10.2026: two apps, the public one without).
- *  The public variant has no engine (src/oeffentlich/Variant.kt), so none of this is ever offered there. */
-enum class WebSource(val label: String, val color: Color, val hosts: List<String>, val searchable: Boolean) {
-    /** Card 768db4ae: all at once – YouTube Music, YouTube, SoundCloud, Deezer and Spotify side by side. */
-    All("Alle Quellen", Color(0xFF8E8E93), emptyList(), true),
-    YouTubeMusic("YouTube Music", Color(0xFFFF0033), listOf("music.youtube.com"), true),
-    YouTube("YouTube", Color(0xFFFF0000), listOf("youtube.com", "youtu.be", "youtube-nocookie.com"), true),
-    SoundCloud("SoundCloud", Color(0xFFFF5500), listOf("soundcloud.com", "snd.sc"), true),
-    /** Playlists only (card 146a2d74): searched there, transferred via the own server or loaded from YouTube Music. */
-    Deezer("Deezer", Color(0xFFA238FF), listOf("deezer.com", "deezer.page.link"), true),
-    Spotify("Spotify", Color(0xFF1DB954), listOf("open.spotify.com", "spotify.link"), true),
-    Bandcamp("Bandcamp", Color(0xFF1DA0C3), listOf("bandcamp.com"), false),
-    Vimeo("Vimeo", Color(0xFF1AB7EA), listOf("vimeo.com"), false),
-    Mixcloud("Mixcloud", Color(0xFF5000FF), listOf("mixcloud.com"), false),
-    Audiomack("Audiomack", Color(0xFFFFA200), listOf("audiomack.com"), false),
-    Dailymotion("Dailymotion", Color(0xFF0D0D0D), listOf("dailymotion.com", "dai.ly"), false),
-    Archive("Internet Archive", Color(0xFF666666), listOf("archive.org"), false),
-    Other("Link", Color(0xFF8E8E93), emptyList(), false);
+/** Sources on the internet (card 1843f577). Their names, colours and addresses come from the variant (Variant.source):
+ *  the public LiDio knows only the public playlists of Deezer and Spotify; everything else is empty there. */
+enum class WebSource(val searchable: Boolean) {
+    /** Card 768db4ae: all searchable sources side by side. */
+    All(true), Music(true), Video(true), Sounds(true),
+    /** Playlists only (card 146a2d74). */
+    Deezer(true), Spotify(true),
+    Bandcamp(false), Vimeo(false), Mixcloud(false), Audiomack(false), Dailymotion(false), Archive(false), Other(false);
+
+    val label: String get() = Variant.source(this).label
+    val color: Color get() = Variant.source(this).color
+    val hosts: List<String> get() = Variant.source(this).hosts
 
     companion object {
-        /** The source a link belongs to – by its host (music.youtube.com before youtube.com). */
+        /** The source a link belongs to – by its host (the more specific host first). */
         fun of(link: String): WebSource {
             val host = runCatching { Uri.parse(link.trim()).host?.lowercase() }.getOrNull() ?: return Other
             return entries.firstOrNull { s -> s.hosts.any { host == it || host.endsWith(".$it") } } ?: Other
@@ -48,20 +42,15 @@ enum class WebSource(val label: String, val color: Color, val hosts: List<String
     }
 }
 
+/** What a variant says about a source. */
+data class SourceInfo(val label: String, val color: Color, val hosts: List<String> = emptyList())
+
 /** A title (or a whole list) found on the internet. */
 data class WebHit(val url: String, val title: String, val artist: String, val album: String? = null, val duration: Int = 0,
                   val thumbnail: String? = null, val source: WebSource = WebSource.of(url), val isList: Boolean = false, val count: Int = 0)
 
-/** The same title under another address (youtu.be, music.youtube.com, &si=…) is still the same title. */
-val WebHit.key: String get() {
-    val uri = runCatching { Uri.parse(url) }.getOrNull()
-    val host = uri?.host?.lowercase() ?: return url
-    return when {
-        host.endsWith("youtu.be") -> "yt:" + uri.lastPathSegment
-        host.contains("youtube") && uri.getQueryParameter("v") != null -> "yt:" + uri.getQueryParameter("v")
-        else -> url.substringBefore('?').trimEnd('/')
-    }
-}
+/** The same title under another address is still the same title (the variant knows the sites' short forms). */
+val WebHit.key: String get() = Variant.key(url)
 
 /** What "LiDio privat" can do with the internet; made by Variant.engine(). Every call blocks – only off the main thread. */
 interface WebEngine {
@@ -72,13 +61,13 @@ interface WebEngine {
     /** Loads one title into the folder; progress 0..1 and a short German status. Returns the file. */
     fun download(hit: WebHit, folder: File, id: String, progress: (Float, String) -> Unit): File
     fun cancel(id: String)
-    /** Apple Music's music videos, rebuilt (card d894cc42): the video to a title, found on YouTube. */
+    /** Apple Music's music videos, rebuilt (card d894cc42): the video to a title. */
     fun musicVideo(title: String, artist: String): WebHit?
     /** What the player streams for a video: one or two parts (picture, sound), each with the headers the site wants. */
     fun stream(hit: WebHit): List<StreamPart>
     /** Only the sound of a title, to listen before loading (card 6c9ba022). */
     fun audio(url: String): StreamPart
-    /** Brings the loader (yt-dlp) up to date – the sites change often. Returns its version. */
+    /** Brings the loader up to date – the sites change often. Returns its version. */
     fun update(): String
     fun version(): String
 }
@@ -147,14 +136,14 @@ object WebDownloads {
         start(context)
     }
 
-    /** Missing titles of an import: the best YouTube Music match for each goes into the queue (shown with its real name there). */
+    /** Missing titles of an import: the best match at the music source goes into the queue (shown with its real name there). */
     fun addSearched(context: Context, wanted: List<Wanted>, progress: (Int, Int) -> Unit) {
         val engine = Variant.engine(context) ?: return
         val main = android.os.Handler(android.os.Looper.getMainLooper())
         Thread {
             val hits = wanted.mapIndexedNotNull { i, w ->
                 main.post { progress(i, wanted.size) }
-                runCatching { engine.search(WebSource.YouTubeMusic, listOf(w.artist, w.title).filter { it.isNotEmpty() }.joinToString(" "), 1).firstOrNull() }.getOrNull()
+                runCatching { engine.search(WebSource.Music, listOf(w.artist, w.title).filter { it.isNotEmpty() }.joinToString(" "), 1).firstOrNull() }.getOrNull()
             }
             main.post { add(context, hits); progress(wanted.size, hits.size) }
         }.start()

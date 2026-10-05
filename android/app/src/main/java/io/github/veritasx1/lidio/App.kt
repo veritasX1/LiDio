@@ -69,7 +69,7 @@ sealed interface Route {
     data class RemotePage(val list: RemoteList) : Route
     /** cover: the source's playlist picture (Deezer, Spotify) – goes to the server with the new playlist. */
     data class ImportWith(val name: String, val wanted: List<Wanted>, val cover: String? = null) : Route
-    /** web = from "Im Netz" (YouTube Music) while the own server is in use. */
+    /** web = from "Im Netz" while the own server is in use. */
     data class ArtistPage(val id: String, val name: String, val web: Boolean = false) : Route
     data class AlbumPage(val id: String, val web: Boolean = false) : Route
     data class PlaylistPage(val id: String, val name: String, val web: Boolean = false) : Route
@@ -82,15 +82,15 @@ enum class Tab(val label: String, val symbol: Symbol, val root: Route?) {
 /** The app's state: accounts, the server in use, the player and the way through each tab. */
 class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (Account) -> MusicServer = { it.server(accounts.context) }) {
     var account by mutableStateOf(accounts.active() ?: withoutServer())
-    /** LiDio privat (card d1f83bf9): the own server doesn't answer (moving house, new phone …) – YouTube Music plays meanwhile. */
+    /** LiDio privat (card d1f83bf9): the own server doesn't answer (moving house, new phone …) – the web source plays meanwhile. */
     var fallback by mutableStateOf(false)
     /** Whether the own server answers (replaced in tests, whose servers are made up). */
     var probe: (ServerKind, String) -> Boolean = { kind, address -> Reach.answers(kind, address, 2500) }
 
-    /** LiDio privat on a new phone: no form, music at once – YouTube Music is the first source; a server can come later. */
+    /** LiDio privat on a new phone: no form, music at once – the web source comes first; a server can come later. */
     private fun withoutServer(): Account? {
         if (!Variant.PRIVATE) return null
-        val web = Account("netz", ServerKind.Web, "", "", "", "YouTube Music")
+        val web = Account("netz", ServerKind.Web, "", "", "", Variant.MUSIC)
         accounts.save(web); accounts.activeId = web.id
         return web
     }
@@ -176,7 +176,7 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
             val answers = withContext(Dispatchers.IO) { probe(a.kind, best) }
             if (!answers != fallback) {
                 fallback = !answers
-                notice = if (fallback) "Dein Server ist gerade nicht erreichbar – LiDio spielt solange aus dem Netz (YouTube Music)." else "Dein Server ist wieder da."
+                notice = if (fallback) "Dein Server ist gerade nicht erreichbar – LiDio spielt solange aus dem Netz (${Variant.MUSIC})." else "Dein Server ist wieder da."
                 generation++
             }
         }

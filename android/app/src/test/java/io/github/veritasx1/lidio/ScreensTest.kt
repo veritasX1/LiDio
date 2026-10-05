@@ -47,7 +47,7 @@ class ScreensTest {
 
     @Test
     fun welcomeAsksForAServer() {
-        // LiDio privat has no welcome form – it starts with YouTube Music (FallbackTest).
+        // The private variant has no welcome form (its own test).
         org.junit.Assume.assumeFalse(Variant.PRIVATE)
         val state = AppState(Accounts(context), Playback(context)) { server }.apply { probe = { _, _ -> true } }
         compose.setContent { LiDioTheme(dark = true) { LiDioApp(state) } }

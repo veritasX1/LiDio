@@ -84,10 +84,7 @@ object Guide {
         add(Chapter("Ohne Netz hören", listOf(
             "↓ an einem Album oder einer Playlist lädt sie aufs Handy. Was du hörst, behält LiDio auf Wunsch ebenfalls („Gehörtes behalten“). " +
                 "Beides findest du unter Mediathek → Geladen; entfernen per langem Druck.")))
-        if (Variant.PRIVATE) add(Chapter("Aus dem Netz (LiDio privat)", listOf(
-            "Suchen → „Im Netz“ sucht bei YouTube Music, YouTube, SoundCloud, Deezer und Spotify – einzeln oder alle zusammen. Antippen spielt sofort, ↓ lädt.",
-            "Ohne Server zeigt LiDio privat die Charts und Neuerscheinungen von YouTube Music; ist dein Server einmal nicht erreichbar, spielt es von dort weiter.",
-            "Geladenes liegt unter Mediathek → Aus dem Netz. Nur für den privaten Gebrauch.")))
+        Variant.helpChapter()?.let { add(it) }
         add(Chapter("Winamp", listOf(
             "Der Blitz in „Jetzt läuft“ schaltet in die Winamp-2-Ansicht mit Equalizer, Spektrum und Playlist; der Blitz oben links im Winamp-Fenster wieder zurück.",
             "Skins wählst du unter Einstellungen → Darstellung → Winamp-Skin, auch aus dem Skin-Museum mit über 90 000 Skins.")))
@@ -102,8 +99,7 @@ object Guide {
             "zu Spotify nur mit deiner eigenen Spotify-App (Client-ID).")
         add(if (Variant.PRIVATE) "Liedtexte: Titel und Interpret gehen an lrclib.net (frei, ohne Konto), wenn dein Server keinen Text hat."
             else "Liedtexte: nur wenn du „Liedtexte aus dem Netz“ einschaltest, gehen Titel und Interpret an lrclib.net (frei, ohne Konto).")
-        if (Variant.PRIVATE) add("LiDio privat verbindet sich zusätzlich mit YouTube Music, YouTube, SoundCloud und den Seiten von Links, die du öffnest – " +
-            "zum Suchen, Abspielen und Laden; dafür lädt es einmal am Tag eine neue Fassung von yt-dlp. Auf Wunsch spricht es mit dem LiDio-Lader auf deinem Server.")
+        Variant.text("datenschutz").takeIf { it.isNotEmpty() }?.let { add(it) }
         add("Dein Server-Zugang liegt verschlüsselt auf diesem Gerät. Sicherungen von Android enthalten LiDio nicht.")
     }
 
@@ -256,7 +252,7 @@ object Tour {
         TourStep(null, "Willkommen bei ${if (Variant.PRIVATE) "LiDio privat" else "LiDio"}", "Deine Musik wie auf dem iPhone – ohne Abo. Ein kurzer Rundgang zeigt dir die wichtigsten Stellen."),
         TourStep("start", "Start", "Zuletzt gespielt, Neues und Mixe für dich."),
         TourStep("mediathek", "Mediathek", "Playlists, Interpreten, Alben, Titel und Lieblingstitel. Oben rechts das Server-Symbol: Server und Einstellungen."),
-        TourStep("suchen", "Suchen", if (Variant.PRIVATE) "In deiner Mediathek – oder „Im Netz“ bei YouTube Music, YouTube, SoundCloud, Deezer und Spotify." else "Interpreten, Alben, Titel und Playlists – vor dem Tippen Genres zum Stöbern."),
+        TourStep("suchen", "Suchen", Variant.text("rundgang-suchen").ifEmpty { "Interpreten, Alben, Titel und Playlists – vor dem Tippen Genres zum Stöbern." }),
         TourStep("miniplayer", "Was gerade läuft", "Antippen öffnet „Jetzt läuft“ mit Liedtext, Warteschlange und der Winamp-Ansicht (Blitz)."),
         TourStep(null, "Gesten", "Album oder Playlist gedrückt halten öffnet ein Menü. Titel nach rechts wischen: als Nächstes, nach links: ans Ende. " +
             "„Jetzt läuft“ nach unten wischen schließt es."),
