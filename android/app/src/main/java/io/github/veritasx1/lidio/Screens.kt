@@ -88,7 +88,7 @@ fun NavBar(state: AppState, title: String = "", trailing: (@Composable () -> Uni
 
 fun titleOf(route: Route): String = when (route) {
     Route.Library -> "Mediathek"; Route.Artists -> "Interpreten"; Route.Albums -> "Alben"; Route.Tracks -> "Titel"
-    Route.Playlists -> "Playlists"; Route.Servers -> "Server"; Route.Downloaded -> "Geladen"; Route.Import -> "Importieren"; Route.Skins -> "Skins"; Route.Web -> "Aus dem Netz"; Route.Favorites -> "Lieblingstitel"; is Route.GenrePage -> route.genre.name
+    Route.Playlists -> "Playlists"; Route.Servers -> "Server"; Route.Downloaded -> "Geladen"; Route.Import -> "Importieren"; Route.Skins -> "Skins"; Route.Web -> "Aus dem Netz"; Route.Favorites -> "Lieblingstitel"; is Route.GenrePage -> route.genre.name; is Route.MixPage -> if (route.kind == "favoriten") "Lieblings-Mix" else "Neu entdecken"
     is Route.RemotePage -> route.list.name; is Route.ImportWith -> "Importieren"
     is Route.ArtistPage -> route.name; is Route.AlbumPage -> "Album"; is Route.PlaylistPage -> route.name
 }
@@ -210,6 +210,14 @@ fun StartScreen(state: AppState, server: MusicServer) {
             item { SectionHeader("Charts & Playlists") }
             loading(lists, retryLists) { item { PlaylistRow(state, server, it) } }
         }
+        // iOS "Für dich": two mixes made from the own library – favourites with similar titles, and what was never played yet.
+        item { SectionHeader("Mixe für dich") }
+        item {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                MixTile("Lieblings-Mix", "Deine Favoriten und Ähnliches", listOf(Color(0xFFFF375F), Color(0xFFBF5AF2)), Modifier.weight(1f)) { state.open(Route.MixPage("favoriten")) }
+                MixTile("Neu entdecken", "Noch nie gehört", listOf(Color(0xFF0A84FF), Color(0xFF30D158)), Modifier.weight(1f)) { state.open(Route.MixPage("entdecken")) }
+            }
+        }
         item { SectionHeader(if (server.kind == ServerKind.Web) "Neuerscheinungen" else "Neu hinzugefügt") }
         if (newest.error == null || recent.error == null) loading(newest, retryNewest) { item { AlbumRow(state, server, it) } }
         if (frequent.value?.isNotEmpty() == true && frequent.value != recent.value) { item { SectionHeader("Oft gehört") }; item { AlbumRow(state, server, frequent.value) } }
@@ -248,8 +256,14 @@ fun PlaylistRow(state: AppState, server: MusicServer, lists: List<Playlist>) {
 fun LibraryScreen(state: AppState, server: MusicServer) {
     val ink = Ink
     val (newest, retry) = rememberLoad(server, state.generation) { server.albums(AlbumOrder.Newest, 24) }
+    // iOS: "Bearbeiten" – which sections the library shows (kept on the phone).
+    val prefs = remember { state.accounts.context.getSharedPreferences("einstellungen", android.content.Context.MODE_PRIVATE) }
+    var hidden by remember { mutableStateOf(prefs.getStringSet("mediathekAus", emptySet()).orEmpty()) }
+    var editing by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
         largeTitle("Mediathek", trailing = {
+            Label(if (editing) "Fertig" else "Bearbeiten", 17f, if (editing) 600 else 400, ink.tint,
+                Modifier.padding(end = 12.dp).clickable(role = Role.Button) { editing = !editing })
             Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Server") { state.open(Route.Servers) }
                 .semantics { contentDescription = "Server" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Server, ink.tint, 24.dp) }
         })
@@ -258,8 +272,11 @@ fun LibraryScreen(state: AppState, server: MusicServer) {
         val entries = listOf(Triple(Symbol.Playlists, "Playlists", Route.Playlists), Triple(Symbol.Artists, "Interpreten", Route.Artists),
             Triple(Symbol.Albums, "Alben", Route.Albums), Triple(Symbol.Note, "Titel", Route.Tracks), Triple(Symbol.Star, "Lieblingstitel", Route.Favorites), Triple(Symbol.Downloaded, "Geladen", Route.Downloaded)) +
             (if (Variant.PRIVATE) listOf(Triple(Symbol.Globe, "Aus dem Netz", Route.Web)) else emptyList())
-        items(entries) { (symbol, label, route) ->
-            ListRow(label, onClick = { state.open(route) }, height = 48.dp,
+        items(if (editing) entries else entries.filter { it.second !in hidden }) { (symbol, label, route) ->
+            if (editing) ListRow(label, height = 48.dp,
+                leading = { Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) { SymbolIcon(symbol, ink.tint, 24.dp) } },
+                trailing = { IosSwitch(label !in hidden, label) { on -> hidden = if (on) hidden - label else hidden + label; prefs.edit().putStringSet("mediathekAus", hidden).apply() } })
+            else ListRow(label, onClick = { state.open(route) }, height = 48.dp,
                 leading = { Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) { SymbolIcon(symbol, ink.tint, 24.dp) } },
                 trailing = { Chevron() }, titleColor = ink.label)
         }
@@ -900,4 +917,43 @@ fun LazyListScope.searchStart(state: AppState, server: MusicServer, recent: List
 fun genreColor(name: String): Color {
     val palette = listOf(0xFFE5484D, 0xFFF76B15, 0xFFFFB224, 0xFF30A46C, 0xFF12A594, 0xFF0090FF, 0xFF3E63DD, 0xFF8E4EC6, 0xFFD6409F, 0xFF978365)
     return Color(palette[(name.lowercase().hashCode() and 0x7fffffff) % palette.size])
+}
+
+/** A mix tile like Apple's: a colour gradient with the mix's name. */
+@Composable
+fun MixTile(title: String, subtitle: String, colors: List<Color>, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(Brush.linearGradient(colors)).clickable(role = Role.Button, onClick = onClick)
+        .padding(12.dp), verticalArrangement = Arrangement.Bottom) {
+        Label(title, 20f, 700, Color.White, lines = 2)
+        Label(subtitle, 13f, color = Color.White.copy(alpha = 0.85f), lines = 2)
+    }
+}
+
+/** A mix's page: its titles, play/shuffle, and "Neu mischen" (a new selection). */
+@Composable
+fun MixScreen(state: AppState, server: MusicServer, kind: String) {
+    var round by remember { mutableStateOf(0) }
+    val (load, retry) = rememberLoad(server, kind, round) {
+        when (kind) {
+            "favoriten" -> {
+                val favs = server.favorites().shuffled()
+                val similar = favs.take(3).flatMap { f -> runCatching { server.similar(f, 15) }.getOrDefault(emptyList()) }
+                (favs.take(25) + similar).distinctBy { it.id }.shuffled().take(50)
+            }
+            else -> server.discover(50)
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        NavBar(state, trailing = { Label("Neu mischen", 17f, color = Ink.tint, modifier = Modifier.clickable(role = Role.Button) { round++ }) })
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
+            largeTitle(if (kind == "favoriten") "Lieblings-Mix" else "Neu entdecken", topInset = false)
+            loading(load, retry) { tracks ->
+                if (tracks.isEmpty()) item {
+                    Label(if (kind == "favoriten") "Markiere Titel mit ★ – daraus entsteht dein Mix." else "Hier ist gerade nichts Ungehörtes.", 15f,
+                        color = Ink.secondary, lines = 3, modifier = Modifier.padding(16.dp))
+                } else item { PlayButtons(state, server, tracks) }
+                itemsIndexed(tracks, key = { _, t -> "x" + t.id }) { i, t -> TrackRow(state, server, t) { state.playback.play(server, tracks, i) } }
+            }
+        }
+    }
 }

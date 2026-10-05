@@ -221,10 +221,12 @@ private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, o
             }
             // Titles from "Aus dem Netz" have no album on the server – there the entry would lead nowhere.
             val album = track.albumId?.takeIf { track.path?.contains("/Aus dem Netz/") != true }
-            row("Teilen …", Symbol.Share, last = album == null && !Variant.PRIVATE) { scope.launch { shareTrack(context, state, server, track) } }
-            if (album != null) row("Zum Album", Symbol.Albums, last = !Variant.PRIVATE) {
+            row("Teilen …", Symbol.Share) { scope.launch { shareTrack(context, state, server, track) } }
+            if (album != null) row("Zum Album", Symbol.Albums) {
                 onClose(); state.tab = Tab.Library; state.stacks[Tab.Library] = listOf(Route.Library, Route.AlbumPage(album, web = track.path?.startsWith("https://") == true))
             }
+            // iOS: AirPlay. Android: its output picker (phone speaker, Bluetooth, cast devices).
+            row("Ausgabegerät …", Symbol.SpeakerHigh, last = !Variant.PRIVATE) { showOutputSwitcher(context) }
             if (Variant.PRIVATE) row("Musikvideo", Symbol.Video, last = true, action = onVideo)
         }
     }
@@ -312,5 +314,14 @@ private fun QueueView(playback: Playback, server: MusicServer, modifier: Modifie
             }
             items(auto, key = { "a${it.index}-${it.value.id}" }) { (i, t) -> row(i, t, dim = false, movable = true) }
         }
+    }
+}
+
+/** Android's output picker (Android 14+: MediaRouter2; before: System UI's media output dialog). */
+fun showOutputSwitcher(context: android.content.Context) {
+    if (android.os.Build.VERSION.SDK_INT >= 34 && runCatching { android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher() }.getOrDefault(false)) return
+    runCatching {
+        context.sendBroadcast(android.content.Intent("com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG").setPackage("com.android.systemui")
+            .putExtra("package_name", context.packageName))
     }
 }

@@ -195,6 +195,9 @@ class SubsonicServer(base: String, private val user: String, private val passwor
     private fun playlist(j: JSONObject) = Playlist(j.getString("id"), j.str("name") ?: "Playlist", j.optInt("songCount"), j.optInt("duration"), j.str("coverArt"),
         MissingNote.read(j.str("comment")), MissingNote.origin(j.str("comment")))
 
+    override fun discover(count: Int): List<Track> =
+        call("getRandomSongs", "size" to count).optJSONObject("randomSongs")?.optJSONArray("song").objects().map(::track)
+
     override fun genres(): List<Genre> = call("getGenres").optJSONObject("genres")?.optJSONArray("genre").objects()
         .sortedByDescending { it.optInt("albumCount") }.take(24).map { Genre(it.optString("value"), it.optString("value")) }
 

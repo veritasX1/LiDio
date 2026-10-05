@@ -63,6 +63,7 @@ sealed interface Route {
     /** "Lieblingstitel" – the ★ titles (card 81b01b4a). */
     data object Favorites : Route
     data class GenrePage(val genre: Genre, val web: Boolean = false) : Route
+    data class MixPage(val kind: String) : Route
     data class RemotePage(val list: RemoteList) : Route
     /** cover: the source's playlist picture (Deezer, Spotify) – goes to the server with the new playlist. */
     data class ImportWith(val name: String, val wanted: List<Wanted>, val cover: String? = null) : Route
@@ -383,6 +384,7 @@ private fun Screen(state: AppState, server: MusicServer, route: Route?) {
         Route.Web -> WebScreen(state)
         Route.Favorites -> FavoritesScreen(state, server)
         is Route.GenrePage -> GenreScreen(state, webOr(route.web, server), route.genre)
+        is Route.MixPage -> MixScreen(state, server, route.kind)
         is Route.RemotePage -> RemoteScreen(state, server, route)
         is Route.ImportWith -> ImportScreen(state, server, route.wanted, route.name, route.cover)
         is Route.ArtistPage -> ArtistScreen(state, webOr(route.web, server), route)

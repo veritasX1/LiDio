@@ -74,6 +74,9 @@ interface MusicServer {
     fun playlist(id: String): Pair<Playlist, List<Track>>
     fun search(query: String): SearchResult
     /** Playlists for a search (card 324583b9); a server's own by name, YouTube Music's from its search. */
+    /** "Neu entdecken" (Start → Mixe für dich): titles not played yet, at random. */
+    fun discover(count: Int = 50): List<Track> = emptyList()
+
     /** Genres/moods for the search's start page, most used first. */
     fun genres(): List<Genre> = emptyList()
     /** A genre's albums (own library) – or, for YouTube Music's moods, its playlists. */

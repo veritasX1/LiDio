@@ -183,6 +183,9 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         j.obj("ImageTags")?.str("Primary")?.let { tag -> "${j.id()}#$tag" }, MissingNote.read(j.str("Overview")),
         MissingNote.origin(j.str("Overview")))
 
+    override fun discover(count: Int): List<Track> =
+        items("IncludeItemTypes" to "Audio", "Filters" to "IsUnplayed", "SortBy" to "Random", "Limit" to count).map(::track)
+
     /** Emby lists the genres most used first – the first 24. */
     override fun genres(): List<Genre> =
         get("/MusicGenres", "UserId" to userId, "Recursive" to true, "Limit" to 24).arr("Items").objects().map { Genre(it.id(), it.str("Name") ?: "") }

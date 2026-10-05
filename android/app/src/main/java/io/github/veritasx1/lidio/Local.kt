@@ -292,6 +292,11 @@ class LocalLibrary(private val context: Context, private val accountId: String, 
         if (on) ids += track.id else ids -= track.id
         plays.edit().putStringSet("favoriten", ids).apply(); return true
     }
+    override fun discover(count: Int): List<Track> {
+        val heard = plays.all.keys.filter { it.startsWith("zuletzt_") }.map { it.removePrefix("zuletzt_") }.toSet()
+        return load().filter { it.albumId !in heard }.shuffled().take(count)
+    }
+
     /** Autoplay ∞ on the phone: more by the same artist, then the rest of the folders, shuffled. */
     override fun similar(track: Track, count: Int): List<Track> {
         val all = load().filter { it.id != track.id }
