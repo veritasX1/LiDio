@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Brush
@@ -156,7 +157,9 @@ fun LazyListScope.albumGrid(state: AppState, server: MusicServer, albums: List<A
 /** A title row: art (or the number on album pages), title, artist; the playing one marked in tint. */
 @Composable
 fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = null, showArt: Boolean = true,
-             subtitle: String? = if (number == null) track.artist else null, onClick: () -> Unit) {
+             subtitle: String? = if (number == null) track.artist else null,
+             /** Off in rows that are swiped through sideways (pages of titles): there a sideways swipe turns the page. */
+             swipeable: Boolean = true, onClick: () -> Unit) {
     val ink = Ink
     val playing = state.playback.current?.id == track.id
     // Card 2c35cd98 / Olaf 05.10.2026: what the source cannot deliver is grey and does not pretend to play or load.
@@ -166,7 +169,8 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
     // iOS: swipe a title to the right → "Als Nächstes", to the left → "Zuletzt spielen".
     var swipe by remember(track.id) { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val limit = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.toPx() }
-    Box(Modifier.fillMaxWidth().pointerInput(track.id) {
+    Box(Modifier.fillMaxWidth().pointerInput(track.id, swipeable) {
+        if (!swipeable) return@pointerInput
         detectHorizontalDragGestures(onDragEnd = {
             if (swipe > limit) { state.playback.playNext(server, track); state.notice = tr("„{title}“ kommt als Nächstes.", "title" to track.title) }
             else if (swipe < -limit) { state.playback.addToQueue(server, track); state.notice = tr("„{title}“ kommt zuletzt.", "title" to track.title) }
@@ -517,7 +521,7 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             if (!modern) largeTitle(route.name, topInset = false)
             loading(load, retry) { info ->
-                val playable = info.top.ifEmpty { emptyList() }
+                val playable = if (state.playback.settings.hideDuplicates) Duplicates.tracks(info.top) else info.top
                 if (modern) item {
                     ArtistHero(info.picture ?: server.cover(info.artist.coverId, 1200), info.artist.name.ifEmpty { route.name }, ground,
                         onPlay = playable.takeIf { it.isNotEmpty() }?.let { { state.playback.play(server, it) } }) { ground = it }
@@ -645,7 +649,10 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     val engine = remember { Variant.engine(context) }
     // Without an own server (the web source is the library) everything is "Im Netz" – no scope to choose.
     val onlyWeb = server.kind == ServerKind.Web
-    val web = engine != null && (onlyWeb || state.searchWeb || isLink(asked))
+    // Olaf 05.10.2026: one big library, no "Deine Mediathek | Im Netz" – the own server's hits come first, the internet adds
+    // what we don't have yet (a title already on the server is left out there).
+    val unified = engine != null && !onlyWeb
+    val web = engine != null
     val prefs = remember { context.getSharedPreferences("netz", android.content.Context.MODE_PRIVATE) }
     var source by remember { mutableStateOf(runCatching { WebSource.valueOf(prefs.getString("quelle", "")!!) }.getOrDefault(WebSource.All)) }
     // Apple Music's search: one bar of scopes below the field – "Top-Treffer", then each kind on its own (card 324583b9).
@@ -677,8 +684,17 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     LaunchedEffect(asked) { Links.parse(asked)?.let { (src, id) -> query = ""; asked = ""; state.open(Route.RemotePage(RemoteList(src, id, ""))) } }
     val searchServer = if (musicSearch) webServer ?: server else server
     val (result, retry) = rememberLoad(searchServer, asked, web, musicSearch) {
-        if (asked.isEmpty() || (web && !musicSearch)) SearchResult() else searchServer.search(asked)
+        if (asked.isEmpty() || (web && !musicSearch)) SearchResult()
+        // Without the internet the own library still answers.
+        else runCatching { searchServer.search(asked) }.getOrElse { if (unified) SearchResult() else throw it }
     }
+    val ownAsked = unified && asked.isNotEmpty() && !isLink(asked)
+    val hideTwice = state.playback.settings.hideDuplicates
+    val (own, _) = rememberLoad(server, asked, ownAsked, hideTwice) {
+        if (!ownAsked) SearchResult() else runCatching { server.search(asked) }.getOrDefault(SearchResult())
+            .let { if (hideTwice) it.copy(tracks = Duplicates.tracks(it.tracks)) else it }
+    }
+    val (ownLists, _) = rememberLoad(server, asked, ownAsked) { if (!ownAsked) emptyList() else runCatching { server.searchPlaylists(asked) }.getOrDefault(emptyList()) }
     val (lists, _) = rememberLoad(searchServer, asked, web, musicSearch) {
         if (asked.isEmpty() || (web && !musicSearch)) emptyList() else searchServer.searchPlaylists(asked)
     }
@@ -712,15 +728,12 @@ fun SearchScreen(state: AppState, server: MusicServer) {
                 .padding(horizontal = 8.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                 SymbolIcon(Symbol.Search, ink.secondary, 18.dp)
                 Box(Modifier.weight(1f).padding(start = 6.dp)) {
-                    if (query.isEmpty()) Label(if (web) tr("Titel, Interpreten oder Link") else tr("Interpreten, Alben, Titel, Playlists"), 17f, color = ink.secondary)
+                    if (query.isEmpty()) Label(if (web) tr("Interpreten, Alben, Titel oder Link") else tr("Interpreten, Alben, Titel, Playlists"), 17f, color = ink.secondary)
                     BasicTextField(query, { query = it }, singleLine = true, textStyle = style(17f, color = ink.label), cursorBrush = SolidColor(ink.tint),
                         modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Suchbegriff" })
                 }
                 if (query.isNotEmpty()) Box(Modifier.clickable(role = Role.Button, onClickLabel = tr("Löschen")) { query = "" }) { SymbolIcon(Symbol.Close, ink.secondary, 16.dp) }
             }
-        }
-        if (engine != null && !onlyWeb) item {
-            Segmented(listOf(tr("Deine Mediathek"), tr("Im Netz")), if (web) 1 else 0, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { state.searchWeb = it == 1 }
         }
         if (!isLink(asked) && (web || asked.isNotEmpty())) item {
             ScopeBar(scope, if (asked.isEmpty() || (web && !musicSearch)) listOf(SearchScope.Top) else SearchScope.entries, if (web) source else null,
@@ -740,10 +753,46 @@ fun SearchScreen(state: AppState, server: MusicServer) {
             }
         }
         else if (web && !musicSearch) webSearch(state, asked, source, webResult, webRetry)
-        else if (asked.isNotEmpty()) loading(result, retry) { found ->
+        else if (asked.isNotEmpty()) loading(result, retry) { netFound ->
             val playlists = lists.value.orEmpty()
             val top = scope == SearchScope.Top
-            if (found.artists.isEmpty() && found.albums.isEmpty() && found.tracks.isEmpty() && playlists.isEmpty() && !lists.loading)
+            val mine = own.value ?: SearchResult()
+            val myLists = ownLists.value.orEmpty()
+            // What the own server has is shown once – as ours; the internet's copy of it is left out.
+            val found = SearchResult(
+                netFound.artists.filter { a -> mine.artists.none { Matcher.normal(it.name) == Matcher.normal(a.name) } },
+                netFound.albums.filter { a -> mine.albums.none { Matcher.similar(it.title, a.title) >= 0.9 && Matcher.artistScore(a.artist, it.artist) >= 0.9 } },
+                netFound.tracks.filter { t -> mine.tracks.none { Matcher.score(Wanted(t.title, t.artist, seconds = t.duration), it) >= 0.9 } })
+            if (mine.tracks.isNotEmpty() && (top || scope == SearchScope.Titel)) {
+                val shown = if (top) mine.tracks.take(4) else mine.tracks
+                item { SectionHeader(tr("In deiner Mediathek")) }
+                itemsIndexed(shown, key = { _, t -> "mt" + t.id }) { i, track -> TrackRow(state, server, track) { state.playback.play(server, shown, i) } }
+            }
+            if (mine.albums.isNotEmpty() && (top || scope == SearchScope.Alben)) {
+                if (mine.tracks.isEmpty()) item { SectionHeader(tr("In deiner Mediathek")) }
+                items(if (top) mine.albums.take(3) else mine.albums, key = { "mb" + it.id }) { album ->
+                    ListRow(album.title, listOfNotNull(album.artist.ifEmpty { null }, album.year?.toString()).joinToString(" · "),
+                        onClick = { state.open(Route.AlbumPage(album.id)) }, height = 68.dp,
+                        leading = { Cover(server.cover(album.coverId, 160), Modifier.size(56.dp), 6.dp,
+                            fallback = if (album.coverId == null) ({ server.albumCoverFallback(album.id, 160) }) else null) }, trailing = { Chevron() })
+                }
+            }
+            if (myLists.isNotEmpty() && (top || scope == SearchScope.Playlists)) {
+                if (mine.tracks.isEmpty() && mine.albums.isEmpty()) item { SectionHeader(tr("In deiner Mediathek")) }
+                items(if (top) myLists.take(3) else myLists, key = { "mp" + it.id }) { p ->
+                    ListRow(p.name, tr("{trackCount} Titel", "trackCount" to p.trackCount), onClick = { state.open(Route.PlaylistPage(p.id, p.name)) },
+                        height = 68.dp, leading = { Cover(server.cover(p.coverId, 160), Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
+                }
+            }
+            if (mine.artists.isNotEmpty() && (top || scope == SearchScope.Interpreten)) {
+                if (mine.tracks.isEmpty() && mine.albums.isEmpty() && myLists.isEmpty()) item { SectionHeader(tr("In deiner Mediathek")) }
+                items(if (top) mine.artists.take(2) else mine.artists, key = { "ma" + it.id }) { artist ->
+                    ListRow(artist.name, onClick = { state.open(Route.ArtistPage(artist.id, artist.name)) }, height = 60.dp,
+                        leading = { Cover(server.cover(artist.coverId, 120), Modifier.size(48.dp), 24.dp) }, trailing = { Chevron() })
+                }
+            }
+            val nothingOwn = mine.tracks.isEmpty() && mine.albums.isEmpty() && mine.artists.isEmpty() && myLists.isEmpty()
+            if (nothingOwn && found.artists.isEmpty() && found.albums.isEmpty() && found.tracks.isEmpty() && playlists.isEmpty() && !lists.loading)
                 item { Label(if (everywhere) tr("Nirgends etwas zu „{asked}“.", "asked" to asked) else if (web) tr("Bei {MUSIC} nichts zu „{asked}“.", "MUSIC" to Variant.MUSIC, "asked" to asked) else tr("Auf deinem Server nichts zu „{asked}“.", "asked" to asked), 17f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
             val tracks = if (top) found.tracks.take(6) else found.tracks
             if ((top || scope == SearchScope.Titel) && tracks.isNotEmpty()) {
@@ -1059,22 +1108,32 @@ fun LazyListScope.searchStart(state: AppState, server: MusicServer, recent: List
                 leading = { Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Search, Ink.secondary, 16.dp) } })
         }
     }
-    if (genres.isNotEmpty()) {
+    val shown = GenreNames.shown(genres)
+    if (shown.isNotEmpty()) {
         item { SectionHeader(tr("Kategorien entdecken")) }
-        items(genres.chunked(2)) { row ->
+        items(shown.chunked(2), key = { row -> "k" + row.joinToString { it.id } }) { row ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { g ->
-                    val color = g.color?.let { Color(it.toInt()) } ?: genreColor(g.name)
-                    Box(Modifier.weight(1f).aspectRatio(1.6f).clip(RoundedCornerShape(10.dp))
-                        .background(Brush.linearGradient(listOf(color, color.copy(alpha = 0.7f).compositeOver(Color.Black))))
-                        .clickable(role = Role.Button) { state.open(Route.GenrePage(g, web = server.kind == ServerKind.Web)) }
-                        .padding(12.dp), contentAlignment = Alignment.BottomStart) {
-                        Label(GenreNames.local(g.name), 17f, 700, Color.White, lines = 2)
-                    }
-                }
+                row.forEach { g -> GenreTile(state, server, g, Modifier.weight(1f)) }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
+    }
+}
+
+/** A category tile like Apple Music on iOS 26: the colour, the name at the top, a cover from the category tilted into the corner. */
+@Composable
+private fun GenreTile(state: AppState, server: MusicServer, g: Genre, modifier: Modifier) {
+    val color = g.color?.let { Color(it.toInt()) } ?: genreColor(g.name)
+    val (picture, _) = rememberCachedLoad("${server.kind}:kachel:${g.id}", server, g.id) { server.genreCover(g) }
+    Box(modifier.aspectRatio(1.6f).clip(RoundedCornerShape(12.dp))
+        .background(Brush.linearGradient(listOf(color, color.copy(alpha = 0.7f).compositeOver(Color.Black))))
+        .clickable(role = Role.Button) { state.open(Route.GenrePage(g, web = server.kind == ServerKind.Web)) }) {
+        picture.value?.let { url ->
+            Cover(url, Modifier.align(Alignment.BottomEnd).offset(x = 14.dp, y = 10.dp).size(78.dp)
+                .graphicsLayer { rotationZ = 22f }.shadow(10.dp, RoundedCornerShape(6.dp)), 6.dp)
+        }
+        Label(GenreNames.local(g.name), 17f, 700, Color.White, lines = 2,
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 10.dp, end = 40.dp))
     }
 }
 

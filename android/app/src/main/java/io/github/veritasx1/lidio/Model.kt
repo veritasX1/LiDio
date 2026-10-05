@@ -114,6 +114,9 @@ interface MusicServer {
     /** A genre's albums (own library) – or, for the web source's moods, its playlists. */
     fun genreAlbums(genre: Genre): List<Album> = emptyList()
     fun genrePlaylists(genre: Genre): List<Playlist> = emptyList()
+    /** A picture for the genre's tile (Apple's category tiles show a cover): the first album's or playlist's. */
+    fun genreCover(genre: Genre): String? = runCatching { genreAlbums(genre).firstOrNull { it.coverId != null }?.let { cover(it.coverId, 300) } }.getOrNull()
+        ?: runCatching { genrePlaylists(genre).firstOrNull { it.coverId != null }?.let { cover(it.coverId, 300) } }.getOrNull()
     fun searchPlaylists(query: String): List<Playlist> = playlists().filter { Matcher.normal(it.name).contains(Matcher.normal(query)) }
 
     /** Where the player streams the track from (address with login, so ExoPlayer needs no extra headers). */

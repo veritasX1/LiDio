@@ -238,6 +238,12 @@ private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, o
             if (album != null) row(tr("Zum Album"), Symbol.Albums) {
                 onClose(); state.tab = Tab.Library; state.stacks[Tab.Library] = listOf(Route.Library, Route.AlbumPage(album, web = track.path?.startsWith("https://") == true))
             }
+            // From the internet: load it like the ↓ in a list – onto this phone at once, onto the own server in the background.
+            if (track.path?.startsWith("https://") == true && WebDownloads.fileFor(track) == null) row(tr("Laden"), Symbol.Downloaded) {
+                val hit = track.asHit(server)
+                WebDownloads.add(context, listOf(hit))
+                state.account?.let { a -> scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { Lader.load(a, state.address, hit, null, null, null) } } }
+            }
             if (track.artist.isNotBlank()) row(tr("Zum Interpreten"), Symbol.Artists) { onClose(); state.openArtist(track) }
             // iOS: AirPlay. Android: its output picker (phone speaker, Bluetooth, cast devices).
             row(tr("Ausgabegerät …"), Symbol.SpeakerHigh) { showOutputSwitcher(context) }

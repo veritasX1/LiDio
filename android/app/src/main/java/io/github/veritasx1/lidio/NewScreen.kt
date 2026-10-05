@@ -91,25 +91,17 @@ private fun HeroCards(state: AppState, server: MusicServer, albums: List<Album>)
 /** Titles in pages of four, side by side to swipe – Apple's "Neueste Titel". */
 @Composable
 fun TrackPages(state: AppState, server: MusicServer, tracks: List<Track>) {
-    val ink = Ink
     val width = (LocalConfiguration.current.screenWidthDp * 0.86f).dp
     val pages = tracks.chunked(4)
     val list = rememberLazyListState()
-    LazyRow(state = list, flingBehavior = rememberSnapFlingBehavior(list), contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    // The rows bring their own inset – so the first page starts at the edge and lines up with the heading.
+    LazyRow(state = list, flingBehavior = rememberSnapFlingBehavior(list), contentPadding = PaddingValues(end = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         items(pages.size, key = { "seite$it" }) { page ->
             Column(Modifier.width(width)) {
+                // The usual title row: where the title is, ↓ to load it (Olaf 05.10.2026: "Hold the Line" on the artist page).
                 pages[page].forEachIndexed { i, track ->
-                    val index = page * 4 + i
-                    Row(Modifier.fillMaxWidth().height(60.dp).clickable { state.playback.play(server, tracks, index) },
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Cover(server.cover(track, 120), Modifier.size(48.dp), 5.dp)
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Label(track.title, 16f, lines = 1, color = if (state.playback.isUnavailable(track)) ink.tertiary else ink.label)
-                            Label(track.artist, 14f, color = ink.secondary, lines = 1)
-                        }
-                    }
-                    if (i < pages[page].lastIndex) Box(Modifier.padding(start = 60.dp).fillMaxWidth().height(0.5.dp).background(ink.separator))
+                    TrackRow(state, server, track, swipeable = false) { state.playback.play(server, tracks, page * 4 + i) }
                 }
             }
         }
