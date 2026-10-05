@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 enum class Symbol {
     Play, Pause, Forward, Backward, Shuffle, Repeat, RepeatOne, Queue, Search, Note, Playlists, Artists, Albums,
     Home, Library, Downloaded, Ellipsis, ChevronLeft, ChevronRight, ChevronDown, Gear, SpeakerLow, SpeakerHigh, Plus,
-    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video,
+    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote,
 }
 
 @Composable
@@ -134,6 +134,13 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
             shape { m(3.5f, 12f); l(20.5f, 12f); m(5f, 7.5f); l(19f, 7.5f); m(5f, 16.5f); l(19f, 16.5f) }
         }
         // Like SF Symbols' "play.rectangle": a screen with a play triangle.
+        // Like SF Symbols' "quote.bubble": a speech bubble with a quotation mark – Apple's lyrics button.
+        Symbol.Quote -> {
+            shape { m(6f, 4f); l(18f, 4f); q(21f, 4f, 21f, 7f); l(21f, 14f); q(21f, 17f, 18f, 17f); l(10f, 17f); l(5.5f, 20.5f); l(6.5f, 17f)
+                q(3f, 17f, 3f, 14f); l(3f, 7f); q(3f, 4f, 6f, 4f); close() }
+            shape(true) { m(8f, 12.5f); q(8f, 9f, 11f, 8f); l(11f, 9.2f); q(9.6f, 9.8f, 9.6f, 10.6f); l(10.8f, 10.6f); l(10.8f, 12.8f); l(8f, 12.8f); close()
+                m(12.6f, 12.5f); q(12.6f, 9f, 15.6f, 8f); l(15.6f, 9.2f); q(14.2f, 9.8f, 14.2f, 10.6f); l(15.4f, 10.6f); l(15.4f, 12.8f); l(12.6f, 12.8f); close() }
+        }
         Symbol.Video -> { box(2.5f, 5f, 19f, 14f, 3.5f); triangle(10f, 9f, 15.5f, 12f, 10f, 15f) }
         Symbol.Trash -> shape { m(4f, 6.5f); l(20f, 6.5f); m(9.5f, 6.5f); l(9.5f, 4.5f); q(9.5f, 3.5f, 10.5f, 3.5f); l(13.5f, 3.5f)
             q(14.5f, 3.5f, 14.5f, 4.5f); l(14.5f, 6.5f); m(6f, 6.5f); l(7f, 19f); q(7.2f, 20.5f, 8.7f, 20.5f); l(15.3f, 20.5f)

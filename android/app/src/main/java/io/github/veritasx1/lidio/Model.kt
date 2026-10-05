@@ -56,6 +56,11 @@ interface MusicServer {
     /** Creates a playlist on the server from these titles (card 4: imported lists). */
     fun createPlaylist(name: String, tracks: List<Track>): Playlist
 
+    /** The song's text as the server has it (.lrc beside the file, embedded …), as LRC or plain text; null when none (card 7ac89c11). */
+    fun lyrics(track: Track): String? = null
+    /** Keeps a found text on the server, where the server allows it. */
+    fun saveLyrics(track: Track, lrc: String): Boolean = false
+
     /** Tells the server a track was played (its "zuletzt gespielt" and play counts). Best effort. */
     fun played(track: Track) {}
 }

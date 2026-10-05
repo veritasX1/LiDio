@@ -630,9 +630,15 @@ fun ServersScreen(state: AppState) {
                 var hide by remember { mutableStateOf(state.playback.settings.hideDuplicates) }
                 Label("MEDIATHEK", 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))
                 Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
-                    ListRow("Duplikate ausblenden", "Gleicher Titel vom gleichen Interpreten nur einmal", height = 60.dp, separator = false,
+                    ListRow("Duplikate ausblenden", "Gleicher Titel vom gleichen Interpreten nur einmal", height = 60.dp,
                         trailing = { IosSwitch(hide, "Duplikate ausblenden") { hide = it; state.playback.settings.hideDuplicates = it; state.generation++ } })
+                    // Card 7ac89c11: lyrics from LRCLIB when the server has none.
+                    var lyricsOnline by remember { mutableStateOf(state.playback.settings.lyricsOnline) }
+                    ListRow("Liedtexte aus dem Netz", "Fehlt der Text auf dem Server, fragt LiDio LRCLIB", height = 60.dp, separator = false,
+                        trailing = { IosSwitch(lyricsOnline, "Liedtexte aus dem Netz") { lyricsOnline = it; state.playback.settings.lyricsOnline = it } })
                 }
+                Label("Für Liedtexte gehen Titel und Interpret an lrclib.net – frei, ohne Konto und Werbung.", 13f, color = ink.secondary, lines = 2,
+                    modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp))
                 Spacer(Modifier.height(20.dp))
             }
             item {

@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +63,22 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
     val soft = Color.White.copy(alpha = 0.55f)
 
     var video by remember { mutableStateOf(false) }
+    // Lyrics (card 7ac89c11): looked for in the background as soon as a title plays; nothing found = nothing shown.
+    var showLyrics by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var lyrics by remember(track?.id) { mutableStateOf<List<LyricLine>?>(null) }
+    LaunchedEffect(track?.id) {
+        val t = track ?: return@LaunchedEffect
+        val from = when {
+            t.path?.contains("/Aus dem Netz/") == true -> null
+            t.path?.startsWith("https://") == true -> null
+            else -> server
+        }
+        lyrics = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { Lyrics.load(context, from, t, state.playback.settings.lyricsOnline) }.getOrNull()
+        }
+        if (lyrics == null) showLyrics = false
+    }
     // "Modern" (card d894cc42): behind everything the cover itself, huge and soft – like iOS 26.
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     if (state.modern && track != null) {
@@ -78,7 +95,13 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
         }
         if (track == null) { Spacer(Modifier.weight(1f)); return@Column }
 
-        if (showQueue) {
+        if (showLyrics && lyrics != null) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Cover(server.cover(track, 200), Modifier.size(64.dp), 6.dp, onTint = { tint = it })
+                Column(Modifier.weight(1f).padding(start = 12.dp)) { Label(track.title, 17f, 600, white); Label(track.artist, 15f, color = soft) }
+            }
+            LyricsView(lyrics!!, playback.position, Modifier.weight(1f)) { ms -> playback.seek(ms); if (!playback.playing) playback.toggle() }
+        } else if (showQueue) {
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Cover(server.cover(track, 200), Modifier.size(64.dp), 6.dp, onTint = { tint = it })
                 Column(Modifier.weight(1f).padding(start = 12.dp)) { Label(track.title, 17f, 600, white); Label(track.artist, 15f, color = soft) }
@@ -142,19 +165,20 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                 fill = white.copy(alpha = 0.9f), track = white.copy(alpha = 0.25f), thumb = false)
             SymbolIcon(Symbol.SpeakerHigh, soft, 18.dp)
         }
-        // Three places like iOS's bottom row (lyrics · AirPlay · queue): Winamp · music video (LiDio privat) · queue.
+        // Three places like iOS's bottom row (lyrics · AirPlay · queue): lyrics · Winamp · queue. The music video is in "•••".
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            // No text found: the button stays dim and does nothing – the listener is never disturbed (card 7ac89c11).
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(if (showLyrics) white.copy(alpha = 0.25f) else Color.Transparent)
+                .clickable(role = Role.Button, enabled = lyrics != null, onClickLabel = "Liedtext") { showLyrics = !showLyrics; showQueue = false }
+                .semantics { contentDescription = if (lyrics != null) "Liedtext" else "Kein Liedtext" }, contentAlignment = Alignment.Center) {
+                SymbolIcon(Symbol.Quote, if (showLyrics) white else if (lyrics != null) soft else white.copy(alpha = 0.2f), 22.dp)
+            }
             // The Winamp view – a gimmick, one tap away; LiDio remembers which view was last.
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
                 .clickable(role = Role.Button, onClickLabel = "Winamp-Ansicht") { state.winamp.on = true; state.winamp.save() }
                 .semantics { contentDescription = "Winamp-Ansicht" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Bolt, soft, 22.dp) }
-            // LiDio privat: the music video to this title, from YouTube (Apple Music's video, rebuilt).
-            if (!Variant.PRIVATE) Spacer(Modifier.size(40.dp))
-            if (Variant.PRIVATE) Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
-                .clickable(role = Role.Button, onClickLabel = "Musikvideo") { video = true }
-                .semantics { contentDescription = "Musikvideo" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Video, soft, 24.dp) }
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(if (showQueue) white.copy(alpha = 0.25f) else Color.Transparent)
-                .clickable(role = Role.Button, onClickLabel = "Als Nächstes") { showQueue = !showQueue }.semantics { contentDescription = "Als Nächstes" },
+                .clickable(role = Role.Button, onClickLabel = "Als Nächstes") { showQueue = !showQueue; showLyrics = false }.semantics { contentDescription = "Als Nächstes" },
                 contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Queue, if (showQueue) white else soft, 22.dp) }
         }
     }
@@ -197,6 +221,24 @@ private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, o
                 onClose(); state.tab = Tab.Library; state.stacks[Tab.Library] = listOf(Route.Library, Route.AlbumPage(album, web = track.path?.startsWith("https://") == true))
             }
             if (Variant.PRIVATE) row("Musikvideo", Symbol.Video, last = true, action = onVideo)
+        }
+    }
+}
+
+/** Lyrics like Music on iOS: big bold lines, the one being sung bright, the others dim; the list follows the song and a tap on a
+ *  line jumps there. Unsynchronised texts simply scroll. */
+@Composable
+private fun LyricsView(lines: List<LyricLine>, position: Long, modifier: Modifier, onSeek: (Long) -> Unit) {
+    val synced = lines.any { it.ms != null }
+    val current = if (synced) Lyrics.current(lines, position) else -1
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(current) { if (current >= 0) list.animateScrollToItem((current - 1).coerceAtLeast(0)) }
+    LazyColumn(modifier.fillMaxWidth(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 12.dp, bottom = 160.dp)) {
+        itemsIndexed(lines) { i, line ->
+            val now = i == current
+            val alpha by androidx.compose.animation.core.animateFloatAsState(if (!synced || now) 1f else 0.35f, label = "Zeile")
+            Label(line.text.ifEmpty { "♪" }, if (synced) 26f else 22f, 700, Color.White.copy(alpha = alpha),
+                Modifier.fillMaxWidth().clickable(enabled = line.ms != null) { line.ms?.let(onSeek) }.padding(vertical = 8.dp), lines = 6)
         }
     }
 }

@@ -52,6 +52,12 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("modern", false)
         set(value) { prefs.edit().putBoolean("modern", value).apply() }
 
+    /** Card 7ac89c11: look for lyrics at LRCLIB when the server has none – LiDio privat by itself; the public LiDio only when
+     *  switched on (the title and artist go there). */
+    var lyricsOnline: Boolean
+        get() = prefs.getBoolean("liedtexteNetz", Variant.PRIVATE)
+        set(value) { prefs.edit().putBoolean("liedtexteNetz", value).apply() }
+
     /** True on WLAN (or any network that isn't metered). */
     fun unmetered(): Boolean {
         val manager = context.getSystemService(ConnectivityManager::class.java) ?: return true

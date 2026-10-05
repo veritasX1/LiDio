@@ -105,6 +105,26 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
             .firstOrNull { it.obj("ImageTags")?.has("Primary") == true }?.let { coverUrl(it.id(), size) }
     }.getOrNull()
 
+    /** Jellyfin 10.9+: /Audio/{id}/Lyrics (start in 100-ns ticks). Emby: an .lrc beside the file shows up as a subtitle stream. */
+    override fun lyrics(track: Track): String? {
+        if (kind == ServerKind.Jellyfin) {
+            val reply = runCatching { get("/Audio/${track.id}/Lyrics") }.getOrNull() ?: return null
+            val lines = reply.arr("Lyrics").objects().map { LyricLine(if (it.has("Start") && !it.isNull("Start")) it.optLong("Start") / 10_000 else null, it.optString("Text")) }
+            return if (lines.isEmpty()) null else Lyrics.toLrc(lines)
+        }
+        val item = runCatching { get("/Users/$userId/Items/${track.id}", "Fields" to "MediaStreams,MediaSources") }.getOrNull() ?: return null
+        val source = item.arr("MediaSources").objects().firstOrNull() ?: return null
+        val stream = (source.arr("MediaStreams").objects() + item.arr("MediaStreams").objects())
+            .firstOrNull { it.optString("Type") == "Subtitle" || it.optString("Type") == "Lyrics" } ?: return null
+        val format = stream.str("Codec")?.lowercase()?.takeIf { it in setOf("lrc", "txt") } ?: "lrc"
+        return runCatching { Http.get("$base/Videos/${track.id}/${source.optString("Id")}/Subtitles/${stream.optInt("Index")}/Stream.$format", headers) }
+            .getOrNull()?.takeIf { it.isNotBlank() }
+    }
+
+    /** Jellyfin keeps an uploaded text as .lrc beside the file (needs the right to manage lyrics); Emby has no upload. */
+    override fun saveLyrics(track: Track, lrc: String): Boolean = kind == ServerKind.Jellyfin &&
+        runCatching { Http.text("$base/Audio/${track.id}/Lyrics?fileName=${Http.encode(track.title)}.lrc", lrc, headers) }.isSuccess
+
     override fun played(track: Track) { runCatching { Http.post("$base/Users/$userId/PlayedItems/${track.id}", "{}", headers) } }
 
     private fun artist(j: JSONObject) = Artist(j.id(), j.str("Name") ?: "Unbekannt", (j.int("ChildCount") ?: 0),

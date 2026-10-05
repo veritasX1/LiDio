@@ -12,6 +12,7 @@ object Http {
     fun get(url: String, headers: Map<String, String> = emptyMap()): String = request("GET", url, headers, null)
 
     fun post(url: String, body: String, headers: Map<String, String> = emptyMap()): String = request("POST", url, headers, body)
+    fun text(url: String, body: String, headers: Map<String, String> = emptyMap()): String = request("POST", url, headers, body, "text/plain")
 
     /** A form post (application/x-www-form-urlencoded), e.g. an OAuth token request. */
     fun form(url: String, body: String, headers: Map<String, String> = emptyMap()): String =
@@ -141,6 +142,17 @@ class SubsonicServer(base: String, private val user: String, private val passwor
     override fun coverUrl(coverId: String, size: Int): String = url("getCoverArt", "id" to coverId, "size" to size)
 
     override fun played(track: Track) { runCatching { call("scrobble", "id" to track.id, "submission" to true) } }
+
+    /** Navidrome (OpenSubsonic): synchronised lines from .lrc files or tags; older servers the plain text by artist and title. */
+    override fun lyrics(track: Track): String? {
+        runCatching { call("getLyricsBySongId", "id" to track.id) }.getOrNull()?.optJSONObject("lyricsList")?.arr("structuredLyrics")?.objects()
+            ?.sortedByDescending { it.optBoolean("synced") }?.firstOrNull()?.let { l ->
+                val lines = l.arr("line").objects().map { LyricLine(if (l.optBoolean("synced")) it.optLong("start") else null, it.optString("value")) }
+                if (lines.isNotEmpty()) return Lyrics.toLrc(lines)
+            }
+        return runCatching { call("getLyrics", "artist" to track.artist, "title" to track.title) }.getOrNull()
+            ?.optJSONObject("lyrics")?.str("value")
+    }
 
     override fun track(id: String): Track? = runCatching { track(call("getSong", "id" to id).getJSONObject("song")) }.getOrNull()
 
