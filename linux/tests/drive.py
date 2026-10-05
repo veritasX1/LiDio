@@ -123,6 +123,12 @@ def step(i=0):
                     return r
                 c = c.get_next_sibling()
         b = red(p.get_child()); b and b.emit("clicked")
+    elif s == "now":
+        w.open_now_playing()
+    elif s == "classic":
+        app._set("modern", False); w.apply_look()
+    elif s == "modern":
+        app._set("modern", True); w.apply_look()
     elif s == "unload:all":
         app.offline.remove(app.offline.tracks())
     elif s.startswith("search"):

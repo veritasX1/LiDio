@@ -61,3 +61,42 @@ image.favorite, button.favorite { color: @lidio_red; }
 image.ok { color: #34c759; }
 image.unsure { color: #ff9500; }
 image.missing-x { color: #ff3b30; }
+
+/* full-screen player */
+.np-backdrop { filter: blur(70px) saturate(1.6); }
+.np-shade { background: alpha(black, 0.38); }
+.now-playing label { color: white; }
+.np-cover { box-shadow: 0 24px 60px alpha(black, 0.45); }
+.np-title { font-size: 26px; font-weight: 800; }
+.np-artist { font-size: 19px; opacity: 0.75; }
+.np-time { font-size: 12px; opacity: 0.7; font-feature-settings: "tnum"; }
+.now-playing scale trough { background: alpha(white, 0.25); min-height: 5px; border-radius: 3px; }
+.now-playing scale highlight { background: alpha(white, 0.85); border-radius: 3px; }
+.now-playing scale slider { opacity: 0; min-width: 10px; min-height: 10px; }
+.now-playing scale:hover slider { opacity: 1; background: white; }
+.now-playing image { color: white; }
+.np-button { min-width: 44px; min-height: 44px; }
+.np-button image { -gtk-icon-size: 24px; opacity: 0.85; }
+.np-button.np-on image { opacity: 1; color: white; }
+.np-button:not(.np-on) { }
+.np-play { min-width: 64px; min-height: 64px; }
+.np-play image { -gtk-icon-size: 38px; }
+.np-close { background: alpha(white, 0.18); color: white; min-width: 40px; min-height: 40px; }
+.np-lyrics { background: transparent; }
+.np-line { font-size: 30px; font-weight: 800; opacity: 0.4; }
+.np-line.now { opacity: 1; }
+
+/* Modern: Music in macOS 26 (Liquid Glass) – the sidebar floats as a glass panel, controls sit in capsules, bigger radii */
+window.modern .side-panel { margin: 8px 0 8px 8px; border-radius: 18px; background: alpha(@window_fg_color, 0.045);
+  border: 1px solid alpha(@window_fg_color, 0.07); box-shadow: 0 6px 24px alpha(black, 0.08); }
+window.modern .side-panel .navigation-sidebar { background: transparent; }
+window.modern .sidebar-pane, window.modern .sidebar-pane > * { background: transparent; }
+window.modern .transport button { min-height: 30px; }
+window.modern headerbar { background: transparent; box-shadow: none; border-bottom: none; }
+window.modern .transport { background: alpha(@window_fg_color, 0.06); border-radius: 999px; padding: 1px 6px; margin: 6px 0;
+  border: 1px solid alpha(@window_fg_color, 0.06); }
+window.modern .lcd { border-radius: 16px; background: alpha(@window_fg_color, 0.05); border: 1px solid alpha(@window_fg_color, 0.07); }
+window.modern .red-button { border-radius: 999px; padding: 7px 24px; }
+window.modern .tracklist row { border-radius: 10px; }
+window.modern .mix-tile, window.modern .genre-tile { border-radius: 16px; }
+window.modern .large-title { font-size: 32px; }

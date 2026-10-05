@@ -127,8 +127,15 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.toasts = Adw.ToastOverlay(child=self.inner)
         split = Adw.OverlaySplitView(min_sidebar_width=220, max_sidebar_width=260, sidebar_width_fraction=0.2)
         split.set_sidebar(side); split.set_content(self.toasts)
+        side.add_css_class("side-panel")
         tv = Adw.ToolbarView(); tv.add_top_bar(header); tv.set_content(split)
-        self.set_content(tv)
+        # Main view and the full-screen player (click the cover in the middle of the toolbar, Ctrl+Shift+F).
+        self.top = Gtk.Stack(transition_type=Gtk.StackTransitionType.SLIDE_UP_DOWN, transition_duration=280)
+        self.top.add_named(tv, "main")
+        self.now = None
+        self.set_content(self.top)
+        click = Gtk.GestureClick(); click.connect("released", lambda *_: self.open_now_playing()); self.lcd_cover.add_controller(click)
+        self.lcd_cover.set_cursor(Gdk.Cursor.new_from_name("pointer")); self.lcd_cover.set_tooltip_text("Vollbild-Player")
 
         self.player.listeners.append(self._player_changed)
         self.app.offline.listeners.append(self._offline_changed)
@@ -153,7 +160,23 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
     def toast(self, text):
         self.toasts.add_toast(Adw.Toast(title=text, timeout=3))
 
+    def open_now_playing(self):
+        if not self.player.current:
+            return
+        from .nowplaying import NowPlaying
+        if not self.now:
+            self.now = NowPlaying(self); self.top.add_named(self.now, "now")
+        self.top.set_visible_child_name("now")
+        self.app.load_lyrics()
+
+    def close_now_playing(self):
+        self.top.set_visible_child_name("main")
+
     def _key(self, ctrl, keyval, code, state):
+        if keyval == Gdk.KEY_Escape and self.top.get_visible_child_name() == "now":
+            self.close_now_playing(); return True
+        if state & Gdk.ModifierType.CONTROL_MASK and state & Gdk.ModifierType.SHIFT_MASK and keyval in (Gdk.KEY_F, Gdk.KEY_f):
+            self.close_now_playing() if self.top.get_visible_child_name() == "now" else self.open_now_playing(); return True
         if keyval == Gdk.KEY_space and not isinstance(self.get_focus(), Gtk.Editable):
             self.player.toggle(); return True
         if state & Gdk.ModifierType.CONTROL_MASK and keyval == Gdk.KEY_f:
@@ -378,7 +401,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 artist.connect("clicked", lambda *_: self.push(self.artist_page(album.artist_id)))
             info.append(artist)
             info.append(label(" · ".join(x for x in [album.genre or "", str(album.year or "")] if x).upper(), "dim caption"))
-            info.append(self._play_buttons(tracks))
+            info.append(self._play_buttons(tracks, dedup=False))
             head.append(info)
             page_box.append(head)
             page_box.append(self.track_list(tracks, numbers=True))
@@ -389,7 +412,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         run(lambda: self.server.album(album_id), show, self.toast)
         return page
 
-    def _play_buttons(self, tracks, extra=None):
+    def _play_buttons(self, tracks, extra=None, dedup=True):
+        tracks = self._dedup(tracks) if dedup else tracks
         row = Gtk.Box(spacing=12, margin_top=14)
         play = Gtk.Button(css_classes=["red-button"]); play.set_child(Gtk.Label(label="▶  Wiedergabe"))
         play.connect("clicked", lambda *_: self.player.play(self.server, tracks))
@@ -403,7 +427,14 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             row.append(extra)
         return row
 
+    def _dedup(self, tracks):
+        """Setting "Doppelte ausblenden" (card 29c6affc): the same title by the same artist only once – not on album pages."""
+        from .importing import without_duplicates
+        return without_duplicates(tracks) if self.app._setting("doppelte", True) else tracks
+
     def track_list(self, tracks, numbers=False, show_art=False, playlist=None):
+        if not numbers:
+            tracks = self._dedup(tracks)
         box = Gtk.ListBox(css_classes=["tracklist"], selection_mode=Gtk.SelectionMode.MULTIPLE, margin_start=28, margin_end=28)
         box.set_activate_on_single_click(False)
         self._rows = getattr(self, "_rows", [])
@@ -647,6 +678,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                                                               "dim", wrap=True, lines=3), activatable=False))
 
     def show_lyrics(self, lines):
+        if self.now:
+            self.now.show_lyrics(lines)
         while (c := self.lyrics_box.get_first_child()) is not None:
             self.lyrics_box.remove(c)
         self._lyric_labels = []
@@ -678,7 +711,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self._mark_playing(); self._sync_lcd_star()
             if self.queue_btn.get_active():
                 self._fill_queue()
-            if what == "track" and self.lyrics_btn.get_active():
+            if what == "track" and (self.lyrics_btn.get_active() or self.top.get_visible_child_name() == "now"):
                 self.app.load_lyrics()
         if what == "error" and self.player.error:
             self.toast(self.player.error)
@@ -695,6 +728,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
 
     def _tick(self):
         p = self.player
+        if self.now and self.top.get_visible_child_name() == "now":
+            self.now.tick()
         if p.current:
             pos, length = p.position(), p.length()
             if not getattr(self, "_dragging", False):
