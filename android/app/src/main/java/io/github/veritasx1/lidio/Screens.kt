@@ -34,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -86,7 +88,7 @@ fun NavBar(state: AppState, title: String = "", trailing: (@Composable () -> Uni
 
 fun titleOf(route: Route): String = when (route) {
     Route.Library -> "Mediathek"; Route.Artists -> "Interpreten"; Route.Albums -> "Alben"; Route.Tracks -> "Titel"
-    Route.Playlists -> "Playlists"; Route.Servers -> "Server"; Route.Downloaded -> "Geladen"; Route.Import -> "Importieren"; Route.Skins -> "Skins"; Route.Web -> "Aus dem Netz"; Route.Favorites -> "Lieblingstitel"
+    Route.Playlists -> "Playlists"; Route.Servers -> "Server"; Route.Downloaded -> "Geladen"; Route.Import -> "Importieren"; Route.Skins -> "Skins"; Route.Web -> "Aus dem Netz"; Route.Favorites -> "Lieblingstitel"; is Route.GenrePage -> route.genre.name
     is Route.RemotePage -> route.list.name; is Route.ImportWith -> "Importieren"
     is Route.ArtistPage -> route.name; is Route.AlbumPage -> "Album"; is Route.PlaylistPage -> route.name
 }
@@ -286,7 +288,9 @@ fun ArtistsScreen(state: AppState, server: MusicServer) {
 
 @Composable
 fun AlbumsScreen(state: AppState, server: MusicServer) {
-    var order by remember { mutableStateOf(AlbumOrder.Newest) }
+    val prefs = remember { state.accounts.context.getSharedPreferences("einstellungen", android.content.Context.MODE_PRIVATE) }
+    var order by remember { mutableStateOf(runCatching { AlbumOrder.valueOf(prefs.getString("albenSortierung", "")!!) }.getOrDefault(AlbumOrder.Newest)) }
+    var sortMenu by remember { mutableStateOf(false) }
     val pages = rememberPages(server, state.generation, order) { offset, size -> server.albums(order, size, offset) }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     // Near the end: the next page.
@@ -295,13 +299,22 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
             .collect { last -> if (last >= list.layoutInfo.totalItemsCount - 6) pages.more() }
     }
     Column(Modifier.fillMaxSize()) {
-        NavBar(state)
+        // iOS: "Sortieren" in the navigation bar opens a menu with a tick at the chosen order; LiDio remembers it.
+        NavBar(state, trailing = {
+            Box(Modifier.clickable(role = Role.Button, onClickLabel = "Sortieren") { sortMenu = true }.semantics { contentDescription = "Sortieren nach ${order.label}" }) {
+                Label("Sortieren", 17f, color = Ink.tint)
+            }
+        })
+        if (sortMenu) MenuSheet("Sortieren nach", null, { sortMenu = false }) {
+            val choices = listOf(AlbumOrder.Newest, AlbumOrder.Recent, AlbumOrder.Alphabetical, AlbumOrder.Artist, AlbumOrder.Year)
+            choices.forEachIndexed { i, o ->
+                ListRow(o.label, separator = i < choices.lastIndex, onClick = { order = o; prefs.edit().putString("albenSortierung", o.name).apply(); sortMenu = false },
+                    trailing = { if (o == order) SymbolIcon(Symbol.Check, Ink.tint, 16.dp, weight = 2.4f) })
+            }
+        }
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = chromePadding()) {
             largeTitle("Alben", topInset = false)
-            item {
-                Segmented(listOf("Zuletzt hinzugefügt", "Titel", "Gespielt"), listOf(AlbumOrder.Newest, AlbumOrder.Alphabetical, AlbumOrder.Recent).indexOf(order),
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { order = listOf(AlbumOrder.Newest, AlbumOrder.Alphabetical, AlbumOrder.Recent)[it] }
-            }
+            item { Label(order.label, 13f, color = Ink.secondary, modifier = Modifier.padding(horizontal = 16.dp)) }
             albumGrid(state, server, pages.items)
             pageFooter(pages)
         }
@@ -520,6 +533,17 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     val (remote, _) = rememberLoad(asked, sourcesOn, web) {
         if (asked.isEmpty() || web) emptyList() else state.playback.settings.publicSources().flatMap { src -> runCatching { src.search(asked) }.getOrElse { throw it } }
     }
+    // Start page (card 81b01b4a): recent searches (a search counts when it stood for 2 s) and genres.
+    val recentPrefs = remember { context.getSharedPreferences("suchen", android.content.Context.MODE_PRIVATE) }
+    var recent by remember { mutableStateOf(recentPrefs.getString("zuletzt", "")!!.split("\n").filter { it.isNotBlank() }) }
+    LaunchedEffect(asked) {
+        if (asked.length < 3 || isLink(asked)) return@LaunchedEffect
+        delay(2000)
+        recent = (listOf(asked) + recent.filter { !it.equals(asked, true) }).take(10)
+        recentPrefs.edit().putString("zuletzt", recent.joinToString("\n")).apply()
+    }
+    val genreServer = if (web) webServer ?: server else server
+    val (genres, _) = rememberCachedLoad("${state.account?.id}:${genreServer.kind}:genres", genreServer) { genreServer.genres() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
         largeTitle("Suchen")
         item {
@@ -537,11 +561,13 @@ fun SearchScreen(state: AppState, server: MusicServer) {
         if (engine != null && !onlyWeb) item {
             Segmented(listOf("Deine Mediathek", "Im Netz"), if (web) 1 else 0, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { state.searchWeb = it == 1 }
         }
-        if (!isLink(asked)) item {
-            ScopeBar(scope, if (web && !musicSearch) listOf(SearchScope.Top) else SearchScope.entries, if (web) source else null,
+        if (!isLink(asked) && (web || asked.isNotEmpty())) item {
+            ScopeBar(scope, if (asked.isEmpty() || (web && !musicSearch)) listOf(SearchScope.Top) else SearchScope.entries, if (web) source else null,
                 onSource = { source = it; prefs.edit().putString("quelle", it.name).apply() }) { scope = it }
         }
-        if (playlistSource) {
+        if (asked.isEmpty() && query.isEmpty()) searchStart(state, genreServer, recent, genres.value.orEmpty(), onRecent = { query = it; asked = it },
+            onClear = { recent = emptyList(); recentPrefs.edit().remove("zuletzt").apply() })
+        else if (playlistSource) {
             if (asked.isNotEmpty()) loading(found, foundRetry) { lists ->
                 if (lists.isEmpty()) item { Label("Bei ${source.label} keine Playlist zu „$asked“.", 17f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
                 else item { SectionHeader("Playlists") }
@@ -825,4 +851,53 @@ fun FavoritesScreen(state: AppState, server: MusicServer) {
             }
         }
     }
+}
+
+/** A genre/mood: its albums (own library) or playlists (YouTube Music), as tiles. */
+@Composable
+fun GenreScreen(state: AppState, server: MusicServer, genre: Genre) {
+    val (albums, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:genre:${genre.id}", server, genre.id) { server.genreAlbums(genre) }
+    val (lists, _) = rememberLoad(server, genre.id) { server.genrePlaylists(genre) }
+    Column(Modifier.fillMaxSize()) {
+        NavBar(state)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
+            largeTitle(genre.name, topInset = false)
+            lists.value?.takeIf { it.isNotEmpty() }?.let { item { SectionHeader("Playlists") }; item { PlaylistRow(state, server, it) } }
+            loading(albums, retry) { a -> if (a.isNotEmpty()) { item { SectionHeader("Alben") }; albumGrid(state, server, a) } }
+        }
+    }
+}
+
+/** Search before typing, like Music on iOS: what was searched lately, then genres and moods as coloured tiles. */
+fun LazyListScope.searchStart(state: AppState, server: MusicServer, recent: List<String>, genres: List<Genre>, onRecent: (String) -> Unit, onClear: () -> Unit) {
+    if (recent.isNotEmpty()) {
+        item { SectionHeader("Zuletzt gesucht", "Löschen", onClear) }
+        items(recent, key = { "r$it" }) { q ->
+            ListRow(q, onClick = { onRecent(q) }, height = 44.dp, titleColor = Ink.tint,
+                leading = { Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Search, Ink.secondary, 16.dp) } })
+        }
+    }
+    if (genres.isNotEmpty()) {
+        item { SectionHeader("Kategorien entdecken") }
+        items(genres.chunked(2)) { row ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { g ->
+                    val color = g.color?.let { Color(it.toInt()) } ?: genreColor(g.name)
+                    Box(Modifier.weight(1f).aspectRatio(1.6f).clip(RoundedCornerShape(10.dp))
+                        .background(Brush.linearGradient(listOf(color, color.copy(alpha = 0.7f).compositeOver(Color.Black))))
+                        .clickable(role = Role.Button) { state.open(Route.GenrePage(g, web = server.kind == ServerKind.Web)) }
+                        .padding(12.dp), contentAlignment = Alignment.BottomStart) {
+                        Label(g.name, 17f, 700, Color.White, lines = 2)
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** A steady colour per genre name (Apple's tiles are colourful). */
+fun genreColor(name: String): Color {
+    val palette = listOf(0xFFE5484D, 0xFFF76B15, 0xFFFFB224, 0xFF30A46C, 0xFF12A594, 0xFF0090FF, 0xFF3E63DD, 0xFF8E4EC6, 0xFFD6409F, 0xFF978365)
+    return Color(palette[(name.lowercase().hashCode() and 0x7fffffff) % palette.size])
 }

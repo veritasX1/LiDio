@@ -18,7 +18,8 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     }
 
     private fun items(vararg params: Pair<String, Any?>): List<JSONObject> =
-        get("/Users/$userId/Items", "Recursive" to true, "Fields" to FIELDS, *params).arr("Items").objects()
+        get("/Users/$userId/Items", "Recursive" to true, *(if (params.any { it.first == "Fields" }) params else arrayOf("Fields" to FIELDS, *params)))
+            .arr("Items").objects()
 
     override fun check(): String {
         val info = get("/System/Info")
@@ -31,7 +32,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
 
     override fun artist(id: String): Pair<Artist, List<Album>> {
         val artist = artist(get("/Users/$userId/Items/$id"))
-        val albums = items("IncludeItemTypes" to "MusicAlbum", "AlbumArtistIds" to id, "SortBy" to "ProductionYear,SortName",
+        val albums = items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "AlbumArtistIds" to id, "SortBy" to "ProductionYear,SortName",
             "SortOrder" to "Descending").map(::album)
         return artist to albums
     }
@@ -42,8 +43,10 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
             AlbumOrder.Recent -> "DatePlayed" to "Descending"
             AlbumOrder.Alphabetical -> "SortName" to "Ascending"
             AlbumOrder.Frequent -> "PlayCount" to "Descending"
+            AlbumOrder.Artist -> "AlbumArtist,SortName" to "Ascending"
+            AlbumOrder.Year -> "ProductionYear,SortName" to "Descending"
         }
-        return items("IncludeItemTypes" to "MusicAlbum", "SortBy" to sort, "SortOrder" to direction, "Limit" to size, "StartIndex" to offset)
+        return items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "SortBy" to sort, "SortOrder" to direction, "Limit" to size, "StartIndex" to offset)
             .map(::album)
     }
 
@@ -73,7 +76,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
 
     override fun search(query: String): SearchResult {
         val artists = get("/Artists/AlbumArtists", "UserId" to userId, "SearchTerm" to query, "Limit" to 10).arr("Items").objects().map(::artist)
-        val albums = items("IncludeItemTypes" to "MusicAlbum", "SearchTerm" to query, "Limit" to 20).map(::album)
+        val albums = items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "SearchTerm" to query, "Limit" to 20).map(::album)
         val tracks = items("IncludeItemTypes" to "Audio", "SearchTerm" to query, "Limit" to 50).map(::track)
         return SearchResult(artists, albums, tracks)
     }
@@ -180,6 +183,13 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         j.obj("ImageTags")?.str("Primary")?.let { tag -> "${j.id()}#$tag" }, MissingNote.read(j.str("Overview")),
         MissingNote.origin(j.str("Overview")))
 
+    /** Emby lists the genres most used first – the first 24. */
+    override fun genres(): List<Genre> =
+        get("/MusicGenres", "UserId" to userId, "Recursive" to true, "Limit" to 24).arr("Items").objects().map { Genre(it.id(), it.str("Name") ?: "") }
+
+    override fun genreAlbums(genre: Genre): List<Album> =
+        items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "GenreIds" to genre.id, "SortBy" to "DateCreated", "SortOrder" to "Descending", "Limit" to 200).map(::album)
+
     override fun addToPlaylist(playlistId: String, tracks: List<Track>): Boolean = runCatching {
         tracks.map { it.id }.chunked(100).forEach { Http.post("$base/Playlists/$playlistId/Items?Ids=${it.joinToString(",")}&UserId=$userId", "{}", headers) }
     }.isSuccess
@@ -202,6 +212,8 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     private fun ticks(j: JSONObject) = (j.long("RunTimeTicks") / 10_000_000L).toInt()
 
     companion object {
+        /** Album lists need no title counts, paths or media data – with them Emby took 6.7 s for 826 albums, without 0.2 s (05.10.2026). */
+        const val ALBUM_FIELDS = "ProductionYear,Genres,AlbumArtist,AlbumArtists,DateCreated"
         const val FIELDS = "ChildCount,Genres,ProductionYear,Path,MediaSources,DateCreated,AlbumArtist,AlbumArtists,Artists"
         /** Replaced by the app with this installation's own id (Accounts/App); servers list the device under it. */
         var DEVICE = "lidio-test"

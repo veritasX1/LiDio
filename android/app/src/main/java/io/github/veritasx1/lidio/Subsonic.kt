@@ -107,8 +107,11 @@ class SubsonicServer(base: String, private val user: String, private val passwor
         val type = when (order) {
             AlbumOrder.Newest -> "newest"; AlbumOrder.Recent -> "recent"
             AlbumOrder.Alphabetical -> "alphabeticalByName"; AlbumOrder.Frequent -> "frequent"
+            AlbumOrder.Artist -> "alphabeticalByArtist"; AlbumOrder.Year -> "byYear"
         }
-        return call("getAlbumList2", "type" to type, "size" to size, "offset" to offset)
+        // "byYear" wants a range – newest first.
+        val years = if (order == AlbumOrder.Year) arrayOf("fromYear" to 3000, "toYear" to 0) else emptyArray()
+        return call("getAlbumList2", "type" to type, "size" to size, "offset" to offset, *years)
             .getJSONObject("albumList2").optJSONArray("album").objects().map(::album)
     }
 
@@ -191,6 +194,12 @@ class SubsonicServer(base: String, private val user: String, private val passwor
 
     private fun playlist(j: JSONObject) = Playlist(j.getString("id"), j.str("name") ?: "Playlist", j.optInt("songCount"), j.optInt("duration"), j.str("coverArt"),
         MissingNote.read(j.str("comment")), MissingNote.origin(j.str("comment")))
+
+    override fun genres(): List<Genre> = call("getGenres").optJSONObject("genres")?.optJSONArray("genre").objects()
+        .sortedByDescending { it.optInt("albumCount") }.take(24).map { Genre(it.optString("value"), it.optString("value")) }
+
+    override fun genreAlbums(genre: Genre): List<Album> =
+        call("getAlbumList2", "type" to "byGenre", "genre" to genre.id, "size" to 200).getJSONObject("albumList2").optJSONArray("album").objects().map(::album)
 
     override fun addToPlaylist(playlistId: String, tracks: List<Track>): Boolean = runCatching {
         tracks.map { it.id }.chunked(100).forEach { chunk -> call("updatePlaylist", "playlistId" to playlistId, *chunk.map { "songIdToAdd" to it }.toTypedArray()) }

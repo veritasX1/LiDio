@@ -216,6 +216,8 @@ class LocalLibrary(private val context: Context, private val accountId: String, 
             }
             AlbumOrder.Recent -> all.filter { plays.getLong("zuletzt_${it.id}", 0) > 0 }.sortedByDescending { plays.getLong("zuletzt_${it.id}", 0) }
             AlbumOrder.Frequent -> all.filter { plays.getInt("anzahl_${it.id}", 0) > 0 }.sortedByDescending { plays.getInt("anzahl_${it.id}", 0) }
+            AlbumOrder.Artist -> all.sortedWith(compareBy({ it.artist.lowercase() }, { it.title.lowercase() }))
+            AlbumOrder.Year -> all.sortedWith(compareByDescending<Album> { it.year ?: 0 }.thenBy { it.title.lowercase() })
         }
         return sorted.drop(offset).take(size)
     }

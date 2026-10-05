@@ -48,11 +48,16 @@ object MissingNote {
     }
 }
 
+/** A genre or mood for the search's start page (card 81b01b4a); colour: the source's own, else from the name. */
+data class Genre(val id: String, val name: String, val color: Long? = null)
+
 /** The search results, in Apple Music's order. */
 data class SearchResult(val artists: List<Artist> = emptyList(), val albums: List<Album> = emptyList(), val tracks: List<Track> = emptyList())
 
 /** How albums are listed (Apple Music: "Zuletzt hinzugefügt", alphabetical; plus "Zuletzt gespielt"). */
-enum class AlbumOrder { Newest, Recent, Alphabetical, Frequent }
+enum class AlbumOrder(val label: String) { Newest("Zuletzt hinzugefügt"), Recent("Zuletzt gespielt"), Alphabetical("Titel"), Frequent("Oft gespielt"),
+    /** iOS's "Sortieren nach": also by artist and by year (card 81b01b4a). */
+    Artist("Interpret"), Year("Erscheinungsjahr") }
 
 /** A music server: every call is made off the main thread and throws ServerError when it fails. */
 interface MusicServer {
@@ -69,6 +74,11 @@ interface MusicServer {
     fun playlist(id: String): Pair<Playlist, List<Track>>
     fun search(query: String): SearchResult
     /** Playlists for a search (card 324583b9); a server's own by name, YouTube Music's from its search. */
+    /** Genres/moods for the search's start page, most used first. */
+    fun genres(): List<Genre> = emptyList()
+    /** A genre's albums (own library) – or, for YouTube Music's moods, its playlists. */
+    fun genreAlbums(genre: Genre): List<Album> = emptyList()
+    fun genrePlaylists(genre: Genre): List<Playlist> = emptyList()
     fun searchPlaylists(query: String): List<Playlist> = playlists().filter { Matcher.normal(it.name).contains(Matcher.normal(query)) }
 
     /** Where the player streams the track from (address with login, so ExoPlayer needs no extra headers). */
