@@ -1,6 +1,7 @@
 package io.github.veritasx1.lidio
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -126,6 +127,7 @@ fun WebLoadButton(hit: WebHit, state: AppState? = null, playlistId: String? = nu
             null -> SymbolIcon(Symbol.Downloaded, ink.tint, 26.dp)
             WebJob.State.Done -> SymbolIcon(Symbol.Check, ink.secondary, 18.dp, weight = 2.4f)
             WebJob.State.Failed -> Label("!", 20f, 700, Red)
+            WebJob.State.Waiting -> WaitingRing()
             else -> ProgressRing(if (job.state == WebJob.State.Loading) job.progress else null, ink.tint)
         }
     }
@@ -133,16 +135,31 @@ fun WebLoadButton(hit: WebHit, state: AppState? = null, playlistId: String? = nu
 
 /** A ring like iOS's: grey track, tint arc for the progress (none = waiting/converting), a small stop square in the middle. */
 @Composable
-fun ProgressRing(progress: Float?, color: Color) {
+fun ProgressRing(progress: Float?, color: Color, size: androidx.compose.ui.unit.Dp = 26.dp) {
     val ink = Ink
-    Canvas(Modifier.size(26.dp)) {
+    // No number yet (starting, converting): a short arc going round – like the App Store's "preparing".
+    val spin = if (progress == null || progress <= 0f) androidx.compose.animation.core.rememberInfiniteTransition(label = "Ring").animateFloat(0f, 360f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "Drehung").value else 0f
+    Canvas(Modifier.size(size)) {
         val w = 2.5.dp.toPx()
-        val r = Size(size.width - w, size.height - w)
+        val r = Size(this.size.width - w, this.size.height - w)
         drawArc(ink.fill, 0f, 360f, false, Offset(w / 2, w / 2), r, style = Stroke(w))
         if (progress != null && progress > 0f) drawArc(color, -90f, 360f * progress.coerceIn(0f, 1f), false, Offset(w / 2, w / 2), r, style = Stroke(w, cap = StrokeCap.Round))
-        else drawArc(color, -90f, 60f, false, Offset(w / 2, w / 2), r, style = Stroke(w, cap = StrokeCap.Round))
-        val s = 8.dp.toPx()
-        drawRect(color, Offset((size.width - s) / 2, (size.height - s) / 2), Size(s, s))
+        else drawArc(color, -90f + spin, 60f, false, Offset(w / 2, w / 2), r, style = Stroke(w, cap = StrokeCap.Round))
+        val s = this.size.width * 0.3f
+        drawRect(color, Offset((this.size.width - s) / 2, (this.size.height - s) / 2), Size(s, s))
+    }
+}
+
+/** Waiting in line: a grey dotted circle, still – the App Store's "waiting" (card 2aaf09ce). */
+@Composable
+fun WaitingRing(size: androidx.compose.ui.unit.Dp = 26.dp) {
+    val ink = Ink
+    Canvas(Modifier.size(size).semantics { contentDescription = "Wartet" }) {
+        val w = 2.dp.toPx()
+        val r = Size(this.size.width - w, this.size.height - w)
+        drawArc(ink.secondary, 0f, 360f, false, Offset(w / 2, w / 2), r,
+            style = Stroke(w, cap = StrokeCap.Round, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(w * 0.1f, w * 2.2f))))
     }
 }
 
@@ -391,6 +408,7 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null) {
             Label(wanted.title, 17f, color = ink.tertiary)
             Label(wanted.artist.ifEmpty { found?.artist ?: "" }, 13f, color = ink.tertiary)
         }
+        SymbolIcon(Symbol.Cloud, ink.tertiary, 15.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = "Nicht auf dem Server – im Internet" })
         found?.duration?.takeIf { it > 0 }?.let { Label(duration(it), 13f, color = ink.tertiary, tabular = true, modifier = Modifier.padding(end = 4.dp)) }
         if (web != null) {
             val hit = found?.asHit(web)

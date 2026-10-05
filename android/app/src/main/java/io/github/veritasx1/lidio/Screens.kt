@@ -184,8 +184,21 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
         },
         trailing = {
             val context = androidx.compose.ui.platform.LocalContext.current
-            if (server.kind != ServerKind.Web && state.account?.let { Offline.stored(context, it.id, track) } != null)
-                SymbolIcon(Symbol.Downloaded, ink.secondary, 14.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = "Offline verfügbar" })
+            // Card 2aaf09ce: loading → a filling ring, waiting → a still dotted ring, loaded → the small arrow.
+            val key = state.account?.let { Offline.downloadKey(it.id, track) }
+            when {
+                // Neither on the server nor on the phone – out in the internet: a cloud (Olaf 05.10.2026).
+                server.kind == ServerKind.Web ->
+                    SymbolIcon(Symbol.Cloud, ink.tertiary, 15.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = "Im Internet" })
+                key != null && key in Offline.live -> Box(Modifier.padding(end = 8.dp)) {
+                    val p = Offline.live[key]
+                    if (p == null) WaitingRing(18.dp) else ProgressRing(p, ink.tint, 18.dp)
+                }
+                // Olaf 05.10.2026: where the title is – a small phone (on this phone: loaded, heard, own folders) or a small server.
+                server.kind == ServerKind.Local || state.account?.let { Offline.stored(context, it.id, track) } != null ->
+                    SymbolIcon(Symbol.Phone, ink.secondary, 14.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = "Auf diesem Telefon" })
+                else -> SymbolIcon(Symbol.Server, ink.tertiary, 14.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = "Auf deinem Server" })
+            }
             if (track.duration > 0) Label(duration(track.duration), 13f, color = ink.secondary, tabular = true)
             // From the internet: tap plays (streamed), ↓ loads it into "Aus dem Netz" (card 6c9ba022).
             if (server.kind == ServerKind.Web) Box(Modifier.padding(start = 4.dp)) { WebLoadButton(track.asHit(server), state) }

@@ -261,6 +261,9 @@ fun LiDioApp(state: AppState) {
     val ink = Ink
     val playback = state.playback
     LaunchedEffect(playback.controller) { while (true) { playback.refresh(); delay(if (state.winamp.on && state.nowPlaying) 200 else 500) } }
+    // Download progress per title (card 2aaf09ce).
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { while (true) { Offline.refreshLive(appContext); delay(400) } }
     // Winamp mode: the main window is always there – the app starts with it.
     LaunchedEffect(Unit) { if (state.winamp.on && state.account != null) state.nowPlaying = true }
     // … and like Winamp's eject: pick something in the library, and its windows are back.

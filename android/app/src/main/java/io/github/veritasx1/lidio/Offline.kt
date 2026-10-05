@@ -74,6 +74,17 @@ object Offline {
         })
     }.also { manager = it }
 
+    /** Card 2aaf09ce: what is loading right now, per download key – queued (waiting) or its percentage. Read by every title row. */
+    val live = androidx.compose.runtime.mutableStateMapOf<String, Float?>()
+
+    /** Called twice a second while LiDio is open: waiting = null, loading = 0..1. */
+    fun refreshLive(context: Context) {
+        val now = runCatching { manager(context).currentDownloads }.getOrDefault(emptyList())
+        val fresh = now.associate { d -> d.request.id to (if (d.state == Download.STATE_DOWNLOADING) (d.percentDownloaded.takeIf { it >= 0 } ?: 0f) / 100f else null) }
+        live.keys.filter { it !in fresh }.forEach { live.remove(it) }
+        fresh.forEach { (k, v) -> if (live[k] != v || k !in live) live[k] = v }
+    }
+
     fun requirements(context: Context) = Requirements(if (Settings(context).wifiOnly) Requirements.NETWORK_UNMETERED else Requirements.NETWORK)
 
     fun downloadKey(account: String, track: Track) = "d:$account:${track.id}"
