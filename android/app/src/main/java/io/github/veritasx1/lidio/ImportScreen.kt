@@ -140,6 +140,16 @@ fun ImportScreen(state: AppState, server: MusicServer, initial: List<Wanted> = e
                     }
                 }
                 item { Wide("Als Playlist anlegen (${found + unsure} Titel)", found + unsure > 0) { create() } }
+                // LiDio privat: what the server lacks can come from the internet – the best YouTube Music match for each (card 1843f577).
+                if (missing > 0 && Variant.PRIVATE) item {
+                    var fetching by remember { mutableStateOf<String?>(null) }
+                    Label(fetching ?: "Fehlende aus dem Netz laden ($missing)", 17f, 400, ink.tint, Modifier.fillMaxWidth().clickable(role = Role.Button, enabled = fetching == null) {
+                        fetching = "Sucht bei YouTube Music …"
+                        WebDownloads.addSearched(context, results.filter { it.match == Match.Missing }.map { it.wanted }) { done, total ->
+                            fetching = if (done < total) "Sucht bei YouTube Music … $done von $total" else "$total in der Warteschlange – siehe Mediathek → Aus dem Netz"
+                        }
+                    }.padding(12.dp), align = TextAlign.Center, lines = 2)
+                }
                 if (missing > 0) item {
                     Label("Fehlende als Text teilen", 17f, 400, ink.tint, Modifier.fillMaxWidth().clickable(role = Role.Button) {
                         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Matcher.missingText(results))
@@ -158,8 +168,14 @@ fun ImportScreen(state: AppState, server: MusicServer, initial: List<Wanted> = e
                             ListRow(r.wanted.toString(), when (r.match) {
                                     Match.Found -> "${r.track?.artist} – ${r.track?.title}"
                                     Match.Unsure -> "Vielleicht: ${r.track?.artist} – ${r.track?.title} · antippen zum Wählen"
-                                    Match.Missing -> "Nicht auf dem Server"
-                                }, height = 60.dp, onClick = if (r.match != Match.Found || r.choices.isNotEmpty()) ({ choosing = i }) else null,
+                                    Match.Missing -> if (Variant.PRIVATE) "Nicht auf dem Server · antippen: im Netz suchen" else "Nicht auf dem Server"
+                                }, height = 60.dp, onClick = when {
+                                    r.match == Match.Missing && Variant.PRIVATE -> ({
+                                        state.searchFor = listOf(r.wanted.artist, r.wanted.title).filter { it.isNotEmpty() }.joinToString(" ")
+                                        state.searchWeb = true; state.stacks[Tab.Search] = emptyList(); state.tab = Tab.Search })
+                                    r.match != Match.Found || r.choices.isNotEmpty() -> ({ choosing = i })
+                                    else -> null
+                                },
                                 leading = { SymbolIcon(symbol, colour, 20.dp, weight = 2.4f) })
                         }
                     }

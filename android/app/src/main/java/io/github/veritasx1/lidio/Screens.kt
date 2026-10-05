@@ -67,7 +67,7 @@ fun NavBar(state: AppState, title: String = "", trailing: (@Composable () -> Uni
 
 fun titleOf(route: Route): String = when (route) {
     Route.Library -> "Mediathek"; Route.Artists -> "Interpreten"; Route.Albums -> "Alben"; Route.Tracks -> "Titel"
-    Route.Playlists -> "Playlists"; Route.Servers -> "Server"; Route.Downloaded -> "Geladen"; Route.Import -> "Importieren"; Route.Skins -> "Skins"
+    Route.Playlists -> "Playlists"; Route.Servers -> "Server"; Route.Downloaded -> "Geladen"; Route.Import -> "Importieren"; Route.Skins -> "Skins"; Route.Web -> "Aus dem Netz"
     is Route.RemotePage -> route.list.name; is Route.ImportWith -> "Importieren"
     is Route.ArtistPage -> route.name; is Route.AlbumPage -> "Album"; is Route.PlaylistPage -> route.name
 }
@@ -189,7 +189,8 @@ fun LibraryScreen(state: AppState, server: MusicServer) {
                 .semantics { contentDescription = "Server" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Server, ink.tint, 24.dp) }
         })
         val entries = listOf(Triple(Symbol.Playlists, "Playlists", Route.Playlists), Triple(Symbol.Artists, "Interpreten", Route.Artists),
-            Triple(Symbol.Albums, "Alben", Route.Albums), Triple(Symbol.Note, "Titel", Route.Tracks), Triple(Symbol.Downloaded, "Geladen", Route.Downloaded))
+            Triple(Symbol.Albums, "Alben", Route.Albums), Triple(Symbol.Note, "Titel", Route.Tracks), Triple(Symbol.Downloaded, "Geladen", Route.Downloaded)) +
+            (if (Variant.PRIVATE) listOf(Triple(Symbol.Globe, "Aus dem Netz", Route.Web)) else emptyList())
         items(entries) { (symbol, label, route) ->
             ListRow(label, onClick = { state.open(route) }, height = 48.dp,
                 leading = { Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) { SymbolIcon(symbol, ink.tint, 24.dp) } },
@@ -379,9 +380,23 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
 @Composable
 fun SearchScreen(state: AppState, server: MusicServer) {
     val ink = Ink
-    var query by remember { mutableStateOf("") }
-    var asked by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(state.searchFor ?: "") }
+    var asked by remember { mutableStateOf(query) }
+    LaunchedEffect(state.searchFor) { state.searchFor?.let { query = it; asked = it; state.searchFor = null } }
     LaunchedEffect(query) { delay(300); asked = query.trim() }
+    // LiDio privat: "Im Netz" beside the own library, like Apple Music's "Apple Music | Deine Mediathek" (card 1843f577).
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val engine = remember { Variant.engine(context) }
+    val web = engine != null && (state.searchWeb || isLink(asked))
+    val prefs = remember { context.getSharedPreferences("netz", android.content.Context.MODE_PRIVATE) }
+    var source by remember { mutableStateOf(runCatching { WebSource.valueOf(prefs.getString("quelle", "")!!) }.getOrDefault(WebSource.YouTubeMusic)) }
+    val (webResult, webRetry) = rememberLoad(asked, source, web) {
+        when {
+            engine == null || !web || asked.isEmpty() -> "" to emptyList()
+            isLink(asked) -> engine.open(if (asked.startsWith("www.")) "https://$asked" else asked)
+            else -> "" to engine.search(source, asked)
+        }
+    }
     val (result, retry) = rememberLoad(server, asked) { if (asked.isEmpty()) SearchResult() else server.search(asked) }
     var sourcesOn by remember { mutableStateOf(state.playback.settings.publicSources().size) }
     val (own, _) = rememberLoad(server, asked) { if (asked.isEmpty()) emptyList() else server.playlists().filter { it.name.contains(asked, true) } }
@@ -395,14 +410,18 @@ fun SearchScreen(state: AppState, server: MusicServer) {
                 .padding(horizontal = 8.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                 SymbolIcon(Symbol.Search, ink.secondary, 18.dp)
                 Box(Modifier.weight(1f).padding(start = 6.dp)) {
-                    if (query.isEmpty()) Label("Interpreten, Alben, Titel", 17f, color = ink.secondary)
+                    if (query.isEmpty()) Label(if (web) "Titel, Interpreten oder Link" else "Interpreten, Alben, Titel", 17f, color = ink.secondary)
                     BasicTextField(query, { query = it }, singleLine = true, textStyle = style(17f, color = ink.label), cursorBrush = SolidColor(ink.tint),
                         modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Suchbegriff" })
                 }
                 if (query.isNotEmpty()) Box(Modifier.clickable(role = Role.Button, onClickLabel = "Löschen") { query = "" }) { SymbolIcon(Symbol.Close, ink.secondary, 16.dp) }
             }
         }
-        if (asked.isNotEmpty()) loading(result, retry) { found ->
+        if (engine != null) item {
+            Segmented(listOf("Deine Mediathek", "Im Netz"), if (web) 1 else 0, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { state.searchWeb = it == 1 }
+        }
+        if (web) webSearch(state, asked, source, webResult, webRetry) { source = it; prefs.edit().putString("quelle", it.name).apply(); if (isLink(asked)) query = "" }
+        else if (asked.isNotEmpty()) loading(result, retry) { found ->
             if (found.artists.isEmpty() && found.albums.isEmpty() && found.tracks.isEmpty())
                 item { Label("Auf deinem Server nichts zu „$asked“.", 17f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
             if (found.artists.isNotEmpty()) item { SectionHeader("Interpreten") }

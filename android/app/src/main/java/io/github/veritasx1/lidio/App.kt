@@ -55,6 +55,8 @@ sealed interface Route {
     data object Downloaded : Route
     data object Import : Route
     data object Skins : Route
+    /** "Aus dem Netz" – only LiDio privat (card 1843f577). */
+    data object Web : Route
     data class RemotePage(val list: RemoteList) : Route
     data class ImportWith(val name: String, val wanted: List<Wanted>) : Route
     data class ArtistPage(val id: String, val name: String) : Route
@@ -91,6 +93,9 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
 
     /** A short note at the top (e.g. a shared title that isn't here). */
     var notice by mutableStateOf<String?>(null)
+    /** Suchen: what to look for (e.g. a missing title from an import), and whether "Im Netz" is chosen (LiDio privat). */
+    var searchFor by mutableStateOf<String?>(null)
+    var searchWeb by mutableStateOf(false)
     /** A link that came in before the app was ready. */
     var pendingShare by mutableStateOf<Shared?>(null)
 
@@ -256,6 +261,7 @@ private fun Screen(state: AppState, server: MusicServer, route: Route?) {
         Route.Downloaded -> DownloadedScreen(state, server)
         Route.Import -> ImportScreen(state, server)
         Route.Skins -> SkinsScreen(state)
+        Route.Web -> WebScreen(state)
         is Route.RemotePage -> RemoteScreen(state, server, route)
         is Route.ImportWith -> ImportScreen(state, server, route.wanted, route.name)
         is Route.ArtistPage -> ArtistScreen(state, server, route)

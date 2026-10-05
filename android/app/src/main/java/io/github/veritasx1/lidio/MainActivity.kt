@@ -32,6 +32,17 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(intent: android.content.Intent?) {
         intent?.data?.let(Shared::parse)?.let { state.pendingShare = it }
+        if (!Variant.PRIVATE || intent == null) return
+        // LiDio privat: the download notification opens "Aus dem Netz" …
+        if (intent.getBooleanExtra("netz", false)) {
+            state.nowPlaying = false; state.tab = Tab.Library; state.stacks[Tab.Library] = listOf(Route.Library, Route.Web)
+        }
+        // … and a link shared from YouTube, SoundCloud & Co. ("Teilen → LiDio privat") opens in Suchen → Im Netz.
+        if (intent.action == android.content.Intent.ACTION_SEND) {
+            val text = intent.getStringExtra(android.content.Intent.EXTRA_TEXT) ?: return
+            val link = Regex("""https?://\S+""").find(text)?.value ?: return
+            state.nowPlaying = false; state.searchFor = link; state.searchWeb = true; state.stacks[Tab.Search] = emptyList(); state.tab = Tab.Search
+        }
     }
 
     override fun onDestroy() {

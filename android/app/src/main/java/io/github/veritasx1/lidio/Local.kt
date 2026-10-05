@@ -91,7 +91,21 @@ class LocalLibrary(private val context: Context, private val accountId: String, 
                 }
             }
         }
-        folders.forEach { tree -> runCatching { walk(tree, DocumentsContract.getTreeDocumentId(tree), tree.toString()) } }
+        // LiDio's own folders (file://, e.g. "Aus dem Netz" in LiDio privat) are plain files.
+        fun walkFile(dir: File, path: String, root: String) {
+            dir.listFiles()?.sortedBy { it.name }?.forEach { f ->
+                if (f.isDirectory) { if (!f.name.startsWith(".")) walkFile(f, "$path/${f.name}", root); return@forEach }
+                val ext = f.extension.lowercase()
+                when {
+                    ext in AUDIO && !f.name.endsWith(".part") -> out += Entry(Uri.fromFile(f), f.name, f.lastModified(), f.length(), path, root)
+                    ext in setOf("jpg", "jpeg", "png") && PICTURES.any { f.name.lowercase().startsWith(it) } -> pictures.putIfAbsent(path, Uri.fromFile(f))
+                }
+            }
+        }
+        folders.forEach { tree ->
+            if (tree.scheme == "file") runCatching { walkFile(File(tree.path!!), tree.toString(), tree.toString()) }
+            else runCatching { walk(tree, DocumentsContract.getTreeDocumentId(tree), tree.toString()) }
+        }
         return out to pictures
     }
 
