@@ -169,6 +169,11 @@ class Application(Adw.Application):
         self.send_notification("hintergrund", n)
 
     def _playing_changed(self, what):
+        # "Gehörtes behalten" (card 39768ef4): a title from the server that started playing is kept on this computer too.
+        if what == "track" and self._setting("behalten", False):
+            t, server = self.player.current, self.player.server
+            if t and server is self.offline.server and getattr(server, "kind", "") not in ("local", "web") and not self.offline.has(t):
+                self.offline.download([t])
         # Paused while the window is hidden: let go again, so the app can end like any other.
         if self._held and not self.player.playing and self.window and not self.window.get_visible():
             self.release(); self._held = False
@@ -233,6 +238,10 @@ class Application(Adw.Application):
         dup = Adw.SwitchRow(title="Doppelte ausblenden", subtitle="Gleicher Titel vom gleichen Interpreten nur einmal", active=self._setting("doppelte", True))
         dup.connect("notify::active", lambda r, _: self._set("doppelte", r.get_active()))
         look.add(dup)
+        keep = Adw.SwitchRow(title="Gehörtes behalten", subtitle="Was du vom Server hörst, legt LiDio auch auf diesem Computer ab (unter „Geladen“).",
+                             active=self._setting("behalten", False))
+        keep.connect("notify::active", lambda r, _: self._set("behalten", r.get_active()))
+        look.add(keep)
         small = Adw.ComboRow(title="Mini-Player", subtitle="Strg+Umschalt+M. Winamp: mit echten Winamp-2-Skins aus dem Skin-Museum",
                              model=Gtk.StringList.new(["Wie Musik (Apple)", "Winamp"]))
         small.set_selected(1 if self._setting("klein", "apple") == "winamp" else 0)

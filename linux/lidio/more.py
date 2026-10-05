@@ -208,6 +208,7 @@ class MoreMixin:
             b.connect("clicked", lambda *_: (pop.popdown(), cb()))
             col.append(b)
         item("Als Nächstes spielen", lambda: self._queue(tracks, True))
+        item("Nicht mehr anheften" if self.is_pinned(("playlist", p.id, p.name)) else "Anheften", lambda: self.toggle_pin(("playlist", p.id, p.name)))
         item("Umbenennen …", lambda: self._ask_name("Playlist umbenennen", p.name, "Umbenennen",
                                                     lambda n: run(lambda: self.server.rename_playlist(p.id, n),
                                                                   lambda _: (self.reload_playlists(select=p.id), self.toast("Umbenannt")), self.toast)))

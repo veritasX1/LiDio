@@ -260,6 +260,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self._sel_guard = True
         for key, text, icon in self.TOP:
             self._side_row(key, text, icon, "LiDio")
+        # Like Music: what is pinned stands at the top of the library.
+        for kind, pid, name in self.pins():
+            self._side_row(("pin", kind, pid, name), name, "view-pin-symbolic", "Angeheftet")
         for key, text, icon in self.ENTRIES:
             self._side_row(key, text, icon, "Mediathek")
         if PRIVAT:
@@ -305,7 +308,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             return
         if key == "new-playlist":
             self.sidebar.unselect_all(); self.new_playlist(); return
-        if isinstance(key, tuple) and key[0] == "playlist":
+        if isinstance(key, tuple) and key[0] == "pin":
+            page = self.album_page(key[2]) if key[1] == "album" else self.playlist_page(key[2], key[3])
+        elif isinstance(key, tuple) and key[0] == "playlist":
             page = self.playlist_page(key[1], key[2])
         elif key == "start":
             page = self.start_page()
@@ -392,14 +397,19 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         click = Gtk.GestureClick(); click.connect("released", lambda *_: self.push(self.album_page(album.id)))
         box.add_controller(click)
         box.set_cursor(Gdk.Cursor.new_from_name("pointer"))
-        menu = self._collection_menu(lambda: self.server.album(album.id)[1])
+        menu = self._collection_menu(lambda: self.server.album(album.id)[1], ("album", album.id, album.title))
         right = Gtk.GestureClick(button=3); right.connect("pressed", lambda g, n, x, y: (menu.set_parent(box) if not menu.get_parent() else None, menu.popup()))
         box.add_controller(right)
         return box
 
-    def _collection_menu(self, tracks_of):
+    def _collection_menu(self, tracks_of, pin=None):
         pop = Gtk.Popover(has_arrow=True)
         col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        if pin:
+            pinned = self.is_pinned(pin)
+            b = Gtk.Button(label="Nicht mehr anheften" if pinned else "Anheften", css_classes=["flat"]); b.get_child().set_xalign(0)
+            b.connect("clicked", lambda *_: (pop.popdown(), self.toggle_pin(pin)))
+            col.append(b)
         for text, act in [("Wiedergabe", lambda t: self.player.play(self.server, t)), ("Zufall", lambda t: self.player.play(self.server, t, shuffled=True)),
                           ("Als Nächstes spielen", lambda t: self.player.play_next(t)), ("Zuletzt spielen", lambda t: self.player.add(t))]:
             b = Gtk.Button(label=text, css_classes=["flat"]); b.get_child().set_xalign(0)
@@ -451,6 +461,25 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         if extra:
             row.append(extra)
         return row
+
+    # ---------- pins (Android: "Anheften") ----------
+    def pins(self):
+        acc = (self.account or {}).get("id", "")
+        return [tuple(p) for p in self.app._setting("angeheftet", {}).get(acc, [])]
+
+    def is_pinned(self, pin):
+        return any(p[0] == pin[0] and p[1] == pin[1] for p in self.pins())
+
+    def toggle_pin(self, pin):
+        acc = (self.account or {}).get("id", "")
+        allp = self.app._setting("angeheftet", {})
+        mine = [p for p in allp.get(acc, []) if not (p[0] == pin[0] and p[1] == pin[1])]
+        if not self.is_pinned(pin):
+            mine.insert(0, list(pin))
+        allp[acc] = mine[:12]
+        self.app._set("angeheftet", allp)
+        self._fill_sidebar(self._playlists)
+        self.toast("Angeheftet – steht jetzt oben in der Seitenleiste" if self.is_pinned(pin) else "Nicht mehr angeheftet")
 
     def _dedup(self, tracks):
         """Setting "Doppelte ausblenden" (card 29c6affc): the same title by the same artist only once – not on album pages."""

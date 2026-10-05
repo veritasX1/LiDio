@@ -24,6 +24,9 @@ class ImportMixin:
             out.append(I.Spotify(cid, secret))
         return out
 
+    def remote_search_sources(self):
+        return self.remote_sources()
+
     # ---------- Playlists im Netz ----------
     def web_lists_page(self):
         from .window import run
@@ -107,6 +110,11 @@ class ImportMixin:
                 if not rl.name:
                     meta = src.info(rl.id)
             if not src:
+                from .window import PRIVAT
+                if PRIVAT:
+                    # LiDio privat: without a key through Spotify's embed page (card 146a2d74).
+                    meta2, wanted = PRIVAT.spotify_embed(rl.id)
+                    return (meta2 if not rl.name else rl), wanted
                 raise I.ServerError("Für Spotify fehlt dein eigener Spotify-Schlüssel (Menü → Einstellungen).")
             return meta, src.tracks(rl.id)
 

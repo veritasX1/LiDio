@@ -121,3 +121,4 @@ window.mini.hover .mini-top { opacity: 1; }
 .mini-play image { -gtk-icon-size: 28px; }
 .mini-round { background: alpha(black, 0.45); color: white; min-width: 28px; min-height: 28px; }
 .milk-name { color: white; font-weight: 700; text-shadow: 0 1px 3px black; transition: opacity 600ms; }
+.video { background: black; }
