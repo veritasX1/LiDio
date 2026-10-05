@@ -92,6 +92,13 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         return "$base/Audio/${track.id}/universal?" + params.joinToString("&") { (k, v) -> "$k=${Http.encode(v.toString())}" }
     }
 
+    /** As an MP3 to pass on: an MP3 original as it is (at once), anything else converted by the server (320 kbit/s, with tags). */
+    override fun mp3Url(track: Track): String {
+        val params = listOf(keyParam to token, "UserId" to userId, "DeviceId" to deviceId) +
+            if (track.suffix.equals("mp3", ignoreCase = true)) listOf("Static" to "true") else listOf("AudioCodec" to "mp3", "AudioBitRate" to "320000", "Static" to "false")
+        return "$base/Audio/${track.id}/stream.mp3?" + params.joinToString("&") { (k, v) -> "$k=${Http.encode(v)}" }
+    }
+
     /** "id#tag": the picture's tag makes a new address when the picture changes (e.g. a Deezer cover set on the server), so the
      *  phone's cover store loads it again instead of showing the old one forever. */
     override fun coverUrl(coverId: String, size: Int): String {

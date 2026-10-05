@@ -147,6 +147,9 @@ class SubsonicServer(base: String, private val user: String, private val passwor
 
     override fun coverUrl(coverId: String, size: Int): String = url("getCoverArt", "id" to coverId, "size" to size)
 
+    override fun mp3Url(track: Track): String =
+        if (track.suffix.equals("mp3", ignoreCase = true)) url("download", "id" to track.id) else url("stream", "id" to track.id, "format" to "mp3", "maxBitRate" to 320)
+
     override fun played(track: Track) { runCatching { call("scrobble", "id" to track.id, "submission" to true) } }
 
     /** Navidrome (OpenSubsonic): synchronised lines from .lrc files or tags; older servers the plain text by artist and title. */

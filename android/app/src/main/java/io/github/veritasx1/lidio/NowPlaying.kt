@@ -70,6 +70,7 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
     val soft = Color.White.copy(alpha = 0.55f)
 
     var video by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
     // Lyrics (card 7ac89c11): looked for in the background as soon as a title plays; nothing found = nothing shown.
     var showLyrics by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -144,7 +145,8 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                     Box(Modifier.size(32.dp).clip(CircleShape).background(white.copy(alpha = 0.15f))
                         .clickable(role = Role.Button, onClickLabel = tr("Mehr")) { more = true }
                         .semantics { contentDescription = tr("Mehr") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Ellipsis, white, 18.dp) }
-                    if (more) NowPlayingMenu(state, server, track, onVideo = { video = true }, onClose = onClose) { more = false }
+                    if (more) NowPlayingMenu(state, server, track, onVideo = { video = true }, onClose = onClose, onShare = { sharing = true }) { more = false }
+                    if (sharing) ShareChoice(state, server, track) { sharing = false }
                 }
             }
         }
@@ -215,7 +217,7 @@ private fun Toggle(symbol: Symbol, label: String, on: Boolean, modifier: Modifie
 
 /** The "•••" menu of Now Playing, shaped like an iOS menu: rounded, rows with a symbol on the right, a thin line between. */
 @Composable
-private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, onVideo: () -> Unit, onClose: () -> Unit, onDismiss: () -> Unit) {
+private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, onVideo: () -> Unit, onClose: () -> Unit, onShare: () -> Unit = {}, onDismiss: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val ink = Ink
@@ -228,7 +230,7 @@ private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, o
             }
             // Titles from "Aus dem Netz" have no album on the server – there the entry would lead nowhere.
             val album = track.albumId?.takeIf { track.path?.contains("/Aus dem Netz/") != true }
-            row(tr("Teilen …"), Symbol.Share) { scope.launch { shareTrack(context, state, server, track) } }
+            row(tr("Teilen …"), Symbol.Share) { onShare() }
             if (album != null) row(tr("Zum Album"), Symbol.Albums) {
                 onClose(); state.tab = Tab.Library; state.stacks[Tab.Library] = listOf(Route.Library, Route.AlbumPage(album, web = track.path?.startsWith("https://") == true))
             }

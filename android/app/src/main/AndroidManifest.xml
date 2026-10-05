@@ -24,6 +24,14 @@
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.LiDio">
+        <!-- "Als Datei teilen": the prepared file is handed to the chosen app for that one share, nothing else is readable. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.teilen"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/teilen" />
+        </provider>
         <activity
             android:name=".LockActivity"
             android:exported="false"

@@ -101,6 +101,9 @@ interface MusicServer {
     fun streamUrl(track: Track, maxBitrate: Int = 0): String
     fun coverUrl(coverId: String, size: Int): String
 
+    /** The title as an MP3 file to pass on ("als Datei teilen"); null when the server cannot make one. */
+    fun mp3Url(track: Track): String? = null
+
     /** An album without its own picture: the picture of one of its titles (embedded cover), when there is one. */
     fun albumCoverFallback(albumId: String, size: Int): String? = null
 
