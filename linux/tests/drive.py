@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Drives LiDio for Ubuntu for a test run and renders the window into PNGs (GNOME's screenshot service is closed to other apps).
-Steps come as arguments: shot:<name>  wait:<s>  page:<recent|albums|artists|tracks|favorites>  album:first  play:first
+Steps come as arguments: shot:<name>  wait:<s>  page:<start|recent|albums|artists|tracks|genres|favorites|downloaded>  load:first  menu:first  unload:all  album:first  play:first
 search:<text>  queue  lyrics  pause  quit.  Use separate XDG_CONFIG_HOME / XDG_CACHE_HOME – never the real ones.
   python3 tests/drive.py <out folder> step …"""
 import os, sys
@@ -75,6 +75,28 @@ def step(i=0):
         lb = find(p.get_child())
         if lb and lb.get_row_at_index(0):
             lb.emit("row-activated", lb.get_row_at_index(0))
+    elif s in ("load:first", "menu:first"):
+        p = w.nav.get_visible_page()
+        def find(x):
+            if isinstance(x, Gtk.ListBox) and x.has_css_class("tracklist"):
+                return x
+            c = x.get_first_child()
+            while c:
+                r = find(c)
+                if r:
+                    return r
+                c = c.get_next_sibling()
+        lb = find(p.get_child()); row = lb.get_row_at_index(0) if lb else None
+        if row and s == "load:first":
+            app.offline.download([row.track])
+        elif row:
+            w._row_menu(lb, row, 200, 10, None)
+    elif s.startswith("playlist:"):
+        p = next((p for p in w._playlists if arg.lower() in p.name.lower()), None) or (w._playlists or [None])[0]
+        if p:
+            w.show_page(("playlist", p.id, p.name))
+    elif s == "unload:all":
+        app.offline.remove(app.offline.tracks())
     elif s.startswith("search"):
         w.search.set_text(arg)
     elif s == "queue":

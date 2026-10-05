@@ -41,6 +41,11 @@ class Player:
         bus.connect("message", self._message)
         self.playing = False
         self.error = None
+        self.offline = None          # set by the application: a title on this computer plays from its file
+
+    def uri(self, t):
+        path = self.offline.path(t) if self.offline else None
+        return GLib.filename_to_uri(path) if path else self.server.stream_url(t)
 
     # ---------- state ----------
     @property
@@ -83,7 +88,7 @@ class Player:
         if not t:
             return
         self.playbin.set_state(Gst.State.NULL)
-        self.playbin.set_property("uri", self.server.stream_url(t))
+        self.playbin.set_property("uri", self.uri(t))
         self.playbin.set_state(Gst.State.PLAYING if play else Gst.State.PAUSED)
         self.playing, self.error = play, None
         threading.Thread(target=self.server.played, args=(t,), daemon=True).start()
@@ -198,12 +203,12 @@ class Player:
     def _about_to_finish(self, playbin):
         # Gapless: the next title's address goes in before this one ends.
         if self.repeat == REPEAT_ONE:
-            playbin.set_property("uri", self.server.stream_url(self.current)); return
+            playbin.set_property("uri", self.uri(self.current)); return
         nxt = self.index + 1 if self.index + 1 < len(self.order) else (0 if self.repeat == REPEAT_ALL else None)
         if nxt is None:
             return
         self.index = nxt
-        playbin.set_property("uri", self.server.stream_url(self.current))
+        playbin.set_property("uri", self.uri(self.current))
         GLib.idle_add(self._gapless_done)
 
     def _gapless_done(self):

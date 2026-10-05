@@ -1,15 +1,19 @@
 """The main window, after Music on the Mac (card b1768b44): sidebar (search, library, playlists), transport and a central
 "now playing" display in the toolbar, album grids and detail pages in the middle, the queue on the right."""
-import threading
+import re, threading
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, GLib, Gtk, Gdk, Pango
+from gi.repository import Adw, GLib, Gtk, Gdk, Graphene, Pango
+
+from gi.repository import Gio
 
 from . import accounts
 from .covers import Cover
 from .servers import ServerError
 from .player import REPEAT_OFF, REPEAT_ONE
+from .widgets import Where, DownloadButton
+from .more import MoreMixin
 
 
 def run(work, done, fail=None):
@@ -45,13 +49,15 @@ def label(text, css=None, xalign=0, ellipsize=True, wrap=False, lines=1):
     return l
 
 
-class Window(Adw.ApplicationWindow):
+class Window(MoreMixin, Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="LiDio")
         self.app, self.player = app, app.player
         self.server, self.account = None, None
         self.set_default_size(1240, 800)
         self.set_size_request(760, 520)
+        self._playlists, self._downloads = [], []
+        self._install_actions()
 
         # ---- the toolbar: transport | now playing | volume, lyrics, queue ----
         header = Adw.HeaderBar()
@@ -78,6 +84,9 @@ class Window(Adw.ApplicationWindow):
         times.append(self.lcd_pos); times.append(self.progress); times.append(self.lcd_left)
         mid.append(self.lcd_title); mid.append(self.lcd_artist); mid.append(times)
         lcd.append(mid)
+        self.lcd_star = Gtk.Button(icon_name="non-starred-symbolic", css_classes=["flat", "circular", "lcd-star"], valign=Gtk.Align.CENTER,
+                                   action_name="win.lcd-fav", visible=False, margin_end=6)
+        lcd.append(self.lcd_star)
         header.set_title_widget(lcd)
 
         self.queue_btn = self._button("view-list-bullet-symbolic", "Als Nächstes", self._toggle_queue, toggle=True)
@@ -121,6 +130,7 @@ class Window(Adw.ApplicationWindow):
         self.set_content(tv)
 
         self.player.listeners.append(self._player_changed)
+        self.app.offline.listeners.append(self._offline_changed)
         GLib.timeout_add(500, self._tick)
         keys = Gtk.EventControllerKey(); keys.connect("key-pressed", self._key); self.add_controller(keys)
         self.connect("close-request", self._close)
@@ -179,24 +189,38 @@ class Window(Adw.ApplicationWindow):
     def _connected(self, server):
         self.server = server
         self.player.server = self.player.server or server
+        self.app.offline.use(self.account, server)
         self._fill_sidebar([])
         run(server.playlists, self._fill_sidebar, lambda m: self.toast(m))
-        self.show_page("recent")
+        self.show_page("start")
 
     # ---------- sidebar ----------
+    TOP = [("start", "Start", "go-home-symbolic")]
     ENTRIES = [("recent", "Zuletzt hinzugefügt", "document-open-recent-symbolic"), ("artists", "Interpreten", "avatar-default-symbolic"),
                ("albums", "Alben", "media-optical-symbolic"), ("tracks", "Titel", "audio-x-generic-symbolic"),
-               ("favorites", "Lieblingstitel", "starred-symbolic")]
+               ("genres", "Genres", "view-grid-symbolic"), ("favorites", "Lieblingstitel", "starred-symbolic"),
+               ("downloaded", "Geladen", "folder-download-symbolic")]
 
     def _fill_sidebar(self, playlists):
         selected = getattr(self.sidebar.get_selected_row(), "key", None)
+        self._playlists = list(playlists)
         while (row := self.sidebar.get_row_at_index(0)) is not None:
             self.sidebar.remove(row)
         self._sel_guard = True
+        for key, text, icon in self.TOP:
+            self._side_row(key, text, icon, "LiDio")
         for key, text, icon in self.ENTRIES:
             self._side_row(key, text, icon, "Mediathek")
         for p in playlists:
             self._side_row(("playlist", p.id, p.name), p.name, "view-list-symbolic", "Playlists")
+        if self.server:
+            self._side_row("new-playlist", "Neue Playlist …", "list-add-symbolic", "Playlists")
+        for i in range(400):
+            row = self.sidebar.get_row_at_index(i)
+            if row is None:
+                break
+            if selected is not None and row.key == selected:
+                self.sidebar.select_row(row); break
         self._sel_guard = False
 
     def _side_row(self, key, text, icon, section):
@@ -226,8 +250,16 @@ class Window(Adw.ApplicationWindow):
     def show_page(self, key, from_sidebar=False):
         if not self.server:
             return
+        if key == "new-playlist":
+            self.sidebar.unselect_all(); self.new_playlist(); return
         if isinstance(key, tuple) and key[0] == "playlist":
             page = self.playlist_page(key[1], key[2])
+        elif key == "start":
+            page = self.start_page()
+        elif key == "genres":
+            page = self.genres_page()
+        elif key == "downloaded":
+            page = self.downloaded_page()
         elif key == "recent":
             page = self.albums_page("Zuletzt hinzugefügt", "newest")
         elif key == "albums":
@@ -348,17 +380,23 @@ class Window(Adw.ApplicationWindow):
         run(lambda: self.server.album(album_id), show, self.toast)
         return page
 
-    def _play_buttons(self, tracks):
+    def _play_buttons(self, tracks, extra=None):
         row = Gtk.Box(spacing=12, margin_top=14)
         play = Gtk.Button(css_classes=["red-button"]); play.set_child(Gtk.Label(label="▶  Wiedergabe"))
         play.connect("clicked", lambda *_: self.player.play(self.server, tracks))
         shuf = Gtk.Button(css_classes=["red-button"]); shuf.set_child(Gtk.Label(label="⤮  Zufall"))
         shuf.connect("clicked", lambda *_: self.player.play(self.server, tracks, shuffled=True))
         row.append(play); row.append(shuf)
+        if tracks:
+            row.append(Gtk.Box(hexpand=True))
+            d = DownloadButton(self, tracks); self._downloads.append(d); row.append(d)
+        if extra:
+            row.append(extra)
         return row
 
-    def track_list(self, tracks, numbers=False, show_art=False):
-        box = Gtk.ListBox(css_classes=["tracklist"], selection_mode=Gtk.SelectionMode.NONE, margin_start=28, margin_end=28)
+    def track_list(self, tracks, numbers=False, show_art=False, playlist=None):
+        box = Gtk.ListBox(css_classes=["tracklist"], selection_mode=Gtk.SelectionMode.MULTIPLE, margin_start=28, margin_end=28)
+        box.set_activate_on_single_click(False)
         self._rows = getattr(self, "_rows", [])
         for i, t in enumerate(tracks):
             row = Gtk.ListBoxRow(); row.track = t
@@ -374,13 +412,47 @@ class Window(Adw.ApplicationWindow):
             if not numbers or show_art:
                 col.append(label(t.artist + (f" · {t.album}" if show_art and t.album else ""), "dim caption"))
             h.append(col)
+            row.star = Gtk.Image.new_from_icon_name("starred-symbolic"); row.star.add_css_class("favorite"); row.star.set_visible(bool(t.favorite))
+            row.star.set_tooltip_text("Lieblingstitel")
+            h.append(row.star)
             h.append(label(clock(t.duration) if t.duration else "", "track-time", xalign=1))
+            row.where = Where(self.app.offline, t, lambda: self.server)
+            h.append(row.where)
             row.set_child(h)
+            right = Gtk.GestureClick(button=3)
+            right.connect("pressed", lambda g, n, x, y, row=row, box=box: self._row_menu(box, row, x, y, playlist))
+            row.add_controller(right)
             box.append(row)
             self._rows.append(row)
+        # Like Music: a click selects, a double click (or Enter) plays.
         box.connect("row-activated", lambda b, r: self.player.play(self.server, tracks, tracks.index(r.track)))
         self._mark_playing()
         return box
+
+    def _row_menu(self, box, row, x, y, playlist):
+        chosen = [r.track for r in box.get_selected_rows()]
+        if row.track not in chosen:
+            box.unselect_all(); box.select_row(row); chosen = [row.track]
+        p = next((q for q in self._playlists if q.id == playlist), None) if isinstance(playlist, str) else playlist
+        ok, pt = row.compute_point(box, Graphene.Point().init(x, y))
+        self.track_menu(box, pt.x if ok else x, pt.y if ok else y, chosen, p)
+
+    def _refresh_rows(self):
+        for r in list(getattr(self, "_rows", [])):
+            if r.get_parent() is None:
+                self._rows.remove(r); continue
+            r.star.set_visible(bool(r.track.favorite))
+
+    def _offline_changed(self):
+        for r in list(getattr(self, "_rows", [])):
+            if r.get_parent() is None:
+                continue
+            r.where.update()
+        for b in list(self._downloads):
+            if b.get_root() is None:
+                self._downloads.remove(b)
+            else:
+                b.update()
 
     def artists_page(self):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -439,10 +511,24 @@ class Window(Adw.ApplicationWindow):
             info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.END, hexpand=True)
             info.append(label(p.name, "album-title", wrap=True, lines=2))
             info.append(label(summary(len(tracks), sum(t.duration for t in tracks)), "dim"))
-            info.append(self._play_buttons(tracks))
+            info.append(self._play_buttons(tracks, self.playlist_menu(p, tracks)))
             head.append(info)
             box.append(head)
-            box.append(self.track_list(tracks, show_art=True))
+            box.append(self.track_list(tracks, show_art=True, playlist=p))
+            if p.missing:
+                # What the playlist should have but the server lacks (written by the Android app's import) – greyed, like Music.
+                box.append(Gtk.Label(label="Fehlt auf dem Server", xalign=0, css_classes=["section-title"], margin_start=28, margin_top=22, margin_bottom=4))
+                box.append(Gtk.Label(label="Diese Titel stehen in der Playlist, liegen aber nicht auf deinem Server.", xalign=0, css_classes=["dim"],
+                                     margin_start=28, margin_bottom=8))
+                miss = Gtk.ListBox(css_classes=["tracklist"], selection_mode=Gtk.SelectionMode.NONE, margin_start=28, margin_end=28)
+                for line in p.missing:
+                    h = Gtk.Box(spacing=12, css_classes=["missing"])
+                    h.append(label(re.sub(r"^\d+ · ", "", line), "title"))
+                    h.get_first_child().set_hexpand(True)
+                    off = Gtk.Image.new_from_icon_name("weather-overcast-symbolic"); off.set_tooltip_text("Nirgends vorhanden"); off.add_css_class("dim")
+                    h.append(off)
+                    miss.append(Gtk.ListBoxRow(child=h, activatable=False))
+                box.append(miss)
             box.append(Gtk.Box(height_request=30))
         run(lambda: self.server.playlist(playlist_id), show, self.toast)
         return page
@@ -580,7 +666,7 @@ class Window(Adw.ApplicationWindow):
             self.lcd_title.set_text(t.title if t else "LiDio")
             self.lcd_artist.set_text(f"{t.artist} — {t.album}" if t and t.album else (t.artist if t else ""))
             self.lcd_cover.show(self.player.server.cover_url(t.cover_id, 120) if t and t.cover_id and self.player.server else None)
-            self._mark_playing()
+            self._mark_playing(); self._sync_lcd_star()
             if self.queue_btn.get_active():
                 self._fill_queue()
             if what == "track" and self.lyrics_btn.get_active():

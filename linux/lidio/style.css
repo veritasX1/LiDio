@@ -41,3 +41,20 @@
 .queue-heading { font-weight: 700; font-size: 15px; margin: 12px 6px 4px 6px; }
 .lyrics-line { font-size: 22px; font-weight: 800; opacity: 0.35; }
 .lyrics-line.now { opacity: 1; }
+
+/* where a title is (computer / server / loading), favourites, Start */
+.where { opacity: 0.45; -gtk-icon-size: 14px; }
+.where-button { min-width: 22px; min-height: 22px; padding: 0; opacity: 0.4; }
+.where-button:hover { opacity: 1; color: @lidio_red; }
+image.favorite, button.favorite { color: @lidio_red; }
+.lcd-star { min-width: 26px; min-height: 26px; }
+.download-button { color: @lidio_red; }
+.destructive-text { color: @error_color; }
+.missing label.title { opacity: 0.45; }
+.mix-tile { border-radius: 10px; }
+.mix-pink { background: linear-gradient(135deg, #ff375f, #bf5af2); }
+.mix-blue { background: linear-gradient(135deg, #0a84ff, #30d158); }
+.mix-title { color: white; font-size: 20px; font-weight: 800; }
+.genre-tile { border-radius: 10px; }
+.genre-title { color: white; font-size: 17px; font-weight: 800; }
+.tracklist row:selected { background: alpha(@lidio_red, 0.18); }

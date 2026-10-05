@@ -53,3 +53,38 @@ class Queue(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MoreTest(unittest.TestCase):
+    def test_missing_note_roundtrip(self):
+        from lidio.servers import MissingNote
+        text = MissingNote.write("Meine Liste", ["3 · 2Pac – California Love", "Nena – 99 Luftballons"])
+        self.assertTrue(text.startswith("Meine Liste"))
+        self.assertEqual(MissingNote.read(text), ["3 · 2Pac – California Love", "Nena – 99 Luftballons"])
+        self.assertEqual(MissingNote.write(text, []), "Meine Liste")
+        o = MissingNote.with_origin(text, "https://www.deezer.com/playlist/1")
+        self.assertEqual(MissingNote.origin(o), "https://www.deezer.com/playlist/1")
+
+    def test_offline_index(self):
+        import tempfile
+        from lidio import offline
+        from lidio.servers import Track
+        with tempfile.TemporaryDirectory() as d:
+            offline.ROOT = d
+            o = offline.Offline(); o.use({"id": "konto-1"}, None)
+            t = Track("x1", "Titel", "Interpret", "Album")
+            self.assertIsNone(o.state(t))
+            os.makedirs(o.folder); open(os.path.join(o.folder, "x1.flac"), "wb").write(b"abc")
+            from dataclasses import asdict
+            o.index["x1"] = {"file": "x1.flac", "size": 3, "track": asdict(t)}; o._write()
+            o2 = offline.Offline(); o2.use({"id": "konto-1"}, None)
+            self.assertEqual(o2.state(t), "local")
+            self.assertEqual(o2.tracks()[0].title, "Titel")
+            o2.remove([t])
+            self.assertIsNone(o2.state(t))
+
+    def test_genre_names(self):
+        from lidio import genres
+        genres._lang = lambda: "de"
+        self.assertEqual(genres.local("Classical"), "Klassik")
+        self.assertEqual(genres.local("Synthwave"), "Synthwave")

@@ -8,6 +8,7 @@ from gi.repository import Adw, Gio, GLib, Gtk, Gdk
 
 from . import accounts, lyrics
 from .player import Player
+from .offline import Offline
 from .mpris import Mpris
 from .servers import MediaBrowser, Subsonic, ServerError
 
@@ -18,6 +19,7 @@ class Application(Adw.Application):
     def __init__(self):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.player = Player()
+        self.offline = Offline(); self.player.offline = self.offline
         self.window = None
         self.settings_file = os.path.join(accounts.FOLDER, "einstellungen.json")
         self._held = False

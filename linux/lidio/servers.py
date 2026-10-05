@@ -50,6 +50,56 @@ class Playlist:
     name: str
     count: int = 0
     cover_id: str | None = None
+    missing: list = field(default_factory=list)   # "Interpret – Titel" the server lacks, from the description (like Android)
+    origin: str | None = None                     # Deezer/Spotify link the playlist came from
+
+
+@dataclass
+class Genre:
+    id: str
+    name: str
+
+
+@dataclass
+class ShareUser:
+    id: str
+    name: str
+    level: str          # none | read | write
+
+
+@dataclass
+class Sharing:
+    users: list
+    everyone: bool
+    per_user: bool
+    can_manage: bool = True
+
+
+class MissingNote:
+    """What a playlist lacks lives in its description on the server (Emby/Jellyfin "Overview", Navidrome "comment") – the same
+    block the Android app writes: a heading line, then one "♪ " line each."""
+    HEADING = "Fehlt auf dem Server (LiDio):"
+    ORIGIN = "Quelle: "
+
+    @classmethod
+    def read(cls, text):
+        if not text or cls.HEADING not in text:
+            return []
+        return [l.strip()[2:].strip() for l in text.split(cls.HEADING, 1)[1].splitlines() if l.strip().startswith("♪ ") and l.strip()[2:].strip()]
+
+    @classmethod
+    def write(cls, text, missing):
+        rest = (text or "").split(cls.HEADING, 1)[0].strip()
+        return rest if not missing else (rest + "\n\n" + cls.HEADING + "\n" + "\n".join("♪ " + m for m in missing)).strip()
+
+    @classmethod
+    def origin(cls, text):
+        return next((l.strip()[len(cls.ORIGIN):].strip() for l in (text or "").splitlines() if l.strip().startswith(cls.ORIGIN)), None)
+
+    @classmethod
+    def with_origin(cls, text, origin):
+        lines = [l for l in (text or "").splitlines() if not l.strip().startswith(cls.ORIGIN)]
+        return "\n".join([cls.ORIGIN + origin] + lines).strip()
 
 
 @dataclass
@@ -133,7 +183,7 @@ class MediaBrowser:
 
     def albums(self, order="newest", size=100, offset=0):
         sort = {"newest": ("DateCreated", "Descending"), "recent": ("DatePlayed", "Descending"), "title": ("SortName", "Ascending"),
-                "artist": ("AlbumArtist,SortName", "Ascending"), "year": ("ProductionYear,SortName", "Descending")}[order]
+                "frequent": ("PlayCount", "Descending"), "artist": ("AlbumArtist,SortName", "Ascending"), "year": ("ProductionYear,SortName", "Descending")}[order]
         return [self._album(j) for j in self._items(IncludeItemTypes="MusicAlbum", Fields=self.ALBUM_FIELDS, SortBy=sort[0], SortOrder=sort[1],
                                                     Limit=size, StartIndex=offset)]
 
@@ -159,15 +209,114 @@ class MediaBrowser:
     def playlists(self):
         views = self._get(f"/Users/{self.user_id}/Views").get("Items", [])
         folder = next((v["Id"] for v in views if v.get("CollectionType") == "playlists"), None)
-        items = self._items(ParentId=folder, SortBy="SortName", Fields="MediaType") if folder else \
-            self._items(IncludeItemTypes="Playlist", SortBy="SortName", Fields="MediaType")
-        return [Playlist(j["Id"], j.get("Name") or "Playlist", 0, j["Id"] if "Primary" in (j.get("ImageTags") or {}) else None)
-                for j in items if j.get("MediaType") != "Video" and j.get("Type", "Playlist") == "Playlist"]
+        items = self._items(ParentId=folder, SortBy="SortName", Fields="MediaType,Overview") if folder else \
+            self._items(IncludeItemTypes="Playlist", SortBy="SortName", Fields="MediaType,Overview")
+        return [self._playlist(j) for j in items if j.get("MediaType") != "Video" and j.get("Type", "Playlist") == "Playlist"]
+
+    @staticmethod
+    def _playlist(j, count=0):
+        return Playlist(j["Id"], j.get("Name") or "Playlist", count, j["Id"] if "Primary" in (j.get("ImageTags") or {}) else None,
+                        MissingNote.read(j.get("Overview")), MissingNote.origin(j.get("Overview")))
 
     def playlist(self, playlist_id):
         p = self._get(f"/Users/{self.user_id}/Items/{playlist_id}")
-        tracks = [self._track(j) for j in self._get(f"/Playlists/{playlist_id}/Items", UserId=self.user_id, Fields=self.TRACK_FIELDS).get("Items", [])]
-        return Playlist(p["Id"], p.get("Name") or "Playlist", len(tracks), p["Id"] if "Primary" in (p.get("ImageTags") or {}) else None), tracks
+        items = self._get(f"/Playlists/{playlist_id}/Items", UserId=self.user_id, Fields=self.TRACK_FIELDS).get("Items", [])
+        tracks = []
+        for j in items:
+            t = self._track(j); t.entry_id = j.get("PlaylistItemId"); tracks.append(t)
+        return self._playlist(p, len(tracks)), tracks
+
+    # ---------- playlists: create, add, remove, rename, delete, share ----------
+    def create_playlist(self, name, tracks):
+        ids = [t.id for t in tracks]
+        first, rest = ids[:100], [ids[i:i + 100] for i in range(100, len(ids), 100)]
+        q = urllib.parse.urlencode({"Name": name, "Ids": ",".join(first), "UserId": self.user_id, "MediaType": "Audio"})
+        r = _request(f"{self.base}/Playlists?{q}", self._auth(), {"Name": name, "Ids": first, "UserId": self.user_id, "MediaType": "Audio"})
+        pid = (r or {}).get("Id") if isinstance(r, dict) else None
+        if not pid:
+            raise ServerError("Die Playlist wurde nicht angelegt.")
+        for chunk in rest:
+            self.add_to_playlist(pid, [], chunk)
+        return Playlist(pid, name, len(ids))
+
+    def add_to_playlist(self, playlist_id, tracks, ids=None):
+        ids = ids or [t.id for t in tracks]
+        for i in range(0, len(ids), 100):
+            _request(f"{self.base}/Playlists/{playlist_id}/Items?Ids={','.join(ids[i:i + 100])}&UserId={self.user_id}", self._auth(), b"{}")
+
+    def remove_from_playlist(self, playlist_id, tracks):
+        # Emby/Jellyfin remove by the entry id – the same title twice stays once (card 29c6affc).
+        entries = [t.entry_id for t in tracks if getattr(t, "entry_id", None)]
+        if entries:
+            _request(f"{self.base}/Playlists/{playlist_id}/Items?EntryIds={','.join(entries)}", self._auth(), None, "DELETE")
+
+    def rename_playlist(self, playlist_id, name):
+        # Emby writes its own playlist files from the database – only ever change them through the API (lesson of 05.10.2026).
+        item = self._get(f"/Users/{self.user_id}/Items/{playlist_id}")
+        item["Name"] = name
+        _request(f"{self.base}/Items/{playlist_id}", self._auth(), item)
+
+    def delete_playlist(self, playlist_id):
+        _request(f"{self.base}/Items/{playlist_id}", self._auth(), None, "DELETE")
+
+    def note_missing(self, playlist_id, missing):
+        item = self._get(f"/Users/{self.user_id}/Items/{playlist_id}")
+        item["Overview"] = MissingNote.write(item.get("Overview"), missing)
+        locked = item.get("LockedFields") or []
+        if "Overview" not in locked:
+            locked.append("Overview")
+        item["LockedFields"] = locked
+        _request(f"{self.base}/Items/{playlist_id}", self._auth(), item)
+
+    def sharing(self, playlist_id):
+        """Emby 4.9: access per item; Jellyfin 10.9: the playlist's Shares + OpenAccess."""
+        if self.kind == "emby":
+            everyone = self._get("/Users/ItemAccess", ItemId=playlist_id).get("Items", [])
+            me = next((u.get("UserItemShareLevel") for u in everyone if u.get("Id") == self.user_id), "None") or "None"
+            users = [ShareUser(u["Id"], u.get("Name") or "?", {"Read": "read", "None": "none", "": "none"}.get(u.get("UserItemShareLevel") or "", "write"))
+                     for u in everyone if u.get("Id") != self.user_id]
+            return Sharing(users, bool(users) and all(u.level != "none" for u in users), True, me.startswith("Manage"))
+        p = self._get(f"/Playlists/{playlist_id}")
+        shares = {s.get("UserId"): ("write" if s.get("CanEdit") else "read") for s in p.get("Shares") or []}
+        try:
+            people = _request(f"{self.base}/Users", self._auth())
+        except ServerError:
+            people = _request(f"{self.base}/Users/Public", self._auth())
+        return Sharing([ShareUser(u["Id"], u.get("Name") or "?", shares.get(u["Id"], "none")) for u in people if u["Id"] != self.user_id],
+                       bool(p.get("OpenAccess")), True)
+
+    def share(self, playlist_id, users, everyone):
+        """users: {user id: none|read|write}."""
+        if self.kind == "emby":
+            wanted = {k: ("read" if everyone and v == "none" else v) for k, v in users.items()}
+            for level in set(wanted.values()):
+                ids = [k for k, v in wanted.items() if v == level]
+                _request(f"{self.base}/Items/Access", self._auth(), {"ItemIds": [playlist_id], "UserIds": ids,
+                                                                      "ItemAccess": {"read": "Read", "write": "Write"}.get(level, "None")})
+        else:
+            _request(f"{self.base}/Playlists/{playlist_id}", self._auth(),
+                     {"OpenAccess": everyone, "Users": [{"UserId": k, "CanEdit": v == "write"} for k, v in users.items() if v != "none"]})
+
+    # ---------- start page ----------
+    def discover(self, count=50):
+        return [self._track(j) for j in self._items(IncludeItemTypes="Audio", Filters="IsUnplayed", SortBy="Random", Limit=count, Fields=self.TRACK_FIELDS)]
+
+    def genres(self):
+        return [Genre(j["Id"], j.get("Name") or "") for j in self._get("/MusicGenres", UserId=self.user_id, Recursive="true", Limit=24).get("Items", [])]
+
+    def genre_albums(self, genre):
+        return [self._album(j) for j in self._items(IncludeItemTypes="MusicAlbum", Fields=self.ALBUM_FIELDS, GenreIds=genre.id, SortBy="DateCreated",
+                                                    SortOrder="Descending", Limit=200)]
+
+    def download_url(self, track):
+        """The original file, for keeping it on this computer."""
+        return f"{self.base}/Items/{track.id}/Download?{'api_key' if self.kind == 'emby' else 'ApiKey'}={self.token}"
+
+    def server_id(self):
+        try:
+            return _request(f"{self.base}/System/Info/Public").get("Id", "")
+        except ServerError:
+            return ""
 
     def favorites(self):
         return [self._track(j) for j in self._items(IncludeItemTypes="Audio", Filters="IsFavorite", Fields=self.TRACK_FIELDS, SortBy="SortName")]
@@ -246,7 +395,7 @@ class Subsonic:
                      j.get("coverArt"), j.get("genre"))
 
     def albums(self, order="newest", size=100, offset=0):
-        t = {"newest": "newest", "recent": "recent", "title": "alphabeticalByName", "artist": "alphabeticalByArtist", "year": "byYear"}[order]
+        t = {"newest": "newest", "recent": "recent", "frequent": "frequent", "title": "alphabeticalByName", "artist": "alphabeticalByArtist", "year": "byYear"}[order]
         extra = {"fromYear": 3000, "toYear": 0} if order == "year" else {}
         return [self._album(j) for j in self._call("getAlbumList2", type=t, size=size, offset=offset, **extra)["albumList2"].get("album", [])]
 
@@ -268,12 +417,72 @@ class Subsonic:
         return [self._track(j) for j in self._call("search3", query="", songCount=size, songOffset=offset, artistCount=0, albumCount=0)
                 ["searchResult3"].get("song", [])]
 
+    @staticmethod
+    def _playlist(j):
+        return Playlist(j["id"], j["name"], j.get("songCount", 0), j.get("coverArt"), MissingNote.read(j.get("comment")), MissingNote.origin(j.get("comment")))
+
     def playlists(self):
-        return [Playlist(j["id"], j["name"], j.get("songCount", 0), j.get("coverArt")) for j in self._call("getPlaylists")["playlists"].get("playlist", [])]
+        return [self._playlist(j) for j in self._call("getPlaylists")["playlists"].get("playlist", [])]
 
     def playlist(self, playlist_id):
         p = self._call("getPlaylist", id=playlist_id)["playlist"]
-        return Playlist(p["id"], p["name"], p.get("songCount", 0), p.get("coverArt")), [self._track(j) for j in p.get("entry", [])]
+        tracks = []
+        for i, j in enumerate(p.get("entry", [])):
+            t = self._track(j); t.entry_id = str(i); tracks.append(t)
+        return self._playlist(p), tracks
+
+    def create_playlist(self, name, tracks):
+        ids = [t.id for t in tracks]
+        r = self._call("createPlaylist", name=name, songId=ids[:100])
+        pid = (r.get("playlist") or {}).get("id") or next((p.id for p in reversed(self.playlists()) if p.name == name), None)
+        if not pid:
+            raise ServerError("Die Playlist wurde nicht angelegt.")
+        for i in range(100, len(ids), 100):
+            self._call("updatePlaylist", playlistId=pid, songIdToAdd=ids[i:i + 100])
+        return Playlist(pid, name, len(ids))
+
+    def add_to_playlist(self, playlist_id, tracks, ids=None):
+        ids = ids or [t.id for t in tracks]
+        for i in range(0, len(ids), 100):
+            self._call("updatePlaylist", playlistId=playlist_id, songIdToAdd=ids[i:i + 100])
+
+    def remove_from_playlist(self, playlist_id, tracks):
+        idx = sorted({int(t.entry_id) for t in tracks if getattr(t, "entry_id", None) is not None})
+        if idx:
+            self._call("updatePlaylist", playlistId=playlist_id, songIndexToRemove=idx)
+
+    def rename_playlist(self, playlist_id, name):
+        self._call("updatePlaylist", playlistId=playlist_id, name=name)
+
+    def delete_playlist(self, playlist_id):
+        self._call("deletePlaylist", id=playlist_id)
+
+    def note_missing(self, playlist_id, missing):
+        old = self._call("getPlaylist", id=playlist_id)["playlist"].get("comment")
+        self._call("updatePlaylist", playlistId=playlist_id, comment=MissingNote.write(old, missing))
+
+    def sharing(self, playlist_id):
+        """Navidrome knows only "public" (everyone on this server may listen)."""
+        return Sharing([], bool(self._call("getPlaylist", id=playlist_id)["playlist"].get("public")), False)
+
+    def share(self, playlist_id, users, everyone):
+        self._call("updatePlaylist", playlistId=playlist_id, public="true" if everyone else "false")
+
+    def discover(self, count=50):
+        return [self._track(j) for j in self._call("getRandomSongs", size=count)["randomSongs"].get("song", [])]
+
+    def genres(self):
+        g = sorted(self._call("getGenres")["genres"].get("genre", []), key=lambda x: -x.get("albumCount", 0))[:24]
+        return [Genre(x["value"], x["value"]) for x in g]
+
+    def genre_albums(self, genre):
+        return [self._album(j) for j in self._call("getAlbumList2", type="byGenre", genre=genre.id, size=200)["albumList2"].get("album", [])]
+
+    def download_url(self, track):
+        return self._url("download", id=track.id)
+
+    def server_id(self):
+        return "nd-" + hashlib.md5(self.address.encode()).hexdigest()[:16]
 
     def favorites(self):
         return [self._track(j) for j in self._call("getStarred2")["starred2"].get("song", [])]
