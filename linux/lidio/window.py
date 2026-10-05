@@ -16,6 +16,14 @@ from .widgets import Where, DownloadButton
 from .more import MoreMixin
 from .importui import ImportMixin
 
+try:       # LiDio privat: only in Erika's and Olaf's copy, never published
+    from . import privat as PRIVAT
+    from .privat import ui as PRIVAT_UI
+    if not PRIVAT.available():
+        PRIVAT = None
+except ImportError:
+    PRIVAT = None
+
 
 def run(work, done, fail=None):
     """work() in a thread, done(result) on the main loop; a ServerError goes to fail (or is shown)."""
@@ -58,6 +66,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.set_default_size(1240, 800)
         self.set_size_request(760, 520)
         self._playlists, self._downloads = [], []
+        self.search_scope, self.web_source = "mine", "music"
+        if PRIVAT:
+            PRIVAT_UI.follow(app.player)
         self._install_actions()
 
         # ---- the toolbar: transport | now playing | volume, lyrics, queue ----
@@ -251,6 +262,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self._side_row(key, text, icon, "LiDio")
         for key, text, icon in self.ENTRIES:
             self._side_row(key, text, icon, "Mediathek")
+        if PRIVAT:
+            self._side_row("netz", "Aus dem Netz", "weather-overcast-symbolic", "Mediathek")
         for p in playlists:
             self._side_row(("playlist", p.id, p.name), p.name, "view-list-symbolic", "Playlists")
         if self.server:
@@ -296,6 +309,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             page = self.playlist_page(key[1], key[2])
         elif key == "start":
             page = self.start_page()
+        elif key == "netz" and PRIVAT:
+            page = PRIVAT_UI.library_page(self)
         elif key == "web-lists":
             page = self.web_lists_page()
         elif key == "genres":
@@ -571,13 +586,17 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 box.append(Gtk.Label(label="Diese Titel stehen in der Playlist, liegen aber nicht auf deinem Server.", xalign=0, css_classes=["dim"],
                                      margin_start=28, margin_bottom=8))
                 miss = Gtk.ListBox(css_classes=["tracklist"], selection_mode=Gtk.SelectionMode.NONE, margin_start=28, margin_end=28)
+                miss_rows = []
                 for line in p.missing:
                     h = Gtk.Box(spacing=12, css_classes=["missing"])
                     h.append(label(re.sub(r"^\d+ · ", "", line), "title"))
                     h.get_first_child().set_hexpand(True)
                     off = Gtk.Image.new_from_icon_name("weather-overcast-symbolic"); off.set_tooltip_text("Nirgends vorhanden"); off.add_css_class("dim")
                     h.append(off)
-                    miss.append(Gtk.ListBoxRow(child=h, activatable=False))
+                    r = Gtk.ListBoxRow(child=h, activatable=False); miss.append(r); miss_rows.append(r)
+                if PRIVAT:
+                    box.append(PRIVAT_UI.missing_tools(self, p, miss_rows))
+                    miss.connect("row-activated", lambda l, r: PRIVAT_UI.missing_play(self, r.line) if hasattr(r, "line") else None)
                 box.append(miss)
             box.append(Gtk.Box(height_request=30))
         run(lambda: self.server.playlist(playlist_id), show, self.toast)
@@ -595,6 +614,13 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             return
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         box.append(Gtk.Label(label=f"Suchergebnisse für „{q}“", xalign=0, css_classes=["large-title"], margin_start=28, margin_top=20, margin_bottom=8))
+        if PRIVAT:
+            box.append(PRIVAT_UI.scope_bar(self, q))
+            if self.search_scope == "net":
+                PRIVAT_UI.search_page(self, q, box)
+                self.sidebar.unselect_all()
+                self.nav.replace([self._page("Suchen", self._scroll(box))])
+                return
 
         def show(r):
             if not (r.artists or r.albums or r.tracks or r.playlists):

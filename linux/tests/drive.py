@@ -141,6 +141,8 @@ def step(i=0):
             m.get_renderer().render_texture(node, Graphene.Rect().init(0, 0, width, height)).save_to_png(os.path.join(out, arg + ".png")); print("Bild:", arg, flush=True)
     elif s == "hover":
         app.mini.add_css_class("hover")
+    elif s.startswith("scope:"):
+        w.search_scope = arg; w._search(w.search.get_text().strip())
     elif s == "unload:all":
         app.offline.remove(app.offline.tracks())
     elif s.startswith("search"):
