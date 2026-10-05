@@ -10,6 +10,12 @@ und hat einen Winamp-Modus mit echten Winamp-2-Skins.
 - LiDio spricht nur mit deinem Server (und – nur wenn du es öffnest – mit dem Skin-Museum oder der Playlist-Suche).
 - Zugangsdaten verschlüsselt auf dem Gerät (Android-Keystore).
 
+## Ubuntu
+
+`linux/` – LiDio für den Desktop (GTK 4, libadwaita, GStreamer): `linux/install.sh` legt Starter, Symbol und den Befehl `lidio` an.
+Tests: `python3 -m unittest linux/tests/test_core.py`; `linux/tests/drive.py` bedient die App und speichert Bilder (immer mit eigenem
+`XDG_CONFIG_HOME`/`XDG_CACHE_HOME`).
+
 ## Lizenz
 
 Freie Software unter der GNU General Public License, Version 3 (`LICENSE`). Schrift: Inter (SIL Open Font License 1.1).

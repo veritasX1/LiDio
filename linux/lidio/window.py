@@ -161,7 +161,13 @@ class Window(Adw.ApplicationWindow):
         if not self.account:
             self.server = None
             self._fill_sidebar([])
-            self.app.activate_action("servers")
+            btn = Gtk.Button(label="Server verbinden …", css_classes=["red-button"], halign=Gtk.Align.CENTER)
+            btn.connect("clicked", lambda *_: self.app.server_dialog())
+            empty = Adw.StatusPage(icon_name="io.github.veritasx1.LiDio", title="Willkommen bei LiDio",
+                                   description="Deine Musik von deinem eigenen Server – Emby, Jellyfin oder Navidrome. Ohne Abo, ohne Werbung.", child=btn)
+            self.nav.replace([self._page("LiDio", empty)])
+            # after the window exists – the dialog needs it as parent
+            GLib.idle_add(lambda: (self.app.server_dialog(), False)[1])
             return
         acc = self.account
         self.server_btn.set_child(label(acc["name"], "dim caption"))
@@ -585,7 +591,7 @@ class Window(Adw.ApplicationWindow):
     def _mark_playing(self):
         t = self.player.current
         for r in list(getattr(self, "_rows", [])):
-            if r.get_root() is None:
+            if r.get_parent() is None:
                 self._rows.remove(r); continue
             if t and r.track.id == t.id:
                 r.add_css_class("playing")

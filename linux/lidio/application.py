@@ -109,7 +109,8 @@ class Application(Adw.Application):
 
     # ---------- server dialog ----------
     def server_dialog(self):
-        self.present_window() if not self.window else None
+        if not self.window:
+            return
         d = Adw.Dialog(title="Server", content_width=460)
         tv = Adw.ToolbarView(); tv.add_top_bar(Adw.HeaderBar())
         page = Adw.PreferencesPage()

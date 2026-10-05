@@ -1,7 +1,7 @@
 """Playback with GStreamer's playbin: a queue of titles from one server, next/previous like the iPhone (back within 3 s =
 previous title), shuffle, repeat, Autoplay (similar titles at the end), gapless (about-to-finish), a 10-band equalizer and
 the spectrum for Winamp's analyser. Listeners are told on every change (the window and MPRIS)."""
-import random, threading
+import random, re, threading
 import gi
 gi.require_version("Gst", "1.0")
 from gi.repository import GLib, Gst
@@ -219,6 +219,11 @@ class Player:
             self.error = "Wiedergabe nicht möglich – " + ("keine Verbindung zum Server" if "Could not" in err.message or "resolve" in err.message else err.message)
             self.playing = False; self._changed("error")
         elif msg.type == Gst.MessageType.ELEMENT and msg.get_structure() and msg.get_structure().get_name() == "spectrum":
-            mags = msg.get_structure().get_value("magnitude")
-            self.spectrum = [max(0.0, min(1.0, (m + 80) / 80)) for m in mags]
+            # PyGObject can't hand out GstValueList – the numbers come from the structure's text form.
+            text = msg.get_structure().to_string()
+            part = text[text.find("magnitude"):]
+            part = part[part.find("{") + 1:part.find("}")]
+            mags = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?(?:e[-+]?\d+)?", part)]
+            if mags:
+                self.spectrum = [max(0.0, min(1.0, (m + 80) / 80)) for m in mags]
             self._changed("spectrum")
