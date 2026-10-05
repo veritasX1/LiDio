@@ -231,7 +231,8 @@ private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, o
                 onClose(); state.tab = Tab.Library; state.stacks[Tab.Library] = listOf(Route.Library, Route.AlbumPage(album, web = track.path?.startsWith("https://") == true))
             }
             // iOS: AirPlay. Android: its output picker (phone speaker, Bluetooth, cast devices).
-            row("Ausgabegerät …", Symbol.SpeakerHigh, last = !Variant.PRIVATE) { showOutputSwitcher(context) }
+            row("Ausgabegerät …", Symbol.SpeakerHigh) { showOutputSwitcher(context) }
+            if (Milk.loaded) row("Milkdrop-Visualisierung", Symbol.Sparkles, last = !Variant.PRIVATE) { onClose(); state.milk = true }
             if (Variant.PRIVATE) row("Musikvideo", Symbol.Video, last = true, action = onVideo)
         }
     }

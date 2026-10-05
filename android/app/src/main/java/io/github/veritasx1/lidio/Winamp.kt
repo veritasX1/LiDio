@@ -154,6 +154,8 @@ class WinampSettings(context: Context) {
     var on by mutableStateOf(prefs.getBoolean("an", false))
     var eq by mutableStateOf(prefs.getBoolean("eq", true))
     var playlist by mutableStateOf(prefs.getBoolean("pl", true))
+    /** Card ef3a3dfb: Milkdrop in the window below (instead of the playlist), like Winamp's docked Milkdrop. */
+    var milk by mutableStateOf(prefs.getBoolean("milk", false))
     var eqOn by mutableStateOf(prefs.getBoolean("eqAn", false))
     var eqAuto by mutableStateOf(prefs.getBoolean("eqAuto", false))
     var preamp by mutableFloatStateOf(prefs.getFloat("pre", 0f))
@@ -172,7 +174,7 @@ class WinampSettings(context: Context) {
     var scopeStyle by mutableIntStateOf(prefs.getInt("oszi", 1))
 
     fun save() {
-        prefs.edit().putBoolean("an", on).putBoolean("eq", eq).putBoolean("pl", playlist).putBoolean("eqAn", eqOn)
+        prefs.edit().putBoolean("an", on).putBoolean("eq", eq).putBoolean("pl", playlist).putBoolean("milk", milk).putBoolean("eqAn", eqOn)
             .putBoolean("eqAuto", eqAuto).putFloat("pre", preamp).putFloat("balance", balance).putBoolean("rest", remaining)
             .putString("skin", skin).putInt("vis", vis).putBoolean("sperr", lockScreen).putInt("visStil", visStyle).putBoolean("visSpitzen", visPeaks)
             .putBoolean("dickeBalken", visThick).putInt("oszi", scopeStyle).apply { bands.forEachIndexed { i, v -> putFloat("b$i", v) } }.apply()
@@ -319,7 +321,8 @@ fun WinampScreen(state: AppState, server: MusicServer, onLibrary: () -> Unit) {
         }
         if (w.eq) Box(Modifier.offset { IntOffset(l.mainX, l.mainY + l.eqY) }) { EqWindow(state, skin, l.main) }
         if (w.playlist && l.plH >= 58) Box(Modifier.offset { IntOffset(l.plX, l.plY) }) {
-            PlaylistWindow(state, skin, l.plScale, l.plW, l.plH, onAdd = onLibrary, onMenu = { menu = true })
+            if (w.milk && Milk.loaded) MilkWindow(state, with(density) { l.plScale.px(l.plW).toDp() }, with(density) { l.plScale.px(l.plH).toDp() }) { menu = true }
+            else PlaylistWindow(state, skin, l.plScale, l.plW, l.plH, onAdd = onLibrary, onMenu = { menu = true })
         }
     }
     if (menu) WinampMenu(state, onLibrary = onLibrary) { menu = false }
@@ -666,6 +669,9 @@ private fun WinampMenu(state: AppState, onLibrary: () -> Unit, onClose: () -> Un
             ListRow(if (w.eq) "Equalizer ausblenden" else "Equalizer einblenden", onClick = { w.eq = !w.eq; w.save(); onClose() })
             ListRow(if (w.playlist) "Playlist ausblenden" else "Playlist einblenden", onClick = { w.playlist = !w.playlist; w.save(); onClose() })
             ListRow("Skin wählen …", onClick = { onClose(); onLibrary(); state.open(Route.Skins) })
+            // Winamp's Ctrl+Shift+K: Milkdrop.
+            if (Milk.loaded) ListRow(if (w.milk) "Playlist statt Milkdrop" else "Milkdrop im Fenster", onClick = { w.milk = !w.milk; w.playlist = true; w.save(); onClose() })
+            if (Milk.loaded) ListRow("Milkdrop als Vollbild", onClick = { onClose(); state.milk = true })
             ListRow("Mediathek", onClick = { onClose(); onLibrary() })
             ListRow("Zur normalen Ansicht", separator = false, titleColor = ink.tint, onClick = { w.on = false; w.save(); onClose() })
         }

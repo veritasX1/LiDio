@@ -107,6 +107,8 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
     var chromeSmall by mutableStateOf(false)
     /** The tour's current step (card 5ef5e3c8), null = no tour. */
     var tour by mutableStateOf<Int?>(null)
+    /** Milkdrop full screen (card ef3a3dfb). */
+    var milk by mutableStateOf(false)
     var adding by mutableStateOf(false)
     /** While a local folder is being read: how many titles so far (card 2d0c9407). */
     var scanning by mutableStateOf<Int?>(null)
@@ -365,6 +367,7 @@ fun LiDioApp(state: AppState) {
         }
         // Short notes go away by themselves, like iOS's banners (errors stay until tapped).
         LaunchedEffect(state.notice) { if (state.notice != null) { delay(3000); state.notice = null } }
+        if (state.milk && Milk.loaded) MilkScreen(state) { state.milk = false }
         state.tour?.let { i ->
             TourOverlay(i, anchors, onNext = { state.tour = if (i < Tour.steps().lastIndex) i + 1 else null }, onSkip = { state.tour = null })
         }

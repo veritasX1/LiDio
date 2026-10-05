@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 enum class Symbol {
     Play, Pause, Forward, Backward, Shuffle, Repeat, RepeatOne, Queue, Search, Note, Playlists, Artists, Albums,
     Home, Library, Downloaded, Ellipsis, ChevronLeft, ChevronRight, ChevronDown, Gear, SpeakerLow, SpeakerHigh, Plus,
-    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote, Infinity, Grip, Star, Pin, People,
+    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote, Infinity, Grip, Star, Pin, People, Sparkles,
 }
 
 @Composable
@@ -154,6 +154,9 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
         // "person.2": sharing.
         Symbol.People -> { drawCircle(color, 3.2f * u, p(9f, 8f), style = stroke); shape { m(3f, 19.5f); q(3f, 13.5f, 9f, 13.5f); q(15f, 13.5f, 15f, 19.5f) }
             drawCircle(color, 2.6f * u, p(16.5f, 8.5f), style = stroke); shape { m(16.5f, 13.6f); q(21f, 13.8f, 21f, 19f) } }
+        // "sparkles": the visualisation.
+        Symbol.Sparkles -> { shape(true) { m(10f, 3f); q(11f, 9f, 17f, 10f); q(11f, 11f, 10f, 17f); q(9f, 11f, 3f, 10f); q(9f, 9f, 10f, 3f); close() }
+            shape(true) { m(18f, 14f); q(18.5f, 17f, 21f, 17.5f); q(18.5f, 18f, 18f, 21f); q(17.5f, 18f, 15f, 17.5f); q(17.5f, 17f, 18f, 14f); close() } }
         Symbol.Video -> { box(2.5f, 5f, 19f, 14f, 3.5f); triangle(10f, 9f, 15.5f, 12f, 10f, 15f) }
         Symbol.Trash -> shape { m(4f, 6.5f); l(20f, 6.5f); m(9.5f, 6.5f); l(9.5f, 4.5f); q(9.5f, 3.5f, 10.5f, 3.5f); l(13.5f, 3.5f)
             q(14.5f, 3.5f, 14.5f, 4.5f); l(14.5f, 6.5f); m(6f, 6.5f); l(7f, 19f); q(7.2f, 20.5f, 8.7f, 20.5f); l(15.3f, 20.5f)
