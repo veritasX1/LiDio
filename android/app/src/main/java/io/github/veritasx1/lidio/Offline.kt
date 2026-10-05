@@ -100,7 +100,7 @@ object Offline {
     fun stored(context: Context, account: String, track: Track): Pair<String, String>? {
         val download = downloadKey(account, track)
         Index.entry(context, download)?.let { return download to it.optString("uri") }
-        return Index.all(context).firstOrNull { (key, _) -> key.startsWith("s:$account:${track.id}:") }?.let { (key, e) -> key to e.optString("uri") }
+        return Index.heard(context, "s:$account:${track.id}:")?.let { (key, e) -> key to e.optString("uri") }
     }
 
     /** "Gehörtes behalten": fetches the whole title in the background while (or after) it plays. */
@@ -145,14 +145,24 @@ object Index {
     const val HEARD = "gehoert"
     private fun prefs(context: Context) = context.getSharedPreferences("offline", Context.MODE_PRIVATE)
 
+    /** Read once, then kept in memory (card 5902afb5: every title row asks "offline?" – parsing the whole file each time was slow). */
+    private var memory: LinkedHashMap<String, JSONObject>? = null
+    @Synchronized private fun map(context: Context): LinkedHashMap<String, JSONObject> = memory ?: LinkedHashMap<String, JSONObject>().also { m ->
+        prefs(context).all.forEach { (k, v) -> (v as? String)?.let { runCatching { m[k] = JSONObject(it) } } }
+        memory = m
+    }
+
     @Synchronized fun add(context: Context, key: String, json: String, kind: String) {
         val entry = runCatching { JSONObject(json) }.getOrNull() ?: return
-        prefs(context).edit().putString(key, entry.put("kind", kind).put("at", System.currentTimeMillis()).toString()).apply()
+        entry.put("kind", kind).put("at", System.currentTimeMillis())
+        map(context)[key] = entry
+        prefs(context).edit().putString(key, entry.toString()).apply()
     }
-    @Synchronized fun remove(context: Context, key: String) { prefs(context).edit().remove(key).apply() }
-    fun entry(context: Context, key: String): JSONObject? = prefs(context).getString(key, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
-    fun all(context: Context): List<Pair<String, JSONObject>> =
-        prefs(context).all.mapNotNull { (k, v) -> (v as? String)?.let { runCatching { k to JSONObject(it) }.getOrNull() } }
+    @Synchronized fun remove(context: Context, key: String) { map(context).remove(key); prefs(context).edit().remove(key).apply() }
+    @Synchronized fun entry(context: Context, key: String): JSONObject? = map(context)[key]
+    @Synchronized fun all(context: Context): List<Pair<String, JSONObject>> = map(context).map { (k, v) -> k to v }
+    /** The heard copy of a title, without going through all entries. */
+    @Synchronized fun heard(context: Context, prefix: String): Pair<String, JSONObject>? = map(context).entries.firstOrNull { it.key.startsWith(prefix) }?.toPair()
 
     fun encode(t: Track): JSONObject = JSONObject().put("id", t.id).put("title", t.title).put("artist", t.artist).put("album", t.album)
         .put("albumId", t.albumId).put("duration", t.duration).put("number", t.number).put("disc", t.disc).put("year", t.year)

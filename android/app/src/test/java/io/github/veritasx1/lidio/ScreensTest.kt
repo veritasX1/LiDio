@@ -42,7 +42,7 @@ class ScreensTest {
     }
 
     @Before
-    fun clean() { context.getSharedPreferences("konten", 0).edit().clear().commit() }
+    fun clean() { context.getSharedPreferences("konten", 0).edit().clear().commit(); LoadCache.clear() }
 
     @Test
     fun welcomeAsksForAServer() {
@@ -98,6 +98,7 @@ class ScreensTest {
         val state = state()
         compose.setContent { LiDioTheme(dark = true) { LiDioApp(state) } }
         compose.onAllNodesWithContentDescription("Sinus & Söhne von Die Testtöne").onFirst().performClick()
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Wiedergabe").fetchSemanticsNodes().isNotEmpty() }   // loads in the background
         compose.onNodeWithText("Wiedergabe").assertExists()
         state.playback.preview(server.tracks[2], server.tracks.take(6))
         shot("05-album-dunkel")
@@ -108,6 +109,7 @@ class ScreensTest {
         val state = state()
         compose.setContent { LiDioTheme(dark = true) { LiDioApp(state) } }
         state.open(Route.AlbumPage("a5"))
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Kreis Quartett").fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithText("Kreis Quartett").onFirst().assertExists()
     }
 

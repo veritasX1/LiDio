@@ -184,15 +184,64 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
 class Load<T>(val value: T?, val error: String?, val loading: Boolean)
 
 @Composable
-fun <T> rememberLoad(vararg keys: Any?, block: () -> T): Pair<Load<T>, () -> Unit> {
+fun <T> rememberLoad(vararg keys: Any?, block: () -> T): Pair<Load<T>, () -> Unit> = rememberCachedLoad(null, *keys, block = block)
+
+/** Card 5902afb5: what was loaded before shows at once (no "Wird geladen …"), the fresh answer replaces it quietly. With a disk
+ *  file it even survives a restart. A failed refresh keeps the old content. */
+@Composable
+@Suppress("UNCHECKED_CAST")
+fun <T> rememberCachedLoad(cache: String?, vararg keys: Any?, disk: DiskCache<T>? = null, block: () -> T): Pair<Load<T>, () -> Unit> {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var attempt by remember { mutableStateOf(0) }
-    var state by remember(*keys, attempt) { mutableStateOf(Load<T>(null, null, true)) }
-    LaunchedEffect(*keys, attempt) {
-        state = try { Load(withContext(Dispatchers.IO) { block() }, null, false) }
-        catch (e: ServerError) { Load(null, e.message, false) }
-        catch (e: Exception) { Load(null, "Unerwartete Antwort vom Server.", false) }
+    var state by remember(*keys, attempt) {
+        val cached = cache?.let { LoadCache.get(it) } as T?
+        mutableStateOf<Load<T>>(if (cached != null) Load(cached, null, false) else Load(null, null, true))
     }
-    return state to { attempt++ }
+    LaunchedEffect(*keys, attempt) {
+        if (state.value == null && cache != null && disk != null)
+            withContext(Dispatchers.IO) { disk.read(context, cache) }?.let { state = Load(it, null, false) }
+        val had = state.value
+        state = try {
+            val fresh = withContext(Dispatchers.IO) { block() }
+            if (cache != null && fresh != null) { LoadCache.put(cache, fresh); disk?.let { d -> withContext(Dispatchers.IO) { d.write(context, cache, fresh) } } }
+            Load(fresh, null, false)
+        }
+        catch (e: ServerError) { if (had != null) Load(had, null, false) else Load(null, e.message, false) }
+        catch (e: Exception) { if (had != null) Load(had, null, false) else Load(null, "Unerwartete Antwort vom Server.", false) }
+    }
+    return state to { attempt++; Unit }
+}
+
+/** The last answers of this session (playlists, albums), so going back and forth is instant. */
+object LoadCache {
+    private val memory = android.util.LruCache<String, Any>(64)
+    fun get(key: String): Any? = memory.get(key)
+    fun put(key: String, value: Any) { memory.put(key, value) }
+    fun clear() { memory.evictAll() }
+}
+
+/** A loaded thing kept as a file between starts (playlists). */
+interface DiskCache<T> {
+    fun read(context: android.content.Context, key: String): T?
+    fun write(context: android.content.Context, key: String, value: T)
+}
+
+/** Playlists with their titles, as JSON in the app's own cache folder (Android may clear it – then they simply load again). */
+object PlaylistDisk : DiskCache<Pair<Playlist, List<Track>>> {
+    private fun file(context: android.content.Context, key: String) =
+        java.io.File(java.io.File(context.cacheDir, "playlists").apply { mkdirs() }, SubsonicServer.md5(key) + ".json")
+    override fun read(context: android.content.Context, key: String): Pair<Playlist, List<Track>>? = runCatching {
+        val j = org.json.JSONObject(file(context, key).readText())
+        Playlist(j.getString("id"), j.optString("name"), j.optInt("count"), j.optInt("duration"), j.str("cover")) to
+            j.getJSONArray("tracks").objects().map { Index.decode(it).copy(path = it.str("path"), suffix = it.str("suffix")) }
+    }.getOrNull()
+    override fun write(context: android.content.Context, key: String, value: Pair<Playlist, List<Track>>) {
+        val (p, tracks) = value
+        runCatching {
+            file(context, key).writeText(org.json.JSONObject().put("id", p.id).put("name", p.name).put("count", p.trackCount).put("duration", p.duration)
+                .put("cover", p.coverId).put("tracks", org.json.JSONArray(tracks.map { Index.encode(it).put("path", it.path).put("suffix", it.suffix) })).toString())
+        }
+    }
 }
 
 @Composable

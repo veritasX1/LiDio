@@ -197,9 +197,14 @@ object Matcher {
 /** Hides duplicates (setting): the same title by the same artist with about the same length, and albums of the same name
  *  and artist – the copy with more titles (or the first) stays. */
 object Duplicates {
+    /** One pass (card 5902afb5): titles grouped by normalised title + artist; within a group only lengths are compared. */
     fun tracks(list: List<Track>): List<Track> {
-        val seen = mutableListOf<Track>()
-        return list.filter { t -> if (seen.any { same(it, t) }) false else { seen += t; true } }
+        val seen = HashMap<String, MutableList<Track>>()
+        return list.filter { t ->
+            val group = seen.getOrPut(Matcher.normal(t.title) + "|" + Matcher.normal(t.artist)) { mutableListOf() }
+            if (group.any { it.id != t.id && (it.duration == 0 || t.duration == 0 || kotlin.math.abs(it.duration - t.duration) <= 2) }) false
+            else { group += t; true }
+        }
     }
 
     fun same(a: Track, b: Track) = a.id != b.id && Matcher.normal(a.title) == Matcher.normal(b.title) &&

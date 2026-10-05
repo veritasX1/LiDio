@@ -56,8 +56,14 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     override fun tracks(size: Int, offset: Int): List<Track> =
         items("IncludeItemTypes" to "Audio", "SortBy" to "SortName", "Limit" to size, "StartIndex" to offset).map(::track)
 
-    override fun playlists(): List<Playlist> =
-        items("IncludeItemTypes" to "Playlist", "SortBy" to "SortName").filter { it.str("MediaType") != "Video" }.map(::playlist)
+    /** Card 5902afb5: the playlists without their title count – on Olaf's Emby (95 playlists, 10 000 entries) "ChildCount" took
+     *  12.6 s, without it 50 ms. Apple's list shows only cover and name anyway; the count is on the playlist's own page. */
+    override fun playlists(): List<Playlist> {
+        val folder = runCatching { get("/Users/$userId/Views").arr("Items").objects().firstOrNull { it.str("CollectionType") == "playlists" }?.id() }.getOrNull()
+        val items = if (folder != null) get("/Users/$userId/Items", "ParentId" to folder, "SortBy" to "SortName", "Fields" to "MediaType")
+            else get("/Users/$userId/Items", "Recursive" to true, "IncludeItemTypes" to "Playlist", "SortBy" to "SortName", "Fields" to "MediaType")
+        return items.arr("Items").objects().filter { it.str("MediaType") != "Video" && (it.str("Type") ?: "Playlist") == "Playlist" }.map(::playlist)
+    }
 
     override fun playlist(id: String): Pair<Playlist, List<Track>> {
         val playlist = playlist(get("/Users/$userId/Items/$id"))

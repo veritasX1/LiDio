@@ -308,7 +308,7 @@ fun TracksScreen(state: AppState, server: MusicServer) {
 
 @Composable
 fun PlaylistsScreen(state: AppState, server: MusicServer) {
-    val (lists, retry) = rememberLoad(server, state.generation) { server.playlists() }
+    val (lists, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:playlists", server, state.generation) { server.playlists() }
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
@@ -319,7 +319,7 @@ fun PlaylistsScreen(state: AppState, server: MusicServer) {
             loading(lists, retry) { list ->
                 if (list.isEmpty()) item { Label("Noch keine Playlists auf diesem Server.", 15f, color = Ink.secondary, modifier = Modifier.padding(16.dp)) }
                 items(list, key = { it.id }) { playlist ->
-                    ListRow(playlist.name, "${playlist.trackCount} Titel", onClick = { state.open(Route.PlaylistPage(playlist.id, playlist.name, web = server.kind == ServerKind.Web)) }, height = 68.dp,
+                    ListRow(playlist.name, playlist.trackCount.takeIf { it > 0 }?.let { "$it Titel" }, onClick = { state.open(Route.PlaylistPage(playlist.id, playlist.name, web = server.kind == ServerKind.Web)) }, height = 68.dp,
                         leading = { Cover(server.cover(playlist.coverId, 160), Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
                 }
             }
@@ -340,13 +340,16 @@ fun PlayButtons(state: AppState, server: MusicServer, tracks: List<Track>) {
 @Composable
 fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
     val ink = Ink
-    val (load, retry) = rememberLoad(server, route.id) { server.album(route.id) }
+    val hide = state.playback.settings.hideDuplicates
+    val (load, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:al:${route.id}:$hide", server, route.id) {
+        server.album(route.id).let { (a, t) -> a to if (hide) Duplicates.tracks(t) else t }
+    }
     Column(Modifier.fillMaxSize()) {
         NavBar(state, trailing = load.value?.takeIf { server.kind != ServerKind.Local }?.let { {
             if (server.kind == ServerKind.Web) WebListButton(it.second.map { t -> t.asHit(server) }) else DownloadButton(state, server, it.second) } })
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             loading(load, retry) { (album, all) ->
-                val tracks = if (state.playback.settings.hideDuplicates) Duplicates.tracks(all) else all
+                val tracks = all
                 item {
                     Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Cover(server.cover(album.coverId, 600) ?: tracks.firstOrNull { it.coverId != null }?.let { server.cover(it, 600) },
@@ -394,7 +397,10 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
 @Composable
 fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPage) {
     val ink = Ink
-    val (load, retry) = rememberLoad(server, route.id) { server.playlist(route.id) }
+    val hide = state.playback.settings.hideDuplicates
+    val (load, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:pl:${route.id}:$hide", server, route.id, disk = PlaylistDisk) {
+        server.playlist(route.id).let { (p, t) -> p to if (hide) Duplicates.tracks(t) else t }
+    }
     Column(Modifier.fillMaxSize()) {
         NavBar(state, trailing = load.value?.takeIf { server.kind != ServerKind.Local }?.let { {
             if (server.kind == ServerKind.Web) WebListButton(it.second.map { t -> t.asHit(server) }) else DownloadButton(state, server, it.second) } })
