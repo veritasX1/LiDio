@@ -90,7 +90,7 @@ fun NavBar(state: AppState, title: String = "", trailing: (@Composable () -> Uni
 
 fun titleOf(route: Route): String = when (route) {
     Route.Library -> tr("Mediathek"); Route.Artists -> tr("Interpreten"); Route.Albums -> tr("Alben"); Route.Tracks -> tr("Titel")
-    Route.Playlists -> tr("Playlists"); Route.Servers -> tr("Server"); Route.Downloaded -> tr("Geladen"); Route.Import -> tr("Importieren"); Route.Skins -> tr("Skins"); Route.Web -> tr("Aus dem Netz"); Route.Favorites -> tr("Lieblingstitel"); is Route.GenrePage -> route.genre.name; is Route.MixPage -> if (route.kind == "favoriten") tr("Lieblings-Mix") else tr("Neu entdecken"); Route.Guide -> tr("Anleitung")
+    Route.Playlists -> tr("Playlists"); Route.Servers -> tr("Server"); Route.Downloaded -> tr("Geladen"); Route.Import -> tr("Importieren"); Route.Skins -> tr("Skins"); Route.Web -> tr("Aus dem Netz"); Route.Favorites -> tr("Lieblingstitel"); is Route.GenrePage -> GenreNames.local(route.genre.name); is Route.MixPage -> if (route.kind == "favoriten") tr("Lieblings-Mix") else tr("Neu entdecken"); Route.Guide -> tr("Anleitung")
     is Route.RemotePage -> route.list.name; is Route.ImportWith -> tr("Importieren")
     is Route.ArtistPage -> route.name; is Route.AlbumPage -> tr("Album"); is Route.PlaylistPage -> route.name
 }
@@ -440,7 +440,7 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
                         Label(album.title, 22f, 700, modifier = Modifier.padding(top = 16.dp, start = 24.dp, end = 24.dp), lines = 2, align = TextAlign.Center)
                         Label(album.artist, 22f, 400, ink.tint, Modifier.clickable(enabled = album.artistId != null) {
                             album.artistId?.let { state.open(Route.ArtistPage(it, album.artist, web = server.kind == ServerKind.Web)) } })
-                        Label(listOfNotNull(album.genre, album.year?.toString()).joinToString(" · "), 13f, 600, ink.secondary, Modifier.padding(top = 4.dp))
+                        Label(listOfNotNull(album.genre?.let { GenreNames.local(it) }, album.year?.toString()).joinToString(" · "), 13f, 600, ink.secondary, Modifier.padding(top = 4.dp))
                     }
                 }
                 item { PlayButtons(state, server, tracks) }
@@ -921,7 +921,7 @@ fun GenreScreen(state: AppState, server: MusicServer, genre: Genre) {
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
-            largeTitle(genre.name, topInset = false)
+            largeTitle(GenreNames.local(genre.name), topInset = false)
             lists.value?.takeIf { it.isNotEmpty() }?.let { item { SectionHeader(tr("Playlists")) }; item { PlaylistRow(state, server, it) } }
             loading(albums, retry) { a -> if (a.isNotEmpty()) { item { SectionHeader(tr("Alben")) }; albumGrid(state, server, a) } }
         }
@@ -947,7 +947,7 @@ fun LazyListScope.searchStart(state: AppState, server: MusicServer, recent: List
                         .background(Brush.linearGradient(listOf(color, color.copy(alpha = 0.7f).compositeOver(Color.Black))))
                         .clickable(role = Role.Button) { state.open(Route.GenrePage(g, web = server.kind == ServerKind.Web)) }
                         .padding(12.dp), contentAlignment = Alignment.BottomStart) {
-                        Label(g.name, 17f, 700, Color.White, lines = 2)
+                        Label(GenreNames.local(g.name), 17f, 700, Color.White, lines = 2)
                     }
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
