@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 enum class Symbol {
     Play, Pause, Forward, Backward, Shuffle, Repeat, RepeatOne, Queue, Search, Note, Playlists, Artists, Albums,
     Home, Library, Downloaded, Ellipsis, ChevronLeft, ChevronRight, ChevronDown, Gear, SpeakerLow, SpeakerHigh, Plus,
-    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote, Infinity, Grip, Star, Pin, People, Sparkles, Phone, Cloud,
+    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote, Infinity, Grip, Star, Pin, People, Sparkles, Phone, Cloud, CloudOff,
 }
 
 @Composable
@@ -162,6 +162,9 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
         // "cloud": only out there in the internet (Olaf 05.10.2026).
         Symbol.Cloud -> shape { m(7f, 18.5f); q(3f, 18.5f, 3f, 14.8f); q(3f, 11.2f, 7f, 11f); q(7.6f, 6f, 12.4f, 6f); q(16.6f, 6f, 17.6f, 10.2f)
             q(21f, 10.6f, 21f, 14.4f); q(21f, 18.5f, 17f, 18.5f); close() }
+        // "icloud.slash": nowhere to be had – neither here nor loadable (Olaf 05.10.2026).
+        Symbol.CloudOff -> { shape { m(7f, 18.5f); q(3f, 18.5f, 3f, 14.8f); q(3f, 11.2f, 7f, 11f); q(7.6f, 6f, 12.4f, 6f); q(16.6f, 6f, 17.6f, 10.2f)
+            q(21f, 10.6f, 21f, 14.4f); q(21f, 18.5f, 17f, 18.5f); close() }; shape { m(4f, 4f); l(20f, 21f) } }
         Symbol.Video -> { box(2.5f, 5f, 19f, 14f, 3.5f); triangle(10f, 9f, 15.5f, 12f, 10f, 15f) }
         Symbol.Trash -> shape { m(4f, 6.5f); l(20f, 6.5f); m(9.5f, 6.5f); l(9.5f, 4.5f); q(9.5f, 3.5f, 10.5f, 3.5f); l(13.5f, 3.5f)
             q(14.5f, 3.5f, 14.5f, 4.5f); l(14.5f, 6.5f); m(6f, 6.5f); l(7f, 19f); q(7.2f, 20.5f, 8.7f, 20.5f); l(15.3f, 20.5f)

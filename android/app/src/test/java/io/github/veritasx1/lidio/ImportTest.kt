@@ -64,6 +64,8 @@ class ImportTest {
         val b = a.copy(id = "2", album = "Sinus & Söhne (Doppelt)", duration = 15)
         val c = a.copy(id = "3", title = "Kammerton B")
         assertEquals(listOf("1", "3"), Duplicates.tracks(listOf(a, b, c)).map { it.id })
+        // the same playlist entry twice (2Pac Top 30: California Love)
+        assertEquals(listOf("1", "3"), Duplicates.tracks(listOf(a, c, a)).map { it.id })
         val albums = listOf(Album("x", "Sinus & Söhne", "Die Testtöne", trackCount = 1), Album("y", "Sinus & Söhne", "Die Testtöne", trackCount = 6),
             Album("z", "Rundgang", "Kreis Quartett", trackCount = 7))
         assertEquals(listOf("y", "z"), Duplicates.albums(albums).map { it.id })

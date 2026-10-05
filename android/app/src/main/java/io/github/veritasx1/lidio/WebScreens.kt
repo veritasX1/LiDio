@@ -408,7 +408,12 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null) {
             Label(wanted.title, 17f, color = ink.tertiary)
             Label(wanted.artist.ifEmpty { found?.artist ?: "" }, 13f, color = ink.tertiary)
         }
-        SymbolIcon(Symbol.Cloud, ink.tertiary, 15.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = "Nicht auf dem Server – im Internet" })
+        // Cloud: out in the internet. Crossed out (grey): nowhere to be had – the public LiDio loads nothing from the internet,
+        // LiDio privat found nothing at YouTube Music, or loading failed (e.g. blocked in Germany).
+        val failed = found?.let { t -> web?.let { w -> WebDownloads.jobs.lastOrNull { it.hit.key == t.asHit(w).key }?.state == WebJob.State.Failed } } == true
+        val nowhere = web == null || MissingHits.nothing(line) || failed
+        SymbolIcon(if (nowhere) Symbol.CloudOff else Symbol.Cloud, ink.tertiary, 15.dp, modifier = Modifier.padding(end = 8.dp)
+            .semantics { contentDescription = if (nowhere) "Nirgends zu bekommen" else "Nicht auf dem Server – im Internet" })
         found?.duration?.takeIf { it > 0 }?.let { Label(duration(it), 13f, color = ink.tertiary, tabular = true, modifier = Modifier.padding(end = 4.dp)) }
         if (web != null) {
             val hit = found?.asHit(web)

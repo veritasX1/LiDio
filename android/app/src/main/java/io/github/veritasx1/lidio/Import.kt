@@ -202,7 +202,8 @@ object Duplicates {
         val seen = HashMap<String, MutableList<Track>>()
         return list.filter { t ->
             val group = seen.getOrPut(Matcher.normal(t.title) + "|" + Matcher.normal(t.artist)) { mutableListOf() }
-            if (group.any { it.id != t.id && (it.duration == 0 || t.duration == 0 || kotlin.math.abs(it.duration - t.duration) <= 2) }) false
+            // The same entry twice in a playlist (2Pac Top 30: California Love) counts as a duplicate too (Olaf 05.10.2026).
+            if (group.any { it.id == t.id || it.duration == 0 || t.duration == 0 || kotlin.math.abs(it.duration - t.duration) <= 2 }) false
             else { group += t; true }
         }
     }

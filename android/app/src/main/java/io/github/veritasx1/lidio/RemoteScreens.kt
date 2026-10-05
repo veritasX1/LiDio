@@ -97,7 +97,11 @@ fun RemoteScreen(state: AppState, server: MusicServer, route: Route.RemotePage) 
                         13f, color = ink.secondary, lines = 3, modifier = Modifier.padding(horizontal = 32.dp))
                 }
                 itemsIndexed(wanted) { i, w -> ListRow(w.title, w.artist, height = 56.dp, leading = { Label("${i + 1}", 15f, color = ink.secondary, tabular = true) },
-                    trailing = { if (w.seconds > 0) Label(duration(w.seconds), 13f, color = ink.secondary, tabular = true) }) }
+                    trailing = {
+                        // A Deezer/Spotify title is out in the internet until it is transferred – the cloud (Olaf 05.10.2026).
+                        SymbolIcon(Symbol.Cloud, ink.tertiary, 15.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = "Im Internet" })
+                        if (w.seconds > 0) Label(duration(w.seconds), 13f, color = ink.secondary, tabular = true)
+                    }) }
             }
         }
     }
