@@ -324,8 +324,17 @@ fun WebListButton(hits: List<WebHit>) {
     val jobs = WebDownloads.jobs.filter { j -> hits.any { it.key == j.hit.key } }
     val done = jobs.count { it.state == WebJob.State.Done }
     val busy = jobs.any { it.state == WebJob.State.Waiting || it.state == WebJob.State.Loading || it.state == WebJob.State.Converting }
-    Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, enabled = !busy && done < hits.size) { WebDownloads.add(context, hits) }
-        .semantics { contentDescription = when { done == hits.size -> tr("Alle geladen"); busy -> tr("Wird geladen, {done} von {size}", "done" to done, "size" to hits.size); else -> tr("Alle {size} laden", "size" to hits.size) } },
+    // Olaf 05.10.2026: a list that is loading can be stopped – a tap asks, like the server lists' button.
+    var asking by remember { mutableStateOf(false) }
+    if (asking) Ask(tr("Laden abbrechen?"), tr("Was schon geladen ist, bleibt auf dem Telefon."), tr("Laden stoppen"), onYes = {
+        asking = false
+        // Waiting ones first, so the loader doesn't pick up the next title while the running one is stopped.
+        val open = jobs.filter { it.state != WebJob.State.Done && it.state != WebJob.State.Failed }
+        open.sortedBy { if (it.state == WebJob.State.Waiting) 0 else 1 }.forEach { WebDownloads.remove(context, it.id, deleteFile = true) }
+    }, onNo = { asking = false })
+    Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, enabled = busy || done < hits.size) {
+        if (busy) asking = true else WebDownloads.add(context, hits) }
+        .semantics { contentDescription = when { done == hits.size -> tr("Alle geladen"); busy -> tr("Wird geladen, {done} von {size} – antippen bricht ab", "done" to done, "size" to hits.size); else -> tr("Alle {size} laden", "size" to hits.size) } },
         contentAlignment = Alignment.Center) {
         when {
             hits.isNotEmpty() && done == hits.size -> SymbolIcon(Symbol.Check, ink.secondary, 18.dp, weight = 2.4f)
