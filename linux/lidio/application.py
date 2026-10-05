@@ -12,7 +12,7 @@ from .offline import Offline
 from .mpris import Mpris
 from .servers import MediaBrowser, Subsonic, ServerError
 
-# The private variant (only in Olaf's and Erika's copy) runs as an app of its own: own launcher, own window, own dock icon.
+# An optional extension runs as an app of its own: own launcher, own window, own dock icon.
 PRIVATE = os.environ.get("LIDIO_PRIVAT") == "1" and os.path.isdir(os.path.join(os.path.dirname(__file__), "privat"))
 APP_ID = "io.github.veritasx1.LiDio" + (".Privat" if PRIVATE else "")
 APP_NAME = "LiDio privat" if PRIVATE else "LiDio"
