@@ -76,7 +76,8 @@ fun WebLoadButton(hit: WebHit, state: AppState? = null, playlistId: String? = nu
     var asking by remember { mutableStateOf(false) }
     var laderThere by remember { mutableStateOf<Boolean?>(null) }
     val server = Lader.jobs[hit.key]
-    if (server != null) {
+    // The phone's own copy comes first (it plays at once); the server's state shows only when there is no phone job.
+    if (server != null && job == null) {
         val (st, note) = server
         LaunchedEffect(st) {
             while (state != null && st !in setOf("fertig", "fehler")) {
@@ -119,7 +120,15 @@ fun WebLoadButton(hit: WebHit, state: AppState? = null, playlistId: String? = nu
     }
     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) {
         when (job?.state) {
-            null -> if (state != null && Variant.PRIVATE) asking = true else WebDownloads.add(context, listOf(hit))
+            // Olaf 05.10.2026: ↓ loads onto the phone at once – no question; the own server fetches it quietly in the
+            // background when the LiDio-Lader is there (a slow server never keeps the music waiting).
+            null -> {
+                WebDownloads.add(context, listOf(hit))
+                val a = state?.account
+                if (Variant.PRIVATE && a != null) scope.launch(Dispatchers.IO) {
+                    runCatching { if (Lader.available(a, state.address)) Lader.load(a, state.address, hit, playlistId, line, position) }
+                }
+            }
             WebJob.State.Failed -> WebDownloads.retry(context, job.id)
             WebJob.State.Waiting, WebJob.State.Loading -> WebDownloads.remove(context, job.id, deleteFile = true)
             else -> {}

@@ -194,6 +194,9 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
             val key = state.account?.let { Offline.downloadKey(it.id, track) }
             when {
                 unavailable -> {}
+                // From the internet but loaded onto this phone: the phone, not the cloud (card 66bd0f1b).
+                server.kind == ServerKind.Web && WebDownloads.fileFor(track) != null ->
+                    SymbolIcon(Symbol.Phone, ink.secondary, 14.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = tr("Auf diesem Telefon") })
                 // Neither on the server nor on the phone – out in the internet: a cloud (Olaf 05.10.2026).
                 server.kind == ServerKind.Web ->
                     SymbolIcon(Symbol.Cloud, ink.tertiary, 15.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = tr("Im Internet") })
@@ -438,6 +441,12 @@ fun PlayButtons(state: AppState, server: MusicServer, tracks: List<Track>) {
     if (server.kind == ServerKind.Web) LaunchedEffect(tracks.map { it.id }) {
         val bad = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { server.unplayable(tracks) }.getOrDefault(emptySet()) }
         bad.forEach { state.playback.unplayable[it] = true }
+        // "Wiedergabe" starts with the first title: its sound address is found now, so the tap plays at once.
+        // Only this one – the player fetches the next ones itself while a title plays.
+        val first = tracks.firstOrNull { !state.playback.isUnavailable(it) }
+        if (first != null && state.playback.current == null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { state.playback.warm(server, first) }
+        }
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Capsule(Symbol.Play, tr("Wiedergabe"), Modifier.weight(1f)) { if (tracks.isNotEmpty()) state.playback.play(server, tracks) }

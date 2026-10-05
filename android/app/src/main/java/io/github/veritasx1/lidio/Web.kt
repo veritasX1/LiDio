@@ -91,6 +91,12 @@ object WebDownloads {
     @Volatile private var running = false
     const val CHANNEL = "netz"
 
+    /** The loaded file of a title from the internet, if it is on this phone (Olaf 05.10.2026: play the file, not the stream). */
+    fun fileFor(track: Track): File? {
+        val key = Variant.key(track.path ?: Variant.watch(track.id))
+        return jobs.lastOrNull { it.state == WebJob.State.Done && it.hit.key == key }?.file?.let(::File)?.takeIf { it.isFile }
+    }
+
     fun folder(context: Context): File =
         File(context.externalMediaDirs.firstOrNull() ?: context.filesDir, tr("Aus dem Netz")).apply { mkdirs() }
 
@@ -191,6 +197,13 @@ object WebDownloads {
                         change(context, job.id) { it.copy(state = WebJob.State.Done, progress = 1f, note = "", file = file.absolutePath, at = System.currentTimeMillis()) }
                         WebLibrary.added(context)
                     } catch (e: Exception) {
+                        // A refusal (403) mostly means the loader is out of date – YouTube changes often. Then: bring it up to
+                        // date at once (at most hourly) and try this title once more, without bothering the user.
+                        val refused = e.message?.contains("403") == true
+                        if (refused && LoaderUpdate.now(context, engine) && jobs.any { it.id == job.id }) {
+                            change(context, job.id) { it.copy(state = WebJob.State.Waiting, progress = 0f, note = tr("Wird erneut versucht …")) }
+                            continue
+                        }
                         if (jobs.any { it.id == job.id })
                             change(context, job.id) { it.copy(state = WebJob.State.Failed, note = e.message?.take(300) ?: tr("Unbekannter Fehler")) }
                     }
@@ -244,5 +257,24 @@ class WebLoadService : Service() {
         return builder.setContentTitle(tr("„{title}“ von {label}", "title" to job.hit.title, "label" to job.hit.source.label))
             .setContentText(listOf(job.note, if (waiting > 0) tr("noch {waiting} in der Warteschlange", "waiting" to waiting) else "").filter { it.isNotEmpty() }.joinToString(" · "))
             .setProgress(100, (job.progress * 100).toInt(), job.progress <= 0f).build()
+    }
+}
+
+
+/** Keeps the loader (yt-dlp) current without the user: once a day at the start, and right away when a site refuses. */
+object LoaderUpdate {
+    private fun prefs(context: Context) = context.getSharedPreferences("lader", Context.MODE_PRIVATE)
+
+    /** Updates unless that happened within [minAge]; true when it ran now. Blocking – off the main thread. */
+    fun now(context: Context, engine: WebEngine, minAge: Long = 3600_000L): Boolean {
+        val last = prefs(context).getLong("aktualisiert", 0L)
+        if (System.currentTimeMillis() - last < minAge) return false
+        prefs(context).edit().putLong("aktualisiert", System.currentTimeMillis()).apply()
+        return runCatching { engine.update() }.isSuccess
+    }
+
+    fun daily(context: Context) {
+        if (!Variant.PRIVATE) return
+        Thread { Variant.engine(context)?.let { now(context, it, 20 * 3600_000L) } }.start()
     }
 }

@@ -8,5 +8,6 @@ class LiDioApp : Application() {
     override fun onCreate() {
         super.onCreate()
         I18n.init(this)
+        LoaderUpdate.daily(this)
     }
 }

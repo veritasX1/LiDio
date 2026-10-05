@@ -50,7 +50,13 @@ class PlaybackService : MediaSessionService() {
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             .setHandleAudioBecomingNoisy(true)   // headphones out → pause, like the iPhone
             .setWakeMode(C.WAKE_MODE_NETWORK)
+            // Olaf 05.10.2026 "blitzschnell": start after half a second of sound instead of ExoPlayer's 2.5 s – the rest
+            // keeps coming while it plays; after a stall 1.5 s, so it does not stutter on.
+            .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                .setBufferDurationsMs(15_000, 60_000, 500, 1_500).build())
             .build()
+            // The next title's first seconds are fetched ahead, so "Weiter" and the change of title sound at once.
+            .apply { preloadConfiguration = ExoPlayer.PreloadConfiguration(10_000_000L) }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         session = MediaSession.Builder(this, player).setSessionActivity(open).build()
@@ -134,6 +140,12 @@ class Playback(private val context: Context) {
 
     fun isUnavailable(track: Track) = track.unavailable || unplayable[track.id] == true
 
+    /** Finds a title's sound address ahead of time (internet titles; blocking – call off the main thread). */
+    fun warm(server: MusicServer, track: Track) {
+        val uri = Uri.parse(server.streamUrl(track, 0))
+        if (uri.scheme == NetStream.scheme) NetStream.resolve(context, NetStream.page(uri))
+    }
+
     fun connect() {
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val future = MediaController.Builder(context, token).buildAsync()
@@ -149,7 +161,10 @@ class Playback(private val context: Context) {
                     val network = e.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
                         e.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
                     if (now != null && !network && now.path?.startsWith("https://") == true) {
-                        unplayable[now.id] = true
+                        // Grey only when the source itself confirms it (a refused download can be passing) – asked quietly.
+                        val server = Played.server
+                        if (server != null) Thread { if (now.id in runCatching { server.unplayable(listOf(now)) }.getOrDefault(emptySet()))
+                            context.mainExecutor.execute { unplayable[now.id] = true } }.start()
                         if (c.hasNextMediaItem()) { c.seekToNextMediaItem(); c.prepare(); c.play(); return }
                     }
                     error = tr("Wiedergabe nicht möglich – {if}.", "if" to (if (e.errorCode in 2000..2999) "keine Verbindung zum Server" else "Format nicht unterstützt"))
@@ -294,6 +309,9 @@ class Playback(private val context: Context) {
     /** A title for the player: from the store when it's there (no network needed), else streamed under its own key. */
     fun item(server: MusicServer, track: Track, kbit: Int = 0): MediaItem {
         val stored = Offline.stored(context, accountId, track)
+        // A title from the internet that was loaded onto the phone plays from its file – at once, without the network.
+        val loaded = if (stored == null && server.kind == ServerKind.Web) WebDownloads.fileFor(track) else null
+        if (loaded != null) return item(server, track, kbit, "datei:" + loaded.path, Uri.fromFile(loaded).toString())
         return item(server, track, kbit, stored?.first ?: Offline.streamKey(accountId, track, kbit), stored?.second)
     }
 
