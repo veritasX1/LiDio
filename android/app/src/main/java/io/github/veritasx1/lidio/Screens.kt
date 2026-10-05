@@ -516,8 +516,9 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
 @Composable
 fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPage) {
     val ink = Ink
+    val context = androidx.compose.ui.platform.LocalContext.current
     val hide = state.playback.settings.hideDuplicates
-    val (load, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:pl:${route.id}:$hide", server, route.id, disk = PlaylistDisk) {
+    val (load, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:pl:${route.id}:$hide", server, route.id, state.generation, disk = PlaylistDisk) {
         server.playlist(route.id).let { (p, t) -> p to if (hide) Duplicates.tracks(t) else t }
     }
     Column(Modifier.fillMaxSize()) {
@@ -544,9 +545,15 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                 // Card f23bb4f0: what the server lacks stands in its place, greyed, like an unavailable title in Apple Music.
                 val rows = withMissing(tracks, playlist.missing)
                 if (playlist.missing.isNotEmpty()) item { MissingHeader(state, playlist.missing) }
+                // Olaf 05.10.2026: the playlist plays through in its order – server titles and the missing ones that
+                // were found in the internet or loaded onto the phone; the rest is skipped.
+                fun queue(): List<Track> = rows.mapNotNull { r -> if (r is Track) r else MissingHits.known(context, r as String) }
                 itemsIndexed(rows, key = { i, r -> if (r is Track) "$i-${r.id}" else "m$i-$r" }) { _, r ->
-                    if (r is Track) TrackRow(state, server, r) { state.playback.play(server, tracks, tracks.indexOf(r)) }
-                    else MissingTrackRow(state, r as String, playlist.id)
+                    if (r is Track) TrackRow(state, server, r) { val q = queue(); state.playback.play(server, q, q.indexOf(r)) }
+                    else MissingTrackRow(state, r as String, playlist.id, onPlay = { found ->
+                        val q = queue().let { list -> if (list.none { it.id == found.id }) list + found else list }
+                        state.playback.play(server, q, q.indexOfFirst { it.id == found.id }.coerceAtLeast(0))
+                    })
                 }
             }
         }

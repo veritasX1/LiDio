@@ -46,9 +46,13 @@ object Lader {
 
     /** Hands a title to the Lader (blocking); afterwards its state is followed with poll(). */
     fun load(account: Account, address: String, hit: WebHit, playlistId: String? = null, line: String? = null, position: Int? = null) {
+        // One job per title: a second tap or a second screen does not send it again.
+        if (jobs[hit.key]?.first.let { it != null && it != "fehler" }) return
         val b = base(account, address) ?: throw ServerError(tr("Nur mit Emby oder Jellyfin."))
         val w = line?.let { MissingNote.wanted(it) }
-        val body = JSONObject().put("url", hit.url).put("artist", w?.artist?.ifEmpty { null } ?: hit.artist).put("title", w?.title ?: hit.title)
+        // Some imported lists only know the title ("Asereje – Asereje"): then the source's artist is the better one.
+        val artist = w?.artist?.takeIf { it.isNotEmpty() && !it.equals(w.title, ignoreCase = true) } ?: hit.artist
+        val body = JSONObject().put("url", hit.url).put("artist", artist).put("title", w?.title ?: hit.title)
             .put("album", hit.album ?: "").put("playlistId", playlistId).put("line", line).put("position", position)
         val id = JSONObject(request("$b/laden", account, body.toString())).getString("id")
         ids[hit.key] = id; jobs[hit.key] = "wartet" to ""

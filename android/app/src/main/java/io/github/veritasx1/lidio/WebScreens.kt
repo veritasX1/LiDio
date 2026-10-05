@@ -412,9 +412,37 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
     // cloud, a tap plays the file. It leaves the list of missing ones once the server has it.
     val onPhone = found?.let { WebDownloads.fileFor(it) } != null
     @Suppress("NAME_SHADOWING") val dim = dim && !onPhone
-    Row(Modifier.fillMaxWidth().clickable(enabled = web != null, role = Role.Button, onClickLabel = tr("Aus dem Netz spielen")) {
+    // On the phone but not yet on the server: the LiDio-Lader fetches it quietly into the library and puts it at its
+    // place in the playlist; when it is done, the playlist reloads and the row is an ordinary server title.
+    if (onPhone && Variant.PRIVATE && playlistId != null) {
+        val hit = found?.let { t -> web?.let { t.asHit(it) } }
+        LaunchedEffect(hit?.key) {
+            val a = state.account ?: return@LaunchedEffect
+            if (hit == null) return@LaunchedEffect
+            if (Lader.jobs[hit.key] == null) withContext(Dispatchers.IO) {
+                runCatching { if (Lader.available(a, state.address)) Lader.load(a, state.address, hit, playlistId, line, MissingNote.position(line)) }
+            }
+            while (Lader.jobs[hit.key]?.first.let { it != null && it !in setOf("fertig", "fehler") }) {
+                kotlinx.coroutines.delay(4000)
+                withContext(Dispatchers.IO) { runCatching { Lader.poll(a, state.address) } }
+            }
+            if (Lader.jobs[hit.key]?.first == "fertig") state.generation++
+        }
+    }
+    Row(Modifier.fillMaxWidth().clickable(enabled = web != null, role = Role.Button, onClickLabel = tr("Spielen und laden")) {
             scope.launch { (found ?: withContext(Dispatchers.IO) { MissingHits.find(context, line) })?.let { t -> found = t
-                if (onPlay != null) onPlay(t) else web?.let { state.playback.play(it, listOf(t)) } } } }
+                if (onPlay != null) onPlay(t) else web?.let { state.playback.play(it, listOf(t)) }
+                // Olaf 05.10.2026: a tap on a missing title plays it AND loads it – onto the phone and onto the server.
+                web?.let { w ->
+                    val hit = t.asHit(w)
+                    if (WebDownloads.fileFor(t) == null && WebDownloads.jobs.none { it.hit.key == hit.key && it.state != WebJob.State.Failed })
+                        WebDownloads.add(context, listOf(hit))
+                    val a = state.account
+                    if (Variant.PRIVATE && a != null && playlistId != null) launch(Dispatchers.IO) {
+                        runCatching { if (Lader.available(a, state.address)) Lader.load(a, state.address, hit, playlistId, line, MissingNote.position(line)) }
+                    }
+                }
+            } } }
         .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp).semantics { contentDescription = "${wanted.title}${if (dim) ", fehlt auf dem Server" else ""}" },
         verticalAlignment = Alignment.CenterVertically) {
         number?.let { Label("$it", 15f, color = ink.secondary, tabular = true, modifier = Modifier.padding(end = 10.dp)) }

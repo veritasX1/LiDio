@@ -307,7 +307,10 @@ class Playback(private val context: Context) {
     fun addToQueue(server: MusicServer, track: Track) { tracks[track.id] = track; controller?.addMediaItem(item(server, track, settings.bitrate())); refresh() }
 
     /** A title for the player: from the store when it's there (no network needed), else streamed under its own key. */
-    fun item(server: MusicServer, track: Track, kbit: Int = 0): MediaItem {
+    fun item(given: MusicServer, track: Track, kbit: Int = 0): MediaItem {
+        // One list, many places (Olaf 05.10.2026): a title from the internet inside a server playlist streams from
+        // the internet source – or plays its file when it was loaded onto the phone.
+        val server = if (given.kind != ServerKind.Web && track.path?.startsWith("https://") == true) Variant.webServer(context) ?: given else given
         val stored = Offline.stored(context, accountId, track)
         // A title from the internet that was loaded onto the phone plays from its file – at once, without the network.
         val loaded = if (stored == null && server.kind == ServerKind.Web) WebDownloads.fileFor(track) else null
