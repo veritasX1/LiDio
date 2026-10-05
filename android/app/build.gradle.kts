@@ -96,6 +96,8 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.foundation:foundation")
+    // "Modern" look (card d894cc42): the frosted glass of iOS 26 – real background blur (Apache-2.0).
+    implementation("dev.chrisbanes.haze:haze:1.5.4")
     val media3 = "1.9.0"
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-session:$media3")

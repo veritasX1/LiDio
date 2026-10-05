@@ -54,6 +54,16 @@ fun NavBar(state: AppState, title: String = "", trailing: (@Composable () -> Uni
     val ink = Ink
     val stack = state.stack()
     val previous = stack.getOrNull(stack.size - 2)?.let(::titleOf) ?: state.tab.label
+    // iOS 26: back is a round glass button (no text), toolbar buttons sit in glass too.
+    if (LocalModern.current) {
+        Box(Modifier.fillMaxWidth().background(ink.background).windowInsetsPadding(WindowInsets.statusBars).height(56.dp)) {
+            Box(Modifier.align(Alignment.CenterStart).padding(start = 16.dp)) { GlassCircle(Symbol.ChevronLeft, "Zurück zu $previous") { state.back() } }
+            Label(title, 17f, 600, modifier = Modifier.align(Alignment.Center).width(180.dp), align = TextAlign.Center)
+            trailing?.let { Box(Modifier.align(Alignment.CenterEnd).padding(end = 16.dp).height(44.dp).glass(RoundedCornerShape(22.dp), 6.dp)
+                .padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { it() } }
+        }
+        return
+    }
     Box(Modifier.fillMaxWidth().background(ink.background).windowInsetsPadding(WindowInsets.statusBars).height(44.dp)) {
         Row(Modifier.align(Alignment.CenterStart).clickable(role = Role.Button, onClickLabel = "Zurück") { state.back() }
             .padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -156,7 +166,7 @@ fun StartScreen(state: AppState, server: MusicServer) {
     val (recent, retryRecent) = rememberLoad(server, state.generation) { server.albums(AlbumOrder.Recent, 20) }
     val (newest, retryNewest) = rememberLoad(server, state.generation) { server.albums(AlbumOrder.Newest, 20) }
     val (frequent, _) = rememberLoad(server, state.generation) { server.albums(AlbumOrder.Frequent, 20) }
-    LazyColumn(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
         largeTitle("Start")
         if (recent.value?.isNotEmpty() == true) { item { SectionHeader("Zuletzt gespielt") }; item { AlbumRow(state, server, recent.value) } }
         item { SectionHeader("Neu hinzugefügt") }
@@ -183,7 +193,7 @@ private fun AlbumRow(state: AppState, server: MusicServer, all: List<Album>) {
 fun LibraryScreen(state: AppState, server: MusicServer) {
     val ink = Ink
     val (newest, retry) = rememberLoad(server, state.generation) { server.albums(AlbumOrder.Newest, 24) }
-    LazyColumn(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
         largeTitle("Mediathek", trailing = {
             Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Server") { state.open(Route.Servers) }
                 .semantics { contentDescription = "Server" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Server, ink.tint, 24.dp) }
@@ -207,7 +217,7 @@ fun ArtistsScreen(state: AppState, server: MusicServer) {
     val (artists, retry) = rememberLoad(server, state.generation) { server.artists() }
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             largeTitle("Interpreten", topInset = false)
             loading(artists, retry) { list ->
                 items(list, key = { it.id }) { artist ->
@@ -231,7 +241,7 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
     }
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
-        LazyColumn(Modifier.fillMaxSize(), state = list) {
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = chromePadding()) {
             largeTitle("Alben", topInset = false)
             item {
                 Segmented(listOf("Zuletzt hinzugefügt", "Titel", "Gespielt"), listOf(AlbumOrder.Newest, AlbumOrder.Alphabetical, AlbumOrder.Recent).indexOf(order),
@@ -262,7 +272,7 @@ fun TracksScreen(state: AppState, server: MusicServer) {
     }
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
-        LazyColumn(Modifier.fillMaxSize(), state = list) {
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = chromePadding()) {
             largeTitle("Titel", topInset = false)
             if (pages.items.isNotEmpty()) item { PlayButtons(state, server, pages.items) }
             itemsIndexed(pages.items, key = { i, t -> "$i-${t.id}" }) { i, track -> TrackRow(state, server, track) { state.playback.play(server, pages.items, i) } }
@@ -276,7 +286,7 @@ fun PlaylistsScreen(state: AppState, server: MusicServer) {
     val (lists, retry) = rememberLoad(server, state.generation) { server.playlists() }
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             largeTitle("Playlists", topInset = false, trailing = {
                 Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Playlist importieren") { state.open(Route.Import) }
                     .semantics { contentDescription = "Playlist importieren" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Plus, Ink.tint, 24.dp, weight = 2.2f) }
@@ -308,7 +318,7 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
     val (load, retry) = rememberLoad(server, route.id) { server.album(route.id) }
     Column(Modifier.fillMaxSize()) {
         NavBar(state, trailing = load.value?.takeIf { server.kind != ServerKind.Local }?.let { { DownloadButton(state, server, it.second) } })
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             loading(load, retry) { (album, all) ->
                 val tracks = if (state.playback.settings.hideDuplicates) Duplicates.tracks(all) else all
                 item {
@@ -345,7 +355,7 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
     val (load, retry) = rememberLoad(server, route.id) { server.artist(route.id) }
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             largeTitle(route.name, topInset = false)
             loading(load, retry) { (_, albums) ->
                 item { SectionHeader("Alben") }
@@ -361,7 +371,7 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
     val (load, retry) = rememberLoad(server, route.id) { server.playlist(route.id) }
     Column(Modifier.fillMaxSize()) {
         NavBar(state, trailing = load.value?.takeIf { server.kind != ServerKind.Local }?.let { { DownloadButton(state, server, it.second) } })
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             loading(load, retry) { (playlist, tracks) ->
                 item {
                     Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -403,7 +413,7 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     val (remote, _) = rememberLoad(asked, sourcesOn) {
         if (asked.isEmpty()) emptyList() else state.playback.settings.publicSources().flatMap { src -> runCatching { src.search(asked) }.getOrElse { throw it } }
     }
-    LazyColumn(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
         largeTitle("Suchen")
         item {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(ink.fill.copy(alpha = if (ink.dark) 0.5f else 0.25f))
@@ -451,7 +461,7 @@ fun ServersScreen(state: AppState) {
     var all by remember(state.account) { mutableStateOf(state.accounts.all()) }
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
-        LazyColumn(Modifier.fillMaxSize().background(ink.grouped)) {
+        LazyColumn(Modifier.fillMaxSize().background(ink.grouped), contentPadding = chromePadding()) {
             largeTitle("Server", topInset = false)
             item { Label("VERBUNDEN", 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, top = 16.dp, bottom = 6.dp)) }
             item {
@@ -524,6 +534,12 @@ fun ServersScreen(state: AppState) {
                 val w = state.winamp
                 Label("DARSTELLUNG", 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))
                 Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
+                    // Card d894cc42: "Klassisch" or "Modern" (iOS 26) – independent of the Winamp view.
+                    Label("Erscheinungsbild", 15f, modifier = Modifier.padding(start = 16.dp, top = 10.dp))
+                    Segmented(listOf("Klassisch", "Modern"), if (state.modern) 1 else 0, Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        state.modern = it == 1; state.playback.settings.modern = it == 1
+                    }
+                    Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(0.5.dp).background(ink.separator))
                     val context = androidx.compose.ui.platform.LocalContext.current
                     var allowed by remember { mutableStateOf(LockScreen.allowed(context)) }
                     LaunchedEffect(Unit) { while (true) { allowed = LockScreen.allowed(context); kotlinx.coroutines.delay(1000) } }
@@ -536,7 +552,8 @@ fun ServersScreen(state: AppState) {
                     ListRow("Winamp-Skin", height = 48.dp, separator = false, onClick = { state.open(Route.Skins) }, trailing = {
                         Label(SkinLibrary.nameOf(state.accounts.context, w.skin), 17f, color = ink.secondary, modifier = Modifier.padding(end = 6.dp)); Chevron() })
                 }
-                Label("Der Blitz unten in „Jetzt läuft“ wechselt in die Winamp-Ansicht, der Blitz im Winamp-Fenster wieder zurück. LiDio merkt sich, welche Ansicht du zuletzt hattest.",
+                Label("„Modern“ sieht aus wie Musik unter iOS 26: Glas, schwebende Leiste, Suche als eigener Knopf. " +
+                    "Der Blitz unten in „Jetzt läuft“ wechselt in die Winamp-Ansicht, der Blitz im Winamp-Fenster wieder zurück. LiDio merkt sich, welche Ansicht du zuletzt hattest.",
                     13f, color = ink.secondary, lines = 3, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 20.dp))
             }
             item { OfflineSettings(state) }

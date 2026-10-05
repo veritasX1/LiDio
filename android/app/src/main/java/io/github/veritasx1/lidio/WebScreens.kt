@@ -188,7 +188,7 @@ fun WebScreen(state: AppState) {
     val done = WebDownloads.jobs.count { it.state == WebJob.State.Done }
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             largeTitle("Aus dem Netz", topInset = false)
             if (open.isNotEmpty() || done > 0) item { SectionHeader("Downloads", if (done > 0) "Fertige ausblenden" else null) { WebDownloads.clearDone(context) } }
             items(open, key = { "j" + it.id }) { job -> JobRow(job) }
@@ -240,7 +240,7 @@ private fun JobRow(job: WebJob) {
                 }, 13f, color = if (job.state == WebJob.State.Failed) Red else ink.secondary, modifier = Modifier.padding(start = 6.dp))
             }
             // The reason in German; yt-dlp's own line stays in the queue file for questions.
-            if (job.state == WebJob.State.Failed) Label(job.note.substringBefore(" ("), 13f, color = ink.secondary, lines = 3)
+            if (job.state == WebJob.State.Failed) Label(job.note.substringBefore("\n"), 13f, color = ink.secondary, lines = 3)
         }
         WebLoadButton(job.hit)
         if (job.state == WebJob.State.Failed) Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { WebDownloads.remove(context, job.id) }

@@ -207,7 +207,7 @@ fun SkinsScreen(state: AppState) {
 
     Column(Modifier.fillMaxSize()) {
         NavBar(state, "Skins")
-        LazyColumn(Modifier.fillMaxSize().background(ink.grouped)) {
+        LazyColumn(Modifier.fillMaxSize().background(ink.grouped), contentPadding = chromePadding()) {
             sectionLabel("AUF DIESEM GERÄT")
             grid(local) { skin ->
                 SkinTile(skin.name, skin.preview, selected = w.skin == skin.path,

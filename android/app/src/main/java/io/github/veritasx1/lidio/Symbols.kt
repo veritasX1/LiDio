@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 enum class Symbol {
     Play, Pause, Forward, Backward, Shuffle, Repeat, RepeatOne, Queue, Search, Note, Playlists, Artists, Albums,
     Home, Library, Downloaded, Ellipsis, ChevronLeft, ChevronRight, ChevronDown, Gear, SpeakerLow, SpeakerHigh, Plus,
-    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe,
+    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video,
 }
 
 @Composable
@@ -133,6 +133,8 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
             drawOval(color, p(8.2f, 3.5f), Size(7.6f * u, 17f * u), style = stroke)
             shape { m(3.5f, 12f); l(20.5f, 12f); m(5f, 7.5f); l(19f, 7.5f); m(5f, 16.5f); l(19f, 16.5f) }
         }
+        // Like SF Symbols' "play.rectangle": a screen with a play triangle.
+        Symbol.Video -> { box(2.5f, 5f, 19f, 14f, 3.5f); triangle(10f, 9f, 15.5f, 12f, 10f, 15f) }
         Symbol.Trash -> shape { m(4f, 6.5f); l(20f, 6.5f); m(9.5f, 6.5f); l(9.5f, 4.5f); q(9.5f, 3.5f, 10.5f, 3.5f); l(13.5f, 3.5f)
             q(14.5f, 3.5f, 14.5f, 4.5f); l(14.5f, 6.5f); m(6f, 6.5f); l(7f, 19f); q(7.2f, 20.5f, 8.7f, 20.5f); l(15.3f, 20.5f)
             q(16.8f, 20.5f, 17f, 19f); l(18f, 6.5f); m(10f, 10f); l(10.3f, 17f); m(14f, 10f); l(13.7f, 17f) }

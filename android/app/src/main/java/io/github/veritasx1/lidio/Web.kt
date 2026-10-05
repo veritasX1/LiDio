@@ -67,10 +67,16 @@ interface WebEngine {
     /** Loads one title into the folder; progress 0..1 and a short German status. Returns the file. */
     fun download(hit: WebHit, folder: File, id: String, progress: (Float, String) -> Unit): File
     fun cancel(id: String)
+    /** Apple Music's music videos, rebuilt (card d894cc42): the video to a title, found on YouTube. */
+    fun musicVideo(title: String, artist: String): WebHit?
+    /** What the player streams for a video: one or two parts (picture, sound), each with the headers the site wants. */
+    fun stream(hit: WebHit): List<StreamPart>
     /** Brings the loader (yt-dlp) up to date – the sites change often. Returns its version. */
     fun update(): String
     fun version(): String
 }
+
+data class StreamPart(val url: String, val headers: Map<String, String>)
 
 /** One title in the queue, with everything the list shows: where from, how far, what went wrong. */
 data class WebJob(val id: String, val hit: WebHit, val state: State = State.Waiting, val progress: Float = 0f, val note: String = "",

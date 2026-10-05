@@ -72,6 +72,25 @@ class ScreensTest {
         shot("04-interpreten-hell")
     }
 
+    /** Card d894cc42: "Modern" – glass tab bar with Search as its own circle, back as a round button (no text). */
+    @Test
+    fun modernLook() {
+        val state = state()
+        state.modern = true
+        compose.setContent { LiDioTheme(dark = true) { LiDioApp(state) } }
+        compose.onNodeWithText("Neu hinzugefügt").assertExists()
+        compose.onNodeWithContentDescription("Suchen").assertExists()
+        shot("20-modern-start")
+        compose.onNodeWithContentDescription("Mediathek").performClick()
+        compose.onNodeWithText("Interpreten").performClick()
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Kreis Quartett").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Zurück zu Mediathek").assertExists()
+        compose.onAllNodesWithText("Mediathek").assertCountEquals(1)   // only the tab – the back button has no text in iOS 26
+        shot("21-modern-interpreten")
+        compose.onNodeWithContentDescription("Zurück zu Mediathek").performClick()
+        compose.onNodeWithText("Interpreten").assertExists()
+    }
+
     @Test
     fun albumPlaysFromTheTappedTitle() {
         val state = state()

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -58,7 +61,14 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
     val white = Color.White
     val soft = Color.White.copy(alpha = 0.55f)
 
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(tint, Color(0xFF111111))))
+    var video by remember { mutableStateOf(false) }
+    // "Modern" (card d894cc42): behind everything the cover itself, huge and soft – like iOS 26.
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+    if (state.modern && track != null) {
+        Cover(server.cover(track, 300), Modifier.fillMaxSize().graphicsLayer { scaleX = 1.8f; scaleY = 1.8f }.blur(60.dp), 0.dp)
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.6f)))))
+    }
+    Column(Modifier.fillMaxSize().background(if (state.modern) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.verticalGradient(listOf(tint, Color(0xFF111111))))
         .pointerInput(Unit) {
             detectVerticalDragGestures(onDragEnd = { if (drag > 220f) onClose(); drag = 0f }) { _, dy -> drag = (drag + dy).coerceAtLeast(0f) }
         }
@@ -93,16 +103,19 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
             val inset: Dp by animateDpAsState(if (playback.playing) 0.dp else 28.dp, spring(dampingRatio = 0.6f), label = "Cover")
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 // The spring overshoots below zero on the way back – padding must never be negative.
-                Cover(server.cover(track, 900), Modifier.padding(inset.coerceAtLeast(0.dp)).fillMaxWidth().aspectRatio(1f).shadow(if (playback.playing) 24.dp else 10.dp, RoundedCornerShape(10.dp)),
-                    10.dp, onTint = { tint = it })
+                Cover(server.cover(track, 900), Modifier.padding(inset.coerceAtLeast(0.dp)).fillMaxWidth().aspectRatio(1f).shadow(if (playback.playing) 24.dp else 10.dp, RoundedCornerShape(if (state.modern) 14.dp else 10.dp)),
+                    if (state.modern) 14.dp else 10.dp, onTint = { tint = it })
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Label(track.title, 22f, 700, white); Label(track.artist, 20f, 400, soft) }
-                val context = androidx.compose.ui.platform.LocalContext.current
-                val scope = androidx.compose.runtime.rememberCoroutineScope()
-                Box(Modifier.size(40.dp).clip(CircleShape).background(white.copy(alpha = 0.15f))
-                    .clickable(role = Role.Button, onClickLabel = "Lied teilen") { scope.launch { shareTrack(context, state, server, track) } }
-                    .semantics { contentDescription = "Lied teilen" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Share, white, 20.dp) }
+                // Like Music on iOS: "•••" opens the title's menu (share, go to the album, the music video).
+                var more by remember { mutableStateOf(false) }
+                Box {
+                    Box(Modifier.size(32.dp).clip(CircleShape).background(white.copy(alpha = 0.15f))
+                        .clickable(role = Role.Button, onClickLabel = "Mehr") { more = true }
+                        .semantics { contentDescription = "Mehr" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Ellipsis, white, 18.dp) }
+                    if (more) NowPlayingMenu(state, server, track, onVideo = { video = true }, onClose = onClose) { more = false }
+                }
             }
         }
 
@@ -129,15 +142,23 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                 fill = white.copy(alpha = 0.9f), track = white.copy(alpha = 0.25f), thumb = false)
             SymbolIcon(Symbol.SpeakerHigh, soft, 18.dp)
         }
+        // Three places like iOS's bottom row (lyrics · AirPlay · queue): Winamp · music video (LiDio privat) · queue.
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             // The Winamp view – a gimmick, one tap away; LiDio remembers which view was last.
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
                 .clickable(role = Role.Button, onClickLabel = "Winamp-Ansicht") { state.winamp.on = true; state.winamp.save() }
                 .semantics { contentDescription = "Winamp-Ansicht" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Bolt, soft, 22.dp) }
+            // LiDio privat: the music video to this title, from YouTube (Apple Music's video, rebuilt).
+            if (!Variant.PRIVATE) Spacer(Modifier.size(40.dp))
+            if (Variant.PRIVATE) Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
+                .clickable(role = Role.Button, onClickLabel = "Musikvideo") { video = true }
+                .semantics { contentDescription = "Musikvideo" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Video, soft, 24.dp) }
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(if (showQueue) white.copy(alpha = 0.25f) else Color.Transparent)
                 .clickable(role = Role.Button, onClickLabel = "Als Nächstes") { showQueue = !showQueue }.semantics { contentDescription = "Als Nächstes" },
                 contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Queue, if (showQueue) white else soft, 22.dp) }
         }
+    }
+    if (video && track != null) VideoScreen(state, track) { video = false }
     }
 }
 
@@ -153,5 +174,29 @@ private fun Toggle(symbol: Symbol, label: String, on: Boolean, modifier: Modifie
         .clickable(role = Role.Switch, onClick = onClick).semantics { contentDescription = "$label ${if (on) "an" else "aus"}" }.padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         SymbolIcon(symbol, if (on) Color.Black else Color.White, 20.dp)
+    }
+}
+
+/** The "•••" menu of Now Playing, shaped like an iOS menu: rounded, rows with a symbol on the right, a thin line between. */
+@Composable
+private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, onVideo: () -> Unit, onClose: () -> Unit, onDismiss: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val ink = Ink
+    androidx.compose.ui.window.Popup(alignment = Alignment.BottomEnd, offset = androidx.compose.ui.unit.IntOffset(0, -120),
+        onDismissRequest = onDismiss, properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
+        Column(Modifier.width(250.dp).shadow(24.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
+            .background(if (ink.dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7))) {
+            @Composable fun row(label: String, symbol: Symbol, last: Boolean = false, action: () -> Unit) {
+                ListRow(label, onClick = { onDismiss(); action() }, separator = !last, trailing = { SymbolIcon(symbol, ink.label, 20.dp) })
+            }
+            // Titles from "Aus dem Netz" have no album on the server – there the entry would lead nowhere.
+            val album = track.albumId?.takeIf { track.path?.contains("/Aus dem Netz/") != true }
+            row("Teilen …", Symbol.Share, last = album == null && !Variant.PRIVATE) { scope.launch { shareTrack(context, state, server, track) } }
+            if (album != null) row("Zum Album", Symbol.Albums, last = !Variant.PRIVATE) {
+                onClose(); state.tab = Tab.Library; state.stacks[Tab.Library] = listOf(Route.Library, Route.AlbumPage(album))
+            }
+            if (Variant.PRIVATE) row("Musikvideo", Symbol.Video, last = true, action = onVideo)
+        }
     }
 }

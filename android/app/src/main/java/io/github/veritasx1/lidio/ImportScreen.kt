@@ -93,7 +93,7 @@ fun ImportScreen(state: AppState, server: MusicServer, initial: List<Wanted> = e
 
     Column(Modifier.fillMaxSize()) {
         NavBar(state, "Importieren")
-        LazyColumn(Modifier.fillMaxSize().background(ink.grouped)) {
+        LazyColumn(Modifier.fillMaxSize().background(ink.grouped), contentPadding = chromePadding()) {
             largeTitle("Playlist importieren", topInset = false)
             item {
                 Column(Modifier.padding(16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {

@@ -43,6 +43,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import dev.chrisbanes.haze.hazeSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.layout.asPaddingValues
 
 /** Where one is inside a tab – each tab keeps its own way back, like on the iPhone. */
 sealed interface Route {
@@ -78,6 +81,10 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
     var nowPlaying by mutableStateOf(false)
     /** Winamp mode (card f11d52ad): when on, "Now Playing" is Winamp's windows – and the app opens with them. */
     val winamp = WinampSettings(accounts.context)
+    /** The "Modern" look (card d894cc42). */
+    var modern by mutableStateOf(playback.settings.modern)
+    /** iOS 26: scrolling down shrinks the tab bar to the current tab, the mini player moves up beside it. */
+    var chromeSmall by mutableStateOf(false)
     var adding by mutableStateOf(false)
     /** While a local folder is being read: how many titles so far (card 2d0c9407). */
     var scanning by mutableStateOf<Int?>(null)
@@ -215,7 +222,30 @@ fun LiDioApp(state: AppState) {
         }
         val server = remember(account, state.address, state.generation) { state.serverFor(account.copy(address = state.address.ifEmpty { account.address })) }
         // Under Now Playing the rest is still drawn, but TalkBack must not read it (nor find a second "Pause").
-        Column(Modifier.fillMaxSize().then(if (state.nowPlaying) Modifier.clearAndSetSemantics {} else Modifier)) {
+        if (state.modern) {
+            // "Modern" (card d894cc42): the screens fill everything, the glass bars float above and blur what scrolls beneath.
+            val haze = remember { dev.chrisbanes.haze.HazeState() }
+            val bottom = chromeHeight(playback.current != null) +
+                androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze, LocalModern provides true, LocalBottomChrome provides bottom) {
+                val scroll = remember {
+                    object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+                        override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                            if (available.y < -6f) state.chromeSmall = true else if (available.y > 6f) state.chromeSmall = false
+                            return androidx.compose.ui.geometry.Offset.Zero
+                        }
+                    }
+                }
+                LaunchedEffect(state.tab, state.stack().size) { state.chromeSmall = false }
+                Box(Modifier.fillMaxSize().then(if (state.nowPlaying) Modifier.clearAndSetSemantics {} else Modifier)
+                    .nestedScroll(scroll)) {
+                    Box(Modifier.fillMaxSize().background(ink.background).then(Modifier.hazeSource(haze))) {
+                        Screen(state, server, state.stack().lastOrNull())
+                    }
+                    ModernChrome(state, server, Modifier.align(Alignment.BottomCenter))
+                }
+            }
+        } else Column(Modifier.fillMaxSize().then(if (state.nowPlaying) Modifier.clearAndSetSemantics {} else Modifier)) {
             Box(Modifier.weight(1f)) {
                 val route = state.stack().lastOrNull()
                 Screen(state, server, route)

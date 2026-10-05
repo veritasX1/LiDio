@@ -93,7 +93,7 @@ fun DownloadedScreen(state: AppState, server: MusicServer) {
     val ordered = albums.flatten()
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             largeTitle("Geladen", topInset = false)
             item {
                 Segmented(listOf("Geladen", "Zuletzt gehört"), kind, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { kind = it }

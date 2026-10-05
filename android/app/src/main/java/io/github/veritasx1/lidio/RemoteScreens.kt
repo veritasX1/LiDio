@@ -76,7 +76,7 @@ fun RemoteScreen(state: AppState, server: MusicServer, route: Route.RemotePage) 
     val (load, retry) = rememberLoad(list.source, list.id) { source?.tracks(list.id) ?: throw ServerError("${list.source.label} ist ausgeschaltet.") }
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Cover(list.cover, Modifier.size(240.dp), 10.dp)

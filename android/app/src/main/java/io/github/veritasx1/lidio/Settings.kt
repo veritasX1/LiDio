@@ -47,6 +47,11 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("nurWlan", true)
         set(value) { prefs.edit().putBoolean("nurWlan", value).apply() }
 
+    /** Card d894cc42: "Klassisch" (iOS 18 and before) or "Modern" (iOS 26: glass, floating tab bar) – independent of Winamp. */
+    var modern: Boolean
+        get() = prefs.getBoolean("modern", false)
+        set(value) { prefs.edit().putBoolean("modern", value).apply() }
+
     /** True on WLAN (or any network that isn't metered). */
     fun unmetered(): Boolean {
         val manager = context.getSystemService(ConnectivityManager::class.java) ?: return true
