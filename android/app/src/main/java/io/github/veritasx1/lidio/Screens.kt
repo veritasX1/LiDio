@@ -465,8 +465,16 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
         server.playlist(route.id).let { (p, t) -> p to if (hide) Duplicates.tracks(t) else t }
     }
     Column(Modifier.fillMaxSize()) {
+        // Card f3cba42b: "Freigeben" next to ↓ (own server playlists only).
+        var sharing by remember { mutableStateOf(false) }
+        if (sharing) load.value?.first?.let { ShareSheet(state, server, it) { sharing = false } }
         NavBar(state, trailing = load.value?.takeIf { server.kind != ServerKind.Local }?.let { {
-            if (server.kind == ServerKind.Web) WebListButton(it.second.map { t -> t.asHit(server) }) else DownloadButton(state, server, it.second) } })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin || server.kind == ServerKind.Navidrome)
+                    Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { sharing = true }.semantics { contentDescription = "Freigeben" },
+                        contentAlignment = Alignment.Center) { SymbolIcon(Symbol.People, Ink.tint, 24.dp) }
+                if (server.kind == ServerKind.Web) WebListButton(it.second.map { t -> t.asHit(server) }) else DownloadButton(state, server, it.second)
+            } } })
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             loading(load, retry) { (playlist, tracks) ->
                 item {

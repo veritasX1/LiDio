@@ -197,6 +197,41 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         tracks.map { it.id }.chunked(100).forEach { Http.post("$base/Playlists/$playlistId/Items?Ids=${it.joinToString(",")}&UserId=$userId", "{}", headers) }
     }.isSuccess
 
+    /** Emby 4.9: per-item access (None/Read/Write/Manage…); Jellyfin 10.9: the playlist's Shares + OpenAccess. */
+    override fun sharing(playlistId: String): Sharing? = runCatching {
+        if (kind == ServerKind.Emby) {
+            val all = get("/Users/ItemAccess", "ItemId" to playlistId).arr("Items").objects()
+            val me = all.firstOrNull { it.id() == userId }?.optString("UserItemShareLevel") ?: "None"
+            val users = all.filter { it.id() != userId }.map { u ->
+                ShareUser(u.id(), u.str("Name") ?: "?", when (u.optString("UserItemShareLevel")) { "Read" -> "read"; "None", "" -> "none"; else -> "write" })
+            }
+            Sharing(users, everyone = users.isNotEmpty() && users.all { it.level != "none" }, perUser = true, canManage = me.startsWith("Manage"))
+        } else {
+            val p = get("/Playlists/$playlistId")
+            val shares = p.arr("Shares").objects().associate { it.str("UserId").orEmpty() to (if (it.optBoolean("CanEdit")) "write" else "read") }
+            val people = runCatching { JSONObject("{\"Items\":" + Http.get("$base/Users", headers) + "}").arr("Items").objects() }.getOrNull()
+                ?: JSONObject("{\"Items\":" + Http.get("$base/Users/Public", headers) + "}").arr("Items").objects()
+            Sharing(people.filter { it.id() != userId }.map { ShareUser(it.id(), it.str("Name") ?: "?", shares[it.id()] ?: "none") },
+                everyone = p.optBoolean("OpenAccess"), perUser = true)
+        }
+    }.getOrNull()
+
+    override fun share(playlistId: String, users: Map<String, String>, everyone: Boolean): Boolean = runCatching {
+        if (kind == ServerKind.Emby) {
+            // "Everyone": every other user may listen (those who may change it keep that).
+            val wanted = if (everyone) users.mapValues { (_, l) -> if (l == "none") "read" else l } else users
+            wanted.entries.groupBy { it.value }.forEach { (level, list) ->
+                val body = JSONObject().put("ItemIds", org.json.JSONArray(listOf(playlistId))).put("UserIds", org.json.JSONArray(list.map { it.key }))
+                    .put("ItemAccess", when (level) { "read" -> "Read"; "write" -> "Write"; else -> "None" })
+                Http.post("$base/Items/Access", body.toString(), headers)
+            }
+        } else {
+            val body = JSONObject().put("OpenAccess", everyone).put("Users", org.json.JSONArray(users.filter { it.value != "none" }.map { (id, l) ->
+                JSONObject().put("UserId", id).put("CanEdit", l == "write") }))
+            Http.post("$base/Playlists/$playlistId", body.toString(), headers)
+        }
+    }.isSuccess
+
     /** Emby and Jellyfin take the picture base64-encoded. */
     override fun setPlaylistCover(playlistId: String, jpeg: ByteArray): Boolean = runCatching {
         Http.send("POST", "$base/Items/$playlistId/Images/Primary", android.util.Base64.encodeToString(jpeg, android.util.Base64.NO_WRAP), "image/jpeg", headers)

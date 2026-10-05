@@ -174,3 +174,53 @@ fun PinnedGrid(state: AppState, server: MusicServer) {
     }
     menu?.let { CollectionMenu(state, server, it, null) { menu = null } }
 }
+
+/** Card f3cba42b: "Freigeben" – a playlist stays private unless shared: with everyone on this server or with chosen people,
+ *  each to listen ("Hören") or also to change it ("Bearbeiten"), as far as the server can (Navidrome: only everyone). */
+@Composable
+fun ShareSheet(state: AppState, server: MusicServer, playlist: Playlist, onClose: () -> Unit) {
+    val ink = Ink
+    val scope = rememberCoroutineScope()
+    val (load, _) = rememberLoad(server, playlist.id, "freigabe") { server.sharing(playlist.id) ?: throw ServerError("Dieser Server kann Playlists nicht freigeben.") }
+    var everyone by remember { mutableStateOf<Boolean?>(null) }
+    val levels = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    val s = load.value
+    if (s != null && everyone == null) { everyone = s.everyone; s.users.forEach { levels[it.id] = it.level } }
+    MenuSheet("„${playlist.name}“ freigeben", "Ohne Freigabe ist die Playlist nur für dich.", onClose) {
+        when {
+            load.loading -> Label("Wird geladen …", 15f, color = ink.secondary, modifier = Modifier.padding(16.dp))
+            load.error != null -> Label(load.error, 15f, color = ink.secondary, lines = 3, modifier = Modifier.padding(16.dp))
+            s != null && !s.canManage -> Label("Diese Playlist gehört jemand anderem – freigeben kann nur, wer sie angelegt hat.", 15f,
+                color = ink.secondary, lines = 3, modifier = Modifier.padding(16.dp))
+            s != null -> {
+                ListRow("Alle auf diesem Server", "Jeder Benutzer darf zuhören", height = 60.dp,
+                    trailing = { IosSwitch(everyone == true, "Alle auf diesem Server") { on -> everyone = on
+                        if (on) s.users.forEach { if (levels[it.id] == "none") levels[it.id] = "read" } } })
+                if (s.perUser) LazyColumn(Modifier.heightIn(max = 340.dp)) {
+                    items(s.users, key = { it.id }) { u ->
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                            Label(u.name, 17f)
+                            val options = listOf("none", "read", "write")
+                            Segmented(listOf("Aus", "Hören", "Bearbeiten"), options.indexOf(levels[u.id] ?: "none").coerceAtLeast(0), Modifier.padding(top = 4.dp)) {
+                                levels[u.id] = options[it]; if (options[it] == "none") everyone = false
+                            }
+                        }
+                    }
+                }
+                MenuRow("Fertig", Symbol.Check, last = true, color = ink.tint) {
+                    scope.launch {
+                        val ok = withContext(Dispatchers.IO) { server.share(playlist.id, levels.toMap(), everyone == true) }
+                        val shared = everyone == true || levels.values.any { it != "none" }
+                        state.notice = when {
+                            !ok -> "Die Freigabe ließ sich nicht speichern."
+                            !shared -> "„${playlist.name}“ ist jetzt nur für dich."
+                            everyone == true -> "„${playlist.name}“ ist für alle auf diesem Server freigegeben."
+                            else -> "„${playlist.name}“ ist freigegeben für ${s.users.filter { levels[it.id] != "none" }.joinToString(", ") { it.name }}."
+                        }
+                        onClose()
+                    }
+                }
+            }
+        }
+    }
+}

@@ -204,6 +204,14 @@ class SubsonicServer(base: String, private val user: String, private val passwor
     override fun genreAlbums(genre: Genre): List<Album> =
         call("getAlbumList2", "type" to "byGenre", "genre" to genre.id, "size" to 200).getJSONObject("albumList2").optJSONArray("album").objects().map(::album)
 
+    /** Navidrome knows only "public" (everyone on this server may listen). */
+    override fun sharing(playlistId: String): Sharing? = runCatching {
+        val p = call("getPlaylist", "id" to playlistId).getJSONObject("playlist")
+        Sharing(emptyList(), everyone = p.optBoolean("public"), perUser = false)
+    }.getOrNull()
+    override fun share(playlistId: String, users: Map<String, String>, everyone: Boolean): Boolean =
+        runCatching { call("updatePlaylist", "playlistId" to playlistId, "public" to everyone) }.isSuccess
+
     override fun addToPlaylist(playlistId: String, tracks: List<Track>): Boolean = runCatching {
         tracks.map { it.id }.chunked(100).forEach { chunk -> call("updatePlaylist", "playlistId" to playlistId, *chunk.map { "songIdToAdd" to it }.toTypedArray()) }
     }.isSuccess

@@ -48,6 +48,11 @@ object MissingNote {
     }
 }
 
+/** Card f3cba42b: who may use a playlist. level: "none", "read" (listen), "write" (also change it). */
+data class ShareUser(val id: String, val name: String, val level: String)
+/** What a server can share: per user (Emby, Jellyfin) and/or "everyone on this server" (all three). */
+data class Sharing(val users: List<ShareUser>, val everyone: Boolean, val perUser: Boolean, val canManage: Boolean = true)
+
 /** A genre or mood for the search's start page (card 81b01b4a); colour: the source's own, else from the name. */
 data class Genre(val id: String, val name: String, val color: Long? = null)
 
@@ -103,6 +108,11 @@ interface MusicServer {
     fun noteMissing(playlistId: String, missing: List<String>): Boolean = false
     /** Gives a playlist its picture (JPEG); false where the server can't (Navidrome). */
     fun setPlaylistCover(playlistId: String, jpeg: ByteArray): Boolean = false
+    /** Card f3cba42b: the playlist's sharing (null = this server can't share). */
+    fun sharing(playlistId: String): Sharing? = null
+    /** Sets who may use it: per user (id → level) and "everyone". */
+    fun share(playlistId: String, users: Map<String, String>, everyone: Boolean): Boolean = false
+
     /** "Zur Playlist hinzufügen" (card 81b01b4a); false where the server can't. */
     fun addToPlaylist(playlistId: String, tracks: List<Track>): Boolean = false
 
