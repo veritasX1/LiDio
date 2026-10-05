@@ -113,7 +113,7 @@ fun ModernChrome(state: AppState, server: MusicServer, modifier: Modifier = Modi
                 Spacer(Modifier.width(10.dp))
             } else {
                 Row(Modifier.weight(1f).height(62.dp).glass(RoundedCornerShape(31.dp)).padding(4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Tab.entries.filter { it != Tab.Search }.forEach { tab -> ModernTab(state, tab, Modifier.weight(1f).tourAnchor(if (tab == Tab.Start) "start" else "mediathek")) }
+                    Tab.entries.filter { it != Tab.Search }.forEach { tab -> ModernTab(state, tab, Modifier.weight(1f).tourAnchor(when (tab) { Tab.Start -> "start"; Tab.New -> "neu"; else -> "mediathek" })) }
                 }
                 Spacer(Modifier.width(12.dp))
             }

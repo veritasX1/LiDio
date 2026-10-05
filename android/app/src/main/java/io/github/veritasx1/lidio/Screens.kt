@@ -90,7 +90,7 @@ fun NavBar(state: AppState, title: String = "", trailing: (@Composable () -> Uni
 
 fun titleOf(route: Route): String = when (route) {
     Route.Library -> tr("Mediathek"); Route.Artists -> tr("Interpreten"); Route.Albums -> tr("Alben"); Route.Tracks -> tr("Titel")
-    Route.Playlists -> tr("Playlists"); Route.Servers -> tr("Server"); Route.Downloaded -> tr("Geladen"); Route.Import -> tr("Importieren"); Route.Skins -> tr("Skins"); Route.Web -> tr("Aus dem Netz"); Route.Favorites -> tr("Lieblingstitel"); is Route.GenrePage -> GenreNames.local(route.genre.name); is Route.MixPage -> if (route.kind == "favoriten") tr("Lieblings-Mix") else tr("Neu entdecken"); Route.Guide -> tr("Anleitung")
+    Route.Playlists -> tr("Playlists"); Route.Servers -> tr("Einstellungen"); Route.Downloaded -> tr("Geladen"); Route.Import -> tr("Importieren"); Route.Skins -> tr("Skins"); Route.Web -> tr("Aus dem Netz"); Route.Favorites -> tr("Lieblingstitel"); is Route.GenrePage -> GenreNames.local(route.genre.name); is Route.MixPage -> if (route.kind == "favoriten") tr("Lieblings-Mix") else tr("Neu entdecken"); Route.Guide -> tr("Anleitung")
     is Route.RemotePage -> route.list.name; is Route.ImportWith -> tr("Importieren")
     is Route.ArtistPage -> route.name; is Route.AlbumPage -> tr("Album"); is Route.PlaylistPage -> route.name
 }
@@ -232,20 +232,15 @@ fun StartScreen(state: AppState, server: MusicServer) {
     val (lists, retryLists) = rememberLoad(server, state.generation) { if (server.kind == ServerKind.Web) server.playlists() else emptyList() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
         largeTitle(tr("Start"))
+        item { SectionHeader(tr("Top-Auswahl für dich")) }
+        item { TopPicks(state, server, recent.value.orEmpty()) }
         if (recent.value?.isNotEmpty() == true) { item { SectionHeader(tr("Zuletzt gespielt")) }; item { AlbumRow(state, server, recent.value) } }
         if (server.kind == ServerKind.Web) {
             // LiDio privat without server (card d1f83bf9): what is current – the charts and the web source's playlists first.
             item { SectionHeader(tr("Charts & Playlists")) }
             loading(lists, retryLists) { item { PlaylistRow(state, server, it) } }
         }
-        // iOS "Für dich": two mixes made from the own library – favourites with similar titles, and what was never played yet.
-        item { SectionHeader(tr("Mixe für dich")) }
-        item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MixTile(tr("Lieblings-Mix"), tr("Deine Favoriten und Ähnliches"), listOf(Color(0xFFFF375F), Color(0xFFBF5AF2)), Modifier.weight(1f)) { state.open(Route.MixPage("favoriten")) }
-                MixTile(tr("Neu entdecken"), tr("Noch nie gehört"), listOf(Color(0xFF0A84FF), Color(0xFF30D158)), Modifier.weight(1f)) { state.open(Route.MixPage("entdecken")) }
-            }
-        }
+        // iOS 26 "Top-Auswahl für dich": tall cards – the mixes made from the own library, then what was played lately.
         item { SectionHeader(if (server.kind == ServerKind.Web) "Neuerscheinungen" else tr("Neu hinzugefügt")) }
         if (newest.error == null || recent.error == null) loading(newest, retryNewest) { item { AlbumRow(state, server, it) } }
         if (frequent.value?.isNotEmpty() == true && frequent.value != recent.value) { item { SectionHeader(tr("Oft gehört")) }; item { AlbumRow(state, server, frequent.value) } }
@@ -308,8 +303,9 @@ fun LibraryScreen(state: AppState, server: MusicServer) {
         largeTitle(tr("Mediathek"), trailing = {
             Label(if (editing) tr("Fertig") else tr("Bearbeiten"), 17f, if (editing) 600 else 400, ink.tint,
                 Modifier.padding(end = 12.dp).clickable(role = Role.Button) { editing = !editing })
-            Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = tr("Server")) { state.open(Route.Servers) }
-                .semantics { contentDescription = tr("Server") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Server, ink.tint, 24.dp) }
+            // Olaf 05.10.2026: the settings behind a gear, not a server symbol.
+            Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = tr("Einstellungen")) { state.open(Route.Servers) }
+                .semantics { contentDescription = tr("Einstellungen") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Gear, ink.tint, 24.dp) }
         })
         // iOS 26: what is pinned stands above everything (long press on an album or a playlist → Anheften).
         item { PinnedGrid(state, server) }
@@ -776,8 +772,8 @@ fun ServersScreen(state: AppState) {
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
         LazyColumn(Modifier.fillMaxSize().background(ink.grouped), contentPadding = chromePadding()) {
-            largeTitle(tr("Server"), topInset = false)
-            item { Label(tr("VERBUNDEN"), 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, top = 16.dp, bottom = 6.dp)) }
+            largeTitle(tr("Einstellungen"), topInset = false)
+            item { Label(tr("SERVER"), 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, top = 16.dp, bottom = 6.dp)) }
             item {
                 Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
                     all.forEachIndexed { i, account ->

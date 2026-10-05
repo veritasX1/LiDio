@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
  *  round caps, optionally filled like the "…fill" variants. */
 enum class Symbol {
     Play, Pause, Forward, Backward, Shuffle, Repeat, RepeatOne, Queue, Search, Note, Playlists, Artists, Albums,
-    Home, Library, Downloaded, Ellipsis, ChevronLeft, ChevronRight, ChevronDown, Gear, SpeakerLow, SpeakerHigh, Plus,
+    Home, Sparkle, Library, Downloaded, Ellipsis, ChevronLeft, ChevronRight, ChevronDown, Gear, SpeakerLow, SpeakerHigh, Plus,
     Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote, Infinity, Grip, Star, Pin, People, Sparkles, Phone, Cloud, CloudOff, ServerDown,
 }
 
@@ -83,6 +83,11 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
         }
         Symbol.Home -> {
             shape(filled) { m(3.5f, 11f); l(12f, 3.8f); l(20.5f, 11f); l(20.5f, 19f); q(20.5f, 20.5f, 19f, 20.5f); l(15f, 20.5f); l(15f, 14.5f); l(9f, 14.5f); l(9f, 20.5f); l(5f, 20.5f); q(3.5f, 20.5f, 3.5f, 19f); close() }
+        }
+        Symbol.Sparkle -> {
+            // "Neu": a four-pointed sparkle with a small one beside it.
+            shape(filled) { m(11f, 3f); q(11.8f, 10.2f, 19f, 11f); q(11.8f, 11.8f, 11f, 19f); q(10.2f, 11.8f, 3f, 11f); q(10.2f, 10.2f, 11f, 3f); close() }
+            shape(true) { m(18.5f, 15.5f); q(18.8f, 18.2f, 21.5f, 18.5f); q(18.8f, 18.8f, 18.5f, 21.5f); q(18.2f, 18.8f, 15.5f, 18.5f); q(18.2f, 18.2f, 18.5f, 15.5f); close() }
         }
         Symbol.Library -> {
             // music library: three spines and a leaning one.

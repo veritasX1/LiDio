@@ -78,7 +78,8 @@ sealed interface Route {
 }
 
 enum class Tab(val label: String, val symbol: Symbol, val root: Route?) {
-    Start(tr("Start"), Symbol.Home, null), Library(tr("Mediathek"), Symbol.Library, Route.Library), Search(tr("Suchen"), Symbol.Search, null)
+    Start(tr("Start"), Symbol.Home, null), New(tr("Neu"), Symbol.Sparkle, null), Library(tr("Mediathek"), Symbol.Library, Route.Library),
+    Search(tr("Suchen"), Symbol.Search, null)
 }
 
 /** The app's state: accounts, the server in use, the player and the way through each tab. */
@@ -401,7 +402,7 @@ private fun webOr(web: Boolean, server: MusicServer): MusicServer {
 @Composable
 private fun Screen(state: AppState, server: MusicServer, route: Route?) {
     when (route) {
-        null -> if (state.tab == Tab.Search) SearchScreen(state, server) else StartScreen(state, server)
+        null -> when (state.tab) { Tab.Search -> SearchScreen(state, server); Tab.New -> NewScreen(state, server); else -> StartScreen(state, server) }
         Route.Library -> LibraryScreen(state, server)
         Route.Artists -> ArtistsScreen(state, server)
         Route.Albums -> AlbumsScreen(state, server)
@@ -433,7 +434,7 @@ private fun TabBar(state: AppState) {
         Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).height(54.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             Tab.entries.forEach { tab ->
                 val on = tab == state.tab
-                Column(Modifier.weight(1f).tourAnchor(when (tab) { Tab.Start -> "start"; Tab.Library -> "mediathek"; Tab.Search -> "suchen" }).clickable(role = Role.Tab) {
+                Column(Modifier.weight(1f).tourAnchor(when (tab) { Tab.Start -> "start"; Tab.New -> "neu"; Tab.Library -> "mediathek"; Tab.Search -> "suchen" }).clickable(role = Role.Tab) {
                     // Tapping the tab you're on goes back to its start (iOS).
                     if (on) state.stacks.remove(tab) else state.tab = tab
                 }.padding(top = 6.dp).semantics { contentDescription = tab.label }, horizontalAlignment = Alignment.CenterHorizontally) {
