@@ -53,6 +53,27 @@ def step(i=0):
         shot(arg)
     elif s.startswith("page"):
         w.show_page(arg)
+    elif s.startswith("album:") and arg != "first":
+        def walk(x):
+            if isinstance(x, Gtk.Label) and x.get_text() == arg:
+                return x
+            c = x.get_first_child()
+            while c:
+                r = walk(c)
+                if r:
+                    return r
+                c = c.get_next_sibling()
+        l = walk(w.nav.get_visible_page().get_child())
+        box = l.get_parent() if l else None
+        if box:
+            for c in box.observe_controllers():
+                if isinstance(c, Gtk.GestureClick) and c.get_button() in (0, 1):
+                    c.emit("released", 1, 10, 10); break
+    elif s.startswith("size:"):
+        wd, ht = arg.split("x"); w.set_default_size(int(wd), int(ht))
+    elif s == "dark":
+        from gi.repository import Adw
+        Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
     elif s == "album:first":
         t = first_tile()
         box = t.get_child() if t else None

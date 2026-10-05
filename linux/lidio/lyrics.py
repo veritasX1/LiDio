@@ -51,6 +51,15 @@ def load(server, track, internet=True):
         with open(path, encoding="utf-8") as f:
             return parse(f.read())
     text = None
+    if getattr(server, "kind", "") == "local":
+        # Folders: an .lrc (or .txt) with the same name beside the music file.
+        e = server._all().get(track.id) if hasattr(server, "_all") else None
+        if e:
+            base = os.path.splitext(e["path"])[0]
+            for ext in (".lrc", ".txt"):
+                if os.path.exists(base + ext):
+                    with open(base + ext, encoding="utf-8", errors="replace") as f:
+                        return parse(f.read())
     if getattr(server, "kind", "") in ("emby", "jellyfin"):
         try:
             item = server._get(f"/Users/{server.user_id}/Items/{track.id}", Fields="MediaStreams,MediaSources")

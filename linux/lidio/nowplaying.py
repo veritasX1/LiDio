@@ -59,7 +59,7 @@ class NowPlaying(Gtk.Overlay):
 
         from .window import PRIVAT
         if PRIVAT:
-            # LiDio privat: the music video (Apple Music has them; here the official one from YouTube).
+            # Optional extension: a music video for the title.
             vid = Gtk.Button(icon_name="video-display-symbolic", tooltip_text="Musikvideo", css_classes=["circular", "np-close"],
                              halign=Gtk.Align.END, valign=Gtk.Align.START, margin_end=18, margin_top=18)
             vid.connect("clicked", lambda *_: self.player.current and __import__("lidio.privat.ui", fromlist=["VideoWindow"]).VideoWindow(window, self.player.current).present())

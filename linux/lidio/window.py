@@ -1,6 +1,6 @@
 """The main window, after Music on the Mac (card b1768b44): sidebar (search, library, playlists), transport and a central
 "now playing" display in the toolbar, album grids and detail pages in the middle, the queue on the right."""
-import re, threading
+import os, re, threading
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
@@ -16,7 +16,9 @@ from .widgets import Where, DownloadButton
 from .more import MoreMixin
 from .importui import ImportMixin
 
-try:       # LiDio privat: only in Erika's and Olaf's copy, never published
+try:       # optional extension package – not part of the published source
+    if os.environ.get("LIDIO_OEFFENTLICH"):
+        raise ImportError("öffentliche Ansicht erzwungen")
     from . import privat as PRIVAT
     from .privat import ui as PRIVAT_UI
     if not PRIVAT.available():

@@ -112,7 +112,7 @@ class ImportMixin:
             if not src:
                 from .window import PRIVAT
                 if PRIVAT:
-                    # LiDio privat: without a key through Spotify's embed page (card 146a2d74).
+                    # Optional extension: Spotify lists without an own key.
                     meta2, wanted = PRIVAT.spotify_embed(rl.id)
                     return (meta2 if not rl.name else rl), wanted
                 raise I.ServerError("Für Spotify fehlt dein eigener Spotify-Schlüssel (Menü → Einstellungen).")
@@ -203,7 +203,7 @@ class ImportMixin:
 
     def import_page(self, wanted, name="", cover=None, origin=None):
         """Compare with the server → found (green), unsure (orange – choose), missing (red); then one playlist of what is there,
-        the missing ones written into its description (readable in every app, offered for loading in LiDio privat)."""
+        the missing ones written into its description (readable in every app)."""
         from .window import run
         server = self.server
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
