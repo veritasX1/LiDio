@@ -88,3 +88,21 @@ class MoreTest(unittest.TestCase):
         genres._lang = lambda: "de"
         self.assertEqual(genres.local("Classical"), "Klassik")
         self.assertEqual(genres.local("Synthwave"), "Synthwave")
+
+
+class ImportTest(unittest.TestCase):
+    def test_formats(self):
+        from lidio import importing as I
+        m = I.read("#EXTM3U\n#EXTINF:215,2Pac - California Love\nx.mp3\n/a/03 Nena - 99 Luftballons.flac\n", "a.m3u")
+        self.assertEqual([(w.artist, w.title, w.seconds) for w in m], [("2Pac", "California Love", 215), ("Nena", "99 Luftballons", 0)])
+        c = I.read('Track Name,Artist Name(s),Album Name,Duration (ms)\n"Hey, Jude",The Beatles,1,431000\n', "x.csv")
+        self.assertEqual((c[0].title, c[0].seconds), ("Hey, Jude", 431))
+        self.assertEqual(I.read("1. Kraftwerk – Das Model")[0].artist, "Kraftwerk")
+        self.assertEqual(I.parse_link("https://open.spotify.com/intl-de/playlist/37i9dQZF1DXcBWIGoYBM5M"), ("Spotify", "37i9dQZF1DXcBWIGoYBM5M"))
+
+    def test_judge(self):
+        from lidio import importing as I
+        t = Track("1", "California Love", "2Pac, Dr. Dre", duration=284)
+        self.assertEqual(I.judge(I.Wanted("California Love (feat. Roger Troutman) - 2011 Remaster", "2Pac"), [t]).match, I.FOUND)
+        self.assertEqual(I.judge(I.Wanted("Changes", "2Pac"), [t]).match, I.MISSING)
+        self.assertEqual(len(I.without_duplicates([t, t, Track("2", "California love", "2pac, Dr. Dre", duration=285)])), 1)

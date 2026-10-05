@@ -58,3 +58,6 @@ image.favorite, button.favorite { color: @lidio_red; }
 .genre-tile { border-radius: 10px; }
 .genre-title { color: white; font-size: 17px; font-weight: 800; }
 .tracklist row:selected { background: alpha(@lidio_red, 0.18); }
+image.ok { color: #34c759; }
+image.unsure { color: #ff9500; }
+image.missing-x { color: #ff3b30; }

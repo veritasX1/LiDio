@@ -1,7 +1,7 @@
 """LiDio for Ubuntu – the music servers (card b1768b44): Emby, Jellyfin (the same "MediaBrowser" API) and Navidrome (Subsonic).
 The same few things for all three, like the Android app's MusicServer, so the window never asks which one it talks to.
 Every call blocks – the window runs them in a thread."""
-import hashlib, json, random, string, urllib.parse, urllib.request, uuid
+import base64, hashlib, json, random, string, urllib.parse, urllib.request, uuid
 from dataclasses import dataclass, field
 
 CLIENT, VERSION = "LiDio", "0.1"
@@ -259,6 +259,21 @@ class MediaBrowser:
     def delete_playlist(self, playlist_id):
         _request(f"{self.base}/Items/{playlist_id}", self._auth(), None, "DELETE")
 
+    def wait_filled(self, playlist_id, count, seconds=40):
+        """Emby writes a playlist's file from its database whenever the item is saved – save description or picture only once
+        it has all titles, or it writes the playlist back empty (lesson of 05.10.2026)."""
+        import time
+        end = time.time() + seconds
+        while time.time() < end:
+            n = (self._get(f"/Users/{self.user_id}/Items/{playlist_id}", Fields="ChildCount").get("ChildCount") or 0)
+            if n >= count:
+                return True
+            time.sleep(1.5)
+        return False
+
+    def set_playlist_cover(self, playlist_id, jpeg):
+        _request(f"{self.base}/Items/{playlist_id}/Images/Primary", {**self._auth(), "Content-Type": "image/jpeg"}, base64.b64encode(jpeg))
+
     def note_missing(self, playlist_id, missing):
         item = self._get(f"/Users/{self.user_id}/Items/{playlist_id}")
         item["Overview"] = MissingNote.write(item.get("Overview"), missing)
@@ -460,6 +475,12 @@ class Subsonic:
     def note_missing(self, playlist_id, missing):
         old = self._call("getPlaylist", id=playlist_id)["playlist"].get("comment")
         self._call("updatePlaylist", playlistId=playlist_id, comment=MissingNote.write(old, missing))
+
+    def wait_filled(self, playlist_id, count, seconds=0):
+        return True
+
+    def set_playlist_cover(self, playlist_id, jpeg):
+        pass       # Subsonic has no way to set a playlist picture
 
     def sharing(self, playlist_id):
         """Navidrome knows only "public" (everyone on this server may listen)."""

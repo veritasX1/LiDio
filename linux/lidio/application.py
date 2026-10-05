@@ -24,7 +24,9 @@ class Application(Adw.Application):
         self.settings_file = os.path.join(accounts.FOLDER, "einstellungen.json")
         self._held = False
         for name, cb, keys in [("quit", lambda *_: self.quit(), ["<Control>q"]), ("servers", lambda *_: self.server_dialog(), []),
-                               ("about", lambda *_: self.about(), []), ("lyrics-online", None, [])]:
+                               ("about", lambda *_: self.about(), []),
+                               ("import", lambda *_: self.window and self.window.choose_import_file(), ["<Control><Shift>o"]),
+                               ("settings", lambda *_: self.settings_dialog(), ["<Control>comma"]), ("lyrics-online", None, [])]:
             if cb:
                 a = Gio.SimpleAction.new(name, None); a.connect("activate", cb); self.add_action(a)
             if keys:
@@ -35,6 +37,8 @@ class Application(Adw.Application):
 
     def menu_model(self):
         m = Gio.Menu()
+        m.append("Playlist importieren …", "app.import")
+        m.append("Einstellungen …", "app.settings")
         m.append("Server …", "app.servers")
         m.append("Liedtexte aus dem Netz (lrclib.net)", "app.lyrics-online")
         m.append("Über LiDio", "app.about")
@@ -102,6 +106,50 @@ class Application(Adw.Application):
             lines = lyrics.load(server, t, online)
             GLib.idle_add(lambda: (self.window.show_lyrics(lines) if self.player.current is t else None, False)[1])
         threading.Thread(target=work, daemon=True).start()
+
+    def spotify_key(self):
+        """The user's own Spotify app (developer.spotify.com): the id in the settings, the secret in the keyring."""
+        from gi.repository import Secret
+        cid = self._setting("spotifyId", "")
+        secret = Secret.password_lookup_sync(accounts.SCHEMA, {"account": "spotify"}, None) if cid else ""
+        return cid, secret or ""
+
+    def settings_dialog(self):
+        from gi.repository import Secret
+        d = Adw.PreferencesDialog(title="Einstellungen")
+        page = Adw.PreferencesPage(title="Allgemein", icon_name="preferences-system-symbolic")
+        look = Adw.PreferencesGroup(title="Darstellung")
+        modern = Adw.ComboRow(title="Erscheinungsbild", subtitle="Modern: wie Musik in macOS 26 (Glas, große Cover)",
+                              model=Gtk.StringList.new(["Modern", "Klassisch"]))
+        modern.set_selected(0 if self._setting("modern", True) else 1)
+        modern.connect("notify::selected", lambda r, _: (self._set("modern", r.get_selected() == 0), self.window and self.window.apply_look()))
+        look.add(modern)
+        dup = Adw.SwitchRow(title="Doppelte ausblenden", subtitle="Gleicher Titel vom gleichen Interpreten nur einmal", active=self._setting("doppelte", True))
+        dup.connect("notify::active", lambda r, _: self._set("doppelte", r.get_active()))
+        look.add(dup)
+        page.add(look)
+        lyr = Adw.PreferencesGroup(title="Liedtexte")
+        net = Adw.SwitchRow(title="Liedtexte aus dem Netz", subtitle="Fehlt einer auf dem Server, fragt LiDio lrclib.net (nur Titel und Interpret).",
+                            active=self._setting("liedtexteNetz", True))
+        net.connect("notify::active", lambda r, _: (self._set("liedtexteNetz", r.get_active()), self.lookup_action("lyrics-online").set_state(GLib.Variant("b", r.get_active()))))
+        lyr.add(net); page.add(lyr)
+        sp = Adw.PreferencesGroup(title="Spotify-Playlists (optional)",
+                                  description="Spotify gibt Playlists nur an eigene Apps heraus: auf developer.spotify.com kostenlos eine App anlegen "
+                                              "und Client-ID und Secret hier eintragen. Sie bleiben auf diesem Computer (Secret im Schlüsselbund).")
+        cid = Adw.EntryRow(title="Client-ID", text=self._setting("spotifyId", ""))
+        sec = Adw.PasswordEntryRow(title="Client-Secret", text=self.spotify_key()[1])
+
+        def store(*_):
+            self._set("spotifyId", cid.get_text().strip())
+            if sec.get_text().strip():
+                Secret.password_store_sync(accounts.SCHEMA, {"account": "spotify"}, Secret.COLLECTION_DEFAULT, "LiDio – Spotify", sec.get_text().strip(), None)
+            else:
+                Secret.password_clear_sync(accounts.SCHEMA, {"account": "spotify"}, None)
+        for r in (cid, sec):
+            r.set_show_apply_button(True); r.connect("apply", store); sp.add(r)
+        page.add(sp)
+        d.add(page)
+        d.present(self.window)
 
     def about(self):
         a = Adw.AboutDialog(application_name="LiDio", application_icon=APP_ID, version="0.1", developer_name="Olaf von Heidenstein",

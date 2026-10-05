@@ -14,6 +14,7 @@ from .servers import ServerError
 from .player import REPEAT_OFF, REPEAT_ONE
 from .widgets import Where, DownloadButton
 from .more import MoreMixin
+from .importui import ImportMixin
 
 
 def run(work, done, fail=None):
@@ -49,7 +50,7 @@ def label(text, css=None, xalign=0, ellipsize=True, wrap=False, lines=1):
     return l
 
 
-class Window(MoreMixin, Adw.ApplicationWindow):
+class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="LiDio")
         self.app, self.player = app, app.player
@@ -134,7 +135,13 @@ class Window(MoreMixin, Adw.ApplicationWindow):
         GLib.timeout_add(500, self._tick)
         keys = Gtk.EventControllerKey(); keys.connect("key-pressed", self._key); self.add_controller(keys)
         self.connect("close-request", self._close)
+        self.apply_look()
         self.connect_account()
+
+    def apply_look(self):
+        """Modern (default, like Music in macOS 26) or Klassisch – a class on the window, the stylesheet does the rest."""
+        modern = self.app._setting("modern", True)
+        (self.add_css_class if modern else self.remove_css_class)("modern")
 
     # ---------- small helpers ----------
     def _button(self, icon, tip, cb, toggle=False):
@@ -195,7 +202,7 @@ class Window(MoreMixin, Adw.ApplicationWindow):
         self.show_page("start")
 
     # ---------- sidebar ----------
-    TOP = [("start", "Start", "go-home-symbolic")]
+    TOP = [("start", "Start", "go-home-symbolic"), ("web-lists", "Playlists im Netz", "network-workgroup-symbolic")]
     ENTRIES = [("recent", "Zuletzt hinzugefügt", "document-open-recent-symbolic"), ("artists", "Interpreten", "avatar-default-symbolic"),
                ("albums", "Alben", "media-optical-symbolic"), ("tracks", "Titel", "audio-x-generic-symbolic"),
                ("genres", "Genres", "view-grid-symbolic"), ("favorites", "Lieblingstitel", "starred-symbolic"),
@@ -256,6 +263,8 @@ class Window(MoreMixin, Adw.ApplicationWindow):
             page = self.playlist_page(key[1], key[2])
         elif key == "start":
             page = self.start_page()
+        elif key == "web-lists":
+            page = self.web_lists_page()
         elif key == "genres":
             page = self.genres_page()
         elif key == "downloaded":

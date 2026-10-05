@@ -95,6 +95,34 @@ def step(i=0):
         p = next((p for p in w._playlists if arg.lower() in p.name.lower()), None) or (w._playlists or [None])[0]
         if p:
             w.show_page(("playlist", p.id, p.name))
+    elif s.startswith("remote:"):
+        from lidio import importing as I
+        w.push(w.remote_page(I.RemoteList("Deezer", arg, "")))
+    elif s == "transfer":
+        # the import page with the remote list's titles, compared – nothing is created
+        p = w.nav.get_visible_page()
+        def btn(x):
+            if isinstance(x, Gtk.Button) and x.get_icon_name() == "network-server-symbolic" and x.has_css_class("download-button"):
+                return x
+            c = x.get_first_child()
+            while c:
+                r = btn(c)
+                if r:
+                    return r
+                c = c.get_next_sibling()
+        b = btn(p.get_child()); b and b.emit("clicked")
+    elif s == "compare":
+        p = w.nav.get_visible_page()
+        def red(x):
+            if isinstance(x, Gtk.Button) and x.has_css_class("red-button") and x.get_visible():
+                return x
+            c = x.get_first_child()
+            while c:
+                r = red(c)
+                if r:
+                    return r
+                c = c.get_next_sibling()
+        b = red(p.get_child()); b and b.emit("clicked")
     elif s == "unload:all":
         app.offline.remove(app.offline.tracks())
     elif s.startswith("search"):
