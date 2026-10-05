@@ -22,8 +22,8 @@ android {
         applicationId = "io.github.veritasx1.lidio"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2b"
+        versionCode = 3
+        versionName = "0.3b"
     }
 
     // "oeffentlich" is LiDio as published. A further variant exists only where its own build file is present (privat.gradle.kts).
