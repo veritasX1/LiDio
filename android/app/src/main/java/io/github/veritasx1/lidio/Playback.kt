@@ -259,6 +259,14 @@ class Playback(private val context: Context) {
         volume = v
     }
     fun playNext(server: MusicServer, track: Track) { tracks[track.id] = track; controller?.run { addMediaItem((currentMediaItemIndex + 1).coerceAtMost(mediaItemCount), item(server, track, settings.bitrate())) }; refresh() }
+    fun playNextAll(server: MusicServer, list: List<Track>) {
+        list.forEach { tracks[it.id] = it }
+        controller?.run { if (mediaItemCount == 0) { play(server, list); return } ; addMediaItems((currentMediaItemIndex + 1).coerceAtMost(mediaItemCount), list.map { item(server, it, settings.bitrate()) }) }; refresh()
+    }
+    fun addAllToQueue(server: MusicServer, list: List<Track>) {
+        list.forEach { tracks[it.id] = it }
+        controller?.run { if (mediaItemCount == 0) { play(server, list); return } ; addMediaItems(list.map { item(server, it, settings.bitrate()) }) }; refresh()
+    }
     fun addToQueue(server: MusicServer, track: Track) { tracks[track.id] = track; controller?.addMediaItem(item(server, track, settings.bitrate())); refresh() }
 
     /** A title for the player: from the store when it's there (no network needed), else streamed under its own key. */

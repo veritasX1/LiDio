@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 enum class Symbol {
     Play, Pause, Forward, Backward, Shuffle, Repeat, RepeatOne, Queue, Search, Note, Playlists, Artists, Albums,
     Home, Library, Downloaded, Ellipsis, ChevronLeft, ChevronRight, ChevronDown, Gear, SpeakerLow, SpeakerHigh, Plus,
-    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote, Infinity, Grip, Star,
+    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote, Infinity, Grip, Star, Pin,
 }
 
 @Composable
@@ -149,6 +149,8 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
         // "star" / "star.fill": favourite.
         Symbol.Star -> shape(filled) { m(12f, 3f); l(14.6f, 8.9f); l(21f, 9.5f); l(16.1f, 13.7f); l(17.6f, 20f); l(12f, 16.6f); l(6.4f, 20f)
             l(7.9f, 13.7f); l(3f, 9.5f); l(9.4f, 8.9f); close() }
+        // "pin": a pushpin.
+        Symbol.Pin -> { shape(filled) { m(9f, 3.5f); l(15f, 3.5f); l(14f, 9.5f); l(17.5f, 13f); l(6.5f, 13f); l(10f, 9.5f); close() }; shape { m(12f, 13f); l(12f, 20.5f) } }
         Symbol.Video -> { box(2.5f, 5f, 19f, 14f, 3.5f); triangle(10f, 9f, 15.5f, 12f, 10f, 15f) }
         Symbol.Trash -> shape { m(4f, 6.5f); l(20f, 6.5f); m(9.5f, 6.5f); l(9.5f, 4.5f); q(9.5f, 3.5f, 10.5f, 3.5f); l(13.5f, 3.5f)
             q(14.5f, 3.5f, 14.5f, 4.5f); l(14.5f, 6.5f); m(6f, 6.5f); l(7f, 19f); q(7.2f, 20.5f, 8.7f, 20.5f); l(15.3f, 20.5f)

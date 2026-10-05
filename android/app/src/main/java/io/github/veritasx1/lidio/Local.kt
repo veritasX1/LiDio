@@ -253,6 +253,14 @@ class LocalLibrary(private val context: Context, private val accountId: String, 
         return Playlist(id, name, tracks.size, tracks.sumOf { it.duration })
     }
 
+    override fun addToPlaylist(playlistId: String, tracks: List<Track>): Boolean {
+        val file = File(dir, "$accountId-playlists.json")
+        val json = runCatching { JSONObject(file.readText()) }.getOrDefault(JSONObject())
+        val p = json.optJSONObject(playlistId) ?: return false
+        tracks.forEach { p.getJSONArray("ids").put(it.id) }
+        file.writeText(json.toString()); return true
+    }
+
     override fun search(query: String): SearchResult {
         val q = Matcher.normal(query)
         if (q.isEmpty()) return SearchResult()

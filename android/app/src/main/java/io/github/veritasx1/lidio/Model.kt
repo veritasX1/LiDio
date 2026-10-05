@@ -90,6 +90,8 @@ interface MusicServer {
     fun noteMissing(playlistId: String, missing: List<String>): Boolean = false
     /** Gives a playlist its picture (JPEG); false where the server can't (Navidrome). */
     fun setPlaylistCover(playlistId: String, jpeg: ByteArray): Boolean = false
+    /** "Zur Playlist hinzufügen" (card 81b01b4a); false where the server can't. */
+    fun addToPlaylist(playlistId: String, tracks: List<Track>): Boolean = false
 
     /** The song's text as the server has it (.lrc beside the file, embedded …), as LRC or plain text; null when none (card 7ac89c11). */
     fun lyrics(track: Track): String? = null

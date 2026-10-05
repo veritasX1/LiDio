@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
@@ -43,6 +45,9 @@ fun TrackMenu(state: AppState, server: MusicServer, track: Track, onClose: () ->
             Box(Modifier.fillMaxWidth().height(0.5.dp).background(ink.separator))
             ListRow("Als Nächstes spielen", onClick = { state.playback.playNext(server, track); onClose() }, trailing = { SymbolIcon(Symbol.PlayNext, ink.label, 20.dp) })
             ListRow("Zuletzt spielen", onClick = { state.playback.addToQueue(server, track); onClose() }, trailing = { SymbolIcon(Symbol.PlayLast, ink.label, 20.dp) })
+            var picking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            if (picking) { PlaylistPicker(state, server, listOf(track)) { picking = false; onClose() } }
+            ListRow("Zur Playlist hinzufügen …", onClick = { picking = true }, trailing = { SymbolIcon(Symbol.Playlists, ink.label, 20.dp) })
             val fav = state.playback.isFavorite(track)
             ListRow(if (fav) "Aus Favoriten entfernen" else "Favorit", onClick = { state.playback.toggleFavorite(track, server); onClose() },
                 trailing = { SymbolIcon(Symbol.Star, ink.label, 20.dp, filled = fav) })

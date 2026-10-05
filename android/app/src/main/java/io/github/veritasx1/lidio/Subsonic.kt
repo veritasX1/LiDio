@@ -192,6 +192,10 @@ class SubsonicServer(base: String, private val user: String, private val passwor
     private fun playlist(j: JSONObject) = Playlist(j.getString("id"), j.str("name") ?: "Playlist", j.optInt("songCount"), j.optInt("duration"), j.str("coverArt"),
         MissingNote.read(j.str("comment")), MissingNote.origin(j.str("comment")))
 
+    override fun addToPlaylist(playlistId: String, tracks: List<Track>): Boolean = runCatching {
+        tracks.map { it.id }.chunked(100).forEach { chunk -> call("updatePlaylist", "playlistId" to playlistId, *chunk.map { "songIdToAdd" to it }.toTypedArray()) }
+    }.isSuccess
+
     override fun noteMissing(playlistId: String, missing: List<String>): Boolean = runCatching {
         val old = call("getPlaylist", "id" to playlistId).getJSONObject("playlist").str("comment")
         call("updatePlaylist", "playlistId" to playlistId, "comment" to MissingNote.write(old, missing))

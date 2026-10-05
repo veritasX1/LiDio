@@ -34,6 +34,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
@@ -119,8 +123,13 @@ fun <T> LazyListScope.loading(load: Load<T>, retry: () -> Unit, content: LazyLis
 
 /** An album tile: square art, title, artist (Apple Music's grid). */
 @Composable
-fun AlbumTile(server: MusicServer, album: Album, width: Dp?, onClick: () -> Unit) {
-    Column((if (width != null) Modifier.width(width) else Modifier).clickable(role = Role.Button, onClick = onClick)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+fun AlbumTile(server: MusicServer, album: Album, width: Dp?, state: AppState? = null, onClick: () -> Unit) {
+    // Long press: iOS's context menu (play, next, add to a playlist, pin).
+    var menu by remember { mutableStateOf(false) }
+    if (menu && state != null) CollectionMenu(state, server, Pin("album", album.id, album.title, album.coverId, server.kind == ServerKind.Web), album.artist) { menu = false }
+    Column((if (width != null) Modifier.width(width) else Modifier)
+        .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = if (state != null) ({ menu = true }) else null, onLongClickLabel = "Mehr")
         .semantics { contentDescription = "${album.title} von ${album.artist}" }) {
         Cover(server.cover(album.coverId, 400), Modifier.fillMaxWidth().aspectRatio(1f), 8.dp,
             fallback = if (album.coverId == null) ({ server.albumCoverFallback(album.id, 400) }) else null)
@@ -133,7 +142,7 @@ fun LazyListScope.albumGrid(state: AppState, server: MusicServer, albums: List<A
     val shown = if (state.playback.settings.hideDuplicates) Duplicates.albums(albums) else albums
     items(shown.chunked(2)) { row ->
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            row.forEach { album -> Box(Modifier.weight(1f)) { AlbumTile(server, album, null) { state.open(Route.AlbumPage(album.id, web = server.kind == ServerKind.Web)) } } }
+            row.forEach { album -> Box(Modifier.weight(1f)) { AlbumTile(server, album, null, state) { state.open(Route.AlbumPage(album.id, web = server.kind == ServerKind.Web)) } } }
             if (row.size == 1) Spacer(Modifier.weight(1f))
         }
     }
@@ -147,6 +156,21 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
     val playing = state.playback.current?.id == track.id
     var menu by remember { mutableStateOf(false) }
     if (menu) TrackMenu(state, server, track) { menu = false }
+    // iOS: swipe a title to the right → "Als Nächstes", to the left → "Zuletzt spielen".
+    var swipe by remember(track.id) { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val limit = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.toPx() }
+    Box(Modifier.fillMaxWidth().pointerInput(track.id) {
+        detectHorizontalDragGestures(onDragEnd = {
+            if (swipe > limit) { state.playback.playNext(server, track); state.notice = "„${track.title}“ kommt als Nächstes." }
+            else if (swipe < -limit) { state.playback.addToQueue(server, track); state.notice = "„${track.title}“ kommt zuletzt." }
+            swipe = 0f
+        }, onDragCancel = { swipe = 0f }) { _, dx -> swipe = (swipe + dx).coerceIn(-limit * 1.4f, limit * 1.4f) }
+    }) {
+        if (swipe != 0f) Row(Modifier.matchParentSize().background(if (swipe > 0) Color(0xFF5856D6) else Color(0xFFFF9500)).padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (swipe > 0) Arrangement.Start else Arrangement.End) {
+            SymbolIcon(if (swipe > 0) Symbol.PlayNext else Symbol.PlayLast, Color.White, 22.dp)
+        }
+        Box(Modifier.graphicsLayer { translationX = swipe }.background(if (swipe != 0f) ink.background else Color.Transparent)) {
     ListRow(track.title, subtitle,
         onClick = onClick, onLongClick = { menu = true }, titleColor = if (playing) ink.tint else ink.label, height = if (showArt) 60.dp else 48.dp,
         leading = {
@@ -164,6 +188,8 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
             // From the internet: tap plays (streamed), ↓ loads it into "Aus dem Netz" (card 6c9ba022).
             if (server.kind == ServerKind.Web) Box(Modifier.padding(start = 4.dp)) { WebLoadButton(track.asHit(server)) }
         })
+        }
+    }
 }
 
 // ---------- tabs ----------
@@ -198,7 +224,7 @@ fun StartScreen(state: AppState, server: MusicServer) {
 private fun AlbumRow(state: AppState, server: MusicServer, all: List<Album>) {
     val albums = if (state.playback.settings.hideDuplicates) Duplicates.albums(all) else all
     LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        items(albums, key = { it.id }) { album -> AlbumTile(server, album, 160.dp) { state.open(Route.AlbumPage(album.id, web = server.kind == ServerKind.Web)) } }
+        items(albums, key = { it.id }) { album -> AlbumTile(server, album, 160.dp, state) { state.open(Route.AlbumPage(album.id, web = server.kind == ServerKind.Web)) } }
     }
 }
 
@@ -225,6 +251,8 @@ fun LibraryScreen(state: AppState, server: MusicServer) {
             Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Server") { state.open(Route.Servers) }
                 .semantics { contentDescription = "Server" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Server, ink.tint, 24.dp) }
         })
+        // iOS 26: what is pinned stands above everything (long press on an album or a playlist → Anheften).
+        item { PinnedGrid(state, server) }
         val entries = listOf(Triple(Symbol.Playlists, "Playlists", Route.Playlists), Triple(Symbol.Artists, "Interpreten", Route.Artists),
             Triple(Symbol.Albums, "Alben", Route.Albums), Triple(Symbol.Note, "Titel", Route.Tracks), Triple(Symbol.Star, "Lieblingstitel", Route.Favorites), Triple(Symbol.Downloaded, "Geladen", Route.Downloaded)) +
             (if (Variant.PRIVATE) listOf(Triple(Symbol.Globe, "Aus dem Netz", Route.Web)) else emptyList())
@@ -321,7 +349,10 @@ fun PlaylistsScreen(state: AppState, server: MusicServer) {
             loading(lists, retry) { list ->
                 if (list.isEmpty()) item { Label("Noch keine Playlists auf diesem Server.", 15f, color = Ink.secondary, modifier = Modifier.padding(16.dp)) }
                 items(list, key = { it.id }) { playlist ->
-                    ListRow(playlist.name, playlist.trackCount.takeIf { it > 0 }?.let { "$it Titel" }, onClick = { state.open(Route.PlaylistPage(playlist.id, playlist.name, web = server.kind == ServerKind.Web)) }, height = 68.dp,
+                    var menu by remember { mutableStateOf(false) }
+                    if (menu) CollectionMenu(state, server, Pin("playlist", playlist.id, playlist.name, playlist.coverId, server.kind == ServerKind.Web), null) { menu = false }
+                    ListRow(playlist.name, playlist.trackCount.takeIf { it > 0 }?.let { "$it Titel" }, onClick = { state.open(Route.PlaylistPage(playlist.id, playlist.name, web = server.kind == ServerKind.Web)) },
+                        onLongClick = { menu = true }, height = 68.dp,
                         leading = { Cover(server.cover(playlist.coverId, 160), Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
                 }
             }

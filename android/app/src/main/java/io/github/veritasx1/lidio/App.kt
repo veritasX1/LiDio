@@ -349,6 +349,8 @@ fun LiDioApp(state: AppState) {
             state.pendingShare = null   // this restarts the effect – so the work runs outside it, or it would be cancelled
             scope.launch { state.openShared(shared) }
         }
+        // Short notes go away by themselves, like iOS's banners (errors stay until tapped).
+        LaunchedEffect(state.notice) { if (state.notice != null) { delay(3000); state.notice = null } }
         (playback.error ?: state.notice)?.let { text ->
             Box(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 8.dp, start = 16.dp, end = 16.dp)
                 .clip(RoundedCornerShape(14.dp)).background(ink.elevated).clickable { playback.error = null; state.notice = null }.padding(horizontal = 16.dp, vertical = 12.dp)) {

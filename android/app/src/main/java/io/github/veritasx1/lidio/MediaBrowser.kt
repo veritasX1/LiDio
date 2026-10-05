@@ -180,6 +180,10 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         j.obj("ImageTags")?.str("Primary")?.let { tag -> "${j.id()}#$tag" }, MissingNote.read(j.str("Overview")),
         MissingNote.origin(j.str("Overview")))
 
+    override fun addToPlaylist(playlistId: String, tracks: List<Track>): Boolean = runCatching {
+        tracks.map { it.id }.chunked(100).forEach { Http.post("$base/Playlists/$playlistId/Items?Ids=${it.joinToString(",")}&UserId=$userId", "{}", headers) }
+    }.isSuccess
+
     /** Emby and Jellyfin take the picture base64-encoded. */
     override fun setPlaylistCover(playlistId: String, jpeg: ByteArray): Boolean = runCatching {
         Http.send("POST", "$base/Items/$playlistId/Images/Primary", android.util.Base64.encodeToString(jpeg, android.util.Base64.NO_WRAP), "image/jpeg", headers)
