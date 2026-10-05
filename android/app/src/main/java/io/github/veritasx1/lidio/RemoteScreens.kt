@@ -24,6 +24,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Arrangement
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -71,11 +75,39 @@ fun LazyListScope.publicPlaylists(state: AppState, server: MusicServer, query: S
 @Composable
 fun RemoteScreen(state: AppState, server: MusicServer, route: Route.RemotePage) {
     val ink = Ink
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val (load, retry) = rememberLoad(route.list.source, route.list.id) { RemoteTracks.load(state.playback.settings, route.list) }
     // A pasted or shared link knows only the id – name, owner and picture come with the titles.
     val list = load.value?.first ?: route.list
+    val web = androidx.compose.runtime.remember { Variant.webServer(context) }
+    /** Card 970f3578: playing from here – LiDio privat through YouTube Music (one title found after the other, the first plays at once);
+     *  the public LiDio from the own server, as far as it has the titles. */
+    fun playAll(wanted: List<Wanted>, from: Int = 0, shuffled: Boolean = false, started: Track? = null) {
+        val order = (if (shuffled) wanted.shuffled() else wanted.drop(from) + wanted.take(from))
+        scope.launch {
+            if (web != null) {
+                val lines = order.map { it.toString() }
+                // A tapped title already plays (started): the others follow behind it.
+                val first = started ?: lines.firstNotNullOfOrNull { l -> withContext(Dispatchers.IO) { MissingHits.find(context, l) } }
+                    ?: run { state.notice = "Bei YouTube Music nichts davon gefunden."; return@launch }
+                if (started == null) state.playback.play(web, listOf(first))
+                lines.forEach { l -> withContext(Dispatchers.IO) { MissingHits.find(context, l) }?.let { t ->
+                    if (t.id != first.id && state.playback.current != null) state.playback.addToQueue(web, t) } }
+            } else {
+                state.notice = "Sucht die Titel auf deinem Server …"
+                val found = withContext(Dispatchers.IO) { Matcher.run(server, order) }.filter { it.match == Match.Found }.mapNotNull { it.track }
+                if (found.isEmpty()) state.notice = "Keiner dieser Titel liegt auf deinem Server." else state.playback.play(server, found)
+            }
+        }
+    }
     Column(Modifier.fillMaxSize()) {
-        NavBar(state)
+        // The transfer is a small symbol now, like ↓ on an album: the server with an arrow (Olaf 05.10.2026).
+        NavBar(state, trailing = load.value?.second?.let { wanted -> {
+            Box(Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                .clickable(role = Role.Button, onClickLabel = "Auf den Server übertragen") { state.open(Route.ImportWith(list.name, wanted, list.cover)) }
+                .semantics { contentDescription = "Auf den Server übertragen" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.ServerDown, ink.tint, 24.dp) }
+        } })
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -89,16 +121,37 @@ fun RemoteScreen(state: AppState, server: MusicServer, route: Route.RemotePage) 
             }
             loading(load, retry) { (_, wanted) ->
                 item {
-                    Box(Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(ink.tint)
-                        .clickable(role = Role.Button) { state.open(Route.ImportWith(list.name, wanted, list.cover)) }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-                        Label("Übertragen – mit dem Server abgleichen", 17f, 600, Color.White)
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Capsule(Symbol.Play, "Wiedergabe", Modifier.weight(1f)) { playAll(wanted) }
+                        Capsule(Symbol.Shuffle, "Zufall", Modifier.weight(1f)) { playAll(wanted, shuffled = true) }
                     }
-                    Label("LiDio stellt die Playlist aus den Titeln deines Servers zusammen. Was fehlt, bekommst du als Liste.",
-                        13f, color = ink.secondary, lines = 3, modifier = Modifier.padding(horizontal = 32.dp))
+                    Label(if (web != null) "Antippen spielt einen Titel über YouTube Music, ↓ lädt ihn. Oben rechts überträgst du die ganze Playlist auf deinen Server."
+                        else "Antippen spielt einen Titel von deinem Server, wenn er dort liegt. Oben rechts überträgst du die Playlist auf deinen Server.",
+                        13f, color = ink.secondary, lines = 3, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
                 }
-                itemsIndexed(wanted) { i, w -> ListRow(w.title, w.artist, height = 56.dp, leading = { Label("${i + 1}", 15f, color = ink.secondary, tabular = true) },
+                if (web != null) item {
+                    // Covers and lengths come in one after the other in the background, without tapping.
+                    androidx.compose.runtime.LaunchedEffect(wanted) {
+                        wanted.forEach { w -> if (MissingHits.known(context, w.toString()) == null) {
+                            withContext(Dispatchers.IO) { MissingHits.find(context, w.toString()) }; MissingTick.value.intValue++ } }
+                    }
+                }
+                if (web != null) itemsIndexed(wanted, key = { i, w -> "w$i$w" }) { i, w ->
+                    MissingTrackRow(state, w.toString(), dim = false, number = i + 1, cover = w.cover) { t -> state.playback.play(web, listOf(t)); playAll(wanted.drop(i + 1), started = t) }
+                }
+                else itemsIndexed(wanted) { i, w -> ListRow(w.title, w.artist, height = 60.dp, leading = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Label("${i + 1}", 15f, color = ink.secondary, tabular = true, modifier = Modifier.padding(end = 10.dp))
+                            Cover(w.cover, Modifier.size(48.dp), 5.dp)
+                        } },
+                    onClick = {
+                        scope.launch {
+                            val r = withContext(Dispatchers.IO) { Matcher.run(server, listOf(w)) }.first()
+                            val t = r.track
+                            if (r.match != Match.Missing && t != null) state.playback.play(server, listOf(t)) else state.notice = "„${w.title}“ liegt nicht auf deinem Server."
+                        }
+                    },
                     trailing = {
-                        // A Deezer/Spotify title is out in the internet until it is transferred – the cloud (Olaf 05.10.2026).
                         SymbolIcon(Symbol.Cloud, ink.tertiary, 15.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = "Im Internet" })
                         if (w.seconds > 0) Label(duration(w.seconds), 13f, color = ink.secondary, tabular = true)
                     }) }

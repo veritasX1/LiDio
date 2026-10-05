@@ -389,7 +389,8 @@ object MissingTick { val value = androidx.compose.runtime.mutableIntStateOf(0) }
 /** A missing title in its place: greyed like an unavailable title in Apple Music; cover and length as soon as known. LiDio privat:
  *  a tap plays it from the internet, ↓ loads it. */
 @Composable
-fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null) {
+fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, dim: Boolean = true, number: Int? = null,
+                    cover: String? = null, onPlay: ((Track) -> Unit)? = null) {
     val ink = Ink
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -398,15 +399,18 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null) {
     var found by remember(line, tick) { mutableStateOf(MissingHits.known(context, line)) }
     val web = remember { Variant.webServer(context) }
     Row(Modifier.fillMaxWidth().clickable(enabled = web != null, role = Role.Button, onClickLabel = "Aus dem Netz spielen") {
-            scope.launch { (found ?: withContext(Dispatchers.IO) { MissingHits.find(context, line) })?.let { t -> found = t; web?.let { state.playback.play(it, listOf(t)) } } } }
-        .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp).semantics { contentDescription = "${wanted.title}, fehlt auf dem Server" },
+            scope.launch { (found ?: withContext(Dispatchers.IO) { MissingHits.find(context, line) })?.let { t -> found = t
+                if (onPlay != null) onPlay(t) else web?.let { state.playback.play(it, listOf(t)) } } } }
+        .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp).semantics { contentDescription = "${wanted.title}${if (dim) ", fehlt auf dem Server" else ""}" },
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(5.dp)).graphicsLayer { alpha = 0.45f }) {
-            Cover(found?.let { t -> web?.cover(t, 120) }, Modifier.size(48.dp), 5.dp)
+        number?.let { Label("$it", 15f, color = ink.secondary, tabular = true, modifier = Modifier.padding(end = 10.dp)) }
+        Box(Modifier.size(48.dp).clip(RoundedCornerShape(5.dp)).graphicsLayer { alpha = if (dim) 0.45f else 1f }) {
+            Cover(found?.let { t -> web?.cover(t, 120) } ?: cover, Modifier.size(48.dp), 5.dp)
         }
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
-            Label(wanted.title, 17f, color = ink.tertiary)
-            Label(wanted.artist.ifEmpty { found?.artist ?: "" }, 13f, color = ink.tertiary)
+            val playing = found?.id != null && state.playback.current?.id == found?.id
+            Label(wanted.title, 17f, color = if (playing) ink.tint else if (dim) ink.tertiary else ink.label)
+            Label(wanted.artist.ifEmpty { found?.artist ?: "" }, 13f, color = if (dim) ink.tertiary else ink.secondary)
         }
         // Cloud: out in the internet. Crossed out (grey): nowhere to be had – the public LiDio loads nothing from the internet,
         // LiDio privat found nothing at YouTube Music, or loading failed (e.g. blocked in Germany).
@@ -414,7 +418,7 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null) {
         val nowhere = web == null || MissingHits.nothing(line) || failed
         SymbolIcon(if (nowhere) Symbol.CloudOff else Symbol.Cloud, ink.tertiary, 15.dp, modifier = Modifier.padding(end = 8.dp)
             .semantics { contentDescription = if (nowhere) "Nirgends zu bekommen" else "Nicht auf dem Server – im Internet" })
-        found?.duration?.takeIf { it > 0 }?.let { Label(duration(it), 13f, color = ink.tertiary, tabular = true, modifier = Modifier.padding(end = 4.dp)) }
+        found?.duration?.takeIf { it > 0 }?.let { Label(duration(it), 13f, color = if (dim) ink.tertiary else ink.secondary, tabular = true, modifier = Modifier.padding(end = 4.dp)) }
         if (web != null) {
             val hit = found?.asHit(web)
             if (hit != null) WebLoadButton(hit, state, playlistId, line, MissingNote.position(line))

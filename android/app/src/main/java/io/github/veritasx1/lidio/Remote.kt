@@ -46,7 +46,7 @@ class DeezerPlaylists(private val base: String = "https://api.deezer.com") : Pub
             val page = get(url)
             page.optJSONArray("data").objects().forEach { t ->
                 out += Wanted(t.optString("title"), t.optJSONObject("artist")?.optString("name") ?: "", t.optJSONObject("album")?.optString("title") ?: "",
-                    t.optInt("duration"))
+                    t.optInt("duration"), t.optJSONObject("album")?.str("cover_medium"))
             }
             url = page.str("next")
         }

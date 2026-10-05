@@ -197,7 +197,12 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
                 // Olaf 05.10.2026: where the title is – a small phone (on this phone: loaded, heard, own folders) or a small server.
                 server.kind == ServerKind.Local || state.account?.let { Offline.stored(context, it.id, track) } != null ->
                     SymbolIcon(Symbol.Phone, ink.secondary, 14.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = "Auf diesem Telefon" })
-                else -> SymbolIcon(Symbol.Server, ink.tertiary, 14.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = "Auf deinem Server" })
+                // On the server: tap loads this one title onto the phone (Olaf 05.10.2026: single songs, not only whole playlists).
+                else -> Box(Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Auf dieses Telefon laden") {
+                        state.account?.let { a -> Offline.download(context, a.id, server, listOf(track)) } }
+                    .semantics { contentDescription = "Auf deinem Server – antippen lädt aufs Telefon" }, contentAlignment = Alignment.Center) {
+                    SymbolIcon(Symbol.Server, ink.tertiary, 14.dp)
+                }
             }
             if (track.duration > 0) Label(duration(track.duration), 13f, color = ink.secondary, tabular = true)
             // From the internet: tap plays (streamed), ↓ loads it into "Aus dem Netz" (card 6c9ba022).

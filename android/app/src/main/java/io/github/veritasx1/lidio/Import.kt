@@ -3,7 +3,9 @@ package io.github.veritasx1.lidio
 import java.text.Normalizer
 
 /** One line of an imported list: what the list says (title, artist, maybe album and length). */
-data class Wanted(val title: String, val artist: String = "", val album: String = "", val seconds: Int = 0) {
+data class Wanted(val title: String, val artist: String = "", val album: String = "", val seconds: Int = 0,
+                  /** The cover the source already knows (Deezer gives every title its album cover) – shown at once. */
+                  val cover: String? = null) {
     override fun toString() = if (artist.isEmpty()) title else "$artist – $title"
 }
 

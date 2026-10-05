@@ -48,6 +48,9 @@ fun TrackMenu(state: AppState, server: MusicServer, track: Track, onClose: () ->
             var picking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             if (picking) { PlaylistPicker(state, server, listOf(track)) { picking = false; onClose() } }
             ListRow("Zur Playlist hinzufügen …", onClick = { picking = true }, trailing = { SymbolIcon(Symbol.Playlists, ink.label, 20.dp) })
+            if (server.kind != ServerKind.Local && server.kind != ServerKind.Web && state.account?.let { Offline.stored(context, it.id, track) } == null)
+                ListRow("Aufs Telefon laden", onClick = { state.account?.let { Offline.download(context, it.id, server, listOf(track)) }; onClose() },
+                    trailing = { SymbolIcon(Symbol.Downloaded, ink.label, 20.dp) })
             val fav = state.playback.isFavorite(track)
             ListRow(if (fav) "Aus Favoriten entfernen" else "Favorit", onClick = { state.playback.toggleFavorite(track, server); onClose() },
                 trailing = { SymbolIcon(Symbol.Star, ink.label, 20.dp, filled = fav) })
