@@ -164,7 +164,8 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     }
 
     private fun playlist(j: JSONObject) = Playlist(j.id(), j.str("Name") ?: "Playlist", (j.int("ChildCount") ?: 0), ticks(j),
-        j.obj("ImageTags")?.str("Primary")?.let { tag -> "${j.id()}#$tag" }, MissingNote.read(j.str("Overview")))
+        j.obj("ImageTags")?.str("Primary")?.let { tag -> "${j.id()}#$tag" }, MissingNote.read(j.str("Overview")),
+        MissingNote.origin(j.str("Overview")))
 
     /** Emby and Jellyfin take the picture base64-encoded. */
     override fun setPlaylistCover(playlistId: String, jpeg: ByteArray): Boolean = runCatching {

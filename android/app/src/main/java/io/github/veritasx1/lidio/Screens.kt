@@ -47,6 +47,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 // ---------- building blocks ----------
@@ -414,8 +416,13 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                     }
                 }
                 item { PlayButtons(state, server, tracks) }
-                itemsIndexed(tracks, key = { i, t -> "$i-${t.id}" }) { i, track -> TrackRow(state, server, track) { state.playback.play(server, tracks, i) } }
-                if (playlist.missing.isNotEmpty()) missingSection(state, playlist.missing)
+                // Card f23bb4f0: what the server lacks stands in its place, greyed, like an unavailable title in Apple Music.
+                val rows = withMissing(tracks, playlist.missing)
+                if (playlist.missing.isNotEmpty()) item { MissingHeader(state, playlist.missing) }
+                itemsIndexed(rows, key = { i, r -> if (r is Track) "$i-${r.id}" else "m$i-$r" }) { _, r ->
+                    if (r is Track) TrackRow(state, server, r) { state.playback.play(server, tracks, tracks.indexOf(r)) }
+                    else MissingTrackRow(state, r as String)
+                }
             }
         }
     }
@@ -435,11 +442,23 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     val onlyWeb = server.kind == ServerKind.Web
     val web = engine != null && (onlyWeb || state.searchWeb || isLink(asked))
     val prefs = remember { context.getSharedPreferences("netz", android.content.Context.MODE_PRIVATE) }
-    var source by remember { mutableStateOf(runCatching { WebSource.valueOf(prefs.getString("quelle", "")!!) }.getOrDefault(WebSource.YouTubeMusic)) }
+    var source by remember { mutableStateOf(runCatching { WebSource.valueOf(prefs.getString("quelle", "")!!) }.getOrDefault(WebSource.All)) }
     // Apple Music's search: one bar of scopes below the field – "Top-Treffer", then each kind on its own (card 324583b9).
     var scope by remember { mutableStateOf(SearchScope.Top) }
     val webServer = remember { Variant.webServer(context) }
-    val musicSearch = web && source == WebSource.YouTubeMusic && !isLink(asked)
+    val everywhere = source == WebSource.All
+    val musicSearch = web && (source == WebSource.YouTubeMusic || everywhere) && !isLink(asked)
+    // "Alle Quellen": YouTube, SoundCloud (titles) and Deezer, Spotify (playlists) besides YouTube Music – side by side.
+    val (more, _) = rememberLoad(asked, web, everywhere) {
+        if (!web || !everywhere || asked.isEmpty() || isLink(asked) || engine == null) Triple(emptyList<WebHit>(), emptyList<WebHit>(), emptyList<RemoteList>())
+        else kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+            val yt = async { runCatching { engine.search(WebSource.YouTube, asked, 8) }.getOrDefault(emptyList()) }
+            val sc = async { runCatching { engine.search(WebSource.SoundCloud, asked, 8) }.getOrDefault(emptyList()) }
+            val dz = async { runCatching { DeezerPlaylists().search(asked).take(8) }.getOrDefault(emptyList()) }
+            val sp = async { runCatching { state.playback.settings.publicSources().firstOrNull { it.source == Source.Spotify }?.search(asked)?.take(8) }.getOrNull().orEmpty() }
+            Triple(yt.await(), sc.await(), dz.await() + sp.await())
+        }
+    }
     // Deezer / Spotify in "Im Netz": their playlists (card 146a2d74).
     val playlistSource = web && !isLink(asked) && (source == WebSource.Deezer || source == WebSource.Spotify)
     val (found, foundRetry) = rememberLoad(asked, source, playlistSource) {
@@ -507,11 +526,20 @@ fun SearchScreen(state: AppState, server: MusicServer) {
             val playlists = lists.value.orEmpty()
             val top = scope == SearchScope.Top
             if (found.artists.isEmpty() && found.albums.isEmpty() && found.tracks.isEmpty() && playlists.isEmpty() && !lists.loading)
-                item { Label(if (web) "Bei YouTube Music nichts zu „$asked“." else "Auf deinem Server nichts zu „$asked“.", 17f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
+                item { Label(if (everywhere) "Nirgends etwas zu „$asked“." else if (web) "Bei YouTube Music nichts zu „$asked“." else "Auf deinem Server nichts zu „$asked“.", 17f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
             val tracks = if (top) found.tracks.take(6) else found.tracks
             if ((top || scope == SearchScope.Titel) && tracks.isNotEmpty()) {
                 item { SectionHeader("Titel", if (top && found.tracks.size > 6) "Alle anzeigen" else null) { scope = SearchScope.Titel } }
-                itemsIndexed(tracks, key = { _, t -> "t" + t.id }) { i, track -> TrackRow(state, searchServer, track) { state.playback.play(searchServer, tracks, i) } }
+                itemsIndexed(tracks, key = { _, t -> "t" + t.id }) { i, track -> TrackRow(state, searchServer, track, subtitle = if (everywhere) "${track.artist} · YouTube Music" else track.artist) { state.playback.play(searchServer, tracks, i) } }
+            }
+            more.value?.let { (yt, sc, _) ->
+                val others = (if (top) yt.take(3) + sc.take(3) else yt + sc).map { it to it.asTrack() }
+                if ((top || scope == SearchScope.Titel) && others.isNotEmpty()) {
+                    if (tracks.isEmpty()) item { SectionHeader("Titel") }
+                    items(others, key = { "o" + it.second.id }) { (hit, t) ->
+                        TrackRow(state, searchServer, t, subtitle = "${t.artist} · ${hit.source.label}") { state.playback.play(searchServer, others.map { it.second }, others.indexOfFirst { it.second.id == t.id }) }
+                    }
+                }
             }
             val albums = if (top) found.albums.take(4) else found.albums
             if ((top || scope == SearchScope.Alben) && albums.isNotEmpty()) {
@@ -528,8 +556,15 @@ fun SearchScreen(state: AppState, server: MusicServer) {
                     val shown = if (top) playlists.take(4) else playlists
                     if (shown.isNotEmpty()) item { SectionHeader("Playlists", if (top && playlists.size > 4) "Alle anzeigen" else null) { scope = SearchScope.Playlists } }
                     items(shown, key = { "p" + it.id }) { p ->
-                        ListRow(p.name, if (p.trackCount > 0) "${p.trackCount} Titel" else "Playlist", onClick = { state.open(Route.PlaylistPage(p.id, p.name, web = true)) },
+                        ListRow(p.name, listOfNotNull(if (p.trackCount > 0) "${p.trackCount} Titel" else "Playlist", if (everywhere) "YouTube Music" else null).joinToString(" · "),
+                            onClick = { state.open(Route.PlaylistPage(p.id, p.name, web = true)) },
                             height = 68.dp, leading = { Cover(searchServer.cover(p.coverId, 160), Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
+                    }
+                    val remoteLists = more.value?.third.orEmpty().let { if (top) it.take(4) else it }
+                    if (remoteLists.isNotEmpty() && shown.isEmpty()) item { SectionHeader("Playlists") }
+                    items(remoteLists, key = { "r" + it.source + it.id }) { p ->
+                        ListRow(p.name, listOfNotNull(p.owner.takeIf { it.isNotEmpty() }, if (p.count > 0) "${p.count} Titel" else null, p.source.label).joinToString(" · "),
+                            onClick = { state.open(Route.RemotePage(p)) }, height = 68.dp, leading = { Cover(p.cover, Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
                     }
                 } else publicPlaylists(state, server, asked, if (top) playlists.take(4) else playlists, if (sourcesOn > 0) remote else null) {
                     state.playback.settings.deezer = true; sourcesOn = state.playback.settings.publicSources().size

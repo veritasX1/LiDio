@@ -17,7 +17,9 @@ data class Track(val id: String, val title: String, val artist: String, val albu
 
 data class Playlist(val id: String, val name: String, val trackCount: Int = 0, val duration: Int = 0, val coverId: String? = null,
                     /** Titles the playlist should have but the server lacks ("Interpret – Titel"), from its description. */
-                    val missing: List<String> = emptyList())
+                    val missing: List<String> = emptyList(),
+                    /** Where the playlist comes from (a Deezer/Spotify link in its description) – for "Playlist aktualisieren". */
+                    val origin: String? = null)
 
 /** What a playlist lacks is kept in its description on the server (Emby/Jellyfin "Overview", Navidrome "comment") – readable in
  *  every app, and LiDio privat offers it for loading (Olaf 05.10.2026). Block format: a heading line, then one "♪ " line each. */
@@ -30,7 +32,18 @@ object MissingNote {
         val rest = (text ?: "").substringBefore(HEADING).trim()
         return if (missing.isEmpty()) rest else (rest + "\n\n" + HEADING + "\n" + missing.joinToString("\n") { "♪ $it" }).trim()
     }
-    fun wanted(line: String): Wanted = if (" – " in line) line.split(" – ", limit = 2).let { Wanted(it[1], it[0]) } else Wanted(line)
+    /** "12 · Interpret – Titel": its place in the playlist (1 = first); older lines have none and go to the end. */
+    fun position(line: String): Int? = Regex("""^(\d+) · """).find(line)?.groupValues?.get(1)?.toIntOrNull()
+    fun label(line: String): String = line.replace(Regex("""^\d+ · """), "")
+    fun wanted(line: String): Wanted = label(line).let { l -> if (" – " in l) l.split(" – ", limit = 2).let { Wanted(it[1], it[0]) } else Wanted(l) }
+
+    const val ORIGIN = "Quelle: "
+    fun origin(text: String?): String? = text?.lines()?.map { it.trim() }?.firstOrNull { it.startsWith(ORIGIN) }?.removePrefix(ORIGIN)?.trim()
+    /** The description with a "Quelle:" line set (kept above the missing block). */
+    fun withOrigin(text: String?, origin: String): String {
+        val lines = (text ?: "").lines().filterNot { it.trim().startsWith(ORIGIN) }
+        return (listOf(ORIGIN + origin) + lines).joinToString("\n").trim()
+    }
 }
 
 /** The search results, in Apple Music's order. */

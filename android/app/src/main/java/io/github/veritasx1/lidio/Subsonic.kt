@@ -180,7 +180,7 @@ class SubsonicServer(base: String, private val user: String, private val passwor
         j.str("coverArt"), j.str("path"), j.optLong("size"), j.str("suffix"))
 
     private fun playlist(j: JSONObject) = Playlist(j.getString("id"), j.str("name") ?: "Playlist", j.optInt("songCount"), j.optInt("duration"), j.str("coverArt"),
-        MissingNote.read(j.str("comment")))
+        MissingNote.read(j.str("comment")), MissingNote.origin(j.str("comment")))
 
     override fun noteMissing(playlistId: String, missing: List<String>): Boolean = runCatching {
         val old = call("getPlaylist", "id" to playlistId).getJSONObject("playlist").str("comment")

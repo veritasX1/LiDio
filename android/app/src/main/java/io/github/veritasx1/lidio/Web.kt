@@ -23,6 +23,8 @@ import java.util.concurrent.Executors
 /** Music from the internet – only in "LiDio privat" (card 1843f577; Olaf 05.10.2026: two apps, the public one without).
  *  The public variant has no engine (src/oeffentlich/Variant.kt), so none of this is ever offered there. */
 enum class WebSource(val label: String, val color: Color, val hosts: List<String>, val searchable: Boolean) {
+    /** Card 768db4ae: all at once – YouTube Music, YouTube, SoundCloud, Deezer and Spotify side by side. */
+    All("Alle Quellen", Color(0xFF8E8E93), emptyList(), true),
     YouTubeMusic("YouTube Music", Color(0xFFFF0033), listOf("music.youtube.com"), true),
     YouTube("YouTube", Color(0xFFFF0000), listOf("youtube.com", "youtu.be", "youtube-nocookie.com"), true),
     SoundCloud("SoundCloud", Color(0xFFFF5500), listOf("soundcloud.com", "snd.sc"), true),

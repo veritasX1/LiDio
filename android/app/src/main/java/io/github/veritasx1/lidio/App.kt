@@ -234,14 +234,14 @@ object PlaylistDisk : DiskCache<Pair<Playlist, List<Track>>> {
     override fun read(context: android.content.Context, key: String): Pair<Playlist, List<Track>>? = runCatching {
         val j = org.json.JSONObject(file(context, key).readText())
         Playlist(j.getString("id"), j.optString("name"), j.optInt("count"), j.optInt("duration"), j.str("cover"),
-            j.optJSONArray("missing").let { a -> if (a == null) emptyList() else (0 until a.length()).map(a::getString) }) to
+            j.optJSONArray("missing").let { a -> if (a == null) emptyList() else (0 until a.length()).map(a::getString) }, j.str("origin")) to
             j.getJSONArray("tracks").objects().map { Index.decode(it).copy(path = it.str("path"), suffix = it.str("suffix")) }
     }.getOrNull()
     override fun write(context: android.content.Context, key: String, value: Pair<Playlist, List<Track>>) {
         val (p, tracks) = value
         runCatching {
             file(context, key).writeText(org.json.JSONObject().put("id", p.id).put("name", p.name).put("count", p.trackCount).put("duration", p.duration)
-                .put("cover", p.coverId).put("missing", org.json.JSONArray(p.missing)).put("tracks", org.json.JSONArray(tracks.map { Index.encode(it).put("path", it.path).put("suffix", it.suffix) })).toString())
+                .put("cover", p.coverId).put("missing", org.json.JSONArray(p.missing)).put("origin", p.origin).put("tracks", org.json.JSONArray(tracks.map { Index.encode(it).put("path", it.path).put("suffix", it.suffix) })).toString())
         }
     }
 }

@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -265,60 +266,95 @@ fun WebListButton(hits: List<WebHit>) {
     }
 }
 
-/** Below a playlist: what it should have but the server lacks (from its description, MissingNote). LiDio privat offers each title
- *  from the sources – a tap plays the best YouTube Music match, ↓ loads it, "Alle laden" all of them (Olaf 05.10.2026: then I
- *  load the missing ones myself). The public LiDio only lists them. */
-fun LazyListScope.missingSection(state: AppState, missing: List<String>) {
-    item {
-        val context = LocalContext.current
-        var asking by remember { mutableStateOf<String?>(null) }
-        SectionHeader("Fehlt auf dem Server", if (Variant.PRIVATE) asking ?: "Alle laden" else null) {
-            if (asking == null) {
-                asking = "Sucht …"
-                WebDownloads.addSearched(context, missing.map(MissingNote::wanted)) { done, total ->
-                    asking = if (done < total) "Sucht … $done/$total" else "In der Warteschlange"
-                }
-            }
-        }
-        Label("${missing.size} Titel sind in dieser Playlist vorgesehen, liegen aber nicht auf dem Server." +
-            if (Variant.PRIVATE) " Antippen spielt sie aus dem Netz, ↓ lädt sie." else "",
-            13f, color = Ink.secondary, lines = 3, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-    }
-    items(missing, key = { "m$it" }) { line -> MissingRow(state, line) }
+/** The playlist's titles with the missing ones put back in their places (line "12 · …" = 12th); lines without a place at the end. */
+fun withMissing(tracks: List<Track>, missing: List<String>): List<Any> {
+    val out = tracks.toMutableList<Any>()
+    missing.mapNotNull { l -> MissingNote.position(l)?.let { it to l } }.sortedBy { it.first }
+        .forEach { (pos, l) -> out.add((pos - 1).coerceIn(0, out.size), l) }
+    out.addAll(missing.filter { MissingNote.position(it) == null })
+    return out
 }
 
+/** Found once, kept: the best YouTube Music title for a missing line (cover, length, address), on the phone (card 02ec07ef). */
+object MissingHits {
+    private val memory = java.util.concurrent.ConcurrentHashMap<String, Track>()
+    private val none = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private fun file(context: android.content.Context) = java.io.File(java.io.File(context.filesDir, "netz").apply { mkdirs() }, "treffer.json")
+    @Volatile private var loaded = false
+    @Synchronized private fun load(context: android.content.Context) {
+        if (loaded) return
+        loaded = true
+        runCatching { org.json.JSONObject(file(context).readText()).let { j -> j.keys().forEach { k -> memory[k] = Index.decode(j.getJSONObject(k)).copy(path = j.getJSONObject(k).str("path")) } } }
+    }
+    @Synchronized private fun save(context: android.content.Context) {
+        val j = org.json.JSONObject(); memory.forEach { (k, t) -> j.put(k, Index.encode(t).put("path", t.path)) }
+        runCatching { file(context).writeText(j.toString()) }
+    }
+    fun known(context: android.content.Context, line: String): Track? { load(context); return memory[MissingNote.label(line)] }
+    fun nothing(line: String) = MissingNote.label(line) in none
+    /** Blocking: looks the title up at YouTube Music (only in LiDio privat). */
+    fun find(context: android.content.Context, line: String): Track? {
+        known(context, line)?.let { return it }
+        val server = Variant.webServer(context) ?: return null
+        val w = MissingNote.wanted(line)
+        val t = runCatching { server.search(listOf(w.artist, w.title).filter { it.isNotEmpty() }.joinToString(" ")).tracks.firstOrNull() }.getOrNull()
+        if (t == null) none += MissingNote.label(line) else { memory[MissingNote.label(line)] = t; save(context) }
+        return t
+    }
+}
+
+/** Above the playlist when titles are missing: how many, and (LiDio privat) "Alle laden". */
 @Composable
-private fun MissingRow(state: AppState, line: String) {
+fun MissingHeader(state: AppState, missing: List<String>) {
+    val context = LocalContext.current
+    var asking by remember { mutableStateOf<String?>(null) }
+    // Covers and lengths of the missing titles come in at once, one after the other, in the background (card 02ec07ef).
+    LaunchedEffect(missing) {
+        if (Variant.PRIVATE) missing.forEach { line ->
+            if (MissingHits.known(context, line) == null) { withContext(Dispatchers.IO) { MissingHits.find(context, line) }; MissingTick.value.intValue++ }
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Label("${missing.size} " + (if (missing.size == 1) "Titel fehlt" else "Titel fehlen") + " auf dem Server" +
+            if (Variant.PRIVATE) " – grau, mit ↓ zum Laden" else " – grau", 13f, color = Ink.secondary, lines = 2, modifier = Modifier.weight(1f))
+        if (Variant.PRIVATE) Label(asking ?: "Alle laden", 15f, 400, Ink.tint, Modifier.clickable(role = Role.Button, enabled = asking == null) {
+            asking = "Sucht …"
+            WebDownloads.addSearched(context, missing.map(MissingNote::wanted)) { done, total -> asking = if (done < total) "$done/$total" else "In der Warteschlange" }
+        }.padding(start = 12.dp))
+    }
+}
+
+/** Bumped when found covers arrive, so the grey rows redraw. */
+object MissingTick { val value = androidx.compose.runtime.mutableIntStateOf(0) }
+
+/** A missing title in its place: greyed like an unavailable title in Apple Music; cover and length as soon as known. LiDio privat:
+ *  a tap plays it from the internet, ↓ loads it. */
+@Composable
+fun MissingTrackRow(state: AppState, line: String) {
     val ink = Ink
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val wanted = remember(line) { MissingNote.wanted(line) }
-    var found by remember(line) { mutableStateOf<Track?>(null) }
-    var looking by remember(line) { mutableStateOf(false) }
-    var none by remember(line) { mutableStateOf(false) }
+    val tick = MissingTick.value.intValue
+    var found by remember(line, tick) { mutableStateOf(MissingHits.known(context, line)) }
     val web = remember { Variant.webServer(context) }
-    /** The best YouTube Music match, looked for only when wanted (a tap), then remembered. */
-    suspend fun find(): Track? = found ?: run {
-        val server = web ?: return null
-        looking = true
-        val t = withContext(Dispatchers.IO) { runCatching { server.search(listOf(wanted.artist, wanted.title).filter { it.isNotEmpty() }.joinToString(" ")).tracks.firstOrNull() }.getOrNull() }
-        looking = false; none = t == null; found = t; t
-    }
     Row(Modifier.fillMaxWidth().clickable(enabled = web != null, role = Role.Button, onClickLabel = "Aus dem Netz spielen") {
-            scope.launch { find()?.let { t -> web?.let { state.playback.play(it, listOf(t)) } } } }
-        .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(5.dp)).background(ink.fill.copy(alpha = 0.3f)), contentAlignment = Alignment.Center) {
-            found?.let { t -> Cover(web?.cover(t, 120), Modifier.size(48.dp), 5.dp) } ?: SymbolIcon(Symbol.Missing, ink.secondary, 22.dp)
+            scope.launch { (found ?: withContext(Dispatchers.IO) { MissingHits.find(context, line) })?.let { t -> found = t; web?.let { state.playback.play(it, listOf(t)) } } } }
+        .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp).semantics { contentDescription = "${wanted.title}, fehlt auf dem Server" },
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(48.dp).clip(RoundedCornerShape(5.dp)).graphicsLayer { alpha = 0.45f }) {
+            Cover(found?.let { t -> web?.cover(t, 120) }, Modifier.size(48.dp), 5.dp)
         }
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
-            Label(wanted.title, 17f, color = ink.secondary)
-            Label(when { none -> "Bei YouTube Music nicht gefunden"; found != null -> "${found!!.artist} · YouTube Music"; else -> wanted.artist }, 13f, color = ink.secondary)
+            Label(wanted.title, 17f, color = ink.tertiary)
+            Label(wanted.artist.ifEmpty { found?.artist ?: "" }, 13f, color = ink.tertiary)
         }
-        if (web != null) when {
-            looking -> ProgressRing(null, ink.tint)
-            found != null -> WebLoadButton(found!!.asHit(web))
-            !none -> Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) {
-                    scope.launch { find()?.let { t -> WebDownloads.add(context, listOf(t.asHit(web))) } } }
+        found?.duration?.takeIf { it > 0 }?.let { Label(duration(it), 13f, color = ink.tertiary, tabular = true, modifier = Modifier.padding(end = 4.dp)) }
+        if (web != null) {
+            val hit = found?.asHit(web)
+            if (hit != null) WebLoadButton(hit)
+            else if (!MissingHits.nothing(line)) Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) {
+                    scope.launch { withContext(Dispatchers.IO) { MissingHits.find(context, line) }?.let { t -> found = t; WebDownloads.add(context, listOf(t.asHit(web))) } } }
                 .semantics { contentDescription = "Aus dem Netz laden" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Downloaded, ink.tint, 26.dp) }
         }
     }
