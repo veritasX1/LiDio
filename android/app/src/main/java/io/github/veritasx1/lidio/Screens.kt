@@ -446,7 +446,7 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     // Apple Music's search: one bar of scopes below the field – "Top-Treffer", then each kind on its own (card 324583b9).
     var scope by remember { mutableStateOf(SearchScope.Top) }
     val webServer = remember { Variant.webServer(context) }
-    val everywhere = source == WebSource.All
+    val everywhere = web && source == WebSource.All
     val musicSearch = web && (source == WebSource.YouTubeMusic || everywhere) && !isLink(asked)
     // "Alle Quellen": YouTube, SoundCloud (titles) and Deezer, Spotify (playlists) besides YouTube Music – side by side.
     val (more, _) = rememberLoad(asked, web, everywhere) {
