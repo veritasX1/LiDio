@@ -54,7 +54,7 @@ class Offline:
 
     # ---------- asking ----------
     def has(self, track):
-        return track.id in self.index
+        return track.id in self.index or getattr(self.server, "kind", "") == "local"
 
     def path(self, track):
         e = self.index.get(track.id)
@@ -62,7 +62,7 @@ class Offline:
 
     def state(self, track):
         """local | loading | waiting | None (only on the server)."""
-        if track.id in self.index:
+        if track.id in self.index or getattr(self.server, "kind", "") == "local":
             return "local"
         if track.id in self.live:
             return "loading"

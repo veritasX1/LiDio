@@ -106,3 +106,30 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(I.judge(I.Wanted("California Love (feat. Roger Troutman) - 2011 Remaster", "2Pac"), [t]).match, I.FOUND)
         self.assertEqual(I.judge(I.Wanted("Changes", "2Pac"), [t]).match, I.MISSING)
         self.assertEqual(len(I.without_duplicates([t, t, Track("2", "California love", "2pac, Dr. Dre", duration=285)])), 1)
+
+
+class LocalTest(unittest.TestCase):
+    def test_scan_and_play(self):
+        import tempfile, subprocess, shutil
+        if not shutil.which("gst-launch-1.0"):
+            self.skipTest("gst-launch fehlt")
+        from lidio import local
+        with tempfile.TemporaryDirectory() as d:
+            local.ROOT = os.path.join(d, "index")
+            music = os.path.join(d, "Musik", "Testtöne"); os.makedirs(music)
+            f = os.path.join(music, "01 Quinte.ogg")
+            subprocess.run(["gst-launch-1.0", "-q", "audiotestsrc", "num-buffers=50", "!", "audioconvert", "!", "vorbisenc", "!", "oggmux", "!",
+                            "filesink", f"location={f}"], check=True)
+            import mutagen
+            m = mutagen.File(f); m["title"] = "Quinte"; m["artist"] = "Die Testtöne"; m["album"] = "Testtöne"; m["tracknumber"] = "1"; m["genre"] = "Electronic"; m.save()
+            lib = local.LocalLibrary("k1", [os.path.join(d, "Musik")])
+            self.assertEqual(lib.scan(), 1)
+            al = lib.albums("title")[0]
+            self.assertEqual((al.title, al.artist), ("Testtöne", "Die Testtöne"))
+            a, tracks = lib.album(al.id)
+            self.assertEqual(tracks[0].title, "Quinte")
+            self.assertTrue(lib.stream_url(tracks[0]).startswith("file://"))
+            p = lib.create_playlist("Meine", tracks); self.assertEqual(lib.playlist(p.id)[1][0].title, "Quinte")
+            lib.set_favorite(tracks[0], True); self.assertEqual(len(lib.favorites()), 1)
+            self.assertEqual(lib.search("quin").tracks[0].title, "Quinte")
+            self.assertEqual(lib.genres()[0].name, "Electronic")

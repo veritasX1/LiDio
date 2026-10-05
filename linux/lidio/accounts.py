@@ -71,6 +71,9 @@ def remove(account_id):
 
 
 def server_for(account, address=None):
+    if account["kind"] == "local":
+        from .local import LocalLibrary
+        return LocalLibrary(account["id"], account["address"].split("\n"))
     a = address or account["address"]
     if account["kind"] == "navidrome":
         return Subsonic(a, account["user"], secret(account))
@@ -79,6 +82,8 @@ def server_for(account, address=None):
 
 def reachable(account):
     """Home or away: the WLAN address if it answers within 1.5 s, else the one from outside."""
+    if account["kind"] == "local":
+        return account["address"]
     import urllib.request
     from .servers import normal
     probe = "/rest/ping.view" if account["kind"] == "navidrome" else ("/emby" if account["kind"] == "emby" else "") + "/System/Info/Public"

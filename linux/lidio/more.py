@@ -60,7 +60,9 @@ class MoreMixin:
             s2.append("Aus Playlist entfernen", "win.t-remove")
         m.append_section(None, s2)
         s3 = Gio.Menu()
-        if all(off.has(x) for x in tracks):
+        if getattr(self.server, "kind", "") == "local":
+            pass
+        elif all(off.has(x) for x in tracks):
             s3.append("Von diesem Computer entfernen", "win.t-unload")
         else:
             s3.append("Auf diesem Computer laden", "win.t-load")

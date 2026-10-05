@@ -218,14 +218,40 @@ class Application(Adw.Application):
                 g.add(row)
             page.add(g)
         g = Adw.PreferencesGroup(title="Server hinzufügen", description="Deine Musik von deinem eigenen Server – ohne Abo.")
-        kinds = Gtk.StringList.new(["Emby", "Jellyfin", "Navidrome"])
-        kind = Adw.ComboRow(title="Server", model=kinds)
+        kinds = Gtk.StringList.new(["Emby", "Jellyfin", "Navidrome", "Ordner auf diesem Computer"])
+        kind = Adw.ComboRow(title="Quelle", model=kinds)
+        folders = []
+        pick = Adw.ActionRow(title="Ordner wählen …", subtitle="z. B. dein Musik-Ordner – LiDio liest nur diese", activatable=True, visible=False)
+        pick.add_suffix(Gtk.Image.new_from_icon_name("folder-open-symbolic"))
+
+        def choose(*_):
+            fd = Gtk.FileDialog(title="Musik-Ordner wählen")
+
+            def done(dlg, res):
+                try:
+                    files = dlg.select_multiple_folders_finish(res)
+                except GLib.Error:
+                    return
+                for i in range(files.get_n_items()):
+                    path = files.get_item(i).get_path()
+                    if path and path not in folders:
+                        folders.append(path)
+                pick.set_subtitle("\n".join(folders) or "z. B. dein Musik-Ordner")
+            fd.select_multiple_folders(self.window, None, done)
+        pick.connect("activated", choose)
         address = Adw.EntryRow(title="Adresse im WLAN (z. B. 192.0.2.20:8096)")
         external = Adw.EntryRow(title="Unterwegs (optional, z. B. musik.example.de)")
         user = Adw.EntryRow(title="Benutzer")
         password = Adw.PasswordEntryRow(title="Passwort")
-        for w in (kind, address, external, user, password):
+        for w in (kind, pick, address, external, user, password):
             g.add(w)
+
+        def kind_changed(*_):
+            local = kind.get_selected() == 3
+            pick.set_visible(local)
+            for w in (address, external, user, password):
+                w.set_visible(not local)
+        kind.connect("notify::selected", kind_changed)
         page.add(g)
         status = Gtk.Label(wrap=True, css_classes=["error"], margin_top=8)
         btn = Gtk.Button(label="Verbinden", css_classes=["suggested-action", "pill"], halign=Gtk.Align.CENTER, margin_top=12)
@@ -236,7 +262,19 @@ class Application(Adw.Application):
         tv.set_content(page); d.set_child(tv)
 
         def connect(*_):
-            k = ["emby", "jellyfin", "navidrome"][kind.get_selected()]
+            k = ["emby", "jellyfin", "navidrome", "local"][kind.get_selected()]
+            if k == "local":
+                if not folders:
+                    status.set_text("Bitte mindestens einen Ordner wählen."); return
+                btn.set_sensitive(False); status.set_text("Liest deine Ordner …")
+                from .window import run
+                from .local import LocalLibrary
+
+                def made(acc_and_n):
+                    d.close(); self.window.connect_account()
+                acc = accounts.add("local", "\n".join(folders), "", "", "", "Auf diesem Computer")
+                run(lambda: (acc, LocalLibrary(acc["id"], folders).scan()), made, lambda m: (btn.set_sensitive(True), status.set_text(m)))
+                return
             a, ext, u, pw = address.get_text().strip(), external.get_text().strip(), user.get_text().strip(), password.get_text()
             if not a or not u:
                 status.set_text("Bitte Adresse und Benutzername eintragen."); return

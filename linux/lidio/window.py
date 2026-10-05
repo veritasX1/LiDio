@@ -211,6 +211,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             return
         acc = self.account
         self.server_btn.set_child(label(acc["name"], "dim caption"))
+        if acc["kind"] == "local":
+            self._connected(accounts.server_for(acc)); return
 
         def work():
             return accounts.server_for(acc, accounts.reachable(acc))
@@ -228,6 +230,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self._fill_sidebar([])
         run(server.playlists, self._fill_sidebar, lambda m: self.toast(m))
         self.show_page("start")
+        if server.kind == "local":
+            # Folders: read what changed since last time, then show it.
+            run(server.scan, lambda n: (self.toast(f"{n} Titel in deinen Ordnern"), self.show_page("start")), self.toast)
 
     # ---------- sidebar ----------
     TOP = [("start", "Start", "go-home-symbolic"), ("web-lists", "Playlists im Netz", "network-workgroup-symbolic")]
@@ -425,8 +430,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         shuf = Gtk.Button(css_classes=["red-button"]); shuf.set_child(Gtk.Label(label="⤮  Zufall"))
         shuf.connect("clicked", lambda *_: self.player.play(self.server, tracks, shuffled=True))
         row.append(play); row.append(shuf)
-        if tracks:
-            row.append(Gtk.Box(hexpand=True))
+        row.append(Gtk.Box(hexpand=True))
+        if tracks and getattr(self.server, "kind", "") != "local":
             d = DownloadButton(self, tracks); self._downloads.append(d); row.append(d)
         if extra:
             row.append(extra)
