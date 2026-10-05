@@ -217,6 +217,11 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         run(work, self._connected, lambda msg: self.toast(msg))
 
     def _connected(self, server):
+        if not self.app._setting("rundgang", False):
+            # The first time with a server: the short tour (card 5ef5e3c8).
+            self.app._set("rundgang", True)
+            from .help import tour
+            GLib.idle_add(lambda: (tour(self), False)[1])
         self.server = server
         self.player.server = self.player.server or server
         self.app.offline.use(self.account, server)

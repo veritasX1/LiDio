@@ -1,5 +1,8 @@
 /* LiDio for Ubuntu – Music (macOS) look: Apple Music red, big bold titles, rounded covers, a central "LCD" in the toolbar. */
 @define-color lidio_red #fa2d48;
+/* Apple Music tints everything red – LiDio too (buttons, switches, selections). */
+@define-color accent_bg_color @lidio_red;
+@define-color accent_color @lidio_red;
 
 .cover { background: alpha(currentColor, 0.08); }
 .cover-placeholder { color: alpha(currentColor, 0.35); }

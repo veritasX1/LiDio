@@ -27,7 +27,8 @@ class Application(Adw.Application):
                                ("about", lambda *_: self.about(), []),
                                ("import", lambda *_: self.window and self.window.choose_import_file(), ["<Control><Shift>o"]),
                                ("settings", lambda *_: self.settings_dialog(), ["<Control>comma"]),
-                               ("mini", lambda *_: self.open_mini(), ["<Control><Shift>m"]), ("lyrics-online", None, [])]:
+                               ("mini", lambda *_: self.open_mini(), ["<Control><Shift>m"]),
+                               ("help", lambda *_: self.show_help(), ["F1"]), ("lyrics-online", None, [])]:
             if cb:
                 a = Gio.SimpleAction.new(name, None); a.connect("activate", cb); self.add_action(a)
             if keys:
@@ -43,6 +44,7 @@ class Application(Adw.Application):
         m.append("Einstellungen …", "app.settings")
         m.append("Server …", "app.servers")
         m.append("Liedtexte aus dem Netz (lrclib.net)", "app.lyrics-online")
+        m.append("Hilfe", "app.help")
         m.append("Über LiDio", "app.about")
         m.append("Beenden", "app.quit")
         return m
@@ -108,6 +110,11 @@ class Application(Adw.Application):
             lines = lyrics.load(server, t, online)
             GLib.idle_add(lambda: (self.window.show_lyrics(lines) if self.player.current is t else None, False)[1])
         threading.Thread(target=work, daemon=True).start()
+
+    def show_help(self):
+        from .help import guide
+        if self.window:
+            guide(self.window)
 
     def open_mini(self):
         """Music's MiniPlayer – or, with "Winamp" chosen in the settings, Winamp's windows with a real skin."""
