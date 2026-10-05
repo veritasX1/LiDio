@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Drives LiDio for Ubuntu for a test run and renders the window into PNGs (GNOME's screenshot service is closed to other apps).
+Steps come as arguments: shot:<name>  wait:<s>  page:<recent|albums|artists|tracks|favorites>  album:first  play:first
+search:<text>  queue  lyrics  pause  quit.  Use separate XDG_CONFIG_HOME / XDG_CACHE_HOME – never the real ones.
+  python3 tests/drive.py <out folder> step …"""
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from gi.repository import GLib, Gtk, Graphene
+from lidio.application import Application
+
+out, steps = sys.argv[1], sys.argv[2:]
+os.makedirs(out, exist_ok=True)
+app = Application()
+
+
+def shot(name):
+    w = app.window
+    width, height = w.get_width(), w.get_height()
+    paintable = Gtk.WidgetPaintable.new(w)
+    snap = Gtk.Snapshot()
+    paintable.snapshot(snap, width, height)
+    node = snap.to_node()
+    if node:
+        tex = w.get_renderer().render_texture(node, Graphene.Rect().init(0, 0, width, height))
+        tex.save_to_png(os.path.join(out, name + ".png"))
+        print("Bild:", name, flush=True)
+
+
+def first_tile():
+    # the first album tile on the visible page
+    def walk(w):
+        if isinstance(w, Gtk.FlowBoxChild):
+            return w
+        c = w.get_first_child()
+        while c:
+            r = walk(c)
+            if r:
+                return r
+            c = c.get_next_sibling()
+    page = app.window.nav.get_visible_page()
+    return walk(page.get_child()) if page else None
+
+
+def step(i=0):
+    if i >= len(steps):
+        return False
+    s = steps[i]; arg = s.split(":", 1)[1] if ":" in s else ""
+    delay = 300
+    w = app.window
+    if s.startswith("wait"):
+        delay = int(float(arg) * 1000)
+    elif s.startswith("shot"):
+        shot(arg)
+    elif s.startswith("page"):
+        w.show_page(arg)
+    elif s == "album:first":
+        t = first_tile()
+        box = t.get_child() if t else None
+        print("Album-Kachel:", bool(box), flush=True)
+        if box:
+            for c in box.observe_controllers():
+                if isinstance(c, Gtk.GestureClick) and c.get_button() in (0, 1):
+                    c.emit("released", 1, 10, 10); break
+    elif s == "play:first":
+        p = w.nav.get_visible_page()
+        def find(x):
+            if isinstance(x, Gtk.ListBox) and x.has_css_class("tracklist"):
+                return x
+            c = x.get_first_child()
+            while c:
+                r = find(c)
+                if r:
+                    return r
+                c = c.get_next_sibling()
+        lb = find(p.get_child())
+        if lb and lb.get_row_at_index(0):
+            lb.emit("row-activated", lb.get_row_at_index(0))
+    elif s.startswith("search"):
+        w.search.set_text(arg)
+    elif s == "queue":
+        w.queue_btn.set_active(not w.queue_btn.get_active())
+    elif s == "lyrics":
+        w.lyrics_btn.set_active(not w.lyrics_btn.get_active())
+    elif s == "pause":
+        app.player.pause()
+    elif s == "volume0":
+        app.player.set_volume(0.0); w.volume.set_value(0.0)
+    elif s == "quit":
+        app.player.stop(); app.quit(); return False
+    print("Schritt:", s, flush=True)
+    GLib.timeout_add(delay, step, i + 1)
+    return False
+
+
+app.connect("activate", lambda *_: GLib.timeout_add(2500, step, 0))
+app.run([sys.argv[0]])

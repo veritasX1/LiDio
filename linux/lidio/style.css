@@ -1,0 +1,43 @@
+/* LiDio for Ubuntu – Music (macOS) look: Apple Music red, big bold titles, rounded covers, a central "LCD" in the toolbar. */
+@define-color lidio_red #fa2d48;
+
+.cover { background: alpha(currentColor, 0.08); }
+.cover-placeholder { color: alpha(currentColor, 0.35); }
+
+.sidebar-heading { font-size: 11px; font-weight: 700; opacity: 0.55; margin: 14px 12px 4px 12px; }
+.navigation-sidebar row:selected { background: alpha(@lidio_red, 0.16); }
+.navigation-sidebar row:selected image { color: @lidio_red; }
+.navigation-sidebar image { color: @lidio_red; }
+
+.large-title { font-size: 28px; font-weight: 800; }
+.section-title { font-size: 20px; font-weight: 700; }
+.album-title { font-size: 26px; font-weight: 800; }
+.album-artist { font-size: 22px; color: @lidio_red; }
+.dim { opacity: 0.6; }
+.tile-title { font-weight: 600; }
+
+/* the "LCD" in the middle of the toolbar */
+.lcd { background: alpha(currentColor, 0.06); border-radius: 8px; padding: 0; min-height: 52px; }
+.lcd-title { font-weight: 600; }
+.lcd-artist { opacity: 0.65; font-size: 12px; }
+.lcd progressbar trough, .lcd progressbar progress { min-height: 3px; }
+.lcd progressbar progress { background: alpha(currentColor, 0.55); }
+
+.transport button { min-width: 34px; min-height: 34px; }
+.transport button.play image { -gtk-icon-size: 22px; }
+
+.red-button { background: @lidio_red; color: white; font-weight: 700; border-radius: 8px; padding: 6px 22px; }
+.red-button:hover { background: shade(@lidio_red, 1.08); }
+.red-text { color: @lidio_red; }
+
+.tracklist { background: transparent; }
+.tracklist row { padding: 5px 8px; border-radius: 6px; background: transparent; }
+.tracklist row.odd { background: alpha(currentColor, 0.035); }
+.tracklist row:hover { background: alpha(currentColor, 0.08); }
+.tracklist row.playing label.title { color: @lidio_red; font-weight: 600; }
+.track-number { min-width: 28px; opacity: 0.5; font-feature-settings: "tnum"; }
+.track-time { opacity: 0.55; font-feature-settings: "tnum"; }
+
+.queue-heading { font-weight: 700; font-size: 15px; margin: 12px 6px 4px 6px; }
+.lyrics-line { font-size: 22px; font-weight: 800; opacity: 0.35; }
+.lyrics-line.now { opacity: 1; }
