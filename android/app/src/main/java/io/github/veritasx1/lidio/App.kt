@@ -122,6 +122,11 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
 
     fun stack(tab: Tab = this.tab): List<Route> = stacks[tab] ?: listOfNotNull(tab.root)
     fun open(route: Route) { stacks[tab] = stack() + route }
+    /** A title's artist (Now Playing): the first named one, looked up by name on the title's own source. */
+    fun openArtist(track: Track) {
+        val name = track.artist.split(", ", " & ", " feat. ", " Feat. ", " ft. ", " x ").first().trim()
+        open(Route.ArtistPage("", name, web = track.path?.startsWith("https://") == true))
+    }
     fun back(): Boolean { val s = stack(); if (s.size <= 1 && (tab.root != null || s.isEmpty())) return false; stacks[tab] = s.dropLast(1); return true }
     fun use(account: Account) { accounts.save(account); this.account = account; address = account.address; playback.accountId = account.id; stacks.clear(); generation++ }
 

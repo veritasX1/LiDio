@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
@@ -63,13 +64,13 @@ import kotlinx.coroutines.launch
 
 /** The navigation bar of a pushed page: "‹ Mediathek" in tint on the left, the title small in the middle. */
 @Composable
-fun NavBar(state: AppState, title: String = "", trailing: (@Composable () -> Unit)? = null) {
+fun NavBar(state: AppState, title: String = "", clear: Boolean = false, trailing: (@Composable () -> Unit)? = null) {
     val ink = Ink
     val stack = state.stack()
     val previous = stack.getOrNull(stack.size - 2)?.let(::titleOf) ?: state.tab.label
     // iOS 26: back is a round glass button (no text), toolbar buttons sit in glass too.
     if (LocalModern.current) {
-        Box(Modifier.fillMaxWidth().background(ink.background).windowInsetsPadding(WindowInsets.statusBars).height(56.dp)) {
+        Box(Modifier.fillMaxWidth().background(if (clear) Color.Transparent else ink.background).windowInsetsPadding(WindowInsets.statusBars).height(56.dp)) {
             Box(Modifier.align(Alignment.CenterStart).padding(start = 16.dp)) { GlassCircle(Symbol.ChevronLeft, tr("Zurück zu {previous}", "previous" to previous)) { state.back() } }
             Label(title, 17f, 600, modifier = Modifier.align(Alignment.Center).width(180.dp), align = TextAlign.Center)
             trailing?.let { Box(Modifier.align(Alignment.CenterEnd).padding(end = 16.dp).height(44.dp).glass(RoundedCornerShape(22.dp), 6.dp)
@@ -459,19 +460,26 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
     val (load, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:al:${route.id}:$hide", server, route.id) {
         server.album(route.id).let { (a, t) -> a to if (hide) Duplicates.tracks(t) else t }
     }
-    Column(Modifier.fillMaxSize()) {
-        NavBar(state, trailing = load.value?.takeIf { server.kind != ServerKind.Local }?.let { {
-            if (server.kind == ServerKind.Web) WebListButton(it.second.map { t -> t.asHit(server) }) else DownloadButton(state, server, it.second) } })
+    val modern = LocalModern.current
+    var ground by remember(route.id) { mutableStateOf<Color?>(null) }
+    val trailing: (@Composable () -> Unit)? = load.value?.takeIf { server.kind != ServerKind.Local }?.let { {
+        if (server.kind == ServerKind.Web) WebListButton(it.second.map { t -> t.asHit(server) }) else DownloadButton(state, server, it.second) } }
+    PageFrame(state, modern, ground, trailing) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             loading(load, retry) { (album, all) ->
                 val tracks = all
-                item {
+                if (modern) item {
+                    ImmersiveHeader(server.cover(album.coverId, 900), album.title, album.artist,
+                        listOfNotNull(album.genre?.let { GenreNames.local(it) }, album.year?.toString()).joinToString(" · "), ground,
+                        onSubtitle = album.artist.takeIf { it.isNotBlank() }?.let { { state.open(Route.ArtistPage(album.artistId ?: "", album.artist, web = server.kind == ServerKind.Web)) } },
+                        fallback = { tracks.firstOrNull { it.coverId != null }?.let { server.cover(it, 900) } }) { ground = it }
+                } else item {
                     Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Cover(server.cover(album.coverId, 600) ?: tracks.firstOrNull { it.coverId != null }?.let { server.cover(it, 600) },
                             Modifier.size(260.dp), 10.dp)
                         Label(album.title, 22f, 700, modifier = Modifier.padding(top = 16.dp, start = 24.dp, end = 24.dp), lines = 2, align = TextAlign.Center)
-                        Label(album.artist, 22f, 400, ink.tint, Modifier.clickable(enabled = album.artistId != null) {
-                            album.artistId?.let { state.open(Route.ArtistPage(it, album.artist, web = server.kind == ServerKind.Web)) } })
+                        Label(album.artist, 22f, 400, ink.tint, Modifier.clickable(enabled = album.artist.isNotBlank()) {
+                            state.open(Route.ArtistPage(album.artistId ?: "", album.artist, web = server.kind == ServerKind.Web)) })
                         Label(listOfNotNull(album.genre?.let { GenreNames.local(it) }, album.year?.toString()).joinToString(" · "), 13f, 600, ink.secondary, Modifier.padding(top = 4.dp))
                     }
                 }
@@ -496,16 +504,79 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
 
 @Composable
 fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) {
-    val (load, retry) = rememberLoad(server, route.id) { server.artist(route.id) }
-    Column(Modifier.fillMaxSize()) {
-        NavBar(state)
+    val ink = Ink
+    val modern = LocalModern.current
+    // A title only knows its artist's name: then the page looks the artist up first (route.id empty).
+    val (load, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:ar:${route.id}:${route.name}", server, route.id, route.name) {
+        val id = route.id.ifEmpty { server.findArtist(route.name) ?: throw ServerError(tr("Zu „{name}“ gibt es keine Interpretenseite.", "name" to route.name)) }
+        server.artistPage(id)
+    }
+    var ground by remember(route.id, route.name) { mutableStateOf<Color?>(null) }
+    val web = server.kind == ServerKind.Web
+    PageFrame(state, modern, ground, trailing = null) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
-            largeTitle(route.name, topInset = false)
-            loading(load, retry) { (_, albums) ->
-                item { SectionHeader(tr("Alben")) }
-                albumGrid(state, server, albums)
+            if (!modern) largeTitle(route.name, topInset = false)
+            loading(load, retry) { info ->
+                val playable = info.top.ifEmpty { emptyList() }
+                if (modern) item {
+                    ArtistHero(info.picture ?: server.cover(info.artist.coverId, 1200), info.artist.name.ifEmpty { route.name }, ground,
+                        onPlay = playable.takeIf { it.isNotEmpty() }?.let { { state.playback.play(server, it) } }) { ground = it }
+                } else if (info.picture != null || info.artist.coverId != null) item {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                        Cover(info.picture ?: server.cover(info.artist.coverId, 600), Modifier.size(180.dp), 90.dp)
+                    }
+                }
+                if (playable.isNotEmpty()) {
+                    item { SectionHeader(tr("Top-Titel")) }
+                    item { TrackPages(state, server, playable) }
+                }
+                if (info.albums.isNotEmpty()) {
+                    item { SectionHeader(tr("Alben")) }
+                    item { AlbumStrip(state, server, info.albums) }
+                }
+                if (info.singles.isNotEmpty()) {
+                    item { SectionHeader(tr("Singles & EPs")) }
+                    item { AlbumStrip(state, server, info.singles) }
+                }
+                if (info.playlists.isNotEmpty()) {
+                    item { SectionHeader(tr("Playlists")) }
+                    item { PlaylistRow(state, server, info.playlists) }
+                }
+                info.about?.let { text ->
+                    item { SectionHeader(tr("Über {name}", "name" to info.artist.name.ifEmpty { route.name })) }
+                    item { AboutCard(text) }
+                }
+                if (info.similar.isNotEmpty()) {
+                    item { SectionHeader(tr("Ähnliche Künstler:innen")) }
+                    item {
+                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            items(info.similar, key = { "aehnlich" + it.id }) { a ->
+                                Column(Modifier.width(112.dp).clickable(role = Role.Button) { state.open(Route.ArtistPage(a.id, a.name, web)) },
+                                    horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Cover(server.cover(a.coverId, 300), Modifier.size(112.dp), 56.dp)
+                                    Label(a.name, 13f, 500, modifier = Modifier.padding(top = 6.dp), lines = 2, align = TextAlign.Center)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (playable.isEmpty() && info.albums.isEmpty() && info.singles.isEmpty() && info.about == null)
+                    item { Label(tr("Zu diesem Interpreten gibt es hier noch nichts."), 15f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
+                item { Spacer(Modifier.height(24.dp)) }
             }
         }
+    }
+}
+
+/** "Über …": the text in a card, a few lines first; a tap shows all of it (like Apple Music). */
+@Composable
+private fun AboutCard(text: String) {
+    val ink = Ink
+    var open by remember { mutableStateOf(false) }
+    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(ink.card)
+        .clickable(role = Role.Button) { open = !open }.padding(16.dp)) {
+        Label(text, 15f, color = ink.label, lines = if (open) Int.MAX_VALUE else 5)
+        if (!open) Label(tr("Mehr"), 15f, 600, ink.tint, Modifier.padding(top = 6.dp))
     }
 }
 
@@ -521,16 +592,21 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
         // Card f3cba42b: "Freigeben" next to ↓ (own server playlists only).
         var sharing by remember { mutableStateOf(false) }
         if (sharing) load.value?.first?.let { ShareSheet(state, server, it) { sharing = false } }
-        NavBar(state, trailing = load.value?.takeIf { server.kind != ServerKind.Local }?.let { {
+        val modern = LocalModern.current
+        var ground by remember(route.id) { mutableStateOf<Color?>(null) }
+        PageFrame(state, modern, ground, trailing = load.value?.takeIf { server.kind != ServerKind.Local }?.let { {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin || server.kind == ServerKind.Navidrome)
                     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { sharing = true }.semantics { contentDescription = tr("Freigeben") },
                         contentAlignment = Alignment.Center) { SymbolIcon(Symbol.People, Ink.tint, 24.dp) }
                 if (server.kind == ServerKind.Web) WebListButton(it.second.map { t -> t.asHit(server) }) else DownloadButton(state, server, it.second)
-            } } })
+            } } }) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             loading(load, retry) { (playlist, tracks) ->
-                item {
+                if (modern) item {
+                    ImmersiveHeader(server.cover(playlist.coverId ?: tracks.firstOrNull()?.coverId, 900), playlist.name, null,
+                        summary(tracks.size, tracks.sumOf { it.duration }), ground) { ground = it }
+                } else item {
                     Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Cover(server.cover(playlist.coverId ?: tracks.firstOrNull()?.coverId, 600), Modifier.size(240.dp), 10.dp)
                         Label(playlist.name, 22f, 700, modifier = Modifier.padding(top = 16.dp, start = 24.dp, end = 24.dp), lines = 2, align = TextAlign.Center)
@@ -552,6 +628,7 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                     })
                 }
             }
+        }
         }
     }
 }

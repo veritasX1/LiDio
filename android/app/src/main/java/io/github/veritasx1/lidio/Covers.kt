@@ -61,7 +61,7 @@ object Covers {
                 val bytes = connection.inputStream.use { it.readBytes() }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.also { file.writeBytes(bytes) }
             } finally { connection.disconnect() }
-        }.getOrNull()) ?: folder.listFiles { f -> f.name.startsWith("$picture-") }?.maxByOrNull { it.length() }?.let { BitmapFactory.decodeFile(it.path) }
+        }.onFailure { android.util.Log.w("LiDioCover", url, it) }.getOrNull()) ?: folder.listFiles { f -> f.name.startsWith("$picture-") }?.maxByOrNull { it.length() }?.let { BitmapFactory.decodeFile(it.path) }
         bitmap?.also { memory.put(url, it) }
     }
 

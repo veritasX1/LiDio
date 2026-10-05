@@ -57,6 +57,17 @@ data class ShareUser(val id: String, val name: String, val level: String)
 /** What a server can share: per user (Emby, Jellyfin) and/or "everyone on this server" (all three). */
 data class Sharing(val users: List<ShareUser>, val everyone: Boolean, val perUser: Boolean, val canManage: Boolean = true)
 
+/** An artist's page like Apple Music's: the picture, the top titles, albums, singles & EPs, playlists, the text about them and
+ *  similar artists – each from the source's own data (nothing is looked up elsewhere). */
+data class ArtistInfo(val artist: Artist, val top: List<Track> = emptyList(), val albums: List<Album> = emptyList(),
+                      val singles: List<Album> = emptyList(), val playlists: List<Playlist> = emptyList(), val about: String? = null,
+                      val similar: List<Artist> = emptyList(), val picture: String? = null)
+
+/** Text from a server's description as plain text: without HTML tags and the "Read more on Last.fm" link. */
+fun plainText(html: String?): String? = html?.replace(Regex("(?is)<a\\b[^>]*>.*?</a>"), "")?.replace(Regex("(?i)<br\\s*/?>"), "\n")
+    ?.replace(Regex("<[^>]+>"), "")?.replace("&amp;", "&")?.replace("&quot;", "\"")?.replace("&#39;", "'")?.replace("&nbsp;", " ")
+    ?.trim()?.ifEmpty { null }
+
 /** A genre or mood for the search's start page (card 81b01b4a); colour: the source's own, else from the name. */
 data class Genre(val id: String, val name: String, val color: Long? = null)
 
@@ -80,6 +91,14 @@ interface MusicServer {
     fun check(): String
     fun artists(): List<Artist>
     fun artist(id: String): Pair<Artist, List<Album>>
+    /** The artist's page; by default the albums, split into albums and singles & EPs (up to three titles). */
+    fun artistPage(id: String): ArtistInfo = artist(id).let { (artist, albums) ->
+        val (singles, full) = albums.partition { it.trackCount in 1..3 }
+        ArtistInfo(artist, albums = full, singles = singles)
+    }
+    /** An artist's id by name (a title only knows the name): the search's artist of exactly that name. */
+    fun findArtist(name: String): String? = search(name).artists.let { found ->
+        found.firstOrNull { Matcher.normal(it.name) == Matcher.normal(name) }?.id ?: found.firstOrNull()?.id }
     fun albums(order: AlbumOrder, size: Int = 60, offset: Int = 0): List<Album>
     fun album(id: String): Pair<Album, List<Track>>
     fun tracks(size: Int = 500, offset: Int = 0): List<Track>

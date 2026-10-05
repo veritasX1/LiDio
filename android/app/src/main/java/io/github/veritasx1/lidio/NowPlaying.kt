@@ -131,7 +131,11 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                     if (state.modern) 14.dp else 10.dp, onTint = { tint = it })
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Label(track.title, 22f, 700, white); Label(track.artist, 20f, 400, soft) }
+                Column(Modifier.weight(1f)) {
+                    Label(track.title, 22f, 700, white)
+                    Label(track.artist, 20f, 400, soft, Modifier.clickable(enabled = track.artist.isNotBlank(), onClickLabel = tr("Zum Interpreten")) {
+                        onClose(); state.openArtist(track) })
+                }
                 // Like Music on iOS: "•••" opens the title's menu (share, go to the album, the music video).
                 var more by remember { mutableStateOf(false) }
                 // ★ like iOS: the favourite, kept on the server.
@@ -234,6 +238,7 @@ private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, o
             if (album != null) row(tr("Zum Album"), Symbol.Albums) {
                 onClose(); state.tab = Tab.Library; state.stacks[Tab.Library] = listOf(Route.Library, Route.AlbumPage(album, web = track.path?.startsWith("https://") == true))
             }
+            if (track.artist.isNotBlank()) row(tr("Zum Interpreten"), Symbol.Artists) { onClose(); state.openArtist(track) }
             // iOS: AirPlay. Android: its output picker (phone speaker, Bluetooth, cast devices).
             row(tr("Ausgabegerät …"), Symbol.SpeakerHigh) { showOutputSwitcher(context) }
             if (Milk.loaded) row("Milkdrop-Visualisierung", Symbol.Sparkles, last = !Variant.PRIVATE) { onClose(); state.milk = true }

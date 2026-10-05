@@ -118,7 +118,7 @@ fun TrackPages(state: AppState, server: MusicServer, tracks: List<Track>) {
 
 /** Albums as a row of squares (the "Neue Alben" strip). */
 @Composable
-private fun AlbumStrip(state: AppState, server: MusicServer, albums: List<Album>) {
+fun AlbumStrip(state: AppState, server: MusicServer, albums: List<Album>) {
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(albums, key = { "neu" + it.id }) { album ->
             AlbumTile(server, album, 160.dp, state) { state.open(Route.AlbumPage(album.id, web = server.kind == ServerKind.Web)) }
