@@ -408,6 +408,10 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
     val tick = MissingTick.value.intValue
     var found by remember(line, tick) { mutableStateOf(MissingHits.known(context, line)) }
     val web = remember { Variant.webServer(context) }
+    // Loaded onto this phone (Olaf 05.10.2026): the row is a normal title now – full colour, the phone instead of the
+    // cloud, a tap plays the file. It leaves the list of missing ones once the server has it.
+    val onPhone = found?.let { WebDownloads.fileFor(it) } != null
+    @Suppress("NAME_SHADOWING") val dim = dim && !onPhone
     Row(Modifier.fillMaxWidth().clickable(enabled = web != null, role = Role.Button, onClickLabel = tr("Aus dem Netz spielen")) {
             scope.launch { (found ?: withContext(Dispatchers.IO) { MissingHits.find(context, line) })?.let { t -> found = t
                 if (onPlay != null) onPlay(t) else web?.let { state.playback.play(it, listOf(t)) } } } }
@@ -425,11 +429,12 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
         // Cloud: out in the internet. Crossed out (grey): nowhere to be had – the public LiDio loads nothing from the internet,
         // Nothing found at the music source, or loading failed (e.g. blocked in Germany).
         val failed = found?.let { t -> web?.let { w -> WebDownloads.jobs.lastOrNull { it.hit.key == t.asHit(w).key }?.state == WebJob.State.Failed } } == true
-        val nowhere = web == null || MissingHits.nothing(line) || failed
-        SymbolIcon(if (nowhere) Symbol.CloudOff else Symbol.Cloud, ink.tertiary, 15.dp, modifier = Modifier.padding(end = 8.dp)
+        val nowhere = !onPhone && (web == null || MissingHits.nothing(line) || failed)
+        if (onPhone) SymbolIcon(Symbol.Phone, ink.secondary, 14.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = tr("Auf diesem Telefon") })
+        else SymbolIcon(if (nowhere) Symbol.CloudOff else Symbol.Cloud, ink.tertiary, 15.dp, modifier = Modifier.padding(end = 8.dp)
             .semantics { contentDescription = if (nowhere) tr("Nirgends zu bekommen") else tr("Nicht auf dem Server – im Internet") })
         found?.duration?.takeIf { it > 0 }?.let { Label(duration(it), 13f, color = if (dim) ink.tertiary else ink.secondary, tabular = true, modifier = Modifier.padding(end = 4.dp)) }
-        if (web != null) {
+        if (web != null && !onPhone) {
             val hit = found?.asHit(web)
             if (hit != null) WebLoadButton(hit, state, playlistId, line, MissingNote.position(line))
             else if (!MissingHits.nothing(line)) Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) {
