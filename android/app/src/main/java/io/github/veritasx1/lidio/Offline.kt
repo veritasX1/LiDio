@@ -63,10 +63,9 @@ object Offline {
     }
 
     @Synchronized fun manager(context: Context): DownloadManager = manager ?: DownloadManager(context.applicationContext, database(context),
-        downloads(context), http, Executors.newFixedThreadPool(1)).apply {
-        // One title after the other (Olaf 05.10.2026): spares the server and leaves room for what is playing; in the home
-        // network a 26-title playlist took ~10 s with two at once.
-        maxParallelDownloads = 1
+        downloads(context), http, Executors.newFixedThreadPool(2)).apply {
+        // Olaf 06.10.2026 (card 1092956d): "Downloadgrenze wieder auf max 2 downloads setzen" – two at a time (05.10. it was one).
+        maxParallelDownloads = 2
         requirements = requirements(context)
         addListener(object : DownloadManager.Listener {
             override fun onDownloadChanged(manager: DownloadManager, download: Download, error: Exception?) {

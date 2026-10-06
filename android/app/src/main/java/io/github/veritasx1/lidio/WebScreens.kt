@@ -154,7 +154,9 @@ fun ProgressRing(progress: Float?, color: Color, size: androidx.compose.ui.unit.
     Canvas(Modifier.size(size)) {
         val w = 2.5.dp.toPx()
         val r = Size(this.size.width - w, this.size.height - w)
-        drawArc(ink.fill, 0f, 360f, false, Offset(w / 2, w / 2), r, style = Stroke(w))
+        // Card 1092956d: the track in the ring's own colour, faint – on a coloured album page ink.fill was as light as the
+        // arc, and the progress could not be seen.
+        drawArc(color.copy(alpha = 0.22f), 0f, 360f, false, Offset(w / 2, w / 2), r, style = Stroke(w))
         if (progress != null && progress > 0f) drawArc(color, -90f, 360f * progress.coerceIn(0f, 1f), false, Offset(w / 2, w / 2), r, style = Stroke(w, cap = StrokeCap.Round))
         else drawArc(color, -90f + spin, 60f, false, Offset(w / 2, w / 2), r, style = Stroke(w, cap = StrokeCap.Round))
         val s = this.size.width * 0.3f

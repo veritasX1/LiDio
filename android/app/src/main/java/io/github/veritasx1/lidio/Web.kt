@@ -87,8 +87,10 @@ data class WebJob(val id: String, val hit: WebHit, val state: State = State.Wait
 object WebDownloads {
     var jobs by mutableStateOf<List<WebJob>>(emptyList()); private set
     private var loaded = false
-    private val worker = Executors.newSingleThreadExecutor()
-    @Volatile private var running = false
+    /** Card 1092956d (Olaf 06.10.2026: "Downloadgrenze wieder auf max 2 downloads setzen"): two titles at a time. */
+    const val PARALLEL = 2
+    private val worker = Executors.newFixedThreadPool(PARALLEL)
+    private val running = java.util.concurrent.atomic.AtomicInteger(0)
     const val CHANNEL = "netz"
 
     /** The loaded file of a title from the internet, if it is on this phone (Olaf 05.10.2026: play the file, not the stream). */
@@ -177,14 +179,20 @@ object WebDownloads {
 
     /** The service's loop: takes the next waiting title until none is left. */
     fun run(context: Context, notify: (WebJob?) -> Unit) {
-        if (running) return
-        running = true
+        // Up to PARALLEL loops; each takes the next waiting title (taken and marked in one step, so no title runs twice).
+        // The first loop always starts (its end stops the service); a further one only for a waiting title.
+        while (true) {
+            val now = running.get()
+            if (now >= PARALLEL || (now > 0 && jobs.none { it.state == WebJob.State.Waiting })) return
+            if (running.compareAndSet(now, now + 1)) break
+        }
         worker.execute {
             try {
                 val engine = Variant.engine(context) ?: return@execute
                 while (true) {
-                    val job = synchronized(this) { jobs.firstOrNull { it.state == WebJob.State.Waiting } } ?: break
-                    change(context, job.id) { it.copy(state = WebJob.State.Loading, note = tr("Wird vorbereitet …")) }
+                    val job = synchronized(this) {
+                        jobs.firstOrNull { it.state == WebJob.State.Waiting }?.also { j -> change(context, j.id) { it.copy(state = WebJob.State.Loading, note = tr("Wird vorbereitet …")) } }
+                    } ?: break
                     notify(jobs.first { it.id == job.id })
                     var last = 0L
                     try {
@@ -209,10 +217,12 @@ object WebDownloads {
                     }
                 }
             } finally {
-                running = false
-                notify(null)
+                // The service ends only when the last loop is done.
+                if (running.decrementAndGet() == 0) notify(null)
             }
         }
+        // A second title waiting: start the second loop, too.
+        if (jobs.count { it.state == WebJob.State.Waiting } > 1) run(context, notify)
     }
 }
 
