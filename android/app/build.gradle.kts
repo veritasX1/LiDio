@@ -37,6 +37,7 @@ android {
             applicationIdSuffix = ".privat"
             versionNameSuffix = "-privat"
             ndk { abiFilters += listOf("arm64-v8a") }
+            proguardFile("proguard-privat.pro")
         }
     }
 

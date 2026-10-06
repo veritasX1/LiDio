@@ -59,7 +59,7 @@ OUT = {
     "android/app/src/main/res/drawable/ic_launcher_foreground.xml": foreground(*VARIANTS["oeffentlich"]),
 }
 if os.path.isdir(os.path.join(ROOT, "android/app/src/privat")):
-    OUT["linux/data/io.github.veritasx1.LiDio.Privat.svg"] = svg(*VARIANTS["privat"])
+    OUT["linux/data/io.github.veritasx1.LiDio" + ".Privat.svg"] = svg(*VARIANTS["privat"])
     OUT["android/app/src/privat/res/drawable/ic_launcher_background.xml"] = BACKGROUND
     OUT["android/app/src/privat/res/drawable/ic_launcher_foreground.xml"] = foreground(*VARIANTS["privat"])
 

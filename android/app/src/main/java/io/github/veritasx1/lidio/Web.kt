@@ -251,7 +251,7 @@ object WebDownloads {
                         change(context, job.id) { it.copy(state = WebJob.State.Done, progress = 1f, note = "", file = file.absolutePath, at = System.currentTimeMillis()) }
                         WebLibrary.added(context)
                     } catch (e: Exception) {
-                        // A refusal (403) mostly means the loader is out of date – YouTube changes often. Then: bring it up to
+                        // A refusal (403) mostly means the loader is out of date – the sites change often. Then: bring it up to
                         // date at once (at most hourly) and try this title once more, without bothering the user.
                         val refused = e.message?.contains("403") == true
                         if (refused && LoaderUpdate.now(context, engine) && jobs.any { it.id == job.id }) {
@@ -317,7 +317,7 @@ class WebLoadService : Service() {
 }
 
 
-/** Keeps the loader (yt-dlp) current without the user: once a day at the start, and right away when a site refuses. */
+/** Keeps the loader current without the user: once a day at the start, and right away when a site refuses. */
 object LoaderUpdate {
     private fun prefs(context: Context) = context.getSharedPreferences("lader", Context.MODE_PRIVATE)
 

@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 /**
  * "Neu" like Apple Music on iOS 26 (Olaf 05.10.2026: "viel mehr Action … Neuerscheinungen und Trends"): big cards with the
  * newest releases to swipe through, the newest titles in pages of four, new albums, the charts and playlists of the moment,
- * and the categories. LiDio privat fills it from YouTube Music; the public LiDio from the own server's newest music.
+ * and the categories. A variant with a music source fills it from there; the public LiDio from the own server's newest music.
  */
 @Composable
 fun NewScreen(state: AppState, server: MusicServer) {

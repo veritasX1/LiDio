@@ -30,19 +30,19 @@ class KeepTest {
 
     @Test
     fun oldGoesFavouriteAndRecentStayPerUser() {
-        Keep.setDays(context, "erika", 30)
-        heardEntry("erika", "alt", 60)
-        heardEntry("erika", "lieblingstitel", 60)
-        heardEntry("erika", "kuerzlich", 60)
-        heardEntry("otto", "olafs", 60)
-        Keep.heard(context, "erika", "kuerzlich")      // heard today by Erika
-        Keep.heard(context, "otto", "alt")            // Olaf's listening keeps nothing for Erika
-        val gone = Keep.tidy(context, "erika", Favourites(listOf("lieblingstitel")), force = true)
+        Keep.setDays(context, "bea", 30)
+        heardEntry("bea", "alt", 60)
+        heardEntry("bea", "lieblingstitel", 60)
+        heardEntry("bea", "kuerzlich", 60)
+        heardEntry("carl", "carls", 60)
+        Keep.heard(context, "bea", "kuerzlich")      // heard today by Bea
+        Keep.heard(context, "carl", "alt")            // the other user's listening keeps nothing for Bea
+        val gone = Keep.tidy(context, "bea", Favourites(listOf("lieblingstitel")), force = true)
         assertEquals(1, gone)
-        assertNull(Index.entry(context, "s:erika:alt:0"))
-        assertNotNull(Index.entry(context, "s:erika:lieblingstitel:0"))
-        assertNotNull(Index.entry(context, "s:erika:kuerzlich:0"))
-        assertNotNull(Index.entry(context, "s:otto:olafs:0"))   // another user's titles are not touched
+        assertNull(Index.entry(context, "s:bea:alt:0"))
+        assertNotNull(Index.entry(context, "s:bea:lieblingstitel:0"))
+        assertNotNull(Index.entry(context, "s:bea:kuerzlich:0"))
+        assertNotNull(Index.entry(context, "s:carl:carls:0"))   // another user's titles are not touched
     }
 
     @Test
