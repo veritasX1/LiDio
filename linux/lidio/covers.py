@@ -27,9 +27,9 @@ def mixtape_png(name, size=600, dark=False):
     import cairo
     gi.require_version("PangoCairo", "1.0")
     from gi.repository import Pango, PangoCairo
-    global _font_added
-    if not _font_added:
-        _font_added = True
+    # The default font map is per thread (covers are drawn in a pool) – the handwriting is added to each thread's map once.
+    if not getattr(_font_added, "done", False):
+        _font_added.done = True
         try:
             PangoCairo.FontMap.get_default().add_font_file(os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "fonts", "Caveat.ttf"))
         except Exception:      # older Pango: the font comes from install.sh (~/.local/share/fonts)
@@ -94,7 +94,8 @@ def mixtape_png(name, size=600, dark=False):
     return out.getvalue()
 
 
-_font_added = False
+import threading as _threading
+_font_added = _threading.local()
 
 
 def load(url, callback, fallback=None):
