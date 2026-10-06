@@ -118,6 +118,22 @@ object Offline {
         return Index.heard(context, "s:$account:${track.id}:")?.let { (key, e) -> key to e.optString("uri") }
     }
 
+    /** Card da219e16: copies a title that is on the phone (download or completely heard) out of the cache into a file, e.g.
+     *  to share it – no network needed. The bytes are those the phone plays (the original or what the server sent). */
+    fun copyOut(context: Context, key: String, uri: String, out: File): Boolean = runCatching {
+        val cache = if (key.startsWith("d:")) downloads(context) else played(context)
+        val source = CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(null)
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR).createDataSource()
+        source.open(DataSpec.Builder().setUri(uri).setKey(key).build())
+        try {
+            out.outputStream().use { o ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) { val n = source.read(buffer, 0, buffer.size); if (n == androidx.media3.common.C.RESULT_END_OF_INPUT) break; o.write(buffer, 0, n) }
+            }
+        } finally { source.close() }
+        out.length() > 0
+    }.getOrDefault(false)
+
     /** "Gehörtes behalten": fetches the whole title in the background while (or after) it plays. */
     fun keep(context: Context, item: MediaItem) {
         val settings = Settings(context)

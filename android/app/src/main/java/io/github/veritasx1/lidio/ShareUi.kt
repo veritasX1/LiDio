@@ -32,29 +32,37 @@ suspend fun shareTrack(context: Context, state: AppState, server: MusicServer, t
     context.startActivity(Intent.createChooser(send, tr("Lied teilen")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
-/** "Als Datei teilen" (Olaf 05.10.2026): the song itself as "Interpret - Titel.mp3" with its details inside – from the phone
- *  when it is there as a file, else the own server makes the MP3 (an MP3 original goes as it is). Only to the chosen app. */
+/** "Als Datei teilen" (Olaf 05.10.2026): the song itself as "Interpret - Titel.mp3" with its details inside. Card da219e16:
+ *  it failed now and then, because only the server's MP3 conversion was tried (slow or refused for some files) and a title on
+ *  the phone was fetched again. Now in this order, the first that works: the file on the phone (download, completely heard,
+ *  or loaded from the internet) → the server's MP3 → the original file from the server. Only to the chosen app. */
 suspend fun shareFile(context: Context, state: AppState, server: MusicServer, track: Track) {
     val name = "${track.artist} - ${track.title}".replace(Regex("""[\\/:*?"<>|]+"""), "_").trim().take(120)
     val dir = java.io.File(context.cacheDir, "teilen").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
     state.notice = tr("Wird vorbereitet …")
     val file = withContext(Dispatchers.IO) {
-        runCatching {
-            val local = WebDownloads.fileFor(track)
-            val url = server.mp3Url(track)
-            when {
-                url != null -> java.io.File(dir, "$name.mp3").also { out ->
-                    val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-                    c.connectTimeout = 15_000; c.readTimeout = 120_000
-                    try {
-                        if (c.responseCode !in 200..299) throw java.io.IOException("HTTP ${c.responseCode}")
-                        c.inputStream.use { input -> out.outputStream().use { input.copyTo(it) } }
-                    } finally { c.disconnect() }
-                }
-                local != null -> java.io.File(dir, "$name.${local.extension}").also { local.copyTo(it, overwrite = true) }
-                else -> null
-            }
-        }.getOrNull()
+        val suffix = (track.suffix ?: "mp3").lowercase().takeIf { it.matches(Regex("[a-z0-9]{2,5}")) } ?: "mp3"
+        fun fetch(url: String, out: java.io.File) = runCatching {
+            val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 15_000; c.readTimeout = 180_000
+            try {
+                if (c.responseCode !in 200..299) throw java.io.IOException("HTTP ${c.responseCode}")
+                c.inputStream.use { input -> out.outputStream().use { input.copyTo(it) } }
+            } finally { c.disconnect() }
+            out.takeIf { it.length() > 0 }
+        }.onFailure { android.util.Log.w("LiDio", "Teilen als Datei: $url", it) }.getOrNull()
+        val account = state.account
+        val local = WebDownloads.fileFor(track)
+            ?: track.path?.takeIf { server.kind == ServerKind.Local || it.startsWith("/") }?.let { java.io.File(it) }?.takeIf { it.isFile }
+        val picked = track.path?.takeIf { server.kind == ServerKind.Local && it.startsWith("content:") }?.let { path ->
+            runCatching { java.io.File(dir, "$name.$suffix").also { out ->
+                context.contentResolver.openInputStream(android.net.Uri.parse(path))!!.use { i -> out.outputStream().use { i.copyTo(it) } } } }.getOrNull() }
+        local?.let { java.io.File(dir, "$name.${it.extension}").also { out -> it.copyTo(out, overwrite = true) } }
+            ?: picked
+            ?: account?.let { Offline.stored(context, it.id, track) }?.let { (key, uri) ->
+                java.io.File(dir, "$name.$suffix").takeIf { Offline.copyOut(context, key, uri, it) } }
+            ?: server.mp3Url(track)?.let { fetch(it, java.io.File(dir, "$name.mp3")) }
+            ?: server.streamUrl(track, 0).takeIf { it.startsWith("http") }?.let { fetch(it, java.io.File(dir, "$name.$suffix")) }
     }
     if (file == null || file.length() == 0L) { state.notice = tr("Die Datei ließ sich nicht holen."); return }
     state.notice = null
@@ -75,7 +83,7 @@ fun ShareChoice(state: AppState, server: MusicServer, track: Track, onClose: () 
     val scope = shareScope
     MenuSheet(tr("Teilen"), "${track.artist} – ${track.title}", onClose) {
         MenuRow(tr("Link teilen"), Symbol.Share) { onClose(); scope.launch { shareTrack(context, state, server, track) } }
-        MenuRow(tr("Als Datei teilen (MP3)"), Symbol.Downloaded) { onClose(); scope.launch { shareFile(context, state, server, track) } }
+        MenuRow(tr("Als Datei teilen"), Symbol.Downloaded) { onClose(); scope.launch { shareFile(context, state, server, track) } }
     }
 }
 
