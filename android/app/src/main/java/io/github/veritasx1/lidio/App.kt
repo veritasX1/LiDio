@@ -61,7 +61,7 @@ sealed interface Route {
     data object Import : Route
     data object Upload : Route
     data object Mixtapes : Route
-    data class AddMusic(val playlistId: String, val name: String) : Route
+    data class AddMusic(val playlistId: String, val name: String, val mixtape: Boolean = false) : Route
     data class CoverCrop(val playlistId: String, val name: String) : Route
     data object Skins : Route
     /** "Aus dem Netz" – only LiDio privat (card 1843f577). */

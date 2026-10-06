@@ -27,7 +27,9 @@ data class Playlist(val id: String, val name: String, val trackCount: Int = 0, v
                     /** Where the playlist comes from (a Deezer/Spotify link in its description) – for "Playlist aktualisieren". */
                     val origin: String? = null,
                     /** Card c9b15c67: shared as a Mixtape (marked on the server) – a cassette under its name, the section "Mixtapes". */
-                    val mixtape: Boolean = false)
+                    val mixtape: Boolean = false,
+                    /** The user chose its cover (card 5d1ab4c8) – else a Mixtape shows the drawn cassette. */
+                    val ownCover: Boolean = false)
 
 /** What a playlist lacks is kept in its description on the server (Emby/Jellyfin "Overview", Navidrome "comment") – readable in
  *  every app, and LiDio privat offers it for loading (Olaf 05.10.2026). Block format: a heading line, then one "♪ " line each. */

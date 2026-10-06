@@ -54,6 +54,7 @@ class Playlist:
     missing: list = field(default_factory=list)   # "Interpret – Titel" the server lacks, from the description (like Android)
     origin: str | None = None                     # Deezer/Spotify link the playlist came from
     mixtape: bool = False                         # card c9b15c67: marked as a Mixtape on the server
+    own_cover: bool = False                       # card 5d1ab4c8: the user chose its cover
 
 
 @dataclass
@@ -225,7 +226,7 @@ class MediaBrowser:
     @staticmethod
     def _playlist(j, count=0):
         return Playlist(j["Id"], j.get("Name") or "Playlist", count, j["Id"] if "Primary" in (j.get("ImageTags") or {}) else None,
-                        MissingNote.read(j.get("Overview")), MissingNote.origin(j.get("Overview")), MIXTAPE in _tags_of(j))
+                        MissingNote.read(j.get("Overview")), MissingNote.origin(j.get("Overview")), MIXTAPE in _tags_of(j), OWN_COVER in _tags_of(j))
 
     def playlist(self, playlist_id):
         p = self._get(f"/Users/{self.user_id}/Items/{playlist_id}")

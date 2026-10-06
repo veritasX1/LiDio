@@ -220,7 +220,7 @@ class MoreMixin:
         for p in mixtapes:
             row = Gtk.ListBoxRow(); row.p = p
             h = Gtk.Box(spacing=12, margin_top=6, margin_bottom=6)
-            c = Cover(48, 6); c.show(self.server.cover_url(p.cover_id, 120) if p.cover_id else None); h.append(c)
+            c = Cover(48, 6); c.show("mixtape:" + p.name if not getattr(p, "own_cover", False) else self.server.cover_url(p.cover_id, 120) if p.cover_id else None); h.append(c)
             col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
             col.append(_label(p.name, "title"))
             sub = Gtk.Box(spacing=4)
@@ -230,6 +230,63 @@ class MoreMixin:
         lst.set_activate_on_single_click(True)
         lst.connect("row-activated", lambda l, r: self.push(self.playlist_page(r.p.id, r.p.name)))
         return self._page(_("Mixtapes"), self._scroll(box))
+
+    def add_music_dialog(self, p):
+        """Card eea4ee65 (desktop too – Olaf: „am Desktop sehe ich nicht, wie ich Musik dem Mixtape hinzufüge“): search the own
+        library, without a word the favourites and what came in lately; the button adds at once and turns into a tick."""
+        from .window import run, clock
+        dlg = Adw.Dialog(title=_("Musik hinzufügen"), content_width=560, content_height=640)
+        tv = Adw.ToolbarView(); tv.add_top_bar(Adw.HeaderBar())
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_start=18, margin_end=18, margin_bottom=14)
+        col.append(_label(_("zu „{name}“", name=p.name), "dim"))
+        entry = Gtk.SearchEntry(placeholder_text=_("Interpreten, Alben, Titel")); col.append(entry)
+        lst = Gtk.ListBox(css_classes=["tracklist"], selection_mode=Gtk.SelectionMode.NONE)
+        sc = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER); sc.set_child(lst); col.append(sc)
+        tv.set_content(col); dlg.set_child(tv)
+        icon = "lidio-cassette-add-symbolic" if getattr(p, "mixtape", False) else "list-add-symbolic"
+        added = set()
+        from .importing import without_duplicates
+
+        def fill(tracks):
+            while (r := lst.get_first_child()) is not None:
+                lst.remove(r)
+            for t in without_duplicates(tracks)[:80]:
+                h = Gtk.Box(spacing=10, margin_top=4, margin_bottom=4)
+                c = Cover(40, 4); c.show(self.server.cover_url(t.cover_id, 80) if t.cover_id else None); h.append(c)
+                info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+                info.append(_label(t.title, "title")); info.append(_label(t.artist, "dim caption")); h.append(info)
+                b = Gtk.Button(icon_name="object-select-symbolic" if t.id in added else icon, css_classes=["flat", "circular"],
+                               valign=Gtk.Align.CENTER, sensitive=t.id not in added, tooltip_text=_("Hinzufügen"))
+
+                def add(w, t=t):
+                    w.set_sensitive(False); added.add(t.id)
+                    run(lambda: self.server.add_to_playlist(p.id, [t]),
+                        lambda _r: w.set_icon_name("object-select-symbolic"),
+                        lambda m: (added.discard(t.id), w.set_sensitive(True), self.toast(_("„{title}“ ließ sich nicht hinzufügen.", title=t.title))))
+                b.connect("clicked", add); h.append(b)
+                lst.append(Gtk.ListBoxRow(child=h, activatable=False))
+
+        def start():
+            def work():
+                out = []
+                for f in (lambda: self.server.favorites(), lambda: self.server.tracks(40)):
+                    try:
+                        out += f()
+                    except Exception:      # noqa: BLE001
+                        pass
+                return out
+            run(work, fill, self.toast)
+        timer = {"id": None}
+
+        def changed(e):
+            if timer["id"]:
+                GLib.source_remove(timer["id"])
+            q = e.get_text().strip()
+            timer["id"] = GLib.timeout_add(300, lambda: (timer.update(id=None), run(lambda: self.server.search(q).tracks, fill, self.toast) if q else start(), False)[2])
+        entry.connect("search-changed", changed)
+        dlg.connect("closed", lambda *_a: self.push(self.playlist_page(p.id, p.name)) if added else None)
+        start()
+        dlg.present(self)
 
     def share_mixtape(self, p, tracks):
         """Card c9b15c67: the playlist as a link – copied, ready to paste into Signal & Co. Everyone on this server may add to it

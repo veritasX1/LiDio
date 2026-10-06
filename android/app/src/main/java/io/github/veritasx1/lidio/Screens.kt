@@ -274,7 +274,7 @@ fun LazyListScope.playlistGrid(state: AppState, server: MusicServer, lists: List
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             row.forEach { p ->
                 Column(Modifier.weight(1f).clickable(role = Role.Button) { state.open(Route.PlaylistPage(p.id, p.name, web = server.kind == ServerKind.Web)) }) {
-                    Cover(server.cover(p.coverId, 400), Modifier.fillMaxWidth().aspectRatio(1f), 8.dp)
+                    Cover(server.playlistCover(p, 400), Modifier.fillMaxWidth().aspectRatio(1f), 8.dp)
                     Label(p.name, 15f, 500, modifier = Modifier.padding(top = 6.dp), lines = 2)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                     if (p.mixtape) { SymbolIcon(Symbol.Cassette, Ink.secondary, 14.dp); Box(Modifier.width(4.dp)) }
@@ -294,7 +294,7 @@ fun PlaylistRow(state: AppState, server: MusicServer, lists: List<Playlist>) {
     LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(lists, key = { it.id }) { p ->
             Column(Modifier.width(160.dp).clickable(role = Role.Button) { state.open(Route.PlaylistPage(p.id, p.name, web = server.kind == ServerKind.Web)) }) {
-                Cover(server.cover(p.coverId, 320), Modifier.size(160.dp), 8.dp)
+                Cover(server.playlistCover(p, 320), Modifier.size(160.dp), 8.dp)
                 Label(p.name, 15f, 500, modifier = Modifier.padding(top = 6.dp), lines = 2)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (p.mixtape) { SymbolIcon(Symbol.Cassette, Ink.secondary, 14.dp); Box(Modifier.width(4.dp)) }
@@ -477,7 +477,7 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
                         .joinToString(" · ").ifEmpty { null }, subtitleSymbol = if (playlist.mixtape) Symbol.Cassette else null,
                         onClick = { state.open(Route.PlaylistPage(playlist.id, playlist.name, web = server.kind == ServerKind.Web)) },
                         onLongClick = { menu = true }, height = 68.dp,
-                        leading = { Cover(server.cover(playlist.coverId, 160), Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
+                        leading = { Cover(server.playlistCover(playlist, 160), Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
                 }
             }
         }
@@ -709,11 +709,11 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             loading(load, retry) { (playlist, tracks) ->
                 if (modern) item {
-                    ImmersiveHeader(server.cover(playlist.coverId ?: tracks.firstOrNull()?.coverId, 900), playlist.name, null,
+                    ImmersiveHeader(server.playlistCover(playlist, 900, tracks.firstOrNull()?.coverId), playlist.name, null,
                         summary(tracks.size, tracks.sumOf { it.duration }), ground) { ground = it }
                 } else item {
                     Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Cover(server.cover(playlist.coverId ?: tracks.firstOrNull()?.coverId, 600), Modifier.size(240.dp), 10.dp)
+                        Cover(server.playlistCover(playlist, 600, tracks.firstOrNull()?.coverId), Modifier.size(240.dp), 10.dp)
                         Label(playlist.name, 22f, 700, modifier = Modifier.padding(top = 16.dp, start = 24.dp, end = 24.dp), lines = 2, align = TextAlign.Center)
                         Label(summary(tracks.size, tracks.sumOf { it.duration }), 13f, color = ink.secondary, modifier = Modifier.padding(top = 4.dp))
                     }
@@ -722,9 +722,9 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                 // Card eea4ee65 (Olaf: „in einem leeren Mixtape kann man keine Lieder hinzufügen“): like Apple Music, every own
                 // playlist has "Musik hinzufügen" – a search over the own library, ＋ adds at once.
                 if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin || server.kind == ServerKind.Navidrome) item {
-                    ListRow(tr("Musik hinzufügen"), onClick = { state.open(Route.AddMusic(playlist.id, playlist.name)) }, titleColor = Ink.tint, height = 52.dp,
+                    ListRow(tr("Musik hinzufügen"), onClick = { state.open(Route.AddMusic(playlist.id, playlist.name, playlist.mixtape)) }, titleColor = Ink.tint, height = 52.dp,
                         leading = { Box(Modifier.size(48.dp).clip(RoundedCornerShape(5.dp)).background(Ink.fill.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                            SymbolIcon(Symbol.Plus, Ink.tint, 22.dp, weight = 2.2f) } })
+                            if (playlist.mixtape) SymbolIcon(Symbol.CassetteAdd, Ink.tint, 26.dp) else SymbolIcon(Symbol.Plus, Ink.tint, 22.dp, weight = 2.2f) } })
                 }
                 // Card f23bb4f0: what the server lacks stands in its place, greyed, like an unavailable title in Apple Music.
                 val rows = withMissing(tracks, playlist.missing)
@@ -889,7 +889,7 @@ fun SearchScreen(state: AppState, server: MusicServer) {
                 if (mine.tracks.isEmpty() && mine.albums.isEmpty()) item { SectionHeader(tr("In deiner Mediathek")) }
                 items(if (top) myLists.take(3) else myLists, key = { "mp" + it.id }) { p ->
                     ListRow(p.name, tr("{trackCount} Titel", "trackCount" to p.trackCount), onClick = { state.open(Route.PlaylistPage(p.id, p.name)) },
-                        height = 68.dp, leading = { Cover(server.cover(p.coverId, 160), Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
+                        height = 68.dp, leading = { Cover(server.playlistCover(p, 160), Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
                 }
             }
             if (mine.artists.isNotEmpty() && (top || scope == SearchScope.Interpreten)) {
@@ -1305,15 +1305,20 @@ fun MixScreen(state: AppState, server: MusicServer, kind: String) {
 /** Card eea4ee65: "Musik hinzufügen" to a playlist – search the own library (or pick from the favourites and what came in lately);
  *  ＋ adds the title at once and turns into a tick. */
 @Composable
-fun AddMusicScreen(state: AppState, server: MusicServer, route: Route.AddMusic) {
+fun AddMusicScreen(state: AppState, shown: MusicServer, route: Route.AddMusic) {
     val ink = Ink
+    // Always the own server – LiDio privat may be on its internet fallback for a moment, and a title can only go into an own
+    // playlist from the own library (Olaf: „Musik lässt sich nicht hinzufügen – es gibt sogar eine Meldung“).
+    val server = remember(state.account, state.address) {
+        state.account?.let { a -> if (a.kind == ServerKind.Local || a.kind == ServerKind.Web) null else state.serverFor(a.copy(address = state.address.ifEmpty { a.address })) } ?: shown
+    }
     var query by remember { mutableStateOf("") }
     var asked by remember { mutableStateOf("") }
     LaunchedEffect(query) { delay(300); asked = query.trim() }
     val added = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     val (found, _) = rememberLoad(server, asked) {
-        if (asked.isEmpty()) (runCatching { server.favorites() }.getOrDefault(emptyList()) + runCatching { server.tracks(40, 0) }.getOrDefault(emptyList())).distinctBy { it.id }.take(60)
-        else server.search(asked).tracks
+        (if (asked.isEmpty()) (runCatching { server.favorites() }.getOrDefault(emptyList()) + runCatching { server.tracks(40, 0) }.getOrDefault(emptyList())).distinctBy { it.id }.take(60)
+        else server.search(asked).tracks).let { if (state.playback.settings.hideDuplicates) Duplicates.tracks(it) else it }
     }
     Column(Modifier.fillMaxSize()) {
         NavBar(state, trailing = { Label(tr("Fertig"), 17f, 600, ink.tint, Modifier.clickable(role = Role.Button) { state.generation++; state.back() }) })
@@ -1340,11 +1345,13 @@ fun AddMusicScreen(state: AppState, server: MusicServer, route: Route.AddMusic) 
                             Box(Modifier.size(36.dp).clip(CircleShape).clickable(enabled = !done, role = Role.Button) {
                                 added += t.id
                                 addScope.launch {
-                                    val ok = withContext(Dispatchers.IO) { server.addToPlaylist(route.playlistId, listOf(t)) }
+                                    // One quiet second try (a moment without the network) before the message.
+                                    val ok = withContext(Dispatchers.IO) { server.addToPlaylist(route.playlistId, listOf(t)) || run { Thread.sleep(800); server.addToPlaylist(route.playlistId, listOf(t)) } }
                                     if (!ok) { added -= t.id; state.notice = tr("„{title}“ ließ sich nicht hinzufügen.", "title" to t.title) }
                                 }
                             }.semantics { contentDescription = if (done) tr("Hinzugefügt") else tr("Hinzufügen") }, contentAlignment = Alignment.Center) {
-                                if (done) SymbolIcon(Symbol.Check, ink.secondary, 18.dp, weight = 2.4f) else SymbolIcon(Symbol.Plus, ink.tint, 22.dp, weight = 2.2f)
+                                if (done) SymbolIcon(Symbol.Check, ink.secondary, 18.dp, weight = 2.4f)
+                                else if (route.mixtape) SymbolIcon(Symbol.CassetteAdd, ink.tint, 26.dp) else SymbolIcon(Symbol.Plus, ink.tint, 22.dp, weight = 2.2f)
                             }
                         })
                 }

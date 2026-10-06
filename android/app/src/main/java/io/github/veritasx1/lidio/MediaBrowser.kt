@@ -210,7 +210,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     private fun playlist(j: JSONObject) = Playlist(j.id(), j.str("Name") ?: "Playlist", (j.int("ChildCount") ?: 0), ticks(j),
         j.obj("ImageTags")?.str("Primary")?.let { tag -> "${j.id()}#$tag" }, MissingNote.read(j.str("Overview")),
         MissingNote.origin(j.str("Overview")),
-        mixtape = MIXTAPE in tagsOf(j))
+        mixtape = MIXTAPE in tagsOf(j), ownCover = OWN_COVER in tagsOf(j))
 
     override fun discover(count: Int): List<Track> =
         items("IncludeItemTypes" to "Audio", "Filters" to "IsUnplayed", "SortBy" to "Random", "Limit" to count).map(::track)

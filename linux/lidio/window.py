@@ -677,7 +677,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         def show(r):
             p, tracks = r
             head = Gtk.Box(spacing=28, margin_start=36, margin_end=36, margin_top=30, margin_bottom=10)
-            cover = Cover(220, 10); cover.show(self.server.cover_url(p.cover_id, 500) if p.cover_id else
+            cover = Cover(220, 10); cover.show("mixtape:" + p.name if getattr(p, "mixtape", False) and not getattr(p, "own_cover", False) else
+                                                self.server.cover_url(p.cover_id, 500) if p.cover_id else
                                                 (self.server.cover_url(tracks[0].cover_id, 500) if tracks and tracks[0].cover_id else None))
             head.append(cover)
             info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.END, hexpand=True)
@@ -690,6 +691,14 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             info.append(self._play_buttons(tracks, self.playlist_menu(p, tracks)))
             head.append(info)
             box.append(head)
+            # Card eea4ee65: "Musik hinzufügen" right in the playlist (also an empty Mixtape), like Music.
+            if hasattr(self.server, "add_to_playlist"):
+                add = Gtk.Button(css_classes=["flat", "add-music"], halign=Gtk.Align.START, margin_start=28)
+                ab = Gtk.Box(spacing=10)
+                ab.append(Gtk.Image.new_from_icon_name("lidio-cassette-add-symbolic" if getattr(p, "mixtape", False) else "list-add-symbolic"))
+                ab.append(Gtk.Label(label=_("Musik hinzufügen"))); add.set_child(ab)
+                add.connect("clicked", lambda *_a: self.add_music_dialog(p))
+                box.append(add)
             lst = self.track_list(tracks, show_art=True, playlist=p)
             if p.missing:
                 # Card f436a1f7: like Android – what the server lacks stands greyed at its place in the list (cover and length
