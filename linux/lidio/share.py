@@ -1,11 +1,13 @@
-"""Shared titles (card 287d55cf), the same links as the Android app: https://exampleserver.lisoftware.de/lidio/t#s=…&t=…&n=…&a=…&al=…
+"""Shared titles (card 287d55cf), the same links as the Android app: https://lisoftware.de/lidio/t#s=…&t=…&n=…&a=…&al=…
 The details sit after the "#", which a browser never sends to the web server. On the receiving side LiDio plays that title
 from the same server when there is an account on it, else the same song from the own library."""
 import urllib.parse
 from dataclasses import dataclass
 from .i18n import _
 
-HOST, PATH = "exampleserver.lisoftware.de", "/lidio/t"
+HOST, PATH = "lisoftware.de", "/lidio/t"
+# Card a19168e0: links sent before the move to lisoftware.de still say exampleserver.lisoftware.de.
+HOSTS = {HOST, "exampleserver.lisoftware.de"}
 
 
 def _enc(v):
@@ -30,7 +32,7 @@ class Shared:
     @staticmethod
     def parse(uri):
         u = urllib.parse.urlsplit(uri or "")
-        ok = (u.scheme == "https" and u.hostname == HOST and u.path.startswith(PATH)) or (u.scheme == "lidio" and u.netloc == "t")
+        ok = (u.scheme == "https" and u.hostname in HOSTS and u.path.startswith(PATH)) or (u.scheme == "lidio" and u.netloc == "t")
         if not ok or not u.fragment:
             return None
         values = {}

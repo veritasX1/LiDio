@@ -88,7 +88,7 @@ class Application(Adw.Application):
         self.present_window()
 
     def do_open(self, files, n, hint):
-        """lidio://t#… (from the link page "In LiDio öffnen") or https://exampleserver.lisoftware.de/lidio/t#…: play that title."""
+        """lidio://t#… (from the link page "In LiDio öffnen") or https://lisoftware.de/lidio/t#…: play that title."""
         from .share import Shared
         self.present_window()
         for f in files:

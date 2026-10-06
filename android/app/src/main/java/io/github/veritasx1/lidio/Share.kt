@@ -13,15 +13,17 @@ data class Shared(val server: String, val id: String, val title: String, val art
     fun text(): String = "„$title“ von $artist – in LiDio anhören:\n${link()}"
 
     companion object {
-        /** Olaf 05.10.2026: the app pages live under exampleserver.lisoftware.de/<app> – no subdomain of its own. */
-        const val HOST = "exampleserver.lisoftware.de"
+        /** Olaf 05.10.2026: the app pages live under lisoftware.de/<app> – no subdomain of its own. Card a19168e0: links
+         *  sent before then still say exampleserver.lisoftware.de, so both hosts are read (and both are App Links in the manifest). */
+        const val HOST = "lisoftware.de"
+        val HOSTS = setOf(HOST, "exampleserver.lisoftware.de")
         const val PATH = "/lidio/t"
 
         fun of(server: String, track: Track) = Shared(server, track.id, track.title, track.artist, track.album)
 
-        /** Reads a link (https://exampleserver.lisoftware.de/lidio/t#… or lidio://t#…); null when it isn't one. */
+        /** Reads a link (https://lisoftware.de/lidio/t#…, older exampleserver.lisoftware.de, or lidio://t#…); null when it isn't one. */
         fun parse(uri: Uri): Shared? {
-            val ok = (uri.scheme == "https" && uri.host == HOST && uri.path?.startsWith(PATH) == true) || (uri.scheme == "lidio" && uri.host == "t")
+            val ok = (uri.scheme == "https" && uri.host in HOSTS && uri.path?.startsWith(PATH) == true) || (uri.scheme == "lidio" && uri.host == "t")
             if (!ok) return null
             val values = (uri.encodedFragment ?: return null).split("&").mapNotNull { part ->
                 val (k, v) = part.split("=", limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null

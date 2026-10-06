@@ -52,11 +52,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Shared titles: https://exampleserver.lisoftware.de/lidio/t#… opens LiDio directly (verified with exampleserver.lisoftware.de/.well-known/assetlinks.json). -->
+            <!-- Shared titles: https://lisoftware.de/lidio/t#… (older links: exampleserver.lisoftware.de) open LiDio directly – verified with
+                 /.well-known/assetlinks.json on both hosts, which lists both app variants and both signing keys (card a19168e0). -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="lisoftware.de" android:pathPrefix="/lidio/t" />
                 <data android:scheme="https" android:host="exampleserver.lisoftware.de" android:pathPrefix="/lidio/t" />
             </intent-filter>
             <intent-filter>
