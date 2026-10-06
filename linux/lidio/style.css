@@ -134,3 +134,14 @@ window.mini.hover .mini-top { opacity: 1; }
 .mini-round { background: alpha(black, 0.45); color: white; min-width: 28px; min-height: 28px; }
 .milk-name { color: white; font-weight: 700; text-shadow: 0 1px 3px black; transition: opacity 600ms; }
 .video { background: black; }
+
+/* Card bb728258: Music on macOS 26 – the player floats as a glass capsule over the content; the "Neu" page's cards and grid */
+window .player-capsule { padding: 6px 10px 6px 14px; border-radius: 999px; 
+  border: 1px solid alpha(@window_fg_color, 0.08); box-shadow: 0 10px 34px alpha(black, 0.18), 0 1px 3px alpha(black, 0.08); }
+.player-capsule.light { background-color: rgb(252, 252, 253); }
+.player-capsule.dark { background-color: rgb(44, 44, 46); border-color: rgba(255, 255, 255, 0.10); }
+window.modern .player-capsule .lcd { background: none; border: none; min-height: 44px; padding: 0; }
+.player-capsule .transport { margin: 0; }
+.eyebrow { font-size: 11px; font-weight: 700; opacity: 0.55; letter-spacing: 0.04em; }
+.hero-title { font-size: 15px; font-weight: 600; }
+.grid-song { padding: 4px 0; border-bottom: 1px solid alpha(@window_fg_color, 0.06); }

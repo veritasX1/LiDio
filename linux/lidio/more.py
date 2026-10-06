@@ -297,6 +297,72 @@ class MoreMixin:
         box.append(Gtk.Box(height_request=30))
         return self._page(_("Start"), self._scroll(box))
 
+    def new_page(self):
+        """Card bb728258: "Neu" like Music on macOS 26 – wide picture cards on top (eyebrow, title, artist), "Neueste Titel" as a grid
+        of rows in columns, then what came into the library lately. From the own server: newest by release year, newest added."""
+        from .window import run, clock
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.append(Gtk.Label(label=_("Neu"), xalign=0, css_classes=["large-title"], margin_start=28, margin_top=20, margin_bottom=8))
+        hero, songs, added = (Gtk.Box(orientation=Gtk.Orientation.VERTICAL) for _i in range(3))
+        for b in (hero, songs, added):
+            box.append(b)
+
+        def heading(holder, title):
+            holder.append(Gtk.Label(label=title, xalign=0, css_classes=["section-title"], margin_start=28, margin_top=16, margin_bottom=8))
+
+        def card(album):
+            c = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, width_request=340, css_classes=["hero-card"])
+            c.append(_label(_("NEUES ALBUM") if album.year else _("NEU"), "eyebrow"))
+            c.append(_label(album.title, "hero-title")); c.append(_label(album.artist, "dim"))
+            art = Cover(340, 12); art.set_size_request(340, 210); art.picture.set_size_request(340, 210); art.placeholder.set_size_request(340, 210)
+            art.set_margin_top(6)
+            server = self.server
+            art.show(server.cover_url(album.cover_id or album.id, 700), fallback=lambda: server.album_cover(album.id, 700))
+            c.append(art)
+            click = Gtk.GestureClick(); click.connect("released", lambda *_a: self.push(self.album_page(album.id)))
+            c.add_controller(click); c.set_cursor(Gdk.Cursor.new_from_name("pointer"))
+            return c
+
+        def show_hero(albums):
+            if not albums:
+                return
+            row = Gtk.Box(spacing=18, margin_start=28, margin_end=28)
+            for a in albums[:8]:
+                row.append(card(a))
+            sc = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER, hscrollbar_policy=Gtk.PolicyType.AUTOMATIC, min_content_height=290)
+            sc.set_child(row); hero.append(sc)
+            # "Neueste Titel": the first titles of the newest albums, four rows per column like Music's grid.
+            run(lambda: [t for a in albums[:6] for t in self.server.album(a.id)[1][:3]][:16], show_songs)
+
+        def song_row(t, tracks):
+            r = Gtk.Box(spacing=10, width_request=320, hexpand=False, css_classes=["grid-song"])
+            c = Cover(40, 4); c.show(self.server.cover_url(t.cover_id, 80) if t.cover_id else None); r.append(c)
+            col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+            for text, css in ((t.title, "title"), (t.artist, "dim caption")):
+                l = _label(text, css); l.set_ellipsize(3); l.set_max_width_chars(34); col.append(l)
+            r.append(col)
+            click = Gtk.GestureClick(); click.connect("released", lambda *_a: self.player.play(self.server, tracks, tracks.index(t)))
+            r.add_controller(click); r.set_cursor(Gdk.Cursor.new_from_name("pointer"))
+            return r
+
+        def show_songs(tracks):
+            if not tracks:
+                return
+            heading(songs, _("Neueste Titel"))
+            grid = Gtk.Grid(column_spacing=24, row_spacing=6, margin_start=28, margin_end=28)
+            for i, t in enumerate(tracks):
+                grid.attach(song_row(t, tracks), i // 4, i % 4, 1, 1)
+            sc = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER, hscrollbar_policy=Gtk.PolicyType.AUTOMATIC, min_content_height=210)
+            sc.set_child(grid); songs.append(sc)
+
+        def show_added(albums):
+            if albums:
+                heading(added, _("Neu hinzugefügt"))
+                added.append(shelf([self.album_tile(a) for a in albums]))
+        run(lambda: self.server.albums("year", 12), show_hero)
+        run(lambda: self.server.albums("newest", 20), show_added)
+        return self._page(_("Neu"), self._scroll(box))
+
     def _mix_tile(self, title, sub, kind, css):
         b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, width_request=180)
         art = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["mix-tile", css], width_request=180, height_request=180)

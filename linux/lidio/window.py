@@ -76,8 +76,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self._install_actions()
 
         # ---- the toolbar: transport | now playing | volume, lyrics, queue ----
-        header = Adw.HeaderBar()
-        transport = Gtk.Box(spacing=2, css_classes=["transport"])
+        header = Adw.HeaderBar(); self.header = header
+        transport = Gtk.Box(spacing=2, css_classes=["transport"]); self.transport = transport
         self.shuffle_btn = self._button("media-playlist-shuffle-symbolic", _("Zufall"), lambda *_: self.player.toggle_shuffle(), toggle=True)
         self.prev_btn = self._button("media-skip-backward-symbolic", _("Zurück"), lambda *_: self.player.previous())
         self.play_btn = self._button("media-playback-start-symbolic", _("Wiedergabe"), lambda *_: self.player.toggle()); self.play_btn.add_css_class("play")
@@ -93,7 +93,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         header.pack_start(self.back_btn)
         header.pack_start(transport)
 
-        lcd = Gtk.Box(css_classes=["lcd"], width_request=430)
+        lcd = Gtk.Box(css_classes=["lcd"], width_request=430); self.lcd = lcd
         self.lcd_cover = Cover(46, 7); self.lcd_cover.set_valign(Gtk.Align.CENTER)
         lcd.append(self.lcd_cover)
         mid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER, margin_start=10, margin_end=10)
@@ -120,7 +120,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         m = Gtk.PopoverMenu.new_from_model(self.app.menu_model())
         menu.set_popover(m)
         header.pack_end(menu); header.pack_end(self.queue_btn); header.pack_end(self.lyrics_btn)
-        vol_box = Gtk.Box(spacing=2, valign=Gtk.Align.CENTER)
+        vol_box = Gtk.Box(spacing=2, valign=Gtk.Align.CENTER); self.vol_box = vol_box
         vol_box.append(Gtk.Image.new_from_icon_name("audio-volume-low-symbolic")); vol_box.append(self.volume)
         header.pack_end(vol_box)
 
@@ -149,7 +149,17 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.inner.set_content(self.nav); self.inner.set_sidebar(self.queue_panel)
         self.toasts = Adw.ToastOverlay(child=self.inner)
         split = Adw.OverlaySplitView(min_sidebar_width=220, max_sidebar_width=260, sidebar_width_fraction=0.2)
-        split.set_sidebar(side); split.set_content(self.toasts)
+        # Card bb728258 (Olaf: "Apple Music wirkt anders auf dem Desktop"): in Music on macOS 26 the player floats as a glass capsule
+        # at the bottom of the content – the Modern look puts transport, display and buttons there (apply_look moves them).
+        self.capsule = Gtk.Box(spacing=14, css_classes=["player-capsule"], halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin_bottom=14)
+        # Its own solid colour per theme – the named colours come out transparent in this stylesheet, and the content must not
+        # show through the controls.
+        sm = Adw.StyleManager.get_default()
+        tone = lambda *_a: (self.capsule.remove_css_class("dark" if not sm.get_dark() else "light"),
+                            self.capsule.add_css_class("dark" if sm.get_dark() else "light"))
+        sm.connect("notify::dark", tone); tone()
+        self.content_over = Gtk.Overlay(child=self.toasts); self.content_over.add_overlay(self.capsule)
+        split.set_sidebar(side); split.set_content(self.content_over)
         side.add_css_class("side-panel")
         tv = Adw.ToolbarView(); tv.add_top_bar(header); tv.set_content(split)
         # Main view and the full-screen player (click the cover in the middle of the toolbar, Ctrl+Shift+F).
@@ -169,9 +179,28 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.connect_account()
 
     def apply_look(self):
-        """Modern (default, like Music in macOS 26) or Klassisch – a class on the window, the stylesheet does the rest."""
+        """Modern (default, like Music in macOS 26) or Klassisch – a class on the window, the stylesheet does the rest; Modern also
+        moves the player from the toolbar into the floating capsule at the bottom (card bb728258)."""
         modern = self.app._setting("modern", True)
         (self.add_css_class if modern else self.remove_css_class)("modern")
+        movable = [self.transport, self.lcd, self.lyrics_btn, self.queue_btn, self.vol_box]
+        for w in movable:
+            parent = w.get_parent()
+            if parent is self.capsule:
+                self.capsule.remove(w)
+            elif parent is not None:
+                self.header.remove(w) if w is not self.lcd else self.header.set_title_widget(None)
+        if modern:
+            for w in movable:
+                self.capsule.append(w)
+            self.lcd.set_size_request(380, -1); self.volume.set_size_request(80, -1)
+            self.capsule.set_visible(True)
+        else:
+            self.header.pack_start(self.transport); self.header.set_title_widget(self.lcd); self.lcd.set_size_request(430, -1)
+            for w in (self.queue_btn, self.lyrics_btn, self.vol_box):
+                self.header.pack_end(w)
+            self.volume.set_size_request(110, -1)
+            self.capsule.set_visible(False)
 
     # ---------- small helpers ----------
     def _button(self, icon, tip, cb, toggle=False):
@@ -258,7 +287,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             run(server.scan, lambda n: (self.toast(_("{n} Titel in deinen Ordnern", n=n)), self.show_page("start")), self.toast)
 
     # ---------- sidebar ----------
-    TOP = [("start", _("Start"), "go-home-symbolic"), ("web-lists", _("Playlists im Netz"), "network-workgroup-symbolic")]
+    TOP = [("start", _("Start"), "go-home-symbolic"), ("new", _("Neu"), "view-app-grid-symbolic"),
+           ("web-lists", _("Playlists im Netz"), "network-workgroup-symbolic")]
     ENTRIES = [("recent", _("Zuletzt hinzugefügt"), "document-open-recent-symbolic"), ("artists", _("Interpreten"), "avatar-default-symbolic"),
                ("albums", _("Alben"), "media-optical-symbolic"), ("tracks", _("Titel"), "audio-x-generic-symbolic"),
                ("genres", _("Genres"), "view-grid-symbolic"), ("favorites", _("Lieblingstitel"), "starred-symbolic"),
@@ -326,6 +356,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             page = self.playlist_page(key[1], key[2])
         elif key == "start":
             page = self.start_page()
+        elif key == "new":
+            page = self.new_page()
         elif key == "netz" and PRIVAT:
             page = PRIVAT_UI.library_page(self)
         elif key == "web-lists":
@@ -353,6 +385,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
 
     def _scroll(self, child):
         s = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        # Modern: room below the last row, so the floating player never covers it.
+        if self.app._setting("modern", True):
+            child.set_margin_bottom(max(child.get_margin_bottom(), 96))
         s.set_child(child)
         return s
 
