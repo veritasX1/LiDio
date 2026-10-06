@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 // ---------- building blocks ----------
@@ -465,6 +466,12 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
         server.album(route.id).let { (a, t) -> a to if (hide) Duplicates.tracks(t) else t }
     }
     val modern = LocalModern.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val gapsOf = remember(route.id) { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(load.value) {
+        val (album, tracks) = load.value ?: return@LaunchedEffect
+        if (Variant.PRIVATE) gapsOf.value = withContext(Dispatchers.IO) { AlbumGaps.find(context, server, album, tracks) }
+    }
     var ground by remember(route.id) { mutableStateOf<Color?>(null) }
     val trailing: (@Composable () -> Unit)? = load.value?.takeIf { server.kind != ServerKind.Local }?.let { {
         if (server.kind == ServerKind.Web) WebListButton(it.second.map { t -> t.asHit(server) }) else DownloadButton(state, server, it.second) } }
@@ -490,10 +497,22 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
                 item { PlayButtons(state, server, tracks) }
                 item { Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(0.5.dp).background(ink.separator)) }
                 val discs = tracks.mapNotNull { it.disc }.toSet().size > 1
-                itemsIndexed(tracks, key = { _, t -> t.id }) { i, track ->
-                    if (discs && (i == 0 || tracks[i - 1].disc != track.disc)) Label("CD ${track.disc}", 15f, 600, ink.secondary, Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
-                    TrackRow(state, server, track, number = track.number ?: (i + 1), showArt = false,
-                        subtitle = track.artist.takeIf { album.compilation || it != album.artist }) { state.playback.play(server, tracks, i) }
+                // Card c569f2c1: an incomplete album shows what the server lacks, grey at its place (LiDio privat).
+                val gaps = if (discs) emptyList() else gapsOf.value
+                if (gaps.isNotEmpty()) item { MissingHeader(state, gaps) }
+                val rows = withMissing(tracks, gaps)
+                fun queue(): List<Track> = rows.mapNotNull { r -> if (r is Track) r else MissingHits.known(context, r as String) }
+                itemsIndexed(rows, key = { i, r -> if (r is Track) r.id else "m$i-$r" }) { i, r ->
+                    if (r is Track) {
+                        val t = tracks.indexOf(r)
+                        if (discs && (t == 0 || tracks[t - 1].disc != r.disc)) Label("CD ${r.disc}", 15f, 600, ink.secondary, Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
+                        TrackRow(state, server, r, number = if (gaps.isEmpty()) r.number ?: (t + 1) else i + 1, showArt = false,
+                            subtitle = r.artist.takeIf { album.compilation || it != album.artist }) {
+                            if (gaps.isEmpty()) state.playback.play(server, tracks, t) else queue().let { q -> state.playback.play(server, q, q.indexOf(r)) } }
+                    } else MissingTrackRow(state, r as String, number = i + 1, onPlay = { found ->
+                        val q = queue().let { list -> if (list.none { it.id == found.id }) list + found else list }
+                        state.playback.play(server, q, q.indexOfFirst { it.id == found.id }.coerceAtLeast(0))
+                    })
                 }
                 item {
                     Column(Modifier.padding(16.dp)) {

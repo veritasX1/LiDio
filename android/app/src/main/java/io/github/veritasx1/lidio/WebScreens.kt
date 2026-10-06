@@ -370,6 +370,10 @@ object MissingHits {
     }
     fun known(context: android.content.Context, line: String): Track? { load(context); return memory[MissingNote.label(line)] }
     fun nothing(line: String) = MissingNote.label(line) in none
+    /** A title already known from the source (an album's list): no search needed. */
+    fun remember(context: android.content.Context, line: String, track: Track) {
+        load(context); if (memory.put(MissingNote.label(line), track) == null) save(context)
+    }
     /** Blocking: looks the title up at the music source (only where the variant has one). */
     fun find(context: android.content.Context, line: String): Track? {
         known(context, line)?.let { return it }
@@ -378,6 +382,33 @@ object MissingHits {
         val t = runCatching { server.search(listOf(w.artist, w.title).filter { it.isNotEmpty() }.joinToString(" ")).tracks.firstOrNull() }.getOrNull()
         if (t == null) none += MissingNote.label(line) else { memory[MissingNote.label(line)] = t; save(context) }
         return t
+    }
+}
+
+/** Card c569f2c1 (Olaf 06.10.2026: "die fehlenden Lieder müssen gelistet werden und zum download angeboten werden"):
+ *  LiDio privat looks the album up at its music source; what the own server lacks of it stands grey at its place, like the
+ *  missing titles of a playlist ("3 · Interpret – Titel"). The source's own titles are remembered, so cover and length are
+ *  there at once and a tap plays exactly that version. Kept per album for the session. */
+object AlbumGaps {
+    private val memory = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+
+    /** Blocking. Empty when the variant has no music source, the album isn't found there, or nothing is missing. */
+    fun find(context: android.content.Context, server: MusicServer, album: Album, tracks: List<Track>): List<String> {
+        if (server.kind == ServerKind.Web || album.title.isBlank()) return emptyList()
+        memory["${album.id}:${tracks.size}"]?.let { return it }
+        val web = Variant.webServer(context) ?: return emptyList()
+        val artist = album.artist.ifBlank { tracks.firstOrNull()?.artist ?: "" }
+        val title = Matcher.normal(album.title)
+        val match = runCatching { web.search("$artist ${album.title}").albums }.getOrDefault(emptyList())
+            .filter { Matcher.similar(it.title, album.title) >= 0.85 || (title.length >= 4 && Matcher.normal(it.title).startsWith(title)) }
+            .maxByOrNull { Matcher.similar(it.title, album.title) + Matcher.artistScore(artist, it.artist) }
+            ?.takeIf { Matcher.artistScore(artist, it.artist) >= 0.5 } ?: return emptyList<String>().also { memory["${album.id}:${tracks.size}"] = it }
+        val online = runCatching { web.album(match.id).second }.getOrDefault(emptyList())
+        val have = tracks.map { Matcher.normal(it.title) }
+        val missing = online.withIndex().filter { (_, t) -> have.none { h -> h == Matcher.normal(t.title) || Matcher.similar(h, t.title) >= 0.9 } }
+            .map { (i, t) -> "${i + 1} · ${t.artist.ifBlank { artist }} – ${t.title}" to t }
+        missing.forEach { (line, t) -> MissingHits.remember(context, line, t) }
+        return missing.map { it.first }.also { memory["${album.id}:${tracks.size}"] = it }
     }
 }
 
