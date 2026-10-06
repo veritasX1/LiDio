@@ -84,10 +84,16 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.repeat_btn = self._button("media-playlist-repeat-symbolic", _("Wiederholen"), lambda *_: self.player.cycle_repeat(), toggle=True)
         for b in (self.shuffle_btn, self.prev_btn, self.play_btn, self.next_btn, self.repeat_btn):
             transport.append(b)
+        # Card fb44cb2d: the pages have no header bar of their own (the toolbar is the player), so Adw's back button never
+        # showed and an album was a dead end. Like the ‹ in Music on the Mac: a back button at the very left of the toolbar,
+        # only while there is a page to go back to (Alt+← and the mouse's back button work, too – Adw.NavigationView).
+        self.back_btn = self._button("go-previous-symbolic", _("Zurück zur vorigen Seite"), lambda *_: self.nav.pop())
+        self.back_btn.set_visible(False)
+        header.pack_start(self.back_btn)
         header.pack_start(transport)
 
         lcd = Gtk.Box(css_classes=["lcd"], width_request=430)
-        self.lcd_cover = Cover(52, 6)
+        self.lcd_cover = Cover(46, 7); self.lcd_cover.set_valign(Gtk.Align.CENTER)
         lcd.append(self.lcd_cover)
         mid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER, margin_start=10, margin_end=10)
         self.lcd_title = label("LiDio", "lcd-title", xalign=0.5)
@@ -134,6 +140,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
 
         # ---- content: a navigation stack ----
         self.nav = Adw.NavigationView()
+        self.nav.connect("notify::visible-page", lambda n, *_: self.back_btn.set_visible(
+            n.get_visible_page() is not None and n.get_previous_page(n.get_visible_page()) is not None))
         self.queue_panel = self._queue_panel()
         self.inner = Adw.OverlaySplitView(sidebar_position=Gtk.PackType.END, show_sidebar=False, sidebar_width_fraction=0.28,
                                           min_sidebar_width=280, max_sidebar_width=380)
@@ -439,9 +447,11 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 artist.connect("clicked", lambda *_: self.push(self.artist_page(album.artist_id)))
             info.append(artist)
             info.append(label(" · ".join(x for x in [self.genre_name(album.genre) if album.genre else "", str(album.year or "")] if x).upper(), "dim caption"))
-            info.append(self._play_buttons(tracks, dedup=False))
+            info.append(self._play_buttons(tracks))
             head.append(info)
             page_box.append(head)
+            # Card 8a7dfec3: the same title twice (two files of one song) – hidden on album pages, too, like on Android.
+            tracks = self._dedup(tracks)
             page_box.append(self.track_list(tracks, numbers=True))
             foot = label((_("Erschienen {year}\n", year=album.year) if album.year else "") + summary(len(tracks), sum(t.duration for t in tracks)),
                          "dim caption", ellipsize=False)
@@ -485,7 +495,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.toast(_("Angeheftet – steht jetzt oben in der Seitenleiste") if self.is_pinned(pin) else _("Nicht mehr angeheftet"))
 
     def _dedup(self, tracks):
-        """Setting "Doppelte ausblenden" (card 29c6affc): the same title by the same artist only once – not on album pages."""
+        """Setting "Doppelte ausblenden" (card 29c6affc): the same title by the same artist only once – album pages too (8a7dfec3)."""
         from .importing import without_duplicates
         return without_duplicates(tracks) if self.app._setting("doppelte", True) else tracks
 
