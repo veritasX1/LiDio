@@ -238,12 +238,30 @@ private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, o
             if (album != null) row(tr("Zum Album"), Symbol.Albums) {
                 onClose(); state.tab = Tab.Library; state.stacks[Tab.Library] = listOf(Route.Library, Route.AlbumPage(album, web = track.path?.startsWith("https://") == true))
             }
-            // From the internet: load it like the ↓ in a list – onto this phone at once, onto the own server in the background.
-            if (track.path?.startsWith("https://") == true && WebDownloads.fileFor(track) == null) row(tr("Laden"), Symbol.Downloaded) {
+            // Card 17610c01 (Olaf 05.10.2026): load what is playing right from the player.
+            val fromNet = track.path?.startsWith("https://") == true
+            val account = state.account
+            if (fromNet) {
                 val hit = track.asHit(server)
-                WebDownloads.add(context, listOf(hit))
-                state.account?.let { a -> scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { Lader.load(a, state.address, hit, null, null, null) } } }
-            }
+                val onPhone = WebDownloads.fileFor(track) != null
+                val laderJob = Lader.jobs[hit.key]?.first
+                // From the internet: like the ↓ in a list – onto this phone at once, onto the own server in the background.
+                if (!onPhone) row(tr("Laden"), Symbol.Downloaded) {
+                    WebDownloads.add(context, listOf(hit))
+                    account?.let { a -> scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { if (Lader.available(a, state.address)) Lader.load(a, state.address, hit, null, null, null) } } }
+                }
+                // Already on the phone, not yet on the server: one button sends it there (LiDio-Lader).
+                else if (Variant.PRIVATE && account != null && laderJob == null) row(tr("Auf den Server übertragen"), Symbol.Server) {
+                    scope.launch {
+                        val err = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching { if (!Lader.available(account, state.address)) throw ServerError(tr("Braucht den LiDio-Lader auf dem Pi")); Lader.load(account, state.address, hit, null, null, null) }.exceptionOrNull() }
+                        state.notice = err?.message ?: tr("Wird auf den Server übertragen …")
+                    }
+                }
+            } else if (account != null && server.kind != ServerKind.Local && server.kind != ServerKind.Web && Offline.stored(context, account.id, track)?.first?.startsWith("d:") != true)
+                // From the own server: onto this phone for good (plays from there, also without the network) – also when it
+                // is only kept as "heard", which may be cleared again.
+                row(tr("Aufs Telefon laden"), Symbol.Downloaded) { Offline.download(context, account.id, server, listOf(track)); state.notice = tr("Wird aufs Telefon geladen …") }
             if (track.artist.isNotBlank()) row(tr("Zum Interpreten"), Symbol.Artists) { onClose(); state.openArtist(track) }
             // iOS: AirPlay. Android: its output picker (phone speaker, Bluetooth, cast devices).
             row(tr("Ausgabegerät …"), Symbol.SpeakerHigh) { showOutputSwitcher(context) }
