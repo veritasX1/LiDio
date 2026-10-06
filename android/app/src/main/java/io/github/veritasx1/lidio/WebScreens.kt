@@ -320,7 +320,7 @@ fun Track.asHit(server: MusicServer) = WebHit(path ?: Variant.watch(id), title, 
 
 /** Album/playlist from the internet: the App Store's ↓ in the navigation bar loads all its titles; a ring while they come in. */
 @Composable
-fun WebListButton(hits: List<WebHit>) {
+fun WebListButton(hits: List<WebHit>, state: AppState? = null, playlist: String? = null, cover: String? = null) {
     val ink = Ink
     val context = LocalContext.current
     val jobs = hits.mapNotNull { WebDownloads.jobFor(it.key) }
@@ -334,14 +334,74 @@ fun WebListButton(hits: List<WebHit>) {
         val open = jobs.filter { it.state != WebJob.State.Done && it.state != WebJob.State.Failed }
         open.sortedBy { if (it.state == WebJob.State.Waiting) 0 else 1 }.forEach { WebDownloads.remove(context, it.id, deleteFile = true) }
     }, onNo = { asking = false })
+    // Card 55744d14 (Olaf 06.10.2026): a playlist from the internet can come along as a playlist on the own server – switch on
+    // by default. Only where the own server can take it (Emby/Jellyfin with the LiDio-Lader).
+    val account = state?.account
+    val canServer = playlist != null && Variant.PRIVATE && account != null && (account.kind == ServerKind.Emby || account.kind == ServerKind.Jellyfin)
+    var choosing by remember { mutableStateOf(false) }
+    var asPlaylist by remember { mutableStateOf(true) }
+    if (choosing && state != null && playlist != null) MenuSheet(tr("Laden"), playlist, { choosing = false }) {
+        ListRow(tr("Als Playlist auf den Server"), tr("In dieser Reihenfolge, mit Bild"), height = 60.dp,
+            trailing = { IosSwitch(asPlaylist, tr("Als Playlist auf den Server")) { asPlaylist = it } })
+        MenuRow(tr("Alle {size} laden", "size" to hits.size), Symbol.Downloaded, last = true) {
+            choosing = false
+            ListToServer.start(context, state, playlist, cover, hits, asPlaylist)
+        }
+    }
     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, enabled = busy || done < hits.size) {
-        if (busy) asking = true else WebDownloads.add(context, hits) }
+        if (busy) asking = true else if (canServer) choosing = true else WebDownloads.add(context, hits) }
         .semantics { contentDescription = when { done == hits.size -> tr("Alle geladen"); busy -> tr("Wird geladen, {done} von {size} – antippen bricht ab", "done" to done, "size" to hits.size); else -> tr("Alle {size} laden", "size" to hits.size) } },
         contentAlignment = Alignment.Center) {
         when {
             hits.isNotEmpty() && done == hits.size -> SymbolIcon(Symbol.Check, ink.secondary, 18.dp, weight = 2.4f)
             busy -> ProgressRing(done.toFloat() / hits.size.coerceAtLeast(1), ink.tint)
             else -> SymbolIcon(Symbol.Downloaded, ink.tint, 26.dp)
+        }
+    }
+}
+
+/** Card 55744d14: a whole playlist from the internet onto the phone and the own server, optionally as a playlist there. What the
+ *  server has comes from the server (no second copy); what it lacks comes from the internet onto the phone and – through the
+ *  LiDio-Lader – into the library, at its place in the new playlist. Runs in the background; short notes at the top. */
+object ListToServer {
+    private val scope = kotlinx.coroutines.MainScope()
+
+    fun start(context: android.content.Context, state: AppState, name: String, cover: String?, hits: List<WebHit>, asPlaylist: Boolean) {
+        val account = state.account ?: return
+        state.notice = tr("Sucht die Titel auf deinem Server …")
+        scope.launch {
+            val error = withContext(Dispatchers.IO) {
+                runCatching {
+                    val address = state.address.ifEmpty { account.address }
+                    val own = state.serverFor(account.copy(address = address))
+                    val results = Matcher.run(own, hits.map { Wanted(it.title, it.artist, it.album ?: "", it.duration) })
+                    val found = results.mapIndexedNotNull { i, r -> r.track?.takeIf { r.match == Match.Found }?.let { i to it } }
+                    val missing = hits.indices.filter { i -> found.none { it.first == i } }
+                    // On the phone: the server's copies of what it has, the internet's of the rest.
+                    if (found.isNotEmpty()) Offline.download(context, account.id, own, found.map { it.second })
+                    WebDownloads.add(context, missing.map { hits[it] })
+                    val lader = Lader.available(account, address)
+                    var made: Playlist? = null
+                    if (asPlaylist) {
+                        made = own.createPlaylist(name, found.map { it.second })
+                        val lines = missing.map { i -> "${i + 1} · ${hits[i].artist} – ${hits[i].title}" }
+                        if (lines.isNotEmpty()) own.noteMissing(made.id, lines)
+                        cover?.let { url -> runCatching { java.net.URL(url).openStream().use { it.readBytes() } }.getOrNull()?.let { own.setPlaylistCover(made.id, it) } }
+                    }
+                    // The missing ones into the library – in ascending order, so each lands at its place in the playlist.
+                    if (lader) missing.forEach { i ->
+                        val line = "${i + 1} · ${hits[i].artist} – ${hits[i].title}"
+                        runCatching { Lader.load(account, address, hits[i], made?.id, if (made != null) line else null, if (made != null) i + 1 else null) }
+                    }
+                    withContext(Dispatchers.Main) {
+                        state.notice = (if (made != null) tr("„{name}“ auf dem Server angelegt", "name" to name) + " – " else "") +
+                            tr("{found} vom Server, {missing} aus dem Netz", "found" to found.size, "missing" to missing.size) +
+                            if (missing.isNotEmpty() && !lader) tr(" (der Server lädt nichts nach – kein LiDio-Lader)") else ""
+                        state.generation++
+                    }
+                }.exceptionOrNull()
+            }
+            if (error != null) state.notice = error.message ?: tr("Laden ging nicht.")
         }
     }
 }
