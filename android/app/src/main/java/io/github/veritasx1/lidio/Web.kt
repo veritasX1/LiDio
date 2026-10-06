@@ -99,6 +99,23 @@ object WebDownloads {
         return jobs.lastOrNull { it.state == WebJob.State.Done && it.hit.key == key }?.file?.let(::File)?.takeIf { it.isFile }
     }
 
+    /** Card 66bd0f1b (Olaf 06.10.2026): a title loaded from the internet that the own server has by now (LiDio-Lader) is a
+     *  server title – and its file on the phone is the same song. Matched by title and artist (and length when both know
+     *  it), so the server title shows the phone and plays the file; the user notices only the symbol. */
+    @Volatile private var byTitle: Pair<List<WebJob>, Map<String, List<WebJob>>> = emptyList<WebJob>() to emptyMap()
+    fun copyOf(track: Track): File? {
+        if (track.title.isBlank()) return null
+        val title = Matcher.normal(track.title)
+        // Asked for every row of a list: the loaded titles are indexed by their normalised title once per change of the list.
+        val all = jobs
+        val index = byTitle.takeIf { it.first === all }?.second
+            ?: all.filter { it.state == WebJob.State.Done && it.file != null }.groupBy { Matcher.normal(it.hit.title) }.also { byTitle = all to it }
+        return index[title].orEmpty().lastOrNull { j ->
+                Matcher.artistScore(track.artist, j.hit.artist) >= 0.5 &&
+                (track.duration <= 0 || j.hit.duration <= 0 || kotlin.math.abs(track.duration - j.hit.duration) <= 5) }
+            ?.file?.let(::File)?.takeIf { it.isFile }
+    }
+
     fun folder(context: Context): File =
         File(context.externalMediaDirs.firstOrNull() ?: context.filesDir, tr("Aus dem Netz")).apply { mkdirs() }
 

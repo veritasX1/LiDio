@@ -315,7 +315,8 @@ class Playback(private val context: Context) {
         val server = if (given.kind != ServerKind.Web && track.path?.startsWith("https://") == true) Variant.webServer(context) ?: given else given
         val stored = Offline.stored(context, accountId, track)
         // A title from the internet that was loaded onto the phone plays from its file – at once, without the network.
-        val loaded = if (stored == null && server.kind == ServerKind.Web) WebDownloads.fileFor(track) else null
+        // Card 66bd0f1b: also a server title whose song was loaded from the internet onto this phone before the server had it.
+        val loaded = if (stored != null) null else if (server.kind == ServerKind.Web) WebDownloads.fileFor(track) else WebDownloads.copyOf(track)
         if (loaded != null) return item(server, track, kbit, "datei:" + loaded.path, Uri.fromFile(loaded).toString())
         return item(server, track, kbit, stored?.first ?: Offline.streamKey(accountId, track, kbit), stored?.second)
     }

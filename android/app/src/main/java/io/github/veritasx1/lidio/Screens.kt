@@ -211,7 +211,7 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
                     if (p == null) WaitingRing(18.dp) else ProgressRing(p, ink.tint, 18.dp)
                 }
                 // Olaf 05.10.2026: where the title is – a small phone (on this phone: loaded, heard, own folders) or a small server.
-                server.kind == ServerKind.Local || state.account?.let { Offline.stored(context, it.id, track) } != null ->
+                server.kind == ServerKind.Local || state.account?.let { Offline.stored(context, it.id, track) } != null || WebDownloads.copyOf(track) != null ->
                     SymbolIcon(Symbol.Phone, ink.secondary, 14.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = tr("Auf diesem Telefon") })
                 // On the server: tap loads this one title onto the phone (Olaf 05.10.2026: single songs, not only whole playlists).
                 else -> Box(Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = tr("Auf dieses Telefon laden")) {
@@ -467,7 +467,7 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
     }
     val modern = LocalModern.current
     val context = androidx.compose.ui.platform.LocalContext.current
-    val gapsOf = remember(route.id) { mutableStateOf(emptyList<String>()) }
+    val gapsOf = remember(route.id) { mutableStateOf(AlbumGaps.Gaps()) }
     LaunchedEffect(load.value) {
         val (album, tracks) = load.value ?: return@LaunchedEffect
         if (Variant.PRIVATE) gapsOf.value = withContext(Dispatchers.IO) { AlbumGaps.find(context, server, album, tracks) }
@@ -478,7 +478,9 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
     PageFrame(state, modern, ground, trailing) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             loading(load, retry) { (album, all) ->
-                val tracks = all
+                val discs = all.mapNotNull { it.disc }.toSet().size > 1
+                // Titles the LiDio-Lader brought have no number: in the album's order from the source (card 66bd0f1b).
+                val tracks = if (discs) all else AlbumGaps.sorted(all, gapsOf.value.order)
                 if (modern) item {
                     ImmersiveHeader(server.cover(album.coverId, 900), album.title, album.artist,
                         listOfNotNull(album.genre?.let { GenreNames.local(it) }, album.year?.toString()).joinToString(" · "), ground,
@@ -496,9 +498,8 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
                 }
                 item { PlayButtons(state, server, tracks) }
                 item { Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(0.5.dp).background(ink.separator)) }
-                val discs = tracks.mapNotNull { it.disc }.toSet().size > 1
                 // Card c569f2c1: an incomplete album shows what the server lacks, grey at its place (LiDio privat).
-                val gaps = if (discs) emptyList() else gapsOf.value
+                val gaps = if (discs) emptyList() else gapsOf.value.missing
                 if (gaps.isNotEmpty()) item { MissingHeader(state, gaps) }
                 val rows = withMissing(tracks, gaps)
                 fun queue(): List<Track> = rows.mapNotNull { r -> if (r is Track) r else MissingHits.known(context, r as String) }

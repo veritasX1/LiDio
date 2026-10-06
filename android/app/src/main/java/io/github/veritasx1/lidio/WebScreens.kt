@@ -392,26 +392,36 @@ object MissingHits {
  *  missing titles of a playlist ("3 · Interpret – Titel"). The source's own titles are remembered, so cover and length are
  *  there at once and a tap plays exactly that version. Kept per album for the session. */
 object AlbumGaps {
-    private val memory = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+    /** What the server lacks ("3 · Interpret – Titel") and every title's place on the album (normalised title → 1, 2, …) –
+     *  titles the LiDio-Lader brought have no track number, the order comes from the source then. */
+    data class Gaps(val missing: List<String> = emptyList(), val order: Map<String, Int> = emptyMap())
+    private val memory = java.util.concurrent.ConcurrentHashMap<String, Gaps>()
 
     /** Blocking. Empty when the variant has no music source, the album isn't found there, or nothing is missing. */
-    fun find(context: android.content.Context, server: MusicServer, album: Album, tracks: List<Track>): List<String> {
-        if (server.kind == ServerKind.Web || album.title.isBlank()) return emptyList()
-        memory["${album.id}:${tracks.size}"]?.let { return it }
-        val web = Variant.webServer(context) ?: return emptyList()
+    fun find(context: android.content.Context, server: MusicServer, album: Album, tracks: List<Track>): Gaps {
+        if (server.kind == ServerKind.Web || album.title.isBlank()) return Gaps()
+        val cacheKey = "${album.id}:${tracks.size}"
+        memory[cacheKey]?.let { return it }
+        val web = Variant.webServer(context) ?: return Gaps()
         val artist = album.artist.ifBlank { tracks.firstOrNull()?.artist ?: "" }
         val title = Matcher.normal(album.title)
         val match = runCatching { web.search("$artist ${album.title}").albums }.getOrDefault(emptyList())
             .filter { Matcher.similar(it.title, album.title) >= 0.85 || (title.length >= 4 && Matcher.normal(it.title).startsWith(title)) }
             .maxByOrNull { Matcher.similar(it.title, album.title) + Matcher.artistScore(artist, it.artist) }
-            ?.takeIf { Matcher.artistScore(artist, it.artist) >= 0.5 } ?: return emptyList<String>().also { memory["${album.id}:${tracks.size}"] = it }
+            ?.takeIf { Matcher.artistScore(artist, it.artist) >= 0.5 } ?: return Gaps().also { memory[cacheKey] = it }
         val online = runCatching { web.album(match.id).second }.getOrDefault(emptyList())
         val have = tracks.map { Matcher.normal(it.title) }
         val missing = online.withIndex().filter { (_, t) -> have.none { h -> h == Matcher.normal(t.title) || Matcher.similar(h, t.title) >= 0.9 } }
             .map { (i, t) -> "${i + 1} · ${t.artist.ifBlank { artist }} – ${t.title}" to t }
         missing.forEach { (line, t) -> MissingHits.remember(context, line, t) }
-        return missing.map { it.first }.also { memory["${album.id}:${tracks.size}"] = it }
+        val order = online.withIndex().associate { (i, t) -> Matcher.normal(t.title) to i + 1 }
+        return Gaps(missing.map { it.first }, order).also { memory[cacheKey] = it }
     }
+
+    /** The server's titles in the album's order: their own number first, else their place at the source. */
+    fun sorted(tracks: List<Track>, order: Map<String, Int>): List<Track> =
+        if (order.isEmpty() || tracks.all { it.number != null }) tracks
+        else tracks.withIndex().sortedBy { (i, t) -> order[Matcher.normal(t.title)] ?: t.number ?: (1000 + i) }.map { it.value }
 }
 
 /** Above the playlist when titles are missing: how many, and (LiDio privat) "Alle laden". */
