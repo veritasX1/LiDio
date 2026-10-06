@@ -16,6 +16,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         MediaBrowserServer.DEVICE = Device.id(this)
         playback = Playback(this).also { it.connect() }
+        // Titles still waiting from last time (an update, a restart) go on loading by themselves.
+        runCatching { WebDownloads.load(this); WebDownloads.start(this) }
         state = AppState(Accounts(this), playback)
         handle(intent)
         // The playing title in the notification and on the lock screen needs Android 13's notification permission.

@@ -71,7 +71,7 @@ fun WebLoadButton(hit: WebHit, state: AppState? = null, playlistId: String? = nu
     val ink = Ink
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val job = WebDownloads.jobs.lastOrNull { it.hit.key == hit.key }
+    val job = WebDownloads.jobFor(hit.key)
     // Card a984b806: ↓ asks where to – this phone or the own server (LiDio-Lader on the Pi), like an iOS action sheet.
     var asking by remember { mutableStateOf(false) }
     var laderThere by remember { mutableStateOf<Boolean?>(null) }
@@ -139,7 +139,7 @@ fun WebLoadButton(hit: WebHit, state: AppState? = null, playlistId: String? = nu
             WebJob.State.Done -> SymbolIcon(Symbol.Check, ink.secondary, 18.dp, weight = 2.4f)
             WebJob.State.Failed -> Label("!", 20f, 700, Red)
             WebJob.State.Waiting -> WaitingRing()
-            else -> ProgressRing(if (job.state == WebJob.State.Loading) job.progress else null, ink.tint)
+            else -> ProgressRing(if (job.state == WebJob.State.Loading) WebDownloads.progress[job.id] else null, ink.tint)
         }
     }
 }
@@ -181,7 +181,7 @@ fun WebHitRow(hit: WebHit, showSource: Boolean = true) {
     val ink = Ink
     val context = LocalContext.current
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = tr("Laden")) {
-            if (WebDownloads.jobs.none { it.hit.key == hit.key && it.state != WebJob.State.Failed }) WebDownloads.add(context, listOf(hit)) }
+            if (WebDownloads.jobFor(hit.key).let { it == null || it.state == WebJob.State.Failed }) WebDownloads.add(context, listOf(hit)) }
         .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Cover(hit.thumbnail, Modifier.size(48.dp), 5.dp)
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
@@ -214,7 +214,7 @@ fun LazyListScope.webSearch(state: AppState, asked: String, source: WebSource, r
                     SourceBadge(hits.first().source)
                     Label(tr("{size} Titel", "size" to hits.size), 13f, color = Ink.secondary, modifier = Modifier.padding(start = 8.dp))
                 }
-                val open = hits.filter { h -> WebDownloads.jobs.none { it.hit.key == h.key && it.state != WebJob.State.Failed } }
+                val open = hits.filter { h -> WebDownloads.jobFor(h.key).let { it == null || it.state == WebJob.State.Failed } }
                 Capsule(Symbol.Downloaded, if (open.isEmpty()) tr("Alle in der Warteschlange") else tr("Alle {size} laden", "size" to open.size), Modifier.fillMaxWidth().padding(top = 12.dp)) {
                     WebDownloads.add(context, open)
                 }
@@ -302,7 +302,7 @@ private fun JobRow(job: WebJob) {
                 Label(when (job.state) {
                     WebJob.State.Waiting -> "Wartet"
                     WebJob.State.Failed -> "Fehlgeschlagen"
-                    else -> job.note
+                    else -> WebDownloads.progress[job.id].let { WebDownloads.noteOf(job) }
                 }, 13f, color = if (job.state == WebJob.State.Failed) Red else ink.secondary, modifier = Modifier.padding(start = 6.dp))
             }
             // The reason in German; the loader's own line stays in the queue file for questions.
@@ -323,7 +323,7 @@ fun Track.asHit(server: MusicServer) = WebHit(path ?: Variant.watch(id), title, 
 fun WebListButton(hits: List<WebHit>) {
     val ink = Ink
     val context = LocalContext.current
-    val jobs = WebDownloads.jobs.filter { j -> hits.any { it.key == j.hit.key } }
+    val jobs = hits.mapNotNull { WebDownloads.jobFor(it.key) }
     val done = jobs.count { it.state == WebJob.State.Done }
     val busy = jobs.any { it.state == WebJob.State.Waiting || it.state == WebJob.State.Loading || it.state == WebJob.State.Converting }
     // Olaf 05.10.2026: a list that is loading can be stopped – a tap asks, like the server lists' button.
@@ -487,7 +487,7 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
                 // Olaf 05.10.2026: a tap on a missing title plays it AND loads it – onto the phone and onto the server.
                 web?.let { w ->
                     val hit = t.asHit(w)
-                    if (WebDownloads.fileFor(t) == null && WebDownloads.jobs.none { it.hit.key == hit.key && it.state != WebJob.State.Failed })
+                    if (WebDownloads.fileFor(t) == null && WebDownloads.jobFor(hit.key).let { it == null || it.state == WebJob.State.Failed })
                         WebDownloads.add(context, listOf(hit))
                     val a = state.account
                     if (Variant.PRIVATE && a != null && playlistId != null) launch(Dispatchers.IO) {
@@ -508,7 +508,7 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
         }
         // Cloud: out in the internet. Crossed out (grey): nowhere to be had – the public LiDio loads nothing from the internet,
         // Nothing found at the music source, or loading failed (e.g. blocked in Germany).
-        val failed = found?.let { t -> web?.let { w -> WebDownloads.jobs.lastOrNull { it.hit.key == t.asHit(w).key }?.state == WebJob.State.Failed } } == true
+        val failed = found?.let { t -> web?.let { w -> WebDownloads.jobFor(t.asHit(w).key)?.state == WebJob.State.Failed } } == true
         val nowhere = !onPhone && (web == null || MissingHits.nothing(line) || failed)
         if (onPhone) SymbolIcon(Symbol.Phone, ink.secondary, 14.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = tr("Auf diesem Telefon") })
         else SymbolIcon(if (nowhere) Symbol.CloudOff else Symbol.Cloud, ink.tertiary, 15.dp, modifier = Modifier.padding(end = 8.dp)

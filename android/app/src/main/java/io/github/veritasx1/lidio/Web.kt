@@ -91,13 +91,35 @@ object WebDownloads {
     const val PARALLEL = 2
     private val worker = Executors.newFixedThreadPool(PARALLEL)
     private val running = java.util.concurrent.atomic.AtomicInteger(0)
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
     const val CHANNEL = "netz"
 
     /** The loaded file of a title from the internet, if it is on this phone (Olaf 05.10.2026: play the file, not the stream). */
     fun fileFor(track: Track): File? {
         val key = Variant.key(track.path ?: Variant.watch(track.id))
-        return jobs.lastOrNull { it.state == WebJob.State.Done && it.hit.key == key }?.file?.let(::File)?.takeIf { it.isFile }
+        return index().done[key]?.file?.let(::File)?.takeIf { it.isFile }
     }
+
+    /** The last job for a title (any state), without walking the whole list. */
+    fun jobFor(key: String): WebJob? = index().last[key]
+
+    /** Olaf 06.10.2026: "wenn ich eine playlist herunterlade … die performance geht komplett in den keller". Every row asks
+     *  "is this title loaded / loading?" – with ~500 jobs, walking the list per row and per change froze the app. The answers come
+     *  from an index, built again only when the list itself changes (a title starts, finishes or fails – not on every percent). */
+    private class Index(val of: List<WebJob>, val last: Map<String, WebJob>, val done: Map<String, WebJob>)
+    @Volatile private var cache = Index(emptyList(), emptyMap(), emptyMap())
+    private fun index(): Index {
+        val all = jobs
+        cache.takeIf { it.of === all }?.let { return it }
+        val last = HashMap<String, WebJob>(all.size * 2); val done = HashMap<String, WebJob>(all.size * 2)
+        for (j in all) { last[j.hit.key] = j; if (j.state == WebJob.State.Done) done[j.hit.key] = j }
+        return Index(all, last, done).also { cache = it }
+    }
+
+    /** Progress of the running titles, 0..1 – apart from the list, so a percent step redraws only the ring that shows it. */
+    val progress = androidx.compose.runtime.mutableStateMapOf<String, Float>()
+    private val notes = java.util.concurrent.ConcurrentHashMap<String, String>()
+    fun noteOf(job: WebJob): String = notes[job.id] ?: job.note
 
     /** Card 66bd0f1b (Olaf 06.10.2026): a title loaded from the internet that the own server has by now (LiDio-Lader) is a
      *  server title – and its file on the phone is the same song. Matched by title and artist (and length when both know
@@ -204,6 +226,8 @@ object WebDownloads {
             if (running.compareAndSet(now, now + 1)) break
         }
         worker.execute {
+            // The downloads must never take the CPU from the app and the music (Olaf 06.10.2026).
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND + android.os.Process.THREAD_PRIORITY_LESS_FAVORABLE)
             try {
                 val engine = Variant.engine(context) ?: return@execute
                 while (true) {
@@ -213,12 +237,17 @@ object WebDownloads {
                     notify(jobs.first { it.id == job.id })
                     var last = 0L
                     try {
+                        var shown = -1f
                         val file = engine.download(job.hit, folder(context), job.id) { p, note ->
-                            val state = if (note.startsWith("Wird umgewandelt")) WebJob.State.Converting else WebJob.State.Loading
-                            change(context, job.id, persist = false) { it.copy(state = state, progress = p, note = note) }
+                            notes[job.id] = note
+                            // Only a state change touches the list; the percentage goes to its own map, at most every 2 %.
+                            if (note.startsWith("Wird umgewandelt") && jobs.firstOrNull { it.id == job.id }?.state != WebJob.State.Converting)
+                                change(context, job.id, persist = false) { it.copy(state = WebJob.State.Converting) }
+                            if (p - shown >= 0.02f || p >= 1f) { shown = p; main.post { progress[job.id] = p } }
                             val now = System.currentTimeMillis()
-                            if (now - last > 700) { last = now; notify(jobs.firstOrNull { it.id == job.id }) }
+                            if (now - last > 1000) { last = now; notify(jobs.firstOrNull { it.id == job.id }) }
                         }
+                        main.post { progress.remove(job.id) }; notes.remove(job.id)
                         change(context, job.id) { it.copy(state = WebJob.State.Done, progress = 1f, note = "", file = file.absolutePath, at = System.currentTimeMillis()) }
                         WebLibrary.added(context)
                     } catch (e: Exception) {
@@ -282,8 +311,8 @@ class WebLoadService : Service() {
             .setSmallIcon(R.drawable.media3_notification_small_icon).setOngoing(true).setContentIntent(open).setOnlyAlertOnce(true)
         if (job == null) return builder.setContentTitle(tr("Aus dem Netz laden")).setContentText(tr("Wird vorbereitet …")).build()
         return builder.setContentTitle(tr("„{title}“ von {label}", "title" to job.hit.title, "label" to job.hit.source.label))
-            .setContentText(listOf(job.note, if (waiting > 0) tr("noch {waiting} in der Warteschlange", "waiting" to waiting) else "").filter { it.isNotEmpty() }.joinToString(" · "))
-            .setProgress(100, (job.progress * 100).toInt(), job.progress <= 0f).build()
+            .setContentText(listOf(WebDownloads.noteOf(job), if (waiting > 0) tr("noch {waiting} in der Warteschlange", "waiting" to waiting) else "").filter { it.isNotEmpty() }.joinToString(" · "))
+            .setProgress(100, ((WebDownloads.progress[job.id] ?: 0f) * 100).toInt(), (WebDownloads.progress[job.id] ?: 0f) <= 0f).build()
     }
 }
 
