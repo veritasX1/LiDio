@@ -237,6 +237,8 @@ class WinampWindow(Gtk.Window):
         self.bands = [float(x) for x in app._setting("eqBands", [0] * 10)]
         self.marquee, self.pressed, self.drag = 0, None, None
         self.peaks = [0.0] * 75
+        self.bars = [0.0] * 75            # shown heights: rise at once, fall smoothly like Winamp's analyzer
+        self._dt = 1 / 60
         self.balance = float(app._setting("balance", 0))
         # Visualizer like Android (card 3cf2eda4): 0 spectrum, 1 oscilloscope, 2 off; styles and peaks as Winamp 2.
         self.vis = int(app._setting("winampVis", 0)); self.vis_style = int(app._setting("winampVisStil", 0))
@@ -248,7 +250,15 @@ class WinampWindow(Gtk.Window):
         self.pl_menu = None                                        # an open sprite menu: (name, x, bottom y)
         self.area = Gtk.DrawingArea()
         self.area.set_draw_func(self._draw)
-        self.set_child(self.area)
+        # The analyzers are small areas of their own on top: 60 times a second only they are drawn anew, the big
+        # picture stays as GTK keeps it (they let clicks through to the window below).
+        self.overlay = Gtk.Overlay(); self.overlay.set_child(self.area)
+        self.vis_areas = {}
+        for kind in ("main", "mini"):
+            a = Gtk.DrawingArea(halign=Gtk.Align.START, valign=Gtk.Align.START, can_target=False)
+            a.set_draw_func(lambda area, cr, w, h, kind=kind: self._draw_vis(kind, cr))
+            self.overlay.add_overlay(a); self.vis_areas[kind] = a
+        self.set_child(self.overlay)
         # Beside the 275-px windows (when the playlist is wider) the desktop shows through, as with Winamp.
         css = Gtk.CssProvider(); css.load_from_string("window.winamp, window.winamp > * { background: transparent; box-shadow: none; }")
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
@@ -262,14 +272,16 @@ class WinampWindow(Gtk.Window):
         scroll.connect("scroll", self._scrolled)
         self.area.add_controller(scroll)
         self.player.listeners.append(self._changed)
-        self._frame = GLib.timeout_add(33, self._tick)
+        # Drawn in step with the screen (GTK's frame clock), up to 60 frames a second while music plays.
+        self._last_frame = 0
+        self._frame = self.area.add_tick_callback(self._tick)
         self._scroll = GLib.timeout_add(220, self._marquee)
         self.connect("close-request", self._closing)
         self.player.set_eq(self.eq_on, self.preamp, self.bands)
         self.player.set_balance(self.balance)
         self.player.want_wave = self.vis == 1
         motion = Gtk.EventControllerMotion()
-        motion.connect("motion", lambda c, x, y: (setattr(self, "pointer", (x / self.k, y / self.k)), self.pl_menu and self.area.queue_draw()))
+        motion.connect("motion", lambda c, x, y: (setattr(self, "pointer", (x / self.k, y / self.k)), self.pl_menu and self._invalidate()))
         self.area.add_controller(motion)
         self.actions = Gio.SimpleActionGroup(); self.insert_action_group("wa", self.actions); self._actions()
         self._resize()
@@ -287,7 +299,7 @@ class WinampWindow(Gtk.Window):
     def _resize(self):
         width = max(275, self._pl_width()) if self.pl_open else 275
         self.area.set_content_width(round(width * self.k)); self.area.set_content_height(round(self._height() * self.k))
-        self.area.queue_draw()
+        self._invalidate()
 
     def _save(self):
         for k, v in (("winampEq", self.eq_open), ("winampPl", self.pl_open), ("eqAn", self.eq_on), ("eqPre", self.preamp), ("eqBands", self.bands),
@@ -298,7 +310,7 @@ class WinampWindow(Gtk.Window):
     def _closing(self, *_):
         if self._changed in self.player.listeners:
             self.player.listeners.remove(self._changed)
-        GLib.source_remove(self._frame); GLib.source_remove(self._scroll)
+        self.area.remove_tick_callback(self._frame); GLib.source_remove(self._scroll)
         self.player.want_wave = False
         self._save()
         return False
@@ -307,16 +319,26 @@ class WinampWindow(Gtk.Window):
         if what != "spectrum":
             if what == "track":
                 self.marquee = 0
-            self.area.queue_draw()
+            self._invalidate()
 
-    def _tick(self):
-        if self.player.playing:
+    def _tick(self, widget, clock):
+        now = clock.get_frame_time() / 1e6
+        self._dt = min(0.1, now - self._last_frame) if self._last_frame else 1 / 60
+        self._last_frame = now
+        # The clock (and its blinking while paused) changes once a second: then the still picture is drawn anew.
+        sec = int(self.player.position()) if self.player.playing else int(now * 2)
+        if self.player.current and sec != getattr(self, "_last_sec", None):
+            self._last_sec = sec; self._dirty = True
             self.area.queue_draw()
+        if self.player.playing or any(self.bars) or any(self.peaks):
+            for a in self.vis_areas.values():      # only the analyzers change from frame to frame
+                if a.get_visible():
+                    a.queue_draw()
         return True
 
     def _marquee(self):
         if len(self._title()) > 30:
-            self.marquee = (self.marquee + 1) % (len(self._title()) + 5); self.area.queue_draw()
+            self.marquee = (self.marquee + 1) % (len(self._title()) + 5); self._invalidate()
         return True
 
     def _title(self):
@@ -341,15 +363,26 @@ class WinampWindow(Gtk.Window):
             return
         cr.save()
         cr.rectangle(x, y, w, h); cr.clip()
-        Gdk.cairo_set_source_pixbuf(cr, pb, x - px, y - py)
+        cr.set_source_surface(self._surface(pb), x - px, y - py)
         cr.get_source().set_filter(cairo.Filter.NEAREST)      # crisp pixels (card 3cf2eda4: 1 was GOOD = blurred)
         cr.paint()
         cr.restore()
+
+    def _surface(self, pb):
+        """A skin sheet as a cairo surface, converted once – not for every sprite and letter."""
+        cache = self.__dict__.setdefault("_surfaces", {})
+        hit = cache.get(id(pb))
+        if hit is None or hit[0] is not pb:
+            surface = cairo.ImageSurface(cairo.Format.ARGB32, pb.get_width(), pb.get_height())
+            c = cairo.Context(surface); Gdk.cairo_set_source_pixbuf(c, pb, 0, 0); c.paint()
+            cache[id(pb)] = hit = (pb, surface)
+        return hit[1]
 
     def _text(self, cr, text, x, y, max_chars=999, shift=0):
         pb = self.skin.sheets.get("text")
         if not pb:
             return
+        sheet = self._surface(pb)
         for i, ch in enumerate(text[:max_chars]):
             cell = FONT.get(ch) or FONT.get(ch.lower()) or FONT.get(ch.upper())
             if not cell:
@@ -358,20 +391,49 @@ class WinampWindow(Gtk.Window):
             row, col = cell
             cx = x + i * 5 - shift
             cr.save(); cr.rectangle(cx, y, 5, 6); cr.clip()
-            Gdk.cairo_set_source_pixbuf(cr, pb, cx - col * 5, y - row * 6); cr.get_source().set_filter(cairo.Filter.NEAREST); cr.paint(); cr.restore()
+            cr.set_source_surface(sheet, cx - col * 5, y - row * 6); cr.get_source().set_filter(cairo.Filter.NEAREST); cr.paint(); cr.restore()
+
+    def _invalidate(self):
+        """Something besides the analyzers changed: the still picture is drawn anew on the next frame."""
+        self._dirty = True
+        self.area.queue_draw()
 
     def _draw(self, area, cr, w, h):
+        """Up to 60 frames a second: the still picture (drawn at 1× only when something changed) enlarged pixel by
+        pixel, then the analyzers on top straight from a pixel buffer – cheap enough for a smooth spectrum."""
+        width, height = (max(275, self._pl_width()) if self.pl_open else 275), self._height()
+        still = getattr(self, "_still", None)
+        if getattr(self, "_dirty", True) or still is None or (still.get_width(), still.get_height()) != (width, height):
+            still = cairo.ImageSurface(cairo.Format.ARGB32, width, height)
+            c1 = cairo.Context(still); c1.set_antialias(cairo.Antialias.NONE)
+            self._regions = []
+            self._vis_at = []
+            self._main(c1)
+            y = 116
+            if self.eq_open:
+                c1.save(); c1.translate(0, y); self._eq(c1, y); c1.restore(); y += 116
+            if self.pl_open:
+                c1.save(); c1.translate(0, y); self._playlist(c1, y); c1.restore()
+                if self.pl_menu:
+                    self._sprite_menu(c1)
+            self._still, self._dirty = still, False
         cr.scale(self.k, self.k)
-        cr.set_antialias(cairo.Antialias.NONE)   # no blended seams between tiles (the playlist's light lines)
-        self._regions = []
-        self._main(cr)
-        y = 116
-        if self.eq_open:
-            cr.save(); cr.translate(0, y); self._eq(cr, y); cr.restore(); y += 116
-        if self.pl_open:
-            cr.save(); cr.translate(0, y); self._playlist(cr, y); cr.restore()
-            if self.pl_menu:
-                self._sprite_menu(cr)
+        cr.set_source_surface(still, 0, 0); cr.get_source().set_filter(cairo.Filter.NEAREST); cr.paint()
+        # Put the analyzer areas where the still picture left room for them.
+        places = {kind: (x, y) for kind, x, y in getattr(self, "_vis_at", [])}
+        for kind, a in self.vis_areas.items():
+            spot = places.get(kind)
+            a.set_visible(spot is not None)
+            if spot:
+                w = 76 if kind == "main" else 72
+                a.set_margin_start(round(spot[0] * self.k)); a.set_margin_top(round(spot[1] * self.k))
+                a.set_content_width(round(w * self.k)); a.set_content_height(round(16 * self.k))
+
+    def _draw_vis(self, kind, cr):
+        buf = self._vis_pixels() if kind == "main" else self._mini_vis_pixels()
+        if buf:
+            cr.scale(self.k, self.k)
+            cr.set_source_surface(buf, 0, 0); cr.get_source().set_filter(cairo.Filter.NEAREST); cr.paint()
 
     def _button(self, cr, name, x, y, action, down=None, oy=0):
         s = SPRITES[name]
@@ -404,7 +466,7 @@ class WinampWindow(Gtk.Window):
         else:
             self._sprite(cr, "MAIN_STEREO", 239, 41)
         self._sprite(cr, "MAIN_MONO", 212, 41)
-        self._vis(cr)
+        self._vis_at.append(("main", 24, 43))      # drawn every frame, on top of the still picture
         vol = p.volume()
         self._sprite(cr, "MAIN_VOLUME_BACKGROUND", 107, 57, 68, 13, 0, round(vol * 27) * 15)
         self._sprite(cr, "MAIN_VOLUME_THUMB", 107 + round(vol * 51), 58)
@@ -484,8 +546,11 @@ class WinampWindow(Gtk.Window):
             # the lower half of the spectrum carries the music
             lo, hi = b * 75 // count // 2, (b + 1) * 75 // count // 2 + 1
             v = max(spec[lo:hi] or [0])
-            h = min(16, round(v * 16 * 1.15))
-            self.peaks[b] = max(h, self.peaks[b] - 0.35)
+            target = min(16.0, v * 16 * 1.15)
+            # Up at once, down at 40 px a second (Winamp's "fast" falloff); peaks fall at 12 px a second.
+            self.bars[b] = target if target > self.bars[b] else max(target, self.bars[b] - 40 * self._dt)
+            h = round(self.bars[b])
+            self.peaks[b] = max(float(h), self.peaks[b] - 12 * self._dt)
             for y in range(16 - h, 16):
                 # Normal: colour by height on screen. Fire: from each bar's top down. Line: the whole bar in its top's colour.
                 i = {1: 2 + (y - (16 - h)), 2: 2 + (16 - h)}.get(self.vis_style, 2 + y)
@@ -493,6 +558,90 @@ class WinampWindow(Gtk.Window):
             pk = round(self.peaks[b])
             if self.vis_peaks and pk > 0:
                 dot(b * pitch, max(0, min(15, 16 - pk)), width, 1, col(23))
+
+    def _pixels(self, w, h):
+        return bytearray(w * h * 4)
+
+    @staticmethod
+    def _bgra(c):
+        r, g, b = (max(0, min(255, round(v * 255))) for v in c)
+        return bytes((b, g, r, 255))
+
+    def _vis_pixels(self):
+        """Winamp's visualizer (76 × 16) as a pixel buffer, as on Android: spectrum (normal/fire/line, thin/thick,
+        peaks, smooth fall), oscilloscope (dots/lines/solid) or off; colours from viscolor.txt."""
+        if self.vis == 2:
+            return None
+        W, H = 76, 16
+        prepared = getattr(self, "_vis_prep", None)
+        if not prepared or prepared[0] is not self.skin:
+            # Colours and the dotted background once per skin – not 60 times a second.
+            c = self.skin.vis
+            cols = [self._bgra(c[i] if i < len(c) else c[-1]) for i in range(24)]
+            bg = bytearray(cols[0] * (W * H))
+            for y in range(1, H, 2):
+                for x in range(1, W, 2):
+                    o = (y * W + x) * 4; bg[o:o + 4] = cols[1]
+            self._vis_prep = prepared = (self.skin, cols, bytes(bg))
+        _skin, cols, bg = prepared
+        buf = bytearray(bg)
+
+        def put(x, y, w, colour):
+            o = (y * W + x) * 4; buf[o:o + 4 * w] = colour * w
+        if self.vis == 1:
+            wave = self.player.wave if self.player.playing else [0.0] * 76
+            last = None
+            for x in range(76):
+                y = max(0, min(15, round(8 - wave[x] * 8)))
+                shade = lambda yy: cols[18 + min(4, abs(yy - 8) // 2)]
+                if self.scope == 0:
+                    put(x, y, 1, shade(y))
+                else:
+                    a = 8 if self.scope == 2 else (y if last is None else last)
+                    for yy in range(min(a, y), max(a, y) + 1):
+                        put(x, yy, 1, shade(yy))
+                last = y
+        else:
+            spec = self.player.spectrum if self.player.playing else [0.0] * 75
+            count = 19 if self.vis_thick else 75
+            width, pitch = (3, 4) if self.vis_thick else (1, 1)
+            dt = self._dt
+            # The colours of a bar of each height, ready to copy – the table is made once per skin and style.
+            key = (self.skin, self.vis_style, width)
+            if getattr(self, "_shade_key", None) != key:
+                def colour(y, h):
+                    i = {1: 2 + (y - (16 - h)), 2: 2 + (16 - h)}.get(self.vis_style, 2 + y)
+                    return cols[max(2, min(17, i))] * width
+                self._shades = [[colour(y, h) for y in range(16 - h, 16)] for h in range(17)]
+                self._shade_key = key
+            shades, peak = self._shades, cols[23]
+            for b in range(count):
+                lo, hi = b * 75 // count // 2, (b + 1) * 75 // count // 2 + 1
+                target = min(16.0, max(spec[lo:hi] or [0]) * 16 * 1.15)
+                # Up at once, down at 40 px a second (Winamp's "fast" falloff); peaks fall at 12 px a second.
+                self.bars[b] = target if target > self.bars[b] else max(target, self.bars[b] - 40 * dt)
+                h = round(self.bars[b])
+                self.peaks[b] = max(float(h), self.peaks[b] - 12 * dt)
+                x = b * pitch
+                for y, colour in enumerate(shades[h], 16 - h):
+                    o = (y * W + x) * 4; buf[o:o + 4 * width] = colour
+                pk = round(self.peaks[b])
+                if self.vis_peaks and pk > 0:
+                    put(x, max(0, min(15, 16 - pk)), width, peak)
+        return cairo.ImageSurface.create_for_data(buf, cairo.Format.ARGB32, W, H, W * 4)
+
+    def _mini_vis_pixels(self):
+        """The playlist's small analyzer (72 × 16) when the list is wide."""
+        c = self.skin.vis
+        cols = [self._bgra(c[i] if i < len(c) else c[-1]) for i in range(24)]
+        W, H = 72, 16
+        buf = bytearray(W * H * 4)
+        spec = self.player.spectrum if self.player.playing else [0.0] * 75
+        for b in range(18):
+            h = min(16, round(max(spec[b * 2: b * 2 + 3] or [0]) * 16 * 1.15))
+            for y in range(16 - h, 16):
+                o = (y * W + b * 4) * 4; buf[o:o + 12] = cols[2 + y] * 3
+        return cairo.ImageSurface.create_for_data(buf, cairo.Format.ARGB32, W, H, W * 4)
 
     def _eq(self, cr, oy):
         self._sprite(cr, "EQ_WINDOW_BACKGROUND", 0, 0)
@@ -544,7 +693,7 @@ class WinampWindow(Gtk.Window):
             self._sprite(cr, "PLAYLIST_BOTTOM_TILE", x, bottom)
         if vis_room:
             self._sprite(cr, "PLAYLIST_VISUALIZER_BACKGROUND", W - 225, bottom)
-            self._mini_vis(cr, W - 225 + 3, bottom + 12)
+            self._vis_at.append(("mini", W - 225 + 3, bottom + 12 + 116 + (116 if self.eq_open else 0)))
         self._sprite(cr, "PLAYLIST_BOTTOM_RIGHT_CORNER", W - 150, bottom)
         bg = self.skin.colors
         lw, lh = W - 31, bottom - 20
@@ -558,7 +707,19 @@ class WinampWindow(Gtk.Window):
         else:
             first = max(0, min(self.pl_top, max(0, len(rows) - visible)))
         self._pl_first, self._pl_visible = first, visible
-        # The list at 1× without smoothing, then enlarged pixel by pixel – Winamp's crisp little font.
+        # The list at 1× without smoothing, then enlarged pixel by pixel – Winamp's crisp little font. Drawn anew only
+        # when what is visible changes (the window itself is drawn up to 60 times a second for the analyzer).
+        shown = tuple((i, getattr(t, "id", None), t.title, t.artist, t.duration) for i, t in rows[first:first + visible])
+        key = (shown, p.index, tuple(sorted(self.pl_sel)), lw, lh, id(self.skin))
+        cached = getattr(self, "_pl_cache", None)
+        if cached and cached[0] == key:
+            surface = cached[1]
+            for n, (i, t) in enumerate(rows[first:first + visible]):
+                self._regions.append((12, 20 + n * 13 + oy, lw, 13, ("jump", i), None, None))
+            cr.save(); cr.rectangle(12, 20, lw, lh); cr.clip()
+            cr.set_source_surface(surface, 12, 20); cr.get_source().set_filter(cairo.Filter.NEAREST); cr.paint(); cr.restore()
+            self._pl_rest(cr, oy, W, H, bottom, rows, first, visible)
+            return
         surface = cairo.ImageSurface(cairo.Format.ARGB32, lw, lh)
         c2 = cairo.Context(surface); c2.set_antialias(cairo.Antialias.NONE)
         from gi.repository import PangoCairo
@@ -580,8 +741,15 @@ class WinampWindow(Gtk.Window):
             c2.move_to(3, y + 1); PangoCairo.show_layout(c2, layout)
             layout.set_width(-1); layout.set_ellipsize(Pango.EllipsizeMode.NONE)
             self._regions.append((12, 20 + y + oy, lw, ROW, ("jump", i), None, None))
+        self._pl_cache = (key, surface)
         cr.save(); cr.rectangle(12, 20, lw, lh); cr.clip()
         cr.set_source_surface(surface, 12, 20); cr.get_source().set_filter(cairo.Filter.NEAREST); cr.paint(); cr.restore()
+        self._pl_rest(cr, oy, W, H, bottom, rows, first, visible)
+
+    def _pl_rest(self, cr, oy, W, H, bottom, rows, first, visible):
+        """The playlist's frame parts below and beside the list: handle, buttons, mini transport, time, info, grip."""
+        from .window import clock
+        p = self.player
         # Scroll handle on the right frame, where the list stands.
         if len(rows) > visible:
             f = first / max(1, len(rows) - visible)
@@ -643,7 +811,7 @@ class WinampWindow(Gtk.Window):
     def _menu_item(self, action, x, y):
         self.pl_menu = None
         if not action.startswith("+"):
-            self.actions.activate_action(action, None); self.area.queue_draw(); return
+            self.actions.activate_action(action, None); self._invalidate(); return
         sub = Gio.Menu()
         if action == "+sort":
             for label, a in ((_("Nach Titel"), "wa.nachtitel"), (_("Nach Interpret"), "wa.nachinterpret"), (_("Nach Album"), "wa.nachalbum"),
@@ -721,7 +889,7 @@ class WinampWindow(Gtk.Window):
         pop.set_parent(self.area)
         r = Gdk.Rectangle(); r.x, r.y, r.width, r.height = round(x * self.k), round(y * self.k), 1, 1
         pop.set_pointing_to(r); pop.set_has_arrow(False)
-        pop.connect("closed", lambda q: (GLib.idle_add(q.unparent), self.area.queue_draw()))
+        pop.connect("closed", lambda q: (GLib.idle_add(q.unparent), self._invalidate()))
         pop.popup()
 
     def _presets_menu(self):
@@ -761,7 +929,7 @@ class WinampWindow(Gtk.Window):
         if style is not None:
             self.vis_style = style
         if thick is not None:
-            self.vis_thick = thick; self.peaks = [0.0] * 75
+            self.vis_thick = thick; self.peaks = [0.0] * 75; self.bars = [0.0] * 75
         if scope is not None:
             self.scope = scope
         if peaks is not None:
@@ -769,7 +937,7 @@ class WinampWindow(Gtk.Window):
         for name, value in (("anzeige", str(self.vis)), ("stil", str(self.vis_style)), ("balken", "1" if self.vis_thick else "0"),
                             ("oszi", str(self.scope)), ("spitzen", "1" if self.vis_peaks else "0")):
             self.actions.lookup_action(name).set_state(GLib.Variant("s", value))
-        self._save(); self.area.queue_draw()
+        self._save(); self._invalidate()
 
     def _preset(self, name):
         from .eqpresets import PRESETS
@@ -777,7 +945,7 @@ class WinampWindow(Gtk.Window):
         if bands is None:
             return
         self.bands = [float(b) for b in bands]; self.preamp = 0.0; self.eq_on = True
-        self.player.set_eq(self.eq_on, self.preamp, self.bands); self._save(); self.area.queue_draw()
+        self.player.set_eq(self.eq_on, self.preamp, self.bands); self._save(); self._invalidate()
 
     def _ask_name(self, title, done, text=""):
         dialog = Adw.AlertDialog(heading=title)
@@ -874,7 +1042,7 @@ class WinampWindow(Gtk.Window):
             self.pl_top = max(0, first + (1 if dy > 0 else -1) * 3)
         else:
             self.player.set_volume(self.player.volume() - dy * 0.05)
-        self.area.queue_draw()
+        self._invalidate()
         return True
 
     def _toggle_remaining(self):
@@ -907,7 +1075,7 @@ class WinampWindow(Gtk.Window):
     def _press(self, g, n, x, y):
         r, lx, ly = self._hit(x, y)
         if self.pl_menu and not (r and isinstance(r[4], tuple) and r[4][0] in ("menu", "menuitem")):
-            self.pl_menu = None; self.area.queue_draw()
+            self.pl_menu = None; self._invalidate()
         if not r:
             return
         action = r[4]
@@ -927,7 +1095,7 @@ class WinampWindow(Gtk.Window):
                     self.pl_sel ^= {i}
                 else:
                     self.pl_sel = {i}
-            self.area.queue_draw()
+            self._invalidate()
             return
         if action == "vis":
             if g.get_current_button() == 3:
@@ -938,21 +1106,21 @@ class WinampWindow(Gtk.Window):
         if isinstance(action, tuple) and action[0] == "menu":
             # Toggle Winamp's sprite menu above this button.
             self.pl_menu = None if self.pl_menu and self.pl_menu[0] == action[1] else (action[1], action[2], action[3])
-            self.area.queue_draw(); return
+            self._invalidate(); return
         if isinstance(action, tuple) and action[0] == "menuitem":
             self._menu_item(action[1], action[2], action[3]); return
         if action == "resize":
             self._resizing = (x, y, self.pl_extra, self.pl_wide); return
         if g.get_current_button() == 3:
             self._skin_dialog(); return
-        self.pressed = (r[0], r[1]); self.area.queue_draw()
+        self.pressed = (r[0], r[1]); self._invalidate()
 
     def _release(self, g, n, x, y):
         r, _, _ = self._hit(x, y)
         was, self.pressed = self.pressed, None
         if r and was == (r[0], r[1]) and callable(r[4]):
             r[4]()
-        self.area.queue_draw()
+        self._invalidate()
 
     def _slide(self, key, r, lx, ly):
         rx, ry, rw, rh = r[:4]
@@ -995,7 +1163,7 @@ class WinampWindow(Gtk.Window):
                 self.bands[key] = db
             self.drag = (key, db)
             self.player.set_eq(self.eq_on, self.preamp, self.bands)
-        self.area.queue_draw()
+        self._invalidate()
 
     def _drag_end(self, g, dx, dy):
         if getattr(self, "_resizing", None):
@@ -1005,11 +1173,11 @@ class WinampWindow(Gtk.Window):
         if self.drag and self.drag[0] != "pos":
             self._save()   # equalizer bands and balance are kept
         self.drag, self._slider = None, None
-        self.area.queue_draw()
+        self._invalidate()
 
     # ---------- skins ----------
     def use_skin(self, md5):
-        self.skin = load_skin(md5); self.app._set("winampSkin", md5); self.area.queue_draw()
+        self.skin = load_skin(md5); self.app._set("winampSkin", md5); self._invalidate()
 
     def _skin_dialog(self):
         SkinDialog(self).present(self)

@@ -168,15 +168,48 @@ def step(i=0):
         m, (key, _, val) = app.mini, arg.partition("=")
         if key == "vis": m._vis_set(vis=int(val))
         elif key == "thin": m._vis_set(thick=False)
-        elif key == "bal": m.balance = float(val); m.player.set_balance(m.balance); m.area.queue_draw()
+        elif key == "bal": m.balance = float(val); m.player.set_balance(m.balance); m._invalidate()
         elif key == "preset": m._preset(val)
         elif key == "extra": m.pl_extra = int(val); m._resize()
         elif key == "wide": m.pl_wide = int(val); m._resize()
+        elif key == "prof":
+            # Python time on the main thread for 3 s, the costliest functions.
+            import cProfile, pstats
+            pr = cProfile.Profile(); pr.enable()
+            def done():
+                pr.disable(); pstats.Stats(pr).sort_stats("tottime").print_stats(18); return False
+            GLib.timeout_add(3000, done)
+        elif key == "count":
+            # How often the big picture and the still picture are drawn in 3 s.
+            import time
+            n = {"draw": 0, "still": 0}; od = m._draw
+            def d(*a):
+                n["draw"] += 1
+                if getattr(m, "_dirty", True): n["still"] += 1
+                return od(*a)
+            m.area.set_draw_func(d)
+            GLib.timeout_add(3000, lambda: (print("je 3 s:", n, flush=True), False)[1])
+        elif key == "fps":
+            # Counts drawn frames for 3 s, with the process's CPU time over the same span.
+            import time
+            orig = m._draw_vis; count = [0]
+            import cProfile, pstats, io
+            prof = cProfile.Profile()
+            def counting(kind, cr):
+                count[0] += kind == "main"; prof.enable(); r = orig(kind, cr); prof.disable(); return r
+            m._draw_vis = counting
+            t0, c0 = time.monotonic(), time.process_time()
+            def report():
+                dt = time.monotonic() - t0
+                print(f"fps: {count[0] / dt:.1f}  cpu: {100 * (time.process_time() - c0) / dt:.0f} %", flush=True)
+                out = io.StringIO(); pstats.Stats(prof, stream=out).sort_stats("cumulative").print_stats(14); print(out.getvalue()[-2600:], flush=True)
+                return False
+            GLib.timeout_add(3000, report)
         elif key == "menu":
             bottom = 116 + (116 if m.eq_open else 0) + m._pl_height() - 38 + 8
             x = {"add": 14, "rem": 43, "sel": 72, "misc": 101}.get(val, m._pl_width() - 46)
-            m.pl_menu = (val, x, bottom); m.pointer = (x + 5, bottom - 10); m.area.queue_draw()
-        elif key == "sel": m.pl_sel = {int(x) for x in val.split(",")}; m.area.queue_draw()
+            m.pl_menu = (val, x, bottom); m.pointer = (x + 5, bottom - 10); m._invalidate()
+        elif key == "sel": m.pl_sel = {int(x) for x in val.split(",")}; m._invalidate()
         elif key == "remove": m.actions.activate_action("entfernen", None)
         elif key == "sort": m.actions.activate_action("nachtitel" if val == "titel" else "nachinterpret", None)
         print("pan:", round(m.player.pan.get_property("panorama"), 2), "bands:", m.bands[:3], "rows:", len(m.player.order), flush=True)

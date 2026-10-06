@@ -33,7 +33,8 @@ class Player:
         # Balance (Winamp's slider, card 50adb215): −1 left … +1 right.
         self.pan = Gst.ElementFactory.make("audiopanorama", "pan")
         spec = Gst.ElementFactory.make("spectrum", "spectrum")
-        spec.set_property("bands", 75); spec.set_property("interval", 50_000_000); spec.set_property("threshold", -80)
+        spec.set_property("bands", 75); spec.set_property("interval", 16_666_667)   # 60 values a second, for a smooth analyzer
+        spec.set_property("threshold", -80)
         spec.set_property("post-messages", True); spec.set_property("message-magnitude", True)
         for e in (self.eq, conv, caps, self.pan, spec):
             bin_.add(e)
