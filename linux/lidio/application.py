@@ -34,7 +34,9 @@ class Application(Adw.Application):
                                ("settings", lambda *_: self.settings_dialog(), ["<Control>comma"]),
                                ("mini", lambda *_: self.open_mini(), ["<Control><Shift>m"]),
                                ("milkdrop", lambda *_: self.open_milkdrop(), ["<Control><Shift>v"]),
-                               ("help", lambda *_: self.show_help(), ["F1"]), ("lyrics-online", None, [])]:
+                               ("help", lambda *_: self.show_help(), ["F1"]), ("lyrics-online", None, [])] + (
+                               # Card e1f44cfb: own music (ripped CDs) onto the server – through the LiDio-Lader, LiDio privat only.
+                               [("upload", lambda *_: self.window and self.window.upload_dialog(), ["<Control>u"])] if PRIVATE else []):
             if cb:
                 a = Gio.SimpleAction.new(name, None); a.connect("activate", cb); self.add_action(a)
             if keys:
@@ -48,6 +50,8 @@ class Application(Adw.Application):
         m.append("Mini-Player", "app.mini")
         m.append("Milkdrop", "app.milkdrop")
         m.append(_("Playlist importieren …"), "app.import")
+        if PRIVATE:
+            m.append(_("Musik hochladen …"), "app.upload")
         m.append(_("Einstellungen …"), "app.settings")
         m.append(_("Server …"), "app.servers")
         m.append(_("Liedtexte aus dem Netz (lrclib.net)"), "app.lyrics-online")
@@ -79,6 +83,8 @@ class Application(Adw.Application):
 
     def do_startup(self):
         Adw.Application.do_startup(self)
+        # LiDio's own symbols (e.g. the computer with the arrow up for "Musik hochladen", card e1f44cfb).
+        Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).add_search_path(os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "icons"))
         css = Gtk.CssProvider(); css.load_from_path(os.path.join(os.path.dirname(__file__), "style.css"))
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.mpris = Mpris(self, self.player)

@@ -58,6 +58,37 @@ object Lader {
         ids[hit.key] = id; jobs[hit.key] = "wartet" to ""
     }
 
+    /** Card e1f44cfb: one file (a song, a cover picture or a ZIP) into the shared upload folder "Hochgeladen/<batch>" on the
+     *  server – streamed, with progress 0..1. Blocking. */
+    fun upload(account: Account, address: String, batch: String, name: String, size: Long, input: java.io.InputStream, progress: (Float) -> Unit) {
+        val b = base(account, address) ?: throw ServerError(tr("Nur mit Emby oder Jellyfin."))
+        val c = URL("$b/hochladen?batch=${Http.encode(batch)}&name=${Http.encode(name)}").openConnection() as HttpURLConnection
+        c.connectTimeout = 5000; c.readTimeout = 120_000
+        c.requestMethod = "POST"; c.doOutput = true
+        c.setRequestProperty("X-Emby-Token", account.secret); c.setRequestProperty("X-LiDio-User", account.userId)
+        c.setRequestProperty("Content-Type", "application/octet-stream")
+        c.setFixedLengthStreamingMode(size)
+        try {
+            c.outputStream.use { out ->
+                val buffer = ByteArray(256 * 1024); var sent = 0L
+                input.use { inp -> while (true) { val n = inp.read(buffer); if (n < 0) break; out.write(buffer, 0, n); sent += n; progress(sent.toFloat() / size.coerceAtLeast(1)) } }
+            }
+            if (c.responseCode !in 200..299) throw ServerError(runCatching { JSONObject(c.errorStream.bufferedReader().readText()).optString("error") }.getOrNull() ?: tr("Lader: Fehler {responseCode}", "responseCode" to c.responseCode))
+        } finally { c.disconnect() }
+    }
+
+    /** The batch is complete: the server reads it in and, with a name, makes a playlist of it. Returns the job id. */
+    fun finishUpload(account: Account, address: String, batch: String, playlist: String?): String {
+        val b = base(account, address) ?: throw ServerError(tr("Nur mit Emby oder Jellyfin."))
+        return JSONObject(request("$b/hochladen/fertig", account, JSONObject().put("batch", batch).put("playlist", playlist ?: "").toString())).getString("id")
+    }
+
+    /** One job's state and note, or null. */
+    fun status(account: Account, address: String, id: String): Pair<String, String>? {
+        val b = base(account, address) ?: return null
+        return runCatching { JSONObject(request("$b/status?ids=$id", account)).optJSONObject(id) }.getOrNull()?.let { it.optString("state") to it.optString("note") }
+    }
+
     /** Asks for the states of running jobs (blocking). */
     fun poll(account: Account, address: String) {
         val b = base(account, address) ?: return

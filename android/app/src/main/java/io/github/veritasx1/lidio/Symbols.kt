@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 enum class Symbol {
     Play, Pause, Forward, Backward, Shuffle, Repeat, RepeatOne, Queue, Search, Note, Playlists, Artists, Albums,
     Home, Sparkle, Library, Downloaded, Ellipsis, ChevronLeft, ChevronRight, ChevronDown, Gear, SpeakerLow, SpeakerHigh, Plus,
-    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote, Infinity, Grip, Star, Pin, People, Sparkles, Phone, Cloud, CloudOff, ServerDown,
+    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote, Infinity, Grip, Star, Pin, People, Sparkles, Phone, Cloud, CloudOff, ServerDown, PhoneUpload,
 }
 
 @Composable
@@ -164,6 +164,8 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
             shape(true) { m(18f, 14f); q(18.5f, 17f, 21f, 17.5f); q(18.5f, 18f, 18f, 21f); q(17.5f, 18f, 15f, 17.5f); q(17.5f, 17f, 18f, 14f); close() } }
         // "iphone": a phone with its speaker slot.
         Symbol.Phone -> { box(6.5f, 2.5f, 11f, 19f, 2.6f); shape { m(10.5f, 5f); l(13.5f, 5f) } }
+        // Card e1f44cfb (Olaf: "ein Handy mit Pfeil nach oben"): from this phone up to the server.
+        Symbol.PhoneUpload -> { box(6.5f, 2.5f, 11f, 19f, 2.6f); shape { m(12f, 17f); l(12f, 8f); m(9f, 11f); l(12f, 8f); l(15f, 11f) } }
         // "cloud": only out there in the internet (Olaf 05.10.2026).
         Symbol.Cloud -> shape { m(7f, 18.5f); q(3f, 18.5f, 3f, 14.8f); q(3f, 11.2f, 7f, 11f); q(7.6f, 6f, 12.4f, 6f); q(16.6f, 6f, 17.6f, 10.2f)
             q(21f, 10.6f, 21f, 14.4f); q(21f, 18.5f, 17f, 18.5f); close() }

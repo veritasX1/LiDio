@@ -309,6 +309,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self._side_row(key, text, icon, _("Mediathek"))
         if PRIVAT:
             self._side_row("netz", _("Aus dem Netz"), "weather-overcast-symbolic", _("Mediathek"))
+            self._side_row("upload", _("Musik hochladen"), "lidio-computer-upload-symbolic", _("Mediathek"))
         for p in playlists:
             self._side_row(("playlist", p.id, p.name), p.name, "view-list-symbolic", _("Playlists"))
         if self.server:
@@ -339,6 +340,10 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.show_page(row.key, from_sidebar=True)
 
     # ---------- pages ----------
+    def upload_dialog(self):
+        if PRIVAT:
+            PRIVAT_UI.upload_dialog(self)
+
     def _page(self, title, child, tag=None):
         page = Adw.NavigationPage(title=title, child=child)
         if tag:
@@ -350,6 +355,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             return
         if key == "new-playlist":
             self.sidebar.unselect_all(); self.new_playlist(); return
+        if key == "upload":
+            self.sidebar.unselect_all(); self.upload_dialog(); return
         if isinstance(key, tuple) and key[0] == "pin":
             page = self.album_page(key[2]) if key[1] == "album" else self.playlist_page(key[2], key[3])
         elif isinstance(key, tuple) and key[0] == "playlist":

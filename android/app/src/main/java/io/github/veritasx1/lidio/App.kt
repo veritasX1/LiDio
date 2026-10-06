@@ -59,6 +59,7 @@ sealed interface Route {
     data object Servers : Route
     data object Downloaded : Route
     data object Import : Route
+    data object Upload : Route
     data object Skins : Route
     /** "Aus dem Netz" – only LiDio privat (card 1843f577). */
     data object Web : Route
@@ -416,6 +417,7 @@ private fun Screen(state: AppState, server: MusicServer, route: Route?) {
         Route.Servers -> ServersScreen(state)
         Route.Downloaded -> DownloadedScreen(state, server)
         Route.Import -> ImportScreen(state, server)
+        Route.Upload -> UploadScreen(state, server)
         Route.Skins -> SkinsScreen(state)
         Route.Web -> WebScreen(state)
         Route.Favorites -> FavoritesScreen(state, server)
