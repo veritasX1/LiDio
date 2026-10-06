@@ -94,7 +94,7 @@ fun NavBar(state: AppState, title: String = "", clear: Boolean = false, trailing
 
 fun titleOf(route: Route): String = when (route) {
     Route.Library -> tr("Mediathek"); Route.Artists -> tr("Interpreten"); Route.Albums -> tr("Alben"); Route.Tracks -> tr("Titel")
-    Route.Playlists -> tr("Playlists"); Route.Servers -> tr("Einstellungen"); Route.Downloaded -> tr("Geladen"); Route.Import -> tr("Importieren"); Route.Upload -> tr("Hochladen"); Route.Skins -> tr("Skins"); Route.Web -> tr("Aus dem Netz"); Route.Favorites -> tr("Lieblingstitel"); is Route.GenrePage -> GenreNames.local(route.genre.name); is Route.MixPage -> if (route.kind == "favoriten") tr("Lieblings-Mix") else tr("Neu entdecken"); Route.Guide -> tr("Anleitung")
+    Route.Playlists -> tr("Playlists"); Route.Servers -> tr("Einstellungen"); Route.Downloaded -> tr("Geladen"); Route.Import -> tr("Importieren"); Route.Upload -> tr("Hochladen"); Route.Mixtapes -> tr("Mixtapes"); is Route.CoverCrop -> tr("Cover"); Route.Skins -> tr("Skins"); Route.Web -> tr("Aus dem Netz"); Route.Favorites -> tr("Lieblingstitel"); is Route.GenrePage -> GenreNames.local(route.genre.name); is Route.MixPage -> if (route.kind == "favoriten") tr("Lieblings-Mix") else tr("Neu entdecken"); Route.Guide -> tr("Anleitung")
     is Route.RemotePage -> route.list.name; is Route.ImportWith -> tr("Importieren")
     is Route.ArtistPage -> route.name; is Route.AlbumPage -> tr("Album"); is Route.PlaylistPage -> route.name
 }
@@ -276,7 +276,11 @@ fun LazyListScope.playlistGrid(state: AppState, server: MusicServer, lists: List
                 Column(Modifier.weight(1f).clickable(role = Role.Button) { state.open(Route.PlaylistPage(p.id, p.name, web = server.kind == ServerKind.Web)) }) {
                     Cover(server.cover(p.coverId, 400), Modifier.fillMaxWidth().aspectRatio(1f), 8.dp)
                     Label(p.name, 15f, 500, modifier = Modifier.padding(top = 6.dp), lines = 2)
-                    if (p.trackCount > 0) Label(tr("{trackCount} Titel", "trackCount" to p.trackCount), 13f, color = Ink.secondary)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (p.mixtape) { SymbolIcon(Symbol.Cassette, Ink.secondary, 14.dp); Box(Modifier.width(4.dp)) }
+                    Label(listOfNotNull(if (p.mixtape) tr("Mixtape") else null, if (p.trackCount > 0) tr("{trackCount} Titel", "trackCount" to p.trackCount) else null).joinToString(" · "),
+                        13f, color = Ink.secondary)
+                }
                 }
             }
             if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -292,7 +296,11 @@ fun PlaylistRow(state: AppState, server: MusicServer, lists: List<Playlist>) {
             Column(Modifier.width(160.dp).clickable(role = Role.Button) { state.open(Route.PlaylistPage(p.id, p.name, web = server.kind == ServerKind.Web)) }) {
                 Cover(server.cover(p.coverId, 320), Modifier.size(160.dp), 8.dp)
                 Label(p.name, 15f, 500, modifier = Modifier.padding(top = 6.dp), lines = 2)
-                if (p.trackCount > 0) Label(tr("{trackCount} Titel", "trackCount" to p.trackCount), 13f, color = Ink.secondary)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (p.mixtape) { SymbolIcon(Symbol.Cassette, Ink.secondary, 14.dp); Box(Modifier.width(4.dp)) }
+                    Label(listOfNotNull(if (p.mixtape) tr("Mixtape") else null, if (p.trackCount > 0) tr("{trackCount} Titel", "trackCount" to p.trackCount) else null).joinToString(" · "),
+                        13f, color = Ink.secondary)
+                }
             }
         }
     }
@@ -316,7 +324,7 @@ fun LibraryScreen(state: AppState, server: MusicServer) {
         })
         // iOS 26: what is pinned stands above everything (long press on an album or a playlist → Anheften).
         item { PinnedGrid(state, server) }
-        val entries = listOf(Triple(Symbol.Playlists, tr("Playlists"), Route.Playlists), Triple(Symbol.Artists, tr("Interpreten"), Route.Artists),
+        val entries = listOf(Triple(Symbol.Playlists, tr("Playlists"), Route.Playlists), Triple(Symbol.Cassette, tr("Mixtapes"), Route.Mixtapes), Triple(Symbol.Artists, tr("Interpreten"), Route.Artists),
             Triple(Symbol.Albums, tr("Alben"), Route.Albums), Triple(Symbol.Note, tr("Titel"), Route.Tracks), Triple(Symbol.Star, tr("Lieblingstitel"), Route.Favorites), Triple(Symbol.Downloaded, tr("Geladen"), Route.Downloaded)) +
             (if (Variant.PRIVATE) listOf(Triple(Symbol.Globe, tr("Aus dem Netz"), Route.Web)) else emptyList()) +
             // Card e1f44cfb: own music (ripped CDs) onto the server – where the LiDio-Lader is there (Emby/Jellyfin).
@@ -415,22 +423,59 @@ fun TracksScreen(state: AppState, server: MusicServer) {
     }
 }
 
+private val mixtapeScope = kotlinx.coroutines.MainScope()
+
+/** A sheet asking for a name (new Mixtape …). */
 @Composable
-fun PlaylistsScreen(state: AppState, server: MusicServer) {
-    val (lists, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:playlists", server, state.generation) { server.playlists() }
+fun NameSheet(title: String, hint: String, onClose: () -> Unit, onDone: (String) -> Unit) {
+    val ink = Ink
+    var name by remember { mutableStateOf("") }
+    MenuSheet(title, null, onClose) {
+        Row(Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(ink.grouped).padding(10.dp)) {
+            Box(Modifier.weight(1f)) {
+                if (name.isEmpty()) Label(hint, 17f, color = ink.tertiary)
+                androidx.compose.foundation.text.BasicTextField(name, { name = it.take(80) }, singleLine = true, textStyle = style(17f, color = ink.label),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(ink.tint), modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint })
+            }
+        }
+        MenuRow(tr("Anlegen"), Symbol.Plus, last = true, color = if (name.isBlank()) ink.tertiary else ink.tint) { if (name.isNotBlank()) onDone(name.trim()) }
+    }
+}
+
+@Composable
+fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = false) {
+    // mixtapes: the section "Mixtapes" (card c9b15c67) – the same list, only the playlists shared as a Mixtape.
+    val (all, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:playlists", server, state.generation) { server.playlists() }
+    val lists = if (!mixtapes) all else Load(all.value?.filter { it.mixtape }, all.error, all.loading)
+    var naming by remember { mutableStateOf(false) }
+    if (naming) NameSheet(tr("Neues Mixtape"), tr("Name des Mixtapes"), { naming = false }) { name ->
+        naming = false
+        mixtapeScope.launch {
+            val made = withContext(Dispatchers.IO) { runCatching { server.createPlaylist(name, emptyList()).also { server.markMixtape(it.id) } }.getOrNull() }
+            state.notice = if (made != null) tr("Mixtape „{name}“ angelegt – lange auf Titel drücken → Zur Playlist hinzufügen.", "name" to name) else tr("Das Mixtape ließ sich nicht anlegen.")
+            state.generation++
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
-            largeTitle(tr("Playlists"), topInset = false, trailing = {
+            if (mixtapes) largeTitle(tr("Mixtapes"), topInset = false, trailing = {
+                // A new Mixtape just for oneself: a name, an empty playlist marked as Mixtape – fill it with "Zur Playlist hinzufügen".
+                Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = tr("Neues Mixtape")) { naming = true }
+                    .semantics { contentDescription = tr("Neues Mixtape") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Plus, Ink.tint, 24.dp, weight = 2.2f) }
+            }) else largeTitle(tr("Playlists"), topInset = false, trailing = {
                 Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = tr("Playlist importieren")) { state.open(Route.Import) }
                     .semantics { contentDescription = tr("Playlist importieren") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Plus, Ink.tint, 24.dp, weight = 2.2f) }
             })
             loading(lists, retry) { list ->
-                if (list.isEmpty()) item { Label(tr("Noch keine Playlists auf diesem Server."), 15f, color = Ink.secondary, modifier = Modifier.padding(16.dp)) }
+                if (list.isEmpty()) item { Label(if (mixtapes) tr("Noch keine Mixtapes. Eine Playlist lange drücken → „Als Mixtape teilen“.") else tr("Noch keine Playlists auf diesem Server."),
+                    15f, color = Ink.secondary, lines = 3, modifier = Modifier.padding(16.dp)) }
                 items(list, key = { it.id }) { playlist ->
                     var menu by remember { mutableStateOf(false) }
-                    if (menu) CollectionMenu(state, server, Pin("playlist", playlist.id, playlist.name, playlist.coverId, server.kind == ServerKind.Web), null) { menu = false }
-                    ListRow(playlist.name, playlist.trackCount.takeIf { it > 0 }?.let { tr("{it} Titel", "it" to it) }, onClick = { state.open(Route.PlaylistPage(playlist.id, playlist.name, web = server.kind == ServerKind.Web)) },
+                    if (menu) CollectionMenu(state, server, Pin("playlist", playlist.id, playlist.name, playlist.coverId, server.kind == ServerKind.Web), null, playlist.mixtape) { menu = false }
+                    ListRow(playlist.name, listOfNotNull(if (playlist.mixtape) tr("Mixtape") else null, playlist.trackCount.takeIf { it > 0 }?.let { tr("{it} Titel", "it" to it) })
+                        .joinToString(" · ").ifEmpty { null }, subtitleSymbol = if (playlist.mixtape) Symbol.Cassette else null,
+                        onClick = { state.open(Route.PlaylistPage(playlist.id, playlist.name, web = server.kind == ServerKind.Web)) },
                         onLongClick = { menu = true }, height = 68.dp,
                         leading = { Cover(server.cover(playlist.coverId, 160), Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
                 }

@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(intent: android.content.Intent?) {
         intent?.data?.let(Shared::parse)?.let { state.pendingShare = it }
+        intent?.data?.let(SharedList::parse)?.let { state.pendingList = it }
         if (!Variant.PRIVATE || intent == null) return
         // LiDio privat: the download notification opens "Aus dem Netz" …
         if (intent.getBooleanExtra("netz", false)) {

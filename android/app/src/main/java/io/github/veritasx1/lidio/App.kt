@@ -60,6 +60,8 @@ sealed interface Route {
     data object Downloaded : Route
     data object Import : Route
     data object Upload : Route
+    data object Mixtapes : Route
+    data class CoverCrop(val playlistId: String, val name: String) : Route
     data object Skins : Route
     /** "Aus dem Netz" – only LiDio privat (card 1843f577). */
     data object Web : Route
@@ -71,7 +73,7 @@ sealed interface Route {
     data object Guide : Route
     data class RemotePage(val list: RemoteList) : Route
     /** cover: the source's playlist picture (Deezer, Spotify) – goes to the server with the new playlist. */
-    data class ImportWith(val name: String, val wanted: List<Wanted>, val cover: String? = null) : Route
+    data class ImportWith(val name: String, val wanted: List<Wanted>, val cover: String? = null, val mixtape: Boolean = false) : Route
     /** web = from "Im Netz" while the own server is in use. */
     data class ArtistPage(val id: String, val name: String, val web: Boolean = false) : Route
     data class AlbumPage(val id: String, val web: Boolean = false) : Route
@@ -138,6 +140,7 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
     var searchWeb by mutableStateOf(false)
     /** A link that came in before the app was ready. */
     var pendingShare by mutableStateOf<Shared?>(null)
+    var pendingList by mutableStateOf<SharedList?>(null)
 
     /** The id a link from this account carries: the server's own id, for Navidrome its outside address (or the WLAN one). */
     fun shareId(account: Account, server: MusicServer): String = when (account.kind) {
@@ -174,6 +177,21 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
         val track = result.track
         if (result.match != Match.Missing && track != null) { playback.play(server, listOf(track)); nowPlaying = true }
         else notice = tr("„{title}“ von {artist} ist nicht in deiner Mediathek.", "title" to shared.title, "artist" to shared.artist)
+    }
+
+    /** A received Mixtape (card c9b15c67): on the same server the playlist itself, when this user may see it; else the list as
+     *  sent – played from the own library (and, in LiDio privat, the internet), with "Übertragen" to keep it. */
+    suspend fun openSharedList(shared: SharedList) {
+        val match = withContext(Dispatchers.IO) { accounts.all().firstOrNull { shared.server.isNotEmpty() && shared.server in idsOf(it) } }
+        if (match != null && shared.id.isNotEmpty()) {
+            if (match.id != account?.id) use(match)
+            resolve()
+            val server = serverFor(match.copy(address = address))
+            val there = withContext(Dispatchers.IO) { runCatching { server.playlist(shared.id) }.getOrNull() }
+            if (there != null && there.second.isNotEmpty()) { tab = Tab.Library; open(Route.PlaylistPage(shared.id, shared.name)); return }
+        }
+        tab = Tab.Library
+        open(Route.RemotePage(RemoteList(Source.Mixtape, SharedList.pack(shared.items), shared.name, count = shared.items.size)))
     }
 
     /** Checks which address answers; on a change the screens reload and the playing queue moves over. */
@@ -376,6 +394,12 @@ fun LiDioApp(state: AppState) {
                 Label(tr("Ordner wird durchsucht … {n} Titel", "n" to n), 15f, 600)
             }
         }
+        LaunchedEffect(state.pendingList, state.account) {
+            val list = state.pendingList ?: return@LaunchedEffect
+            if (state.account == null) return@LaunchedEffect
+            state.pendingList = null
+            scope.launch { state.openSharedList(list) }
+        }
         // A shared link waits until a server is there.
         LaunchedEffect(state.pendingShare, state.account) {
             val shared = state.pendingShare ?: return@LaunchedEffect
@@ -418,6 +442,8 @@ private fun Screen(state: AppState, server: MusicServer, route: Route?) {
         Route.Downloaded -> DownloadedScreen(state, server)
         Route.Import -> ImportScreen(state, server)
         Route.Upload -> UploadScreen(state, server)
+        Route.Mixtapes -> PlaylistsScreen(state, server, mixtapes = true)
+        is Route.CoverCrop -> CoverCropScreen(state, server, route)
         Route.Skins -> SkinsScreen(state)
         Route.Web -> WebScreen(state)
         Route.Favorites -> FavoritesScreen(state, server)
@@ -425,7 +451,7 @@ private fun Screen(state: AppState, server: MusicServer, route: Route?) {
         is Route.MixPage -> MixScreen(state, server, route.kind)
         Route.Guide -> GuideScreen(state)
         is Route.RemotePage -> RemoteScreen(state, server, route)
-        is Route.ImportWith -> ImportScreen(state, server, route.wanted, route.name, route.cover)
+        is Route.ImportWith -> ImportScreen(state, server, route.wanted, route.name, route.cover, route.mixtape)
         is Route.ArtistPage -> ArtistScreen(state, webOr(route.web, server), route)
         is Route.AlbumPage -> AlbumScreen(state, webOr(route.web, server), route)
         is Route.PlaylistPage -> PlaylistScreen(state, webOr(route.web, server), route)

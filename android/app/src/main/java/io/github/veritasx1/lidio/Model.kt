@@ -25,7 +25,9 @@ data class Playlist(val id: String, val name: String, val trackCount: Int = 0, v
                     /** Titles the playlist should have but the server lacks ("Interpret – Titel"), from its description. */
                     val missing: List<String> = emptyList(),
                     /** Where the playlist comes from (a Deezer/Spotify link in its description) – for "Playlist aktualisieren". */
-                    val origin: String? = null)
+                    val origin: String? = null,
+                    /** Card c9b15c67: shared as a Mixtape (marked on the server) – a cassette under its name, the section "Mixtapes". */
+                    val mixtape: Boolean = false)
 
 /** What a playlist lacks is kept in its description on the server (Emby/Jellyfin "Overview", Navidrome "comment") – readable in
  *  every app, and LiDio privat offers it for loading (Olaf 05.10.2026). Block format: a heading line, then one "♪ " line each. */
@@ -145,7 +147,11 @@ interface MusicServer {
     /** Notes in the playlist's description what it lacks (see MissingNote); false where the server can't. */
     fun noteMissing(playlistId: String, missing: List<String>): Boolean = false
     /** Gives a playlist its picture (JPEG); false where the server can't (Navidrome). */
-    fun setPlaylistCover(playlistId: String, jpeg: ByteArray): Boolean = false
+    /** own = chosen by the user (card 5d1ab4c8): it is marked on the server, and automatic pictures (Deezer, internet lists)
+     *  never replace a marked one (Olaf 06.10.2026: „selbst gewählte Playlist-Cover haben immer Vorrang“). */
+    fun setPlaylistCover(playlistId: String, jpeg: ByteArray, own: Boolean = false): Boolean = false
+    /** Marks a playlist as a Mixtape on the server (Emby/Jellyfin tag). */
+    fun markMixtape(playlistId: String, on: Boolean = true): Boolean = false
     /** Card f3cba42b: the playlist's sharing (null = this server can't share). */
     fun sharing(playlistId: String): Sharing? = null
     /** Sets who may use it: per user (id → level) and "everyone". */

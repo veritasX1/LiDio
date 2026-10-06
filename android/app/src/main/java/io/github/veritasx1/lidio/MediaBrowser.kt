@@ -82,8 +82,8 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
      *  12.6 s, without it 50 ms. Apple's list shows only cover and name anyway; the count is on the playlist's own page. */
     override fun playlists(): List<Playlist> {
         val folder = runCatching { get("/Users/$userId/Views").arr("Items").objects().firstOrNull { it.str("CollectionType") == "playlists" }?.id() }.getOrNull()
-        val items = if (folder != null) get("/Users/$userId/Items", "ParentId" to folder, "SortBy" to "SortName", "Fields" to "MediaType")
-            else get("/Users/$userId/Items", "Recursive" to true, "IncludeItemTypes" to "Playlist", "SortBy" to "SortName", "Fields" to "MediaType")
+        val items = if (folder != null) get("/Users/$userId/Items", "ParentId" to folder, "SortBy" to "SortName", "Fields" to "MediaType,Tags")
+            else get("/Users/$userId/Items", "Recursive" to true, "IncludeItemTypes" to "Playlist", "SortBy" to "SortName", "Fields" to "MediaType,Tags")
         return items.arr("Items").objects().filter { it.str("MediaType") != "Video" && (it.str("Type") ?: "Playlist") == "Playlist" }.map(::playlist)
     }
 
@@ -131,9 +131,11 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     override fun createPlaylist(name: String, tracks: List<Track>): Playlist {
         val chunks = tracks.map { it.id }.chunked(100)
         val first = chunks.firstOrNull().orEmpty()
+        // An empty "Ids=" makes Emby fail ("Unrecognized Guid format") – a new, empty Mixtape leaves it out.
         val query = listOf("Name" to name, "Ids" to first.joinToString(","), "UserId" to userId, "MediaType" to "Audio")
-            .joinToString("&") { (k, v) -> "$k=${Http.encode(v)}" }
-        val body = JSONObject().put("Name", name).put("Ids", org.json.JSONArray(first)).put("UserId", userId).put("MediaType", "Audio").toString()
+            .filter { it.first != "Ids" || it.second.isNotEmpty() }.joinToString("&") { (k, v) -> "$k=${Http.encode(v)}" }
+        val body = JSONObject().put("Name", name).apply { if (first.isNotEmpty()) put("Ids", org.json.JSONArray(first)) }
+            .put("UserId", userId).put("MediaType", "Audio").toString()
         val id = JSONObject(Http.post("$base/Playlists?$query", body, headers)).str("Id") ?: throw ServerError(tr("Die Playlist wurde nicht angelegt."))
         chunks.drop(1).forEach { chunk -> Http.post("$base/Playlists/$id/Items?Ids=${chunk.joinToString(",")}&UserId=$userId", "{}", headers) }
         return Playlist(id, name, tracks.size, tracks.sumOf { it.duration })
@@ -207,7 +209,8 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
 
     private fun playlist(j: JSONObject) = Playlist(j.id(), j.str("Name") ?: "Playlist", (j.int("ChildCount") ?: 0), ticks(j),
         j.obj("ImageTags")?.str("Primary")?.let { tag -> "${j.id()}#$tag" }, MissingNote.read(j.str("Overview")),
-        MissingNote.origin(j.str("Overview")))
+        MissingNote.origin(j.str("Overview")),
+        mixtape = MIXTAPE in tagsOf(j))
 
     override fun discover(count: Int): List<Track> =
         items("IncludeItemTypes" to "Audio", "Filters" to "IsUnplayed", "SortBy" to "Random", "Limit" to count).map(::track)
@@ -259,11 +262,40 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     }.isSuccess
 
     /** Emby and Jellyfin take the picture base64-encoded. */
-    override fun setPlaylistCover(playlistId: String, jpeg: ByteArray): Boolean = runCatching {
+    override fun setPlaylistCover(playlistId: String, jpeg: ByteArray, own: Boolean): Boolean = runCatching {
+        val marked = OWN_COVER in tagsOf(get("/Users/$userId/Items/$playlistId"))
+        if (!own && marked) return@runCatching false
         Http.send("POST", "$base/Items/$playlistId/Images/Primary", android.util.Base64.encodeToString(jpeg, android.util.Base64.NO_WRAP), "image/jpeg", headers)
-    }.isSuccess
+        if (own && !marked) addTag(playlistId, OWN_COVER)
+        true
+    }.getOrDefault(false)
 
-    /** The item as the server has it, the description changed, the field locked so a library scan keeps it. */
+    private val OWN_COVER = "LiDio: eigenes Cover"
+    private val MIXTAPE = "LiDio: Mixtape"
+
+    override fun markMixtape(playlistId: String, on: Boolean): Boolean = runCatching { if (on) addTag(playlistId, MIXTAPE) else removeTag(playlistId, MIXTAPE); true }.getOrDefault(false)
+
+    /** Tags: Emby keeps them as "TagItems" ({Name}), Jellyfin as "Tags" (strings). */
+    private fun tagsOf(j: JSONObject): Set<String> =
+        ((j.optJSONArray("TagItems")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("Name") } } ?: emptyList()) +
+            (j.optJSONArray("Tags")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList())).toSet()
+
+    private fun removeTag(itemId: String, tag: String) {
+        val item = get("/Users/$userId/Items/$itemId")
+        if (tag !in tagsOf(item)) return
+        item.optJSONArray("TagItems")?.let { a -> item.put("TagItems", org.json.JSONArray((0 until a.length()).map { a.getJSONObject(it) }.filter { it.optString("Name") != tag })) }
+        item.optJSONArray("Tags")?.let { a -> item.put("Tags", org.json.JSONArray((0 until a.length()).map { a.optString(it) }.filter { it != tag })) }
+        Http.send("POST", "$base/Items/$itemId", item.toString(), "application/json", headers)
+    }
+
+    private fun addTag(itemId: String, tag: String) {
+        val item = get("/Users/$userId/Items/$itemId")
+        if (tag in tagsOf(item)) return
+        if (kind == ServerKind.Emby) item.put("TagItems", (item.optJSONArray("TagItems") ?: org.json.JSONArray()).put(JSONObject().put("Name", tag)))
+        else item.put("Tags", (item.optJSONArray("Tags") ?: org.json.JSONArray()).put(tag))
+        Http.send("POST", "$base/Items/$itemId", item.toString(), "application/json", headers)
+    }
+
     override fun noteMissing(playlistId: String, missing: List<String>): Boolean = runCatching {
         val item = get("/Users/$userId/Items/$playlistId")
         item.put("Overview", MissingNote.write(item.str("Overview"), missing))

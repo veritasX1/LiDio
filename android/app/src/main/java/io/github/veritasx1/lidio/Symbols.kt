@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 enum class Symbol {
     Play, Pause, Forward, Backward, Shuffle, Repeat, RepeatOne, Queue, Search, Note, Playlists, Artists, Albums,
     Home, Sparkle, Library, Downloaded, Ellipsis, ChevronLeft, ChevronRight, ChevronDown, Gear, SpeakerLow, SpeakerHigh, Plus,
-    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote, Infinity, Grip, Star, Pin, People, Sparkles, Phone, Cloud, CloudOff, ServerDown, PhoneUpload,
+    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote, Infinity, Grip, Star, Pin, People, Sparkles, Phone, Cloud, CloudOff, ServerDown, PhoneUpload, Cassette,
 }
 
 @Composable
@@ -165,6 +165,9 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
         // "iphone": a phone with its speaker slot.
         Symbol.Phone -> { box(6.5f, 2.5f, 11f, 19f, 2.6f); shape { m(10.5f, 5f); l(13.5f, 5f) } }
         // Card e1f44cfb (Olaf: "ein Handy mit Pfeil nach oben"): from this phone up to the server.
+        // Card c9b15c67: the Mixtape – a compact cassette (body, two reels, the window at the bottom).
+        Symbol.Cassette -> { box(2.5f, 5.5f, 19f, 13f, 2f); drawCircle(color, 1.9f * u, p(8.5f, 11f), style = stroke); drawCircle(color, 1.9f * u, p(15.5f, 11f), style = stroke)
+            shape { m(10.4f, 11f); l(13.6f, 11f); m(7f, 18.5f); l(8.5f, 15.5f); l(15.5f, 15.5f); l(17f, 18.5f) } }
         Symbol.PhoneUpload -> { box(6.5f, 2.5f, 11f, 19f, 2.6f); shape { m(12f, 17f); l(12f, 8f); m(9f, 11f); l(12f, 8f); l(15f, 11f) } }
         // "cloud": only out there in the internet (Olaf 05.10.2026).
         Symbol.Cloud -> shape { m(7f, 18.5f); q(3f, 18.5f, 3f, 14.8f); q(3f, 11.2f, 7f, 11f); q(7.6f, 6f, 12.4f, 6f); q(16.6f, 6f, 17.6f, 10.2f)
