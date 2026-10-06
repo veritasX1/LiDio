@@ -198,6 +198,130 @@ class MoreMixin:
                         self.sidebar.select_row(row); break
         run(self.server.playlists, done, self.toast)
 
+    def mixtapes_page(self):
+        """Card c9b15c67: the playlists led as Mixtapes – shared or just for oneself; "+" makes a new one."""
+        from .window import run
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        top = Gtk.Box(margin_start=28, margin_end=28, margin_top=20, margin_bottom=8)
+        top.append(_label(_("Mixtapes"), "large-title")); top.append(Gtk.Box(hexpand=True))
+        new = Gtk.Button(icon_name="list-add-symbolic", css_classes=["flat", "circular"], valign=Gtk.Align.CENTER, tooltip_text=_("Neues Mixtape"))
+        new.connect("clicked", lambda *_a: self._ask_name(_("Neues Mixtape"), "", _("Anlegen"), lambda n: run(
+            lambda: (lambda made: (self.server.mark_mixtape(made.id), made)[1])(self.server.create_playlist(n, [])),
+            lambda made: (self.toast(_("Mixtape „{name}“ angelegt – Titel per Rechtsklick → Zur Playlist hinzufügen.", name=n)),
+                          self.reload_playlists(select=made.id), self.show_page("mixtapes")), self.toast)))
+        top.append(new)
+        box.append(top)
+        lst = Gtk.ListBox(css_classes=["tracklist"], selection_mode=Gtk.SelectionMode.NONE, margin_start=28, margin_end=28)
+        box.append(lst)
+        mixtapes = [p for p in self._playlists if getattr(p, "mixtape", False)]
+        if not mixtapes:
+            box.append(Gtk.Label(label=_("Noch keine Mixtapes. „+“ legt eins an, oder eine Playlist über ••• → „Als Mixtape führen“."),
+                                 wrap=True, xalign=0, css_classes=["dim"], margin_start=28, margin_top=8))
+        for p in mixtapes:
+            row = Gtk.ListBoxRow(); row.p = p
+            h = Gtk.Box(spacing=12, margin_top=6, margin_bottom=6)
+            c = Cover(48, 6); c.show(self.server.cover_url(p.cover_id, 120) if p.cover_id else None); h.append(c)
+            col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
+            col.append(_label(p.name, "title"))
+            sub = Gtk.Box(spacing=4)
+            sub.append(Gtk.Image.new_from_icon_name("lidio-cassette-symbolic")); sub.append(_label(_("Mixtape"), "dim caption"))
+            col.append(sub); h.append(col)
+            row.set_child(h); lst.append(row)
+        lst.set_activate_on_single_click(True)
+        lst.connect("row-activated", lambda l, r: self.push(self.playlist_page(r.p.id, r.p.name)))
+        return self._page(_("Mixtapes"), self._scroll(box))
+
+    def share_mixtape(self, p, tracks):
+        """Card c9b15c67: the playlist as a link – copied, ready to paste into Signal & Co. Everyone on this server may add to it
+        (Olaf: „alle Nutzer sollen dem Mixtape beitragen können“), and it is led as a Mixtape."""
+        from .window import run
+        from .share import SharedList
+
+        def work():
+            try:
+                s = self.server.sharing(p.id)
+                if s:
+                    self.server.share(p.id, {u.id: "write" for u in s.users}, True)
+            except Exception:      # noqa: BLE001 – the link works without it
+                pass
+            if hasattr(self.server, "mark_mixtape"):
+                self.server.mark_mixtape(p.id)
+            return SharedList(self.app.share_id(self.account, self.server), p.id, p.name, [(t.artist, t.title) for t in tracks]).text()
+
+        run(work, lambda text: (self.get_clipboard().set(text), self.toast(_("Mixtape-Link kopiert – z. B. in Signal einfügen.")),
+                                self.reload_playlists(select=p.id)), self.toast)
+
+    def cover_dialog(self, p):
+        """Card 5d1ab4c8: an own cover from a picture – the photo always fills the square (never bars); drag moves it, the wheel
+        or two fingers zoom; "Übernehmen" cuts exactly that square at 1000 × 1000. It wins over every automatic picture."""
+        from .window import run
+        from gi.repository import GdkPixbuf
+        f = Gtk.FileFilter(); f.set_name(_("Bilder")); f.add_mime_type("image/*")
+        filters = Gio.ListStore.new(Gtk.FileFilter); filters.append(f)
+
+        def chosen(d, res):
+            try:
+                path = d.open_finish(res).get_path()
+                pix = GdkPixbuf.Pixbuf.new_from_file(path)
+                pix = pix.apply_embedded_orientation() or pix
+            except Exception:      # noqa: BLE001
+                return
+            side = 420
+            st = {"scale": max(side / pix.get_width(), side / pix.get_height()), "x": 0.0, "y": 0.0}
+            st["x"] = (side - pix.get_width() * st["scale"]) / 2; st["y"] = (side - pix.get_height() * st["scale"]) / 2
+
+            def clamp():
+                low = max(side / pix.get_width(), side / pix.get_height())
+                st["scale"] = min(max(st["scale"], low), low * 6)
+                w, h = pix.get_width() * st["scale"], pix.get_height() * st["scale"]
+                st["x"] = min(0, max(side - w, st["x"])); st["y"] = min(0, max(side - h, st["y"]))
+
+            area = Gtk.DrawingArea(content_width=side, content_height=side, halign=Gtk.Align.CENTER, css_classes=["crop-area"])
+
+            def draw(a, cr, w, h):
+                cr.save(); cr.translate(st["x"], st["y"]); cr.scale(st["scale"], st["scale"])
+                Gdk.cairo_set_source_pixbuf(cr, pix, 0, 0); cr.paint(); cr.restore()
+            area.set_draw_func(draw)
+            drag = Gtk.GestureDrag(); start = {}
+            drag.connect("drag-begin", lambda g, x, y: start.update(x=st["x"], y=st["y"]))
+            drag.connect("drag-update", lambda g, dx, dy: (st.update(x=start["x"] + dx, y=start["y"] + dy), clamp(), area.queue_draw()))
+            area.add_controller(drag)
+
+            def zoom_at(factor, cx, cy):
+                old = st["scale"]; st["scale"] *= factor; clamp()
+                k = st["scale"] / old
+                st["x"] = cx - (cx - st["x"]) * k; st["y"] = cy - (cy - st["y"]) * k; clamp(); area.queue_draw()
+            scroll = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.VERTICAL)
+            scroll.connect("scroll", lambda c, dx, dy: (zoom_at(0.9 if dy > 0 else 1.1, side / 2, side / 2), True)[1])
+            area.add_controller(scroll)
+            pinch = Gtk.GestureZoom(); last = {"s": 1.0}
+            pinch.connect("begin", lambda *_a: last.update(s=1.0))
+            pinch.connect("scale-changed", lambda g, sc: (zoom_at(sc / last["s"], side / 2, side / 2), last.update(s=sc)))
+            area.add_controller(pinch)
+
+            dlg = Adw.Dialog(title=_("Cover"), content_width=500)
+            tv = Adw.ToolbarView(); tv.add_top_bar(Adw.HeaderBar())
+            col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=8, margin_bottom=20, margin_start=24, margin_end=24)
+            col.append(_label(p.name, "title"))
+            col.append(Gtk.Label(label=_("Ziehen verschiebt, Mausrad oder zwei Finger zoomen – das Quadrat wird das Cover."), wrap=True, css_classes=["dim"]))
+            col.append(area)
+            ok = Gtk.Button(label=_("Übernehmen"), css_classes=["suggested-action", "pill"], halign=Gtk.Align.CENTER)
+            col.append(ok)
+            tv.set_content(col); dlg.set_child(tv)
+
+            def apply(*_a):
+                ok.set_sensitive(False)
+                left, top = -st["x"] / st["scale"], -st["y"] / st["scale"]
+                size = side / st["scale"]
+                sub = pix.new_subpixbuf(int(left), int(top), int(min(size, pix.get_width() - left)), int(min(size, pix.get_height() - top)))
+                jpeg = sub.scale_simple(1000, 1000, GdkPixbuf.InterpType.HYPER).save_to_bufferv("jpeg", ["quality"], ["90"])[1]
+                run(lambda: self.server.set_playlist_cover(p.id, jpeg, own=True),
+                    lambda _r: (dlg.close(), self.toast(_("Cover von „{name}“ gesetzt.", name=p.name)), self.reload_playlists(select=p.id)),
+                    lambda m: (ok.set_sensitive(True), self.toast(m)))
+            ok.connect("clicked", apply)
+            dlg.present(self)
+        Gtk.FileDialog(title=_("Cover aus Bild"), filters=filters).open(self, None, chosen)
+
     def playlist_menu(self, p, tracks):
         """The ••• of a playlist: rename, share, delete."""
         from .window import run
@@ -214,6 +338,13 @@ class MoreMixin:
                                                     lambda n: run(lambda: self.server.rename_playlist(p.id, n),
                                                                   lambda _: (self.reload_playlists(select=p.id), self.toast("Umbenannt")), self.toast)))
         item(_("Freigeben …"), lambda: self.share_dialog(p))
+        if hasattr(self.server, "mark_mixtape"):
+            # Card c9b15c67 / 5d1ab4c8: Mixtapes and an own cover.
+            item(_("Als Mixtape teilen (Link kopieren)"), lambda: self.share_mixtape(p, tracks))
+            item(_("Kein Mixtape mehr") if getattr(p, "mixtape", False) else _("Als Mixtape führen"),
+                 lambda: run(lambda: self.server.mark_mixtape(p.id, not getattr(p, "mixtape", False)),
+                             lambda _r: (self.reload_playlists(select=p.id), self.toast(_("Erledigt"))), self.toast))
+            item(_("Cover aus Bild …"), lambda: self.cover_dialog(p))
         col.append(Gtk.Separator(margin_top=4, margin_bottom=4))
 
         def delete():

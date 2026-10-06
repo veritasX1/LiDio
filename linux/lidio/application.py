@@ -95,12 +95,15 @@ class Application(Adw.Application):
 
     def do_open(self, files, n, hint):
         """lidio://t#… (from the link page "In LiDio öffnen") or https://lisoftware.de/lidio/t#…: play that title."""
-        from .share import Shared
+        from .share import Shared, SharedList
         self.present_window()
         for f in files:
             shared = Shared.parse(f.get_uri())
             if shared:
                 self.open_shared(shared); break
+            mixtape = SharedList.parse(f.get_uri())
+            if mixtape:
+                self.open_shared_list(mixtape); break
 
     # ---------- shared titles ----------
     def share_id(self, account, server):
@@ -132,6 +135,30 @@ class Application(Adw.Application):
                 pass
             ids = self._setting("serverkennung", {})
         return {ids.get(account["id"], "")} - {""}
+
+    def open_shared_list(self, shared):
+        """A received Mixtape (card c9b15c67): on the same server the playlist itself, else the list as sent – played from the
+        own library, with the server symbol to keep it as a playlist (it stays a Mixtape there, too)."""
+        from .window import run
+        from .importing import RemoteList
+
+        def work():
+            for acc in accounts.all_accounts():
+                if shared.server and shared.id and shared.server in self._ids_of(acc):
+                    server = accounts.server_for(acc, accounts.reachable(acc))
+                    try:
+                        if server.playlist(shared.id)[1]:
+                            return acc
+                    except Exception:      # noqa: BLE001 – not visible for this user: the list as sent
+                        pass
+            return None
+
+        def done(acc):
+            w = self.window
+            if acc and acc["id"] == (accounts.active() or {}).get("id"):
+                w.push(w.playlist_page(shared.id, shared.name)); return
+            w.push(w.remote_page(RemoteList("Mixtape", shared.pack(shared.items), shared.name, count=len(shared.items))))
+        run(work, done, self.window.toast)
 
     def open_shared(self, shared):
         from .window import run

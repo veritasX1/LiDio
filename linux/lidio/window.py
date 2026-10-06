@@ -292,7 +292,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
     ENTRIES = [("recent", _("Zuletzt hinzugefügt"), "document-open-recent-symbolic"), ("artists", _("Interpreten"), "avatar-default-symbolic"),
                ("albums", _("Alben"), "media-optical-symbolic"), ("tracks", _("Titel"), "audio-x-generic-symbolic"),
                ("genres", _("Genres"), "view-grid-symbolic"), ("favorites", _("Lieblingstitel"), "starred-symbolic"),
-               ("downloaded", _("Geladen"), "folder-download-symbolic")]
+               ("downloaded", _("Geladen"), "folder-download-symbolic"), ("mixtapes", _("Mixtapes"), "lidio-cassette-symbolic")]
 
     def _fill_sidebar(self, playlists):
         selected = getattr(self.sidebar.get_selected_row(), "key", None)
@@ -311,7 +311,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self._side_row("netz", _("Aus dem Netz"), "weather-overcast-symbolic", _("Mediathek"))
             self._side_row("upload", _("Musik hochladen"), "lidio-computer-upload-symbolic", _("Mediathek"))
         for p in playlists:
-            self._side_row(("playlist", p.id, p.name), p.name, "view-list-symbolic", _("Playlists"))
+            self._side_row(("playlist", p.id, p.name), p.name, "lidio-cassette-symbolic" if getattr(p, "mixtape", False) else "view-list-symbolic", _("Playlists"))
         if self.server:
             self._side_row("new-playlist", _("Neue Playlist …"), "list-add-symbolic", _("Playlists"))
         for i in range(400):
@@ -365,6 +365,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             page = self.start_page()
         elif key == "new":
             page = self.new_page()
+        elif key == "mixtapes":
+            page = self.mixtapes_page()
         elif key == "netz" and PRIVAT:
             page = PRIVAT_UI.library_page(self)
         elif key == "web-lists":
@@ -680,6 +682,10 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             head.append(cover)
             info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.END, hexpand=True)
             info.append(label(p.name, "album-title", wrap=True, lines=2))
+            if getattr(p, "mixtape", False):
+                # Card c9b15c67: a Mixtape shows the cassette under its name.
+                mt = Gtk.Box(spacing=4); mt.append(Gtk.Image.new_from_icon_name("lidio-cassette-symbolic")); mt.append(label(_("Mixtape"), "dim"))
+                info.append(mt)
             info.append(label(summary(len(tracks), sum(t.duration for t in tracks)), "dim"))
             info.append(self._play_buttons(tracks, self.playlist_menu(p, tracks)))
             head.append(info)
