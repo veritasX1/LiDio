@@ -1198,7 +1198,7 @@ private fun GenreTile(state: AppState, server: MusicServer, g: Genre, modifier: 
         }
         // A soft shade at the bottom keeps the name readable on any picture.
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.5f))))
-        Label(GenreNames.local(g.name), 19f, 800, Color.White, lines = 2,
+        Label(GenreNames.local(g.name), 19f, 800, Color.White, lines = 2, shadow = OnArt,
             modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 10.dp, end = 12.dp))
     }
 }

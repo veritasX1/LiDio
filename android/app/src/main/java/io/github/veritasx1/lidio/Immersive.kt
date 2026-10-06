@@ -93,9 +93,9 @@ fun ImmersiveHeader(cover: String?, title: String, subtitle: String?, meta: Stri
             0.55f to Color.Transparent, 1f to fade)))
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Label(title, 24f, 700, Color.White, lines = 2, align = TextAlign.Center)
+            Label(title, 24f, 700, Color.White, lines = 2, align = TextAlign.Center, shadow = OnArt)
             subtitle?.let {
-                Label(it, 20f, 500, Color.White.copy(alpha = 0.85f), lines = 1,
+                Label(it, 20f, 500, Color.White.copy(alpha = 0.85f), lines = 1, shadow = OnArt,
                     modifier = if (onSubtitle != null) Modifier.clickable(onClick = onSubtitle) else Modifier)
             }
             meta?.takeIf { it.isNotBlank() }?.let { Label(it, 13f, 600, ink.secondary, Modifier.padding(top = 4.dp)) }
@@ -128,7 +128,7 @@ fun ArtistHero(picture: String?, name: String, ground: Color?, onPlay: (() -> Un
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.28f), 0.18f to Color.Transparent,
             0.6f to Color.Transparent, 1f to (ground ?: PageColor.waiting))))
         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Label(name, 34f, 800, Color.White, lines = 2, modifier = Modifier.weight(1f))
+            Label(name, 34f, 800, Color.White, lines = 2, modifier = Modifier.weight(1f), shadow = OnArt)
             onPlay?.let { play ->
                 Box(Modifier.padding(start = 12.dp).size(52.dp).clip(CircleShape).background(Color(0xFFFF2D55))
                     .clickable(role = Role.Button, onClickLabel = tr("Wiedergabe"), onClick = play), contentAlignment = Alignment.Center) {

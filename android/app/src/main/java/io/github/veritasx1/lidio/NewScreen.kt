@@ -139,14 +139,17 @@ fun TopPicks(state: AppState, server: MusicServer, recent: List<Album>) {
     val (newCover, _) = rememberCachedLoad("${state.account?.id}:${server.kind}:mixbild:neu:$day", server, day) {
         runCatching { server.discover(12).filter { it.coverId != null } }.getOrDefault(emptyList()).firstOrNull()?.let { server.cover(it, 600) } ?: ""
     }
-    data class Pick(val eyebrow: String, val title: String, val subtitle: String, val cover: String?, val colors: List<Color>, val open: () -> Unit)
+    data class Pick(val eyebrow: String, val title: String, val subtitle: String, val cover: String?, val colors: List<Color>,
+                    val fallback: (() -> String?)? = null, val open: () -> Unit)
     val picks = buildList {
         add(Pick(tr("FÜR DICH GEMACHT"), tr("Lieblings-Mix"), tr("Deine Favoriten und Ähnliches"), favCover.value?.ifEmpty { null },
             listOf(Color(0xFFFF375F), Color(0xFFBF5AF2))) { state.open(Route.MixPage("favoriten")) })
         add(Pick(tr("FÜR DICH GEMACHT"), tr("Neu entdecken"), tr("Noch nie gehört"), newCover.value?.ifEmpty { null },
             listOf(Color(0xFF0A84FF), Color(0xFF30D158))) { state.open(Route.MixPage("entdecken")) })
         recent.take(4).forEach { a ->
-            add(Pick(tr("WIEDER HÖREN"), a.title, a.artist, server.cover(a.coverId, 600), listOf(Color(0xFF3A3A3C), Color(0xFF1C1C1E))) {
+            // Albums without a picture of their own (Emby): the first title's cover, like the album tiles (Olaf: "lädt keine cover").
+            add(Pick(tr("WIEDER HÖREN"), a.title, a.artist, server.cover(a.coverId, 600) ?: "album:${a.id}", listOf(Color(0xFF3A3A3C), Color(0xFF1C1C1E)),
+                fallback = if (a.coverId == null) ({ server.albumCoverFallback(a.id, 600) }) else null) {
                 state.open(Route.AlbumPage(a.id, web = server.kind == ServerKind.Web)) })
         }
     }
@@ -164,16 +167,18 @@ fun TopPicks(state: AppState, server: MusicServer, recent: List<Album>) {
                 if (p.cover != null) {
                     // Square cover at the top, fading into the ground below it.
                     Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
-                        Cover(p.cover, Modifier.fillMaxSize(), 0.dp, onTint = { tint = it })
+                        Cover(p.cover, Modifier.fillMaxSize(), 0.dp, onTint = { tint = it }, fallback = p.fallback)
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to (ground ?: p.colors.last()))))
                         // A soft shade at the top keeps the small line readable on any cover.
                         Box(Modifier.fillMaxWidth().fillMaxHeight(0.22f).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent))))
                     }
                 } else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)))))
-                Label(p.eyebrow, 12f, 700, Color.White.copy(alpha = 0.9f), modifier = Modifier.align(Alignment.TopStart).padding(14.dp))
+                // Olaf 06.10.2026: on a white cover the small line got lost – white text with a dark shadow reads on anything.
+                val shade = OnArt
+                Label(p.eyebrow, 12f, 700, Color.White, modifier = Modifier.align(Alignment.TopStart).padding(14.dp), shadow = shade)
                 Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
-                    Label(p.title, 22f, 700, Color.White, lines = 2)
-                    Label(p.subtitle, 14f, 400, Color.White.copy(alpha = 0.85f), lines = 2)
+                    Label(p.title, 22f, 700, Color.White, lines = 2, shadow = shade)
+                    Label(p.subtitle, 14f, 400, Color.White.copy(alpha = 0.85f), lines = 2, shadow = shade)
                 }
             }
         }

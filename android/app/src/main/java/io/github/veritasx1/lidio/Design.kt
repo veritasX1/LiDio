@@ -81,10 +81,15 @@ fun style(size: Float, weight: Int = 400, color: Color = Color.Unspecified, tabu
     fontFamily = Inter, fontSize = size.sp, fontWeight = FontWeight(weight), color = color,
     fontFeatureSettings = if (tabular) "tnum" else null, letterSpacing = if (size >= 28) (-0.6).sp else if (size >= 20) (-0.3).sp else (-0.1).sp)
 
+/** Olaf 06.10.2026: white text on a picture gets lost on light covers – a soft dark shadow under it, wherever text lies on art. */
+val OnArt = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.75f), androidx.compose.ui.geometry.Offset(0f, 1.5f), 6f)
+
 @Composable
 fun Label(text: String, size: Float = 17f, weight: Int = 400, color: Color = Ink.label, modifier: Modifier = Modifier,
-          lines: Int = 1, tabular: Boolean = false, align: androidx.compose.ui.text.style.TextAlign? = null) {
-    BasicText(text, modifier, style = style(size, weight, color, tabular).let { if (align != null) it.copy(textAlign = align) else it },
+          lines: Int = 1, tabular: Boolean = false, align: androidx.compose.ui.text.style.TextAlign? = null,
+          shadow: androidx.compose.ui.graphics.Shadow? = null) {
+    BasicText(text, modifier, style = style(size, weight, color, tabular).let { if (align != null) it.copy(textAlign = align) else it }
+        .let { if (shadow != null) it.copy(shadow = shadow) else it },
         maxLines = lines, overflow = TextOverflow.Ellipsis)
 }
 
