@@ -86,7 +86,7 @@ object Covers {
 /** A cover with rounded corners; while loading (or without art) Apple's grey square with a note. */
 @Composable
 fun Cover(url: String?, modifier: Modifier = Modifier, corner: Dp = 6.dp, onTint: ((Color) -> Unit)? = null,
-          fallback: (() -> String?)? = null) {
+          fallback: (() -> String?)? = null, colorFilter: androidx.compose.ui.graphics.ColorFilter? = null) {
     val context = LocalContext.current
     val preview = LocalInspectionMode.current
     var image by remember(url) { mutableStateOf<ImageBitmap?>(url?.let { Covers.cached(it) }?.asImageBitmap()) }
@@ -102,7 +102,7 @@ fun Cover(url: String?, modifier: Modifier = Modifier, corner: Dp = 6.dp, onTint
     LaunchedEffect(image) { if (image != null && url != null) Covers.cached(url)?.let { onTint?.invoke(Covers.tint(it)) } }
     Box(modifier.clip(RoundedCornerShape(corner))) {
         val shown = image
-        if (shown != null) Image(shown, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (shown != null) Image(shown, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, colorFilter = colorFilter)
         else Placeholder()
     }
 }

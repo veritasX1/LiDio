@@ -115,8 +115,13 @@ interface MusicServer {
     fun genreAlbums(genre: Genre): List<Album> = emptyList()
     fun genrePlaylists(genre: Genre): List<Playlist> = emptyList()
     /** A picture for the genre's tile (Apple's category tiles show a cover): the first album's or playlist's. */
-    fun genreCover(genre: Genre): String? = runCatching { genreAlbums(genre).firstOrNull { it.coverId != null }?.let { cover(it.coverId, 300) } }.getOrNull()
-        ?: runCatching { genrePlaylists(genre).firstOrNull { it.coverId != null }?.let { cover(it.coverId, 300) } }.getOrNull()
+    /** A picture for the category's tile. Card ef701805 (Olaf: "Bilder, die sich alle 10 Stunden ändern"): slot = which one of
+     *  the category's covers – the tile asks with a new slot every 10 hours. */
+    fun genreCover(genre: Genre, slot: Int = 0): String? {
+        val covers = (runCatching { genreAlbums(genre).mapNotNull { it.coverId } }.getOrDefault(emptyList()) +
+            runCatching { genrePlaylists(genre).mapNotNull { it.coverId } }.getOrDefault(emptyList())).distinct().take(24)
+        return covers.takeIf { it.isNotEmpty() }?.let { cover(it[Math.floorMod(slot, it.size)], 600) }
+    }
     fun searchPlaylists(query: String): List<Playlist> = playlists().filter { Matcher.normal(it.name).contains(Matcher.normal(query)) }
 
     /** Where the player streams the track from (address with login, so ExoPlayer needs no extra headers). */

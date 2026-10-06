@@ -41,6 +41,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.combinedClickable
@@ -1172,20 +1173,31 @@ fun LazyListScope.searchStart(state: AppState, server: MusicServer, recent: List
     }
 }
 
-/** A category tile like Apple Music on iOS 26: the colour, the name at the top, a cover from the category tilted into the corner. */
+/** A category tile like Apple Music (card ef701805, Olaf's template): a picture from the category over the whole tile, toned in
+ *  the tile's colour (grey picture, colour on top in "colour" blending – the duotone look), the name at the bottom left. The
+ *  picture changes every 10 hours, to another cover of the category. */
 @Composable
 private fun GenreTile(state: AppState, server: MusicServer, g: Genre, modifier: Modifier) {
     val color = g.color?.let { Color(it.toInt()) } ?: genreColor(g.name)
-    val (picture, _) = rememberCachedLoad("${server.kind}:kachel:${g.id}", server, g.id) { server.genreCover(g) }
-    Box(modifier.aspectRatio(1.6f).clip(RoundedCornerShape(12.dp))
-        .background(Brush.linearGradient(listOf(color, color.copy(alpha = 0.7f).compositeOver(Color.Black))))
+    val slot = (System.currentTimeMillis() / (10 * 3_600_000L)).toInt()
+    val (picture, _) = rememberCachedLoad("${server.kind}:kachel:${g.id}:$slot", server, g.id, slot) { server.genreCover(g, slot + (g.id.hashCode() and 0xff)) }
+    val grey = remember { androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) }
+    Box(modifier.aspectRatio(1.6f).clip(RoundedCornerShape(12.dp)).background(color)
         .clickable(role = Role.Button) { state.open(Route.GenrePage(g, web = server.kind == ServerKind.Web)) }) {
         picture.value?.let { url ->
-            Cover(url, Modifier.align(Alignment.BottomEnd).offset(x = 14.dp, y = 10.dp).size(78.dp)
-                .graphicsLayer { rotationZ = 22f }.shadow(10.dp, RoundedCornerShape(6.dp)), 6.dp)
+            Box(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(color, blendMode = androidx.compose.ui.graphics.BlendMode.Color)
+                    drawRect(color.copy(alpha = 0.18f))
+                }) {
+                Cover(url, Modifier.fillMaxSize(), 0.dp, colorFilter = grey)
+            }
         }
-        Label(GenreNames.local(g.name), 17f, 700, Color.White, lines = 2,
-            modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 10.dp, end = 40.dp))
+        // A soft shade at the bottom keeps the name readable on any picture.
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.5f))))
+        Label(GenreNames.local(g.name), 19f, 800, Color.White, lines = 2,
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 10.dp, end = 12.dp))
     }
 }
 
