@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,6 +26,9 @@ import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -119,17 +123,27 @@ fun AlbumStrip(state: AppState, server: MusicServer, albums: List<Album>) {
 }
 
 /**
- * "Top-Auswahl für dich" on Start (iOS 26): tall cards with a colour from the picture, a small line on top and the name
- * at the bottom. The mixes made from the own library come first, then what was played lately.
+ * "Top-Auswahl für dich" on Start (iOS 26): tall cards, the cover on top over the whole width and below it a colour from the
+ * cover, the picture fading into it (Olaf 06.10.2026: "eines der top alben aus dieser liste … mit einer art verlauf in die
+ * hintergrundfarbe"). The mixes show one of their albums – another one each day; then what was played lately.
  */
 @Composable
 fun TopPicks(state: AppState, server: MusicServer, recent: List<Album>) {
     val width = (LocalConfiguration.current.screenWidthDp * 0.62f).dp
+    val day = (System.currentTimeMillis() / 86_400_000L).toInt()
+    // A cover for each mix, from its own titles (favourites; titles not heard yet) – cached like the other Start rows.
+    val (favCover, _) = rememberCachedLoad("${state.account?.id}:${server.kind}:mixbild:fav:$day", server, day) {
+        runCatching { server.favorites().filter { it.coverId != null }.distinctBy { it.albumId ?: it.coverId } }.getOrDefault(emptyList())
+            .let { l -> l.getOrNull(Math.floorMod(day, l.size.coerceAtLeast(1)))?.let { server.cover(it, 600) } } ?: ""
+    }
+    val (newCover, _) = rememberCachedLoad("${state.account?.id}:${server.kind}:mixbild:neu:$day", server, day) {
+        runCatching { server.discover(12).filter { it.coverId != null } }.getOrDefault(emptyList()).firstOrNull()?.let { server.cover(it, 600) } ?: ""
+    }
     data class Pick(val eyebrow: String, val title: String, val subtitle: String, val cover: String?, val colors: List<Color>, val open: () -> Unit)
     val picks = buildList {
-        add(Pick(tr("FÜR DICH GEMACHT"), tr("Lieblings-Mix"), tr("Deine Favoriten und Ähnliches"), null,
+        add(Pick(tr("FÜR DICH GEMACHT"), tr("Lieblings-Mix"), tr("Deine Favoriten und Ähnliches"), favCover.value?.ifEmpty { null },
             listOf(Color(0xFFFF375F), Color(0xFFBF5AF2))) { state.open(Route.MixPage("favoriten")) })
-        add(Pick(tr("FÜR DICH GEMACHT"), tr("Neu entdecken"), tr("Noch nie gehört"), null,
+        add(Pick(tr("FÜR DICH GEMACHT"), tr("Neu entdecken"), tr("Noch nie gehört"), newCover.value?.ifEmpty { null },
             listOf(Color(0xFF0A84FF), Color(0xFF30D158))) { state.open(Route.MixPage("entdecken")) })
         recent.take(4).forEach { a ->
             add(Pick(tr("WIEDER HÖREN"), a.title, a.artist, server.cover(a.coverId, 600), listOf(Color(0xFF3A3A3C), Color(0xFF1C1C1E))) {
@@ -141,12 +155,22 @@ fun TopPicks(state: AppState, server: MusicServer, recent: List<Album>) {
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(picks.size) { i ->
             val p = picks[i]
+            // The ground: the cover's own colour once it is known (darkened a little so white text reads), else the mix's colours.
+            var tint by remember(p.cover) { mutableStateOf<Color?>(null) }
+            val ground = tint?.let { androidx.compose.ui.graphics.lerp(it, Color.Black, 0.35f) }
             Box(Modifier.width(width).aspectRatio(0.78f).clip(RoundedCornerShape(16.dp))
-                .background(Brush.verticalGradient(p.colors)).clickable(role = Role.Button, onClick = p.open)) {
-                if (p.cover != null) Cover(p.cover, Modifier.fillMaxSize(), 0.dp)
-                // A soft dark fade at the bottom so the name always reads (like Apple's cards).
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.65f)))))
-                Label(p.eyebrow, 12f, 700, Color.White.copy(alpha = 0.85f), modifier = Modifier.align(Alignment.TopStart).padding(14.dp))
+                .background(if (ground != null) Brush.verticalGradient(listOf(ground, ground)) else Brush.verticalGradient(p.colors))
+                .clickable(role = Role.Button, onClick = p.open)) {
+                if (p.cover != null) {
+                    // Square cover at the top, fading into the ground below it.
+                    Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                        Cover(p.cover, Modifier.fillMaxSize(), 0.dp, onTint = { tint = it })
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to (ground ?: p.colors.last()))))
+                        // A soft shade at the top keeps the small line readable on any cover.
+                        Box(Modifier.fillMaxWidth().fillMaxHeight(0.22f).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent))))
+                    }
+                } else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)))))
+                Label(p.eyebrow, 12f, 700, Color.White.copy(alpha = 0.9f), modifier = Modifier.align(Alignment.TopStart).padding(14.dp))
                 Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
                     Label(p.title, 22f, 700, Color.White, lines = 2)
                     Label(p.subtitle, 14f, 400, Color.White.copy(alpha = 0.85f), lines = 2)
