@@ -149,6 +149,14 @@ fun OfflineSettings(state: AppState) {
     var limit by remember { mutableIntStateOf(settings.keepLimitMb) }
     var usage by remember { mutableStateOf(0L to 0L) }
     LaunchedEffect(Unit) { while (true) { usage = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Offline.usage(context) }; delay(2000) } }
+    // Card 208e755b: Autoplay ∞ left the player (one order button there) – a setting one makes once.
+    var autoplay by remember { mutableStateOf(state.playback.autoplay) }
+    Label(tr("WIEDERGABE"), 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))
+    Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
+        ListRow(tr("Autoplay"), tr("Am Ende der Warteschlange geht es mit ähnlicher Musik weiter"), height = 60.dp, separator = false,
+            trailing = { IosSwitch(autoplay, tr("Autoplay")) { autoplay = it; if (it != state.playback.autoplay) state.playback.toggleAutoplay() } })
+    }
+    Spacer(Modifier.height(24.dp))
     Label(tr("OFFLINE"), 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))
     Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
         ListRow(tr("Gehörtes behalten"), tr("Was du hörst, wird im Hintergrund ganz geladen"), height = 60.dp,

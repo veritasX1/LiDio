@@ -283,6 +283,25 @@ class Playback(private val context: Context) {
     fun seek(ms: Long) { controller?.seekTo(ms); position = ms }
     fun jump(i: Int) { controller?.seekTo(i, 0); refresh() }
     fun remove(i: Int) { controller?.run { if (i in 0 until mediaItemCount) removeMediaItem(i) }; refresh() }
+    /** Card 208e755b: the play order as one setting – shuffle and repeat together, one button cycles through them. */
+    val order: Order get() = when {
+        repeat == Player.REPEAT_MODE_ONE -> Order.RepeatOne
+        repeat == Player.REPEAT_MODE_ALL -> Order.RepeatAll
+        shuffle -> Order.Shuffle
+        else -> Order.InOrder
+    }
+    fun cycleOrder() {
+        controller?.run {
+            when (order) {
+                Order.InOrder -> { shuffleModeEnabled = true; repeatMode = Player.REPEAT_MODE_OFF }
+                Order.Shuffle -> { shuffleModeEnabled = false; repeatMode = Player.REPEAT_MODE_ALL }
+                Order.RepeatAll -> { shuffleModeEnabled = false; repeatMode = Player.REPEAT_MODE_ONE }
+                Order.RepeatOne -> { shuffleModeEnabled = false; repeatMode = Player.REPEAT_MODE_OFF }
+            }
+        }
+        refresh()
+    }
+
     fun toggleShuffle() { controller?.run { shuffleModeEnabled = !shuffleModeEnabled }; refresh() }
     /** Off → whole list → this title → off (Apple Music's repeat button). */
     fun cycleRepeat() {
@@ -343,5 +362,13 @@ class Playback(private val context: Context) {
                 .setExtras(Bundle().apply { putString("albumId", track.albumId); putString("track", Index.encode(track).toString()) })
                 .build())
             .build()
+    }
+}
+
+/** How the queue plays (card 208e755b). */
+enum class Order(val symbol: Symbol) {
+    InOrder(Symbol.Repeat), Shuffle(Symbol.Shuffle), RepeatAll(Symbol.Repeat), RepeatOne(Symbol.RepeatOne);
+    fun label() = when (this) {
+        InOrder -> tr("Der Reihe nach"); Shuffle -> tr("Zufällig"); RepeatAll -> tr("Alle wiederholen"); RepeatOne -> tr("Diesen Titel wiederholen")
     }
 }

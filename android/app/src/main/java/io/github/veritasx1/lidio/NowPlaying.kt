@@ -114,13 +114,6 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                 Cover(server.cover(track, 200), Modifier.size(64.dp), 6.dp, onTint = { tint = it })
                 Column(Modifier.weight(1f).padding(start = 12.dp)) { Label(track.title, 17f, 600, white); Label(track.artist, 15f, color = soft) }
             }
-            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Toggle(Symbol.Shuffle, tr("Zufall"), playback.shuffle, Modifier.weight(1f)) { playback.toggleShuffle() }
-                Toggle(if (playback.repeat == Player.REPEAT_MODE_ONE) Symbol.RepeatOne else Symbol.Repeat, tr("Wiederholen"),
-                    playback.repeat != Player.REPEAT_MODE_OFF, Modifier.weight(1f)) { playback.cycleRepeat() }
-                // iOS: the third button – Autoplay ∞ goes on with similar music when the queue ends.
-                Toggle(Symbol.Infinity, tr("Autoplay"), playback.autoplay, Modifier.weight(1f)) { playback.toggleAutoplay() }
-            }
             QueueView(playback, server, Modifier.weight(1f))
         } else {
             // The art: full width while playing, a step smaller when paused (Apple's spring).
@@ -178,13 +171,22 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                 fill = white.copy(alpha = 0.9f), track = white.copy(alpha = 0.25f), thumb = false)
             SymbolIcon(Symbol.SpeakerHigh, soft, 18.dp)
         }
-        // Three places like iOS's bottom row (lyrics · AirPlay · queue): lyrics · Winamp · queue. The music video is in "•••".
+        // Like iOS's bottom row (lyrics · AirPlay · queue): lyrics · order · Winamp · queue. The music video is in "•••".
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             // No text found: the button stays dim and does nothing – the listener is never disturbed (card 7ac89c11).
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(if (showLyrics) white.copy(alpha = 0.25f) else Color.Transparent)
                 .clickable(role = Role.Button, enabled = lyrics != null, onClickLabel = tr("Liedtext")) { showLyrics = !showLyrics; showQueue = false }
                 .semantics { contentDescription = if (lyrics != null) tr("Liedtext") else tr("Kein Liedtext") }, contentAlignment = Alignment.Center) {
                 SymbolIcon(Symbol.Quote, if (showLyrics) white else if (lyrics != null) soft else white.copy(alpha = 0.2f), 22.dp)
+            }
+            // Card 208e755b (Olaf 06.10.2026: "nicht drei buttons sondern alles in einem button … ein sauberes UI"): one button
+            // for the order – in order → shuffle → repeat all → repeat this title → in order. Its symbol shows the mode; off it
+            // stays dim like the others. Autoplay ∞ went to the settings (Wiedergabe).
+            val order = playback.order
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(if (order != Order.InOrder) white.copy(alpha = 0.25f) else Color.Transparent)
+                .clickable(role = Role.Button, onClickLabel = tr("Reihenfolge ändern")) { playback.cycleOrder(); state.notice = playback.order.label() }
+                .semantics { contentDescription = tr("Reihenfolge: {mode}", "mode" to order.label()) }, contentAlignment = Alignment.Center) {
+                SymbolIcon(order.symbol, if (order != Order.InOrder) white else soft, 22.dp)
             }
             // The Winamp view – a gimmick, one tap away; LiDio remembers which view was last.
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
@@ -208,15 +210,6 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
 private fun Big(symbol: Symbol, label: String, size: Dp, onClick: () -> Unit) {
     Box(Modifier.size(size + 24.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) { SymbolIcon(symbol, Color.White, size) }
-}
-
-@Composable
-private fun Toggle(symbol: Symbol, label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Row(modifier.clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = if (on) 0.9f else 0.15f))
-        .clickable(role = Role.Switch, onClick = onClick).semantics { contentDescription = "$label ${if (on) "an" else "aus"}" }.padding(vertical = 10.dp),
-        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        SymbolIcon(symbol, if (on) Color.Black else Color.White, 20.dp)
-    }
 }
 
 /** The "•••" menu of Now Playing, shaped like an iOS menu: rounded, rows with a symbol on the right, a thin line between. */
