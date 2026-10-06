@@ -60,9 +60,12 @@ object Lader {
 
     /** Card e1f44cfb: one file (a song, a cover picture or a ZIP) into the shared upload folder "Hochgeladen/<batch>" on the
      *  server – streamed, with progress 0..1. Blocking. */
-    fun upload(account: Account, address: String, batch: String, name: String, size: Long, input: java.io.InputStream, progress: (Float) -> Unit) {
+    fun upload(account: Account, address: String, batch: String, name: String, size: Long, input: java.io.InputStream, sub: String = "",
+               several: Boolean = false, progress: (Float) -> Unit) {
         val b = base(account, address) ?: throw ServerError(tr("Nur mit Emby oder Jellyfin."))
-        val c = URL("$b/hochladen?batch=${Http.encode(batch)}&name=${Http.encode(name)}").openConnection() as HttpURLConnection
+        // sub: the file's folder inside a chosen folder (album folders); several: more than one ZIP – each becomes its own album.
+        val c = URL("$b/hochladen?batch=${Http.encode(batch)}&name=${Http.encode(name)}&sub=${Http.encode(sub)}" + if (several) "&several=1" else "")
+            .openConnection() as HttpURLConnection
         c.connectTimeout = 5000; c.readTimeout = 120_000
         c.requestMethod = "POST"; c.doOutput = true
         c.setRequestProperty("X-Emby-Token", account.secret); c.setRequestProperty("X-LiDio-User", account.userId)
@@ -78,9 +81,11 @@ object Lader {
     }
 
     /** The batch is complete: the server reads it in and, with a name, makes a playlist of it. Returns the job id. */
-    fun finishUpload(account: Account, address: String, batch: String, playlist: String?): String {
+    /** albums: the album folders that should become playlists ("" = the loose files, named after the batch) – none by default. */
+    fun finishUpload(account: Account, address: String, batch: String, albums: List<String>): String {
         val b = base(account, address) ?: throw ServerError(tr("Nur mit Emby oder Jellyfin."))
-        return JSONObject(request("$b/hochladen/fertig", account, JSONObject().put("batch", batch).put("playlist", playlist ?: "").toString())).getString("id")
+        val body = JSONObject().put("batch", batch).put("playlist", batch).put("albums", org.json.JSONArray(albums))
+        return JSONObject(request("$b/hochladen/fertig", account, body.toString())).getString("id")
     }
 
     /** One job's state and note, or null. */
