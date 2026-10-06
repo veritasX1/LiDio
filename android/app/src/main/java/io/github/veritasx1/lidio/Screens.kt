@@ -94,7 +94,7 @@ fun NavBar(state: AppState, title: String = "", clear: Boolean = false, trailing
 
 fun titleOf(route: Route): String = when (route) {
     Route.Library -> tr("Mediathek"); Route.Artists -> tr("Interpreten"); Route.Albums -> tr("Alben"); Route.Tracks -> tr("Titel")
-    Route.Playlists -> tr("Playlists"); Route.Servers -> tr("Einstellungen"); Route.Downloaded -> tr("Geladen"); Route.Import -> tr("Importieren"); Route.Upload -> tr("Hochladen"); Route.Mixtapes -> tr("Mixtapes"); is Route.CoverCrop -> tr("Cover"); Route.Skins -> tr("Skins"); Route.Web -> tr("Aus dem Netz"); Route.Favorites -> tr("Lieblingstitel"); is Route.GenrePage -> GenreNames.local(route.genre.name); is Route.MixPage -> if (route.kind == "favoriten") tr("Lieblings-Mix") else tr("Neu entdecken"); Route.Guide -> tr("Anleitung")
+    Route.Playlists -> tr("Playlists"); Route.Servers -> tr("Einstellungen"); Route.Downloaded -> tr("Geladen"); Route.Import -> tr("Importieren"); Route.Upload -> tr("Hochladen"); Route.Mixtapes -> tr("Mixtapes"); is Route.AddMusic -> route.name; is Route.CoverCrop -> tr("Cover"); Route.Skins -> tr("Skins"); Route.Web -> tr("Aus dem Netz"); Route.Favorites -> tr("Lieblingstitel"); is Route.GenrePage -> GenreNames.local(route.genre.name); is Route.MixPage -> if (route.kind == "favoriten") tr("Lieblings-Mix") else tr("Neu entdecken"); Route.Guide -> tr("Anleitung")
     is Route.RemotePage -> route.list.name; is Route.ImportWith -> tr("Importieren")
     is Route.ArtistPage -> route.name; is Route.AlbumPage -> tr("Album"); is Route.PlaylistPage -> route.name
 }
@@ -719,6 +719,13 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                     }
                 }
                 item { PlayButtons(state, server, tracks) }
+                // Card eea4ee65 (Olaf: „in einem leeren Mixtape kann man keine Lieder hinzufügen“): like Apple Music, every own
+                // playlist has "Musik hinzufügen" – a search over the own library, ＋ adds at once.
+                if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin || server.kind == ServerKind.Navidrome) item {
+                    ListRow(tr("Musik hinzufügen"), onClick = { state.open(Route.AddMusic(playlist.id, playlist.name)) }, titleColor = Ink.tint, height = 52.dp,
+                        leading = { Box(Modifier.size(48.dp).clip(RoundedCornerShape(5.dp)).background(Ink.fill.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                            SymbolIcon(Symbol.Plus, Ink.tint, 22.dp, weight = 2.2f) } })
+                }
                 // Card f23bb4f0: what the server lacks stands in its place, greyed, like an unavailable title in Apple Music.
                 val rows = withMissing(tracks, playlist.missing)
                 if (playlist.missing.isNotEmpty()) item { MissingHeader(state, playlist.missing) }
@@ -1293,3 +1300,57 @@ fun MixScreen(state: AppState, server: MusicServer, kind: String) {
         }
     }
 }
+
+
+/** Card eea4ee65: "Musik hinzufügen" to a playlist – search the own library (or pick from the favourites and what came in lately);
+ *  ＋ adds the title at once and turns into a tick. */
+@Composable
+fun AddMusicScreen(state: AppState, server: MusicServer, route: Route.AddMusic) {
+    val ink = Ink
+    var query by remember { mutableStateOf("") }
+    var asked by remember { mutableStateOf("") }
+    LaunchedEffect(query) { delay(300); asked = query.trim() }
+    val added = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    val (found, _) = rememberLoad(server, asked) {
+        if (asked.isEmpty()) (runCatching { server.favorites() }.getOrDefault(emptyList()) + runCatching { server.tracks(40, 0) }.getOrDefault(emptyList())).distinctBy { it.id }.take(60)
+        else server.search(asked).tracks
+    }
+    Column(Modifier.fillMaxSize()) {
+        NavBar(state, trailing = { Label(tr("Fertig"), 17f, 600, ink.tint, Modifier.clickable(role = Role.Button) { state.generation++; state.back() }) })
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
+            largeTitle(tr("Musik hinzufügen"), topInset = false)
+            item { Label(tr("zu „{name}“", "name" to route.name), 15f, color = ink.secondary, modifier = Modifier.padding(horizontal = 16.dp)) }
+            item {
+                Row(Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(ink.grouped).padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    SymbolIcon(Symbol.Search, ink.secondary, 18.dp); Spacer(Modifier.width(8.dp))
+                    Box(Modifier.weight(1f)) {
+                        if (query.isEmpty()) Label(tr("Interpreten, Alben, Titel"), 17f, color = ink.tertiary)
+                        androidx.compose.foundation.text.BasicTextField(query, { query = it }, singleLine = true, textStyle = style(17f, color = ink.label),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(ink.tint), modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("Suchen") })
+                    }
+                }
+            }
+            if (asked.isEmpty()) item { SectionHeader(tr("Lieblingstitel und zuletzt hinzugefügt")) }
+            found.value?.let { tracks ->
+                items(tracks, key = { "add" + it.id }) { t ->
+                    val done = t.id in added
+                    ListRow(t.title, t.artist, height = 60.dp, leading = { Cover(server.cover(t, 120), Modifier.size(48.dp), 5.dp) },
+                        trailing = {
+                            Box(Modifier.size(36.dp).clip(CircleShape).clickable(enabled = !done, role = Role.Button) {
+                                added += t.id
+                                addScope.launch {
+                                    val ok = withContext(Dispatchers.IO) { server.addToPlaylist(route.playlistId, listOf(t)) }
+                                    if (!ok) { added -= t.id; state.notice = tr("„{title}“ ließ sich nicht hinzufügen.", "title" to t.title) }
+                                }
+                            }.semantics { contentDescription = if (done) tr("Hinzugefügt") else tr("Hinzufügen") }, contentAlignment = Alignment.Center) {
+                                if (done) SymbolIcon(Symbol.Check, ink.secondary, 18.dp, weight = 2.4f) else SymbolIcon(Symbol.Plus, ink.tint, 22.dp, weight = 2.2f)
+                            }
+                        })
+                }
+            }
+        }
+    }
+}
+
+private val addScope = kotlinx.coroutines.MainScope()

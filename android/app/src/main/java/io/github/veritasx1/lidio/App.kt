@@ -61,6 +61,7 @@ sealed interface Route {
     data object Import : Route
     data object Upload : Route
     data object Mixtapes : Route
+    data class AddMusic(val playlistId: String, val name: String) : Route
     data class CoverCrop(val playlistId: String, val name: String) : Route
     data object Skins : Route
     /** "Aus dem Netz" – only LiDio privat (card 1843f577). */
@@ -443,6 +444,7 @@ private fun Screen(state: AppState, server: MusicServer, route: Route?) {
         Route.Import -> ImportScreen(state, server)
         Route.Upload -> UploadScreen(state, server)
         Route.Mixtapes -> PlaylistsScreen(state, server, mixtapes = true)
+        is Route.AddMusic -> AddMusicScreen(state, server, route)
         is Route.CoverCrop -> CoverCropScreen(state, server, route)
         Route.Skins -> SkinsScreen(state)
         Route.Web -> WebScreen(state)
