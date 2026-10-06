@@ -536,17 +536,32 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
     }
     var ground by remember(route.id, route.name) { mutableStateOf<Color?>(null) }
     val web = server.kind == ServerKind.Web
+    // Card e0f5b181 (Olaf 06.10.2026: "man sieht nur das, was der Server hat"): LiDio privat adds the artist's page at its
+    // music source – top titles, and the albums and singles the own server doesn't have – below the own ones.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val netServer = remember { if (web) null else Variant.webServer(context) }
+    val (netLoad, _) = rememberLoad(route.name, netServer) {
+        val net = netServer ?: return@rememberLoad null
+        runCatching { net.findArtist(route.name)?.let { net.artistPage(it) } }.getOrNull()
+    }
     PageFrame(state, modern, ground, trailing = null) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             if (!modern) largeTitle(route.name, topInset = false)
             loading(load, retry) { info ->
                 val playable = if (state.playback.settings.hideDuplicates) Duplicates.tracks(info.top) else info.top
+                val net = netLoad.value
+                val ownTitles = (info.albums + info.singles).map { Matcher.normal(it.title) }.toSet()
+                val netAlbums = net?.albums.orEmpty().filter { Matcher.normal(it.title) !in ownTitles }
+                val netSingles = net?.singles.orEmpty().filter { Matcher.normal(it.title) !in ownTitles }
+                val ownSongs = playable.map { Matcher.normal(it.title) }.toSet()
+                val netTop = net?.top.orEmpty().filter { !it.unavailable && Matcher.normal(it.title) !in ownSongs }
+                val picture = info.picture ?: server.cover(info.artist.coverId, 1200) ?: net?.let { n -> n.picture ?: netServer?.cover(n.artist.coverId, 1200) }
                 if (modern) item {
-                    ArtistHero(info.picture ?: server.cover(info.artist.coverId, 1200), info.artist.name.ifEmpty { route.name }, ground,
+                    ArtistHero(picture, info.artist.name.ifEmpty { route.name }, ground,
                         onPlay = playable.takeIf { it.isNotEmpty() }?.let { { state.playback.play(server, it) } }) { ground = it }
-                } else if (info.picture != null || info.artist.coverId != null) item {
+                } else if (picture != null) item {
                     Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                        Cover(info.picture ?: server.cover(info.artist.coverId, 600), Modifier.size(180.dp), 90.dp)
+                        Cover(picture, Modifier.size(180.dp), 90.dp)
                     }
                 }
                 if (playable.isNotEmpty()) {
@@ -561,29 +576,46 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
                     item { SectionHeader(tr("Singles & EPs")) }
                     item { AlbumStrip(state, server, info.singles) }
                 }
+                if (netServer != null) {
+                    if (netTop.isNotEmpty()) {
+                        item { SectionHeader(if (playable.isEmpty()) tr("Top-Titel") else tr("Weitere Titel im Netz")) }
+                        item { TrackPages(state, netServer, netTop) }
+                    }
+                    if (netAlbums.isNotEmpty()) {
+                        item { SectionHeader(if (info.albums.isEmpty()) tr("Alben") else tr("Weitere Alben im Netz")) }
+                        item { AlbumStrip(state, netServer, netAlbums) }
+                    }
+                    if (netSingles.isNotEmpty()) {
+                        item { SectionHeader(if (info.singles.isEmpty()) tr("Singles & EPs") else tr("Weitere Singles & EPs im Netz")) }
+                        item { AlbumStrip(state, netServer, netSingles) }
+                    }
+                }
                 if (info.playlists.isNotEmpty()) {
                     item { SectionHeader(tr("Playlists")) }
                     item { PlaylistRow(state, server, info.playlists) }
                 }
-                info.about?.let { text ->
+                (info.about ?: net?.about)?.let { text ->
                     item { SectionHeader(tr("Über {name}", "name" to info.artist.name.ifEmpty { route.name })) }
                     item { AboutCard(text) }
                 }
-                if (info.similar.isNotEmpty()) {
+                // The own server's similar artists, else the music source's (they open as its pages).
+                val similarFrom = if (info.similar.isEmpty() && net != null && netServer != null) netServer else server
+                val similar = if (similarFrom === server) info.similar else net?.similar.orEmpty()
+                if (similar.isNotEmpty()) {
                     item { SectionHeader(tr("Ähnliche Künstler:innen")) }
                     item {
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            items(info.similar, key = { "aehnlich" + it.id }) { a ->
-                                Column(Modifier.width(112.dp).clickable(role = Role.Button) { state.open(Route.ArtistPage(a.id, a.name, web)) },
+                            items(similar, key = { "aehnlich" + it.id }) { a ->
+                                Column(Modifier.width(112.dp).clickable(role = Role.Button) { state.open(Route.ArtistPage(a.id, a.name, similarFrom.kind == ServerKind.Web)) },
                                     horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Cover(server.cover(a.coverId, 300), Modifier.size(112.dp), 56.dp)
+                                    Cover(similarFrom.cover(a.coverId, 300), Modifier.size(112.dp), 56.dp)
                                     Label(a.name, 13f, 500, modifier = Modifier.padding(top = 6.dp), lines = 2, align = TextAlign.Center)
                                 }
                             }
                         }
                     }
                 }
-                if (playable.isEmpty() && info.albums.isEmpty() && info.singles.isEmpty() && info.about == null)
+                if (playable.isEmpty() && info.albums.isEmpty() && info.singles.isEmpty() && info.about == null && netTop.isEmpty() && netAlbums.isEmpty())
                     item { Label(tr("Zu diesem Interpreten gibt es hier noch nichts."), 15f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
                 item { Spacer(Modifier.height(24.dp)) }
             }
