@@ -72,6 +72,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.search_scope, self.web_source = "mine", "music"
         if PRIVAT:
             PRIVAT_UI.follow(app.player)
+            app.offline.extra = PRIVAT.copy_of
         self._install_actions()
 
         # ---- the toolbar: transport | now playing | volume, lyrics, queue ----
@@ -532,12 +533,32 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             box.append(row)
             self._rows.append(row)
         # Like Music: a click selects, a double click (or Enter) plays.
-        box.connect("row-activated", lambda b, r: self.player.play(self.server, tracks, tracks.index(r.track)))
+        box.connect("row-activated", lambda b, r: self.player.play(self.server, tracks, tracks.index(r.track)) if hasattr(r, "track")
+                    else (PRIVAT_UI.missing_play(self, r.line) if PRIVAT and hasattr(r, "line") else None))
         self._mark_playing()
         return box
 
+    def _missing_rows_public(self, playlist):
+        """The public LiDio loads nothing from the net: missing titles grey at their place, the crossed-out cloud."""
+        rows = []
+        for line in playlist.missing:
+            m = re.match(r"^(\d+) · ", line)
+            text = re.sub(r"^\d+ · ", "", line)
+            artist, _sep, title = text.partition(" – ")
+            if not title:
+                artist, title = "", text
+            h = Gtk.Box(spacing=12, css_classes=["missing"])
+            h.append(Cover(36, 4))
+            col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+            col.append(label(title, "title")); col.append(label(artist, "dim caption")); h.append(col)
+            off = Gtk.Image.new_from_icon_name("weather-overcast-symbolic"); off.add_css_class("dim"); h.append(off)
+            row = Gtk.ListBoxRow(child=h, activatable=False); row.set_tooltip_text(_("Fehlt auf dem Server"))
+            row.position = int(m.group(1)) if m else None
+            rows.append(row)
+        return rows
+
     def _row_menu(self, box, row, x, y, playlist):
-        chosen = [r.track for r in box.get_selected_rows()]
+        chosen = [r.track for r in box.get_selected_rows() if hasattr(r, "track")]
         if row.track not in chosen:
             box.unselect_all(); box.select_row(row); chosen = [row.track]
         p = next((q for q in self._playlists if q.id == playlist), None) if isinstance(playlist, str) else playlist
@@ -621,25 +642,23 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             info.append(self._play_buttons(tracks, self.playlist_menu(p, tracks)))
             head.append(info)
             box.append(head)
-            box.append(self.track_list(tracks, show_art=True, playlist=p))
+            lst = self.track_list(tracks, show_art=True, playlist=p)
             if p.missing:
-                # What the playlist should have but the server lacks (written by the Android app's import) – greyed, like Music.
-                box.append(Gtk.Label(label=_("Fehlt auf dem Server"), xalign=0, css_classes=["section-title"], margin_start=28, margin_top=22, margin_bottom=4))
-                box.append(Gtk.Label(label=_("Diese Titel stehen in der Playlist, liegen aber nicht auf deinem Server."), xalign=0, css_classes=["dim"],
-                                     margin_start=28, margin_bottom=8))
-                miss = Gtk.ListBox(css_classes=["tracklist"], selection_mode=Gtk.SelectionMode.NONE, margin_start=28, margin_end=28)
-                miss_rows = []
-                for line in p.missing:
-                    h = Gtk.Box(spacing=12, css_classes=["missing"])
-                    h.append(label(re.sub(r"^\d+ · ", "", line), "title"))
-                    h.get_first_child().set_hexpand(True)
-                    off = Gtk.Image.new_from_icon_name("weather-overcast-symbolic"); off.set_tooltip_text(_("Nirgends vorhanden")); off.add_css_class("dim")
-                    h.append(off)
-                    r = Gtk.ListBoxRow(child=h, activatable=False); miss.append(r); miss_rows.append(r)
+                # Card f436a1f7: like Android – what the server lacks stands greyed at its place in the list (cover and length
+                # from the net in LiDio privat, with the cloud to load it), above it how many and "Alle laden".
                 if PRIVAT:
-                    box.append(PRIVAT_UI.missing_tools(self, p, miss_rows))
-                    miss.connect("row-activated", lambda l, r: PRIVAT_UI.missing_play(self, r.line) if hasattr(r, "line") else None)
-                box.append(miss)
+                    box.append(PRIVAT_UI.missing_tools(self, p, None))
+                    rows = PRIVAT_UI.missing_rows(self, p, tracks)
+                else:
+                    box.append(label(_("{count} Titel fehlen auf dem Server – grau", count=len(p.missing)), "dim"))
+                    box.get_last_child().set_margin_start(28)
+                    rows = self._missing_rows_public(p)
+                for r in sorted((r for r in rows if r.position), key=lambda r: r.position):
+                    lst.insert(r, r.position - 1)
+                for r in rows:
+                    if not r.position:
+                        lst.append(r)
+            box.append(lst)
             box.append(Gtk.Box(height_request=30))
         run(lambda: self.server.playlist(playlist_id), show, self.toast)
         return page
