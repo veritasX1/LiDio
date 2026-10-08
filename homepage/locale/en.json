@@ -20,7 +20,6 @@
  "Konten, Abos, Käufe": "Accounts, subscriptions, purchases",
  "Werbung": "Ads",
  "Tracker und Statistik": "Trackers and statistics",
- "APK · rund 12 MB": "APK · about 12 MB",
  "APK laden": "Download APK",
  "App-Signatur": "App signature",
  "GTK 4 · Python · für den eigenen Benutzer": "GTK 4 · Python · for your own user",
@@ -43,7 +42,6 @@
  "Winamp-Ansicht mit Hauptfenster, Equalizer und Playlist": "Winamp view with main window, equalizer and playlist",
  "Mini-Player im Apple-Stil": "Mini player in Apple style",
  "Milkdrop-Visualisierung": "Milkdrop visualisation",
- "Neu: Version 0.4.1 Beta · Winamp-Modus pixelgenau · Android und Ubuntu": "New: Version 0.4.1 Beta · pixel-perfect Winamp mode · Android and Ubuntu",
  "LiDio spielt deine eigene Musik von Emby, Jellyfin, Navidrome oder aus Ordnern auf dem Gerät, für Android und Ubuntu und gestaltet nach Apples Richtlinien. Es gibt kein Abo und keine Werbung.": "LiDio plays your own music from Emby, Jellyfin, Navidrome or folders on the device, for Android and Ubuntu and designed following Apple’s guidelines. There is no subscription and no advertising.",
  "LiDio spielt die Musik, die dir gehört, von deinem Emby, Jellyfin oder Navidrome zu Hause<br>oder aus Ordnern auf dem Gerät. Die Bedienung folgt der Musik-App von iPhone und Mac.": "LiDio plays the music you own, from your Emby, Jellyfin or Navidrome at home<br>or from folders on the device. It works like the Music app on iPhone and Mac.",
  "Die Musik-App für deine eigene Sammlung": "The Music App for Your Own Collection",
@@ -66,7 +64,6 @@
  "LiDio verbindet sich mit deinem Server und sonst nur mit Diensten, die du selbst einschaltest. Ein Konto bei uns gibt es nicht, und nichts liegt in einer Cloud.": "LiDio connects to your server and otherwise only to services you turn on yourself. There is no account with us, and nothing is stored in a cloud.",
  "Quelltext auf GitHub": "Source code on GitHub",
  "Herunterladen": "Download",
- "Kostenlos, Version 0.4.1 Beta für Android 10 und neuer sowie Ubuntu 24.04 und neuer.": "Free, version 0.4.1 beta for Android 10 and later and Ubuntu 24.04 and later.",
  "Entpacken und <code class=\"inline\">./install.sh</code> ausführen. LiDio erscheint dann im Anwendungsmenü. Milkdrop baut das Skript auf Wunsch mit.": "Unpack and run <code class=\"inline\">./install.sh</code>. LiDio then appears in the applications menu. If you like, the script also builds Milkdrop.",
  "Der vollständige Quelltext, auch die mitgelieferten Bibliotheken und ihre Lizenzen. Fehler und Ideen kannst du im Issue-Tracker melden.": "The complete source code, including the bundled libraries and their licenses. You can report bugs and ideas in the issue tracker.",
  "Ein privates, nichtkommerzielles Projekt von LiSoftware aus Schleswig-Holstein.": "A private, non-commercial project by LiSoftware from Schleswig-Holstein.",
@@ -78,5 +75,8 @@
  "Ein Link, etwa in Signal. Wer LiDio hat, tippt darauf und hört den Titel aus der eigenen Mediathek.": "A link, in Signal for example. Anyone with LiDio taps it and hears the song from their own library.",
  "Liedtexte (lrclib.net), Playlists von Deezer oder Spotify und das Skin-Museum fragt LiDio nur, wenn du sie benutzt. Dabei schickt es nur, was nötig ist, also Titel und Interpret, die Adresse der Playlist oder den Suchbegriff.": "LiDio only contacts lrclib.net (lyrics), Deezer or Spotify (playlists) and the skin museum when you use them. It sends only what is needed, such as title and artist, the playlist address or the search term.",
  "Herunterladen und installieren. LiDio fragt nach Mitteilungen für die Wiedergabe-Steuerung und, nur für „Winamp auf dem Sperrbildschirm“, nach der Erlaubnis, über anderen Apps zu erscheinen.": "Download and install. LiDio asks for notifications for the playback controls and, only for “Winamp on the lock screen”, for permission to appear over other apps.",
- "Ein Schalter in den Einstellungen macht LiDio zum Winamp-2-Player, mit echten Skins aus dem Winamp Skin Museum, Equalizer, Spektrum und Playlist-Fenster. Milkdrop malt dazu, was du hörst. Ab Werk ist der Winamp-Modus aus.": "A switch in the settings turns LiDio into a Winamp 2 player, with real skins from the Winamp Skin Museum, equalizer, spectrum and playlist window. Milkdrop paints what you hear. Winamp mode is off by default."
+ "Ein Schalter in den Einstellungen macht LiDio zum Winamp-2-Player, mit echten Skins aus dem Winamp Skin Museum, Equalizer, Spektrum und Playlist-Fenster. Milkdrop malt dazu, was du hörst. Ab Werk ist der Winamp-Modus aus.": "A switch in the settings turns LiDio into a Winamp 2 player, with real skins from the Winamp Skin Museum, equalizer, spectrum and playlist window. Milkdrop paints what you hear. Winamp mode is off by default.",
+ "Neu: Version 0.4.2 Beta · Genres zusammengefasst · Winamp-Modus wählbar": "New: version 0.4.2 beta · genres merged · Winamp mode optional",
+ "Kostenlos, Version 0.4.2 Beta für Android 10 und neuer sowie Ubuntu 24.04 und neuer.": "Free, version 0.4.2 beta for Android 10 and later and Ubuntu 24.04 and later.",
+ "APK · rund 13 MB": "APK · about 13 MB"
 }
