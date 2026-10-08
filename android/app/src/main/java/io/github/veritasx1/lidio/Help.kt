@@ -16,6 +16,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -307,5 +309,67 @@ fun TourOverlay(index: Int, anchors: Map<String, Rect>, onNext: () -> Unit, onSk
 fun HintPill(text: String, modifier: Modifier = Modifier) {
     Box(modifier.padding(horizontal = 24.dp).clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 16.dp, vertical = 10.dp)) {
         Label(text, 15f, 500, Color.White, lines = 3)
+    }
+}
+
+
+/** Lizenzen (card 93f6a101, like LiMail and LiCal): LiDio's own licence and everything the public app ships – FFmpeg, projectM,
+ *  Sonivox … – each with its full text, from shared/lizenzen (tools/lizenzen.py), the same file the Ubuntu about dialog reads. */
+@Composable
+fun LicensesScreen(state: AppState) {
+    val ink = Ink
+    val context = LocalContext.current
+    val data = remember { runCatching { org.json.JSONObject(context.assets.open("lizenzen.json").use { it.readBytes().decodeToString() }) }.getOrNull() }
+    var showing by remember { mutableStateOf<Pair<String, String>?>(null) }
+    androidx.activity.compose.BackHandler(enabled = showing != null) { showing = null }
+    Column(Modifier.fillMaxSize()) {
+        NavBar(state)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
+            val open = showing
+            if (open != null) {
+                largeTitle(open.first, topInset = false)
+                item { Label(open.second, 13f, lines = Int.MAX_VALUE, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
+                item { Label(tr("‹ Lizenzen"), 17f, color = ink.tint, modifier = Modifier.padding(start = 20.dp, top = 12.dp).clickable(role = Role.Button) { showing = null }.padding(vertical = 6.dp)) }
+                return@LazyColumn
+            }
+            largeTitle(tr("Lizenzen"), topInset = false)
+            if (data == null) {
+                item { Label(tr("Die Lizenzliste fehlt."), 15f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
+                return@LazyColumn
+            }
+            val texts = data.getJSONObject("texts")
+            val app = data.getJSONObject("app")
+            item {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
+                    ListRow("LiDio – GPL-3.0", app.optString("copyright"), height = 60.dp, separator = false,
+                        onClick = { showing = "LiDio – GPL-3.0" to texts.optString(app.getString("text")) }, trailing = { Chevron() })
+                }
+                Label(tr("LiDio ist freie Software: Du darfst es unter den Bedingungen der GNU General Public License, Version 3 oder später, weitergeben und verändern."),
+                    13f, color = ink.secondary, lines = 4, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 2.dp, bottom = 20.dp))
+            }
+            val libs = data.getJSONArray("android")
+            item { Label(tr("MITGELIEFERT"), 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp)) }
+            item {
+                Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
+                    for (i in 0 until libs.length()) {
+                        val lib = libs.getJSONObject(i)
+                        // No „– ·“ without a version (as LiCal 40bc456e); the use in the app's language.
+                        val facts = listOf(lib.getString("version"), lib.getString("license")).filter { it.isNotEmpty() }.joinToString(" · ")
+                        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                            showing = lib.getString("name") to texts.optString(lib.getString("text")) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Label(lib.getString("name"), 17f, lines = 2)
+                                Label(facts, 13f, color = ink.secondary)
+                                Label(tr(lib.getString("use")), 13f, color = ink.secondary, lines = 2)
+                            }
+                            Chevron()
+                        }
+                        if (i < libs.length() - 1) Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(0.5.dp).background(ink.separator))
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+            }
+        }
     }
 }

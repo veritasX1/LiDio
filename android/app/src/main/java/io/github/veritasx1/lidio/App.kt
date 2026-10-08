@@ -72,6 +72,8 @@ sealed interface Route {
     data class MixPage(val kind: String) : Route
     /** Card 5ef5e3c8: the guide. */
     data object Guide : Route
+    /** Card 93f6a101: Lizenzen – LiDio's own licence and everything the app ships, each with its full text. */
+    data object Licenses : Route
     data class RemotePage(val list: RemoteList) : Route
     /** cover: the source's playlist picture (Deezer, Spotify) – goes to the server with the new playlist. */
     data class ImportWith(val name: String, val wanted: List<Wanted>, val cover: String? = null, val mixtape: Boolean = false) : Route
@@ -452,6 +454,7 @@ private fun Screen(state: AppState, server: MusicServer, route: Route?) {
         is Route.GenrePage -> GenreScreen(state, webOr(route.web, server), route.genre)
         is Route.MixPage -> MixScreen(state, server, route.kind)
         Route.Guide -> GuideScreen(state)
+        Route.Licenses -> LicensesScreen(state)
         is Route.RemotePage -> RemoteScreen(state, server, route)
         is Route.ImportWith -> ImportScreen(state, server, route.wanted, route.name, route.cover, route.mixtape)
         is Route.ArtistPage -> ArtistScreen(state, webOr(route.web, server), route)

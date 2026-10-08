@@ -94,7 +94,7 @@ fun NavBar(state: AppState, title: String = "", clear: Boolean = false, trailing
 
 fun titleOf(route: Route): String = when (route) {
     Route.Library -> tr("Mediathek"); Route.Artists -> tr("Interpreten"); Route.Albums -> tr("Alben"); Route.Tracks -> tr("Titel")
-    Route.Playlists -> tr("Playlists"); Route.Servers -> tr("Einstellungen"); Route.Downloaded -> tr("Geladen"); Route.Import -> tr("Importieren"); Route.Upload -> tr("Hochladen"); Route.Mixtapes -> tr("Mixtapes"); is Route.AddMusic -> route.name; is Route.CoverCrop -> tr("Cover"); Route.Skins -> tr("Skins"); Route.Web -> tr("Aus dem Netz"); Route.Favorites -> tr("Lieblingstitel"); is Route.GenrePage -> GenreNames.local(route.genre.name); is Route.MixPage -> if (route.kind == "favoriten") tr("Lieblings-Mix") else tr("Neu entdecken"); Route.Guide -> tr("Anleitung")
+    Route.Playlists -> tr("Playlists"); Route.Servers -> tr("Einstellungen"); Route.Downloaded -> tr("Geladen"); Route.Import -> tr("Importieren"); Route.Upload -> tr("Hochladen"); Route.Mixtapes -> tr("Mixtapes"); is Route.AddMusic -> route.name; is Route.CoverCrop -> tr("Cover"); Route.Skins -> tr("Skins"); Route.Web -> tr("Aus dem Netz"); Route.Favorites -> tr("Lieblingstitel"); is Route.GenrePage -> GenreNames.local(route.genre.name); is Route.MixPage -> if (route.kind == "favoriten") tr("Lieblings-Mix") else tr("Neu entdecken"); Route.Guide -> tr("Anleitung"); Route.Licenses -> tr("Lizenzen")
     is Route.RemotePage -> route.list.name; is Route.ImportWith -> tr("Importieren")
     is Route.ArtistPage -> route.name; is Route.AlbumPage -> tr("Album"); is Route.PlaylistPage -> route.name
 }
@@ -1083,7 +1083,9 @@ fun ServersScreen(state: AppState) {
             item {
                 Label(tr("HILFE"), 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))
                 Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
-                    ListRow(tr("Anleitung"), tr("Rundgang, Kapitel, PDF, Datenschutz"), height = 60.dp, separator = false, onClick = { state.open(Route.Guide) }, trailing = { Chevron() })
+                    ListRow(tr("Anleitung"), tr("Rundgang, Kapitel, PDF, Datenschutz"), height = 60.dp, onClick = { state.open(Route.Guide) }, trailing = { Chevron() })
+                    // Rechtliches like Apple's Einstellungen › Info (card 93f6a101): what LiDio ships, with its licences.
+                    ListRow(tr("Lizenzen"), separator = false, onClick = { state.open(Route.Licenses) }, trailing = { Chevron() })
                 }
                 Spacer(Modifier.height(20.dp))
             }

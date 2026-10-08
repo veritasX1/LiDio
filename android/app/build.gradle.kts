@@ -95,7 +95,13 @@ val copyLocale by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("generated/locale/locale"))
 }
 android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/locale"))
-tasks.named("preBuild") { dependsOn(copyLocale) }
+// Rechtliches (card 93f6a101): the licence list, built by tools/lizenzen.py, shared with the Ubuntu app.
+val copyLicenses by tasks.registering(Sync::class) {
+    from(rootProject.file("../shared/lizenzen")) { include("lizenzen.json") }
+    into(layout.buildDirectory.dir("generated/lizenzen"))
+}
+android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/lizenzen"))
+tasks.named("preBuild") { dependsOn(copyLocale, copyLicenses) }
 
 dependencies {
     // AndroidX and Media3 only – no analytics, ads or tracking. The network goes to the user's own server.

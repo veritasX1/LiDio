@@ -19,6 +19,17 @@ APP_ID = "io.github.veritasx1.LiDio" + (".Privat" if PRIVATE else "")
 APP_NAME = _("LiDio privat") if PRIVATE else "LiDio"
 
 
+
+def load_licenses():
+    """shared/lizenzen/lizenzen.json (tools/lizenzen.py, card 93f6a101) – beside the code when installed."""
+    import json
+    from pathlib import Path
+    here = Path(__file__).resolve().parent
+    for path in (here.parents[1] / "shared" / "lizenzen" / "lizenzen.json", here / "lizenzen.json"):
+        if path.exists():
+            return json.loads(path.read_text(encoding="utf-8"))
+    return None
+
 class Application(Adw.Application):
     def __init__(self):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_OPEN)
@@ -339,6 +350,17 @@ class Application(Adw.Application):
         a = Adw.AboutDialog(application_name=APP_NAME, application_icon=APP_ID, version="0.1", developer_name="LiSoftware",
                             license_type=Gtk.License.GPL_3_0, comments=_("Deine Musik vom eigenen Server – wie Musik auf dem Mac, ohne Abo."),
                             website="https://lisoftware.de/lidio/")
+        a.set_copyright("© 2026 LiSoftware")
+        # Rechtliches (card 93f6a101, like LiMail and LiCal): what LiDio ships and uses under Ubuntu – from shared/lizenzen.
+        data = load_licenses()
+        if data:
+            texts = data["texts"]
+            for lib in data["ubuntu"]:
+                facts = " · ".join(part for part in (lib["version"], lib["license"]) if part)
+                if lib["text"] and texts.get(lib["text"], "").strip():
+                    a.add_legal_section(lib["name"], facts, Gtk.License.CUSTOM, GLib.markup_escape_text(texts[lib["text"]]))
+                else:
+                    a.add_legal_section(lib["name"], facts, Gtk.License.UNKNOWN, None)
         a.present(self.window)
 
     # ---------- server dialog ----------

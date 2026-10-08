@@ -169,5 +169,24 @@ class WinampModeTest(unittest.TestCase):
         self.assertEqual(self.mode({"klein": "winamp", "winampModus": False}), (False, False))
 
 
+
+class LicensesTest(unittest.TestCase):
+    """Card 93f6a101 (Michelle): LiDio ships LGPL/GPL parts (FFmpeg, projectM) – each must be named with its full text,
+    on both platforms; the private parts never appear in the public list."""
+    def test_list_is_complete_and_public(self):
+        from lidio.application import load_licenses
+        data = load_licenses()
+        self.assertIsNotNone(data)
+        names = " ".join(lib["name"] for lib in data["android"] + data["ubuntu"])
+        for wanted in ("FFmpeg", "projectM", "Sonivox", "Media3", "Haze", "Caveat", "Inter"):
+            self.assertIn(wanted, names)
+        for lib in data["android"] + data["ubuntu"]:
+            if lib["text"]:
+                self.assertGreater(len(data["texts"][lib["text"]]), 200, lib["name"])
+        self.assertIn("GNU LESSER GENERAL PUBLIC LICENSE", data["texts"]["FFmpeg"])
+        whole = open(os.path.join(os.path.dirname(__file__), "..", "..", "shared", "lizenzen", "lizenzen.json"), encoding="utf-8").read().lower()
+        for private in ("yt-dlp", "youtubedl", "youtube", "newpipe"):
+            self.assertNotIn(private, whole)
+
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()
