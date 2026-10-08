@@ -148,7 +148,7 @@ object Guide {
     fun savePdf(context: Context, bytes: ByteArray): Uri? = runCatching {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, if (Variant.PRIVATE) "LiDio-privat-Anleitung.pdf" else "LiDio-Anleitung.pdf")
+            put(MediaStore.Downloads.DISPLAY_NAME, Variant.text("anleitung-datei").ifEmpty { "LiDio-Anleitung.pdf" })   // the variant names its own file
             put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
             put(MediaStore.Downloads.RELATIVE_PATH, "Download/LiDio")
             put(MediaStore.Downloads.IS_PENDING, 1)
