@@ -239,7 +239,11 @@ class Playback(private val context: Context) {
     }
 
     /** Plays these tracks from `start` on (Apple Music: tap a title → the album or list from there). */
+    /** Called before the first song starts – MainActivity asks for notifications there, once (card 8b325217). */
+    var beforeFirstPlay: (() -> Unit)? = null
+
     fun play(server: MusicServer, all: List<Track>, start: Int = 0, shuffled: Boolean = false) {
+        beforeFirstPlay?.invoke(); beforeFirstPlay = null
         val c = controller ?: return
         // Grey titles are left out; the tapped one keeps its place among the rest.
         val wanted = all.getOrNull(start)

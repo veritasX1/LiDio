@@ -15,6 +15,15 @@ _FR = {"electronic": "Électronique", "classical": "Classique", "world": "Musiqu
 
 # German tags (other people's files, or written before card aa4935bb) count as their English genre.
 _FROM_DE = {german.lower(): english for english, german in _DE.items() if german.lower() != english}
+# Other spellings and languages found in files (e.g. Russian tags from shop downloads) → the table's key – the same as
+# Android's GenreNames.ALIAS (Richard 08.10.: Ubuntu had none).
+_ALIAS = {"поп": "pop", "рок": "rock", "электронная музыка": "electronic", "электроника": "electronic", "танцевальная": "dance",
+          "хип-хоп": "hip-hop", "рэп": "rap", "джаз": "jazz", "классика": "classical", "фильмы": "soundtrack",
+          "саундтреки к фильмам": "soundtrack", "саундтреки": "soundtrack", "films": "soundtrack", "film scores": "soundtrack",
+          "games & film scores": "soundtrack", "игры": "games", "electro": "electronic", "pop & rock": "pop/rock"}
+_EXTRA = {"de": {"games": "Spielemusik", "soundtrack": "Filmmusik", "pop/rock": "Pop & Rock"},
+          "fr": {"games": "Musique de jeux vidéo", "pop/rock": "Pop & Rock"},
+          "en": {"games": "Video Game Music", "soundtrack": "Film Music", "pop/rock": "Pop & Rock"}}
 
 
 def _lang():
@@ -37,10 +46,30 @@ _EN = {key: {"hip-hop": "Hip-Hop", "hip hop": "Hip-Hop", "r&b": "R&B", "singer/s
 def local(name):
     raw = (name or "").strip()
     key = raw.lower()
-    key = _FROM_DE.get(key, key)
+    key = _ALIAS.get(key) or _FROM_DE.get(key, key)
     lang = _lang()
+    if key in _EXTRA.get(lang, {}):
+        return _EXTRA[lang][key]
     if lang == "de":
         return _DE.get(key) or raw
     if lang == "fr":
         return _FR.get(key) or _EN.get(key) or raw
-    return _EN.get(key) or raw
+    return _EN.get(key) or _EXTRA["en"].get(key) or raw
+
+
+def shown(genres):
+    """One tile per shown name (several tags can mean the same, card aa4935bb), none in a script nobody here reads – like
+    Android's GenreNames.shown. Each kept genre carries the others in .same, so its page shows the albums of all of them."""
+    import unicodedata
+    groups = {}
+    for g in genres:
+        name = local(g.name)
+        if any("CYRILLIC" in unicodedata.name(c, "") for c in name):
+            continue
+        groups.setdefault(name.lower(), []).append(g)
+    out = []
+    for tags in groups.values():
+        first = tags[0]
+        first.same = tags[1:]
+        out.append(first)
+    return out

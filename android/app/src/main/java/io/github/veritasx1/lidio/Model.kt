@@ -73,7 +73,8 @@ fun plainText(html: String?): String? = html?.replace(Regex("(?is)<a\\b[^>]*>.*?
     ?.trim()?.ifEmpty { null }
 
 /** A genre or mood for the search's start page (card 81b01b4a); colour: the source's own, else from the name. */
-data class Genre(val id: String, val name: String, val color: Long? = null)
+/** [same]: other tags of the same genre (another spelling or language) shown on one tile – their albums count too (aa4935bb). */
+data class Genre(val id: String, val name: String, val color: Long? = null, val same: List<Genre> = emptyList())
 
 /** The search results, in Apple Music's order. */
 data class SearchResult(val artists: List<Artist> = emptyList(), val albums: List<Album> = emptyList(), val tracks: List<Track> = emptyList())

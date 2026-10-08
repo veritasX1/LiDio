@@ -33,5 +33,6 @@ object GenreNames {
     /** The genres to show: one tile per shown name (several tags can mean the same), none in a script nobody here reads. */
     fun shown(genres: List<Genre>): List<Genre> = genres
         .filter { local(it.name).none { c -> Character.UnicodeScript.of(c.code) == Character.UnicodeScript.CYRILLIC } }
-        .distinctBy { local(it.name).lowercase() }
+        .groupBy { local(it.name).lowercase() }.values
+        .map { tags -> tags.first().copy(same = tags.drop(1)) }   // one tile, all spellings behind it (Richard 08.10.)
 }

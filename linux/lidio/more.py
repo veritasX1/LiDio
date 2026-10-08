@@ -627,7 +627,8 @@ class MoreMixin:
                 grid.append(tile)
             if not genres:
                 box.append(Adw.StatusPage(title=_("Keine Genres"), description=_("Dein Server kennt für die Musik noch keine Genres.")))
-        run(self.server.genres, show, self.toast)
+        from . import genres as genre_names
+        run(lambda: genre_names.shown(self.server.genres()), show, self.toast)
         return self._page(_("Genres"), self._scroll(box))
 
     def genre_name(self, name):
@@ -643,7 +644,15 @@ class MoreMixin:
         grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, max_children_per_line=12, min_children_per_line=2,
                            column_spacing=22, row_spacing=22, margin_start=28, margin_end=28, margin_bottom=28, valign=Gtk.Align.START)
         box.append(grid)
-        run(lambda: self.server.genre_albums(g), lambda albums: [grid.append(self.album_tile(a)) for a in albums], self.toast)
+        def albums():
+            # a tile for several spellings: the albums of all of them (aa4935bb)
+            seen, out = set(), []
+            for tag in [g] + list(getattr(g, "same", [])):
+                for a in self.server.genre_albums(tag):
+                    if a.id not in seen:
+                        seen.add(a.id); out.append(a)
+            return out
+        run(albums, lambda found: [grid.append(self.album_tile(a)) for a in found], self.toast)
         return self._page(title, self._scroll(box))
 
     # ---------- music on this computer ----------

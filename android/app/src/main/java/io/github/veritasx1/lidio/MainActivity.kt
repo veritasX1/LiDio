@@ -20,9 +20,17 @@ class MainActivity : ComponentActivity() {
         runCatching { WebDownloads.load(this); WebDownloads.start(this) }
         state = AppState(Accounts(this), playback)
         handle(intent)
-        // The playing title in the notification and on the lock screen needs Android 13's notification permission.
-        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-            registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
+        // The playing title in the notification and on the lock screen needs Android 13's notification permission. Asked like
+        // the iPhone when it is needed – at the first song, not at start – and only once: „Nicht zulassen“ stays the
+        // answer, also after the activity is rebuilt (Michelle 8b325217). Later it can be allowed in Android's settings.
+        val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+        val ui = getSharedPreferences("ui", MODE_PRIVATE)
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !ui.getBoolean("mitteilungen_gefragt", false) &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            playback.beforeFirstPlay = {
+                ui.edit().putBoolean("mitteilungen_gefragt", true).apply()
+                askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
         setContent { LiDioTheme { LiDioApp(state) } }
     }
 

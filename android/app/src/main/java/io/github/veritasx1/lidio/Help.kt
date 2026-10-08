@@ -294,7 +294,7 @@ fun TourOverlay(index: Int, anchors: Map<String, Rect>, onNext: () -> Unit, onSk
             Label(step.text, 15f, lines = 8, modifier = Modifier.padding(top = 6.dp))
             Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Label(tr("{value} von {size}", "value" to (index + 1), "size" to steps.size), 13f, color = ink.secondary, tabular = true, modifier = Modifier.weight(1f))
-                if (index < steps.lastIndex) Label("Überspringen", 17f, color = ink.secondary, modifier = Modifier.padding(end = 16.dp).clickable(role = Role.Button, onClick = onSkip).padding(4.dp))
+                if (index < steps.lastIndex) Label(tr("Überspringen"), 17f, color = ink.secondary, modifier = Modifier.padding(end = 16.dp).clickable(role = Role.Button, onClick = onSkip).padding(4.dp))
                 Label(if (index == steps.lastIndex) tr("Fertig") else tr("Weiter"), 17f, 600, ink.tint, Modifier.clickable(role = Role.Button, onClick = onNext).padding(4.dp))
             }
         }

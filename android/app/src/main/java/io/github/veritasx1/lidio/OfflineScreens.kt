@@ -162,7 +162,7 @@ fun OfflineSettings(state: AppState) {
         ListRow(tr("Gehörtes behalten"), tr("Was du hörst, wird im Hintergrund ganz geladen"), height = 60.dp,
             trailing = { IosSwitch(keep, tr("Gehörtes behalten")) { keep = it; settings.keepPlayed = it } })
         if (keep) Column(Modifier.padding(start = 16.dp, end = 12.dp, bottom = 10.dp)) {
-            Label("Höchstens", 15f, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+            Label(tr("Höchstens"), 15f, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
             Segmented(Settings.LIMITS.map(Settings::size), Settings.LIMITS.indexOf(limit).coerceAtLeast(0)) { limit = Settings.LIMITS[it]; settings.keepLimitMb = limit }
         }
         val account = state.account?.id ?: ""

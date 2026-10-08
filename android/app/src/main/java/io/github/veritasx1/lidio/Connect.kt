@@ -96,14 +96,14 @@ fun Connect(onDone: (Account) -> Unit, onCancel: (() -> Unit)?, check: ((Account
             Label(tr("Deine Musik von deinem eigenen Server – ohne Abo."), 15f, color = ink.secondary, modifier = Modifier.padding(top = 6.dp, start = 32.dp, end = 32.dp),
                 lines = 2, align = TextAlign.Center)
         }
-        Group("SERVER") {
+        Group(tr("SERVER")) {
             val kinds = ServerKind.entries.filter { it != ServerKind.Local && it != ServerKind.Web }
             Segmented(kinds.map { it.label }, kinds.indexOf(kind), Modifier.padding(12.dp)) { kind = kinds[it] }
         }
         Group(null) {
             Field(tr("Adresse"), address, { address = it }, placeholder = tr("im WLAN, z. B. 192.0.2.20:8096"), keyboard = KeyboardType.Uri)
             Line()
-            Field("Unterwegs", external, { external = it }, placeholder = tr("optional, z. B. musik.example.de"), keyboard = KeyboardType.Uri)
+            Field(tr("Unterwegs"), external, { external = it }, placeholder = tr("optional, z. B. musik.example.de"), keyboard = KeyboardType.Uri)
             Line()
             Field(tr("Benutzer"), user, { user = it }, placeholder = tr("Name"))
             Line()
@@ -120,7 +120,9 @@ fun Connect(onDone: (Account) -> Unit, onCancel: (() -> Unit)?, check: ((Account
             Label(tr("Oder Musik auf diesem Gerät verwenden …"), 17f, 400, ink.tint, Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = local)
                 .padding(bottom = 16.dp), align = TextAlign.Center)
         }
-        Label(tr("LiDio spricht nur mit diesem Server. {if} verschlüsselt auf diesem Gerät gespeichert. Keine Werbung, keine Statistik, kein Konto bei uns.", "if" to (if (kind == ServerKind.Navidrome) "Das Passwort wird" else "Der Zugangsschlüssel wird")),
+        Label(if (kind == ServerKind.Navidrome)   // whole sentences per case – a German piece in a translated one read mixed (Michelle a90b38d4)
+                tr("LiDio spricht nur mit diesem Server. Das Passwort wird verschlüsselt auf diesem Gerät gespeichert. Keine Werbung, keine Statistik, kein Konto bei uns.")
+            else tr("LiDio spricht nur mit diesem Server. Der Zugangsschlüssel wird verschlüsselt auf diesem Gerät gespeichert. Keine Werbung, keine Statistik, kein Konto bei uns."),
             13f, color = ink.secondary, modifier = Modifier.padding(horizontal = 32.dp).widthIn(max = 520.dp), lines = 5)
     }
 }

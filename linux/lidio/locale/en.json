@@ -274,7 +274,6 @@
  "LiDio spielt deine eigene Musik – von deinem Musikserver zu Hause (Emby, Jellyfin oder Navidrome). Es sieht aus und funktioniert wie Musik auf dem Mac, nur ohne Abo und ohne Apple.\n\nLiDio kostet nichts, zeigt keine Werbung und verkauft nichts. Es gibt kein LiDio-Konto.": "LiDio plays your own music – from your music server at home (Emby, Jellyfin or Navidrome). It looks and works like Music on the Mac, just without a subscription and without Apple.\n\nLiDio costs nothing, shows no ads and sells nothing. There is no LiDio account.",
  "LiDio spricht nur mit den Servern, die du hier einträgst. Passwörter bleiben verschlüsselt auf diesem Gerät.": "LiDio only talks to the servers you enter here. Passwords stay encrypted on this device.",
  "LiDio spricht nur mit diesem Server. Das Passwort bzw. der Zugangsschlüssel liegt im GNOME-Schlüsselbund. Keine Werbung, keine Statistik, kein Konto bei uns.": "LiDio only talks to this server. The password or access key is kept in the GNOME keyring. No ads, no statistics, no account with us.",
- "LiDio spricht nur mit diesem Server. {if} verschlüsselt auf diesem Gerät gespeichert. Keine Werbung, keine Statistik, kein Konto bei uns.": "LiDio only talks to this server. {if} stored encrypted on this device. No ads, no statistics, no account with us.",
  "LiDio – Anleitung": "LiDio – Guide",
  "LiDio – Milkdrop": "LiDio – Milkdrop",
  "LiDio – Mini-Player": "LiDio – MiniPlayer",
@@ -759,5 +758,13 @@
  "Der Reihe nach": "In Order",
  "Zufällig": "Shuffle",
  "Alle wiederholen": "Repeat All",
- "Diesen Titel wiederholen": "Repeat One"
+ "Diesen Titel wiederholen": "Repeat One",
+ "Unterwegs": "On the Go",
+ "LiDio spricht nur mit diesem Server. Das Passwort wird verschlüsselt auf diesem Gerät gespeichert. Keine Werbung, keine Statistik, kein Konto bei uns.": "LiDio only talks to this server. The password is stored encrypted on this device. No ads, no statistics, no account with us.",
+ "LiDio spricht nur mit diesem Server. Der Zugangsschlüssel wird verschlüsselt auf diesem Gerät gespeichert. Keine Werbung, keine Statistik, kein Konto bei uns.": "LiDio only talks to this server. The access key is stored encrypted on this device. No ads, no statistics, no account with us.",
+ "Verlauf": "History",
+ "Höchstens": "At Most",
+ "Visualisierung": "Visualization",
+ "Sortieren": "Sort",
+ "Überspringen": "Skip"
 }

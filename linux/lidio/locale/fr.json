@@ -274,7 +274,6 @@
  "LiDio spielt deine eigene Musik – von deinem Musikserver zu Hause (Emby, Jellyfin oder Navidrome). Es sieht aus und funktioniert wie Musik auf dem Mac, nur ohne Abo und ohne Apple.\n\nLiDio kostet nichts, zeigt keine Werbung und verkauft nichts. Es gibt kein LiDio-Konto.": "LiDio lit votre propre musique – depuis votre serveur de musique à la maison (Emby, Jellyfin ou Navidrome). Il ressemble et fonctionne comme Musique sur Mac, simplement sans abonnement et sans Apple.\n\nLiDio ne coûte rien, n’affiche aucune publicité et ne vend rien. Il n’existe pas de compte LiDio.",
  "LiDio spricht nur mit den Servern, die du hier einträgst. Passwörter bleiben verschlüsselt auf diesem Gerät.": "LiDio ne communique qu’avec les serveurs que vous saisissez ici. Les mots de passe restent chiffrés sur cet appareil.",
  "LiDio spricht nur mit diesem Server. Das Passwort bzw. der Zugangsschlüssel liegt im GNOME-Schlüsselbund. Keine Werbung, keine Statistik, kein Konto bei uns.": "LiDio ne communique qu’avec ce serveur. Le mot de passe ou la clé d’accès est conservé dans le trousseau GNOME. Ni publicité, ni statistiques, ni compte chez nous.",
- "LiDio spricht nur mit diesem Server. {if} verschlüsselt auf diesem Gerät gespeichert. Keine Werbung, keine Statistik, kein Konto bei uns.": "LiDio ne communique qu’avec ce serveur. {if} stocké chiffré sur cet appareil. Ni publicité, ni statistiques, ni compte chez nous.",
  "LiDio – Anleitung": "LiDio – Guide",
  "LiDio – Milkdrop": "LiDio – Milkdrop",
  "LiDio – Mini-Player": "LiDio – Mini-lecteur",
@@ -759,5 +758,13 @@
  "Der Reihe nach": "Dans l’ordre",
  "Zufällig": "Aléatoire",
  "Alle wiederholen": "Tout répéter",
- "Diesen Titel wiederholen": "Répéter ce titre"
+ "Diesen Titel wiederholen": "Répéter ce titre",
+ "Unterwegs": "En déplacement",
+ "LiDio spricht nur mit diesem Server. Das Passwort wird verschlüsselt auf diesem Gerät gespeichert. Keine Werbung, keine Statistik, kein Konto bei uns.": "LiDio ne parle qu’à ce serveur. Le mot de passe est enregistré chiffré sur cet appareil. Pas de publicité, pas de statistiques, pas de compte chez nous.",
+ "LiDio spricht nur mit diesem Server. Der Zugangsschlüssel wird verschlüsselt auf diesem Gerät gespeichert. Keine Werbung, keine Statistik, kein Konto bei uns.": "LiDio ne parle qu’à ce serveur. La clé d’accès est enregistrée chiffrée sur cet appareil. Pas de publicité, pas de statistiques, pas de compte chez nous.",
+ "Verlauf": "Historique",
+ "Höchstens": "Au maximum",
+ "Visualisierung": "Visualisation",
+ "Sortieren": "Trier",
+ "Überspringen": "Passer"
 }

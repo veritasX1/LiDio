@@ -331,7 +331,7 @@ private fun QueueView(playback: Playback, server: MusicServer, modifier: Modifie
     }
     LazyColumn(modifier.fillMaxWidth(), state = list) {
         if (history.isNotEmpty()) {
-            item { Label("Verlauf", 17f, 700, white, Modifier.padding(top = 4.dp, bottom = 6.dp)) }
+            item { Label(tr("Verlauf"), 17f, 700, white, Modifier.padding(top = 4.dp, bottom = 6.dp)) }
             items(history, key = { "h${it.index}-${it.value.id}" }) { (i, t) -> row(i, t, dim = true, movable = false) }
         }
         item { Label(tr("Als Nächstes"), 17f, 700, white, Modifier.padding(top = 8.dp, bottom = 6.dp)) }

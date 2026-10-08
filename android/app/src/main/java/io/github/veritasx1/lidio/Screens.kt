@@ -376,7 +376,7 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
         // iOS: "Sortieren" in the navigation bar opens a menu with a tick at the chosen order; LiDio remembers it.
         NavBar(state, trailing = {
             Box(Modifier.clickable(role = Role.Button, onClickLabel = "Sortieren") { sortMenu = true }.semantics { contentDescription = tr("Sortieren nach {label}", "label" to order.label) }) {
-                Label("Sortieren", 17f, color = Ink.tint)
+                Label(tr("Sortieren"), 17f, color = Ink.tint)
             }
         })
         if (sortMenu) MenuSheet(tr("Sortieren nach"), null, { sortMenu = false }) {
@@ -1143,7 +1143,7 @@ fun AddressSettings(state: AppState, account: Account) {
     }
     Label(tr("ADRESSEN"), 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, top = 20.dp, bottom = 6.dp))
     Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
-        for ((label, value, set) in listOf(Triple(tr("Im WLAN"), home, { v: String -> home = v }), Triple("Unterwegs", away, { v: String -> away = v }))) {
+        for ((label, value, set) in listOf(Triple(tr("Im WLAN"), home, { v: String -> home = v }), Triple(tr("Unterwegs"), away, { v: String -> away = v }))) {
             Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Label(label, 15f, modifier = Modifier.width(96.dp))
                 Box(Modifier.weight(1f)) {
@@ -1189,7 +1189,10 @@ fun FavoritesScreen(state: AppState, server: MusicServer) {
 /** A genre/mood: its albums (own library) or playlists (web source), as tiles. */
 @Composable
 fun GenreScreen(state: AppState, server: MusicServer, genre: Genre) {
-    val (albums, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:genre:${genre.id}", server, genre.id) { server.genreAlbums(genre) }
+    val (albums, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:genre:${genre.id}", server, genre.id) {
+        // a tile for several spellings: the albums of all of them (aa4935bb)
+        (listOf(genre) + genre.same).flatMap { server.genreAlbums(it) }.distinctBy { it.id }
+    }
     val (lists, _) = rememberLoad(server, genre.id) { server.genrePlaylists(genre) }
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
