@@ -100,7 +100,7 @@ object MilkPresets {
             val digest = java.security.MessageDigest.getInstance("SHA-256")
             val connection = java.net.URL(url ?: choice.url).openConnection() as java.net.HttpURLConnection
             connection.connectTimeout = 20_000; connection.readTimeout = 30_000; connection.instanceFollowRedirects = true
-            connection.setRequestProperty("User-Agent", "LiDio (https://lisoftware.de/lidio)")
+            connection.setRequestProperty("User-Agent", "LiDio/0.4.2")
             connection.inputStream.use { input ->
                 zip.outputStream().use { out ->
                     val buffer = ByteArray(64 * 1024); var total = 0L

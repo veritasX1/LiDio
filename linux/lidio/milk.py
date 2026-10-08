@@ -51,7 +51,7 @@ def install(progress=None, url=None, c=None):
     remove()
     try:
         digest = hashlib.sha256()
-        request = urllib.request.Request(url or c["url"], headers={"User-Agent": "LiDio (https://lisoftware.de/lidio)"})
+        request = urllib.request.Request(url or c["url"], headers={"User-Agent": "LiDio/0.4.2"})
         with urllib.request.urlopen(request, timeout=30) as response, open(zpath, "wb") as out:
             done = 0
             while chunk := response.read(64 * 1024):
