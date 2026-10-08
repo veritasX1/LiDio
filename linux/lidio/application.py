@@ -68,6 +68,21 @@ class Application(Adw.Application):
         except (OSError, ValueError):
             return default
 
+    def winamp_mode(self):
+        """Card f9a9581e (Olaf 08.10.): Winamp as a whole can be switched off – and is, from the start. Who had it before
+        the update keeps it: the Winamp mini-player was chosen or a Winamp setting was saved. Decided once, then kept."""
+        mode = self._setting("winampModus", None)
+        if mode is None:
+            import json
+            try:
+                with open(self.settings_file) as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                data = {}
+            mode = data.get("klein") == "winamp" or any(k.startswith("winamp") for k in data)
+            self._set("winampModus", mode)
+        return bool(mode)
+
     def _set(self, key, value):
         import json
         data = {}
@@ -248,7 +263,8 @@ class Application(Adw.Application):
         old = getattr(self, "mini", None)
         if old:
             old.close()
-        self.mini = (WinampWindow if self._setting("klein", "apple") == "winamp" else MiniPlayer)(self)
+        winamp = self.winamp_mode() and self._setting("klein", "apple") == "winamp"
+        self.mini = (WinampWindow if winamp else MiniPlayer)(self)
         self.mini.present()
         if self.window and self.window.get_visible():
             self.window.set_visible(False)
@@ -286,10 +302,15 @@ class Application(Adw.Application):
         lang.set_selected(codes.index(self._setting("sprache", None)) if self._setting("sprache", None) in codes else 0)
         lang.connect("notify::selected", lambda r, _x: i18n.set_language(codes[r.get_selected()]))
         look.add(lang)
+        # Card f9a9581e: the Winamp-Modus, off from the start; only with it on can the mini-player be Winamp's windows.
+        mode = Adw.SwitchRow(title=_("Winamp-Modus"), subtitle=_("Winamp-2-Ansicht mit Skins, Equalizer und Playlist"), active=self.winamp_mode())
+        look.add(mode)
         small = Adw.ComboRow(title="Mini-Player", subtitle=_("Strg+Umschalt+M. Winamp: mit echten Winamp-2-Skins aus dem Skin-Museum"),
                              model=Gtk.StringList.new(["Wie Musik (Apple)", "Winamp"]))
         small.set_selected(1 if self._setting("klein", "apple") == "winamp" else 0)
         small.connect("notify::selected", lambda r, _: self._set("klein", "winamp" if r.get_selected() == 1 else "apple"))
+        small.set_visible(mode.get_active())
+        mode.connect("notify::active", lambda r, _: (self._set("winampModus", r.get_active()), small.set_visible(r.get_active())))
         look.add(small)
         page.add(look)
         lyr = Adw.PreferencesGroup(title="Liedtexte")

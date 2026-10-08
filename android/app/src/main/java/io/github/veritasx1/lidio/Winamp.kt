@@ -155,7 +155,10 @@ class Skin(val name: String, private val sheets: Map<String, ImageBitmap>, val v
 /** What the Winamp windows remember: which are open, the equalizer's bands (−12…+12 dB), balance (−1…1). */
 class WinampSettings(context: Context) {
     private val prefs = context.getSharedPreferences("winamp", Context.MODE_PRIVATE)
-    var on by mutableStateOf(prefs.getBoolean("an", false))
+    /** Card f9a9581e (Olaf 08.10.): Winamp as a whole can be switched off – and is, from the start, so nobody who does not
+     *  know or like it gets lost in it. Who used it before the update keeps it: [modeAtStart]. */
+    var mode by mutableStateOf(modeAtStart(prefs))
+    var on by mutableStateOf(mode && prefs.getBoolean("an", false))
     var eq by mutableStateOf(prefs.getBoolean("eq", true))
     var playlist by mutableStateOf(prefs.getBoolean("pl", true))
     /** Card ef3a3dfb: Milkdrop in the window below (instead of the playlist), like Winamp's docked Milkdrop. */
@@ -182,6 +185,13 @@ class WinampSettings(context: Context) {
             o.keys().forEach { k -> val a = o.getJSONArray(k); put(k, List(a.length()) { a.getDouble(it).toFloat() }) } }
     }
 
+    /** Winamp-Modus off: its view, lock screen and equalizer go quiet (the settings stay for switching it on again). */
+    fun switchMode(enabled: Boolean) {
+        mode = enabled
+        if (!enabled) on = false
+        save()
+    }
+
     fun applyPreset(values: List<Float>) {
         preamp = 0f; values.forEachIndexed { i, v -> if (i < bands.size) bands[i] = v }; eqOn = true; save()
     }
@@ -192,11 +202,24 @@ class WinampSettings(context: Context) {
     }
 
     fun save() {
-        prefs.edit().putBoolean("an", on).putBoolean("eq", eq).putBoolean("pl", playlist).putBoolean("milk", milk).putBoolean("eqAn", eqOn)
+        prefs.edit().putBoolean(MODE, mode).putBoolean("an", on).putBoolean("eq", eq).putBoolean("pl", playlist).putBoolean("milk", milk).putBoolean("eqAn", eqOn)
             .putBoolean("eqAuto", eqAuto).putFloat("pre", preamp).putFloat("balance", balance).putBoolean("rest", remaining)
             .putString("skin", skin).putInt("vis", vis).putBoolean("sperr", lockScreen).putInt("visStil", visStyle).putBoolean("visSpitzen", visPeaks)
             .putBoolean("dickeBalken", visThick).putInt("oszi", scopeStyle).apply { bands.forEachIndexed { i, v -> putFloat("b$i", v) } }.apply()
-        Dsp.set(eqOn, preamp, bands.toList(), balance)
+        Dsp.set(mode && eqOn, preamp, bands.toList(), if (mode) balance else 0f)
+    }
+
+    companion object {
+        const val MODE = "modus"
+
+        /** Saved, it counts. Not yet (the update brings the switch): on only for someone who had Winamp – a Winamp setting
+         *  was ever saved, which happens from the first tap on the bolt. Written at once, so it is decided only once. */
+        fun modeAtStart(prefs: android.content.SharedPreferences): Boolean {
+            if (prefs.contains(MODE)) return prefs.getBoolean(MODE, false)
+            val used = prefs.contains("an") || prefs.getBoolean("sperr", false) || !prefs.getString("skin", "").isNullOrEmpty()
+            prefs.edit().putBoolean(MODE, used).apply()
+            return used
+        }
     }
 }
 

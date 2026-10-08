@@ -58,7 +58,7 @@ object LockScreen {
     /** Should the Winamp lock screen come up now? */
     fun wanted(context: Context, playing: Boolean): Boolean {
         val p = context.getSharedPreferences("winamp", Context.MODE_PRIVATE)
-        return playing && p.getBoolean("an", false) && p.getBoolean("sperr", false) && allowed(context)
+        return playing && p.getBoolean(WinampSettings.MODE, false) && p.getBoolean("an", false) && p.getBoolean("sperr", false) && allowed(context)
     }
 
     /** The player listens for the screen going off (registered while it runs). */

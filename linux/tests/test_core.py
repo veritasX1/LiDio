@@ -51,9 +51,6 @@ class Queue(unittest.TestCase):
         self.assertEqual(len(p.order), 6)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class MoreTest(unittest.TestCase):
     def test_missing_note_roundtrip(self):
@@ -143,3 +140,34 @@ class ShareTest(unittest.TestCase):
         self.assertEqual(Shared.parse(s.link()), s)
         self.assertEqual(Shared.parse("lidio://t#n=Quinte&a=Die%20Testt%C3%B6ne").artist, "Die Testtöne")
         self.assertIsNone(Shared.parse("https://example.com/t#n=x"))
+
+
+class WinampModeTest(unittest.TestCase):
+    """Card f9a9581e (Olaf 08.10.): Winamp off from the start; who had the Winamp mini-player or settings keeps it."""
+    def mode(self, before):
+        import json, tempfile, types
+        from lidio.application import Application
+        d = tempfile.mkdtemp()
+        app = types.SimpleNamespace(settings_file=os.path.join(d, "einstellungen.json"))
+        if before is not None:
+            with open(app.settings_file, "w") as f:
+                json.dump(before, f)
+        app._setting = lambda key, default: Application._setting(app, key, default)
+        app._set = lambda key, value: Application._set(app, key, value)
+        first = Application.winamp_mode(app)
+        return first, app._setting("winampModus", None)
+
+    def test_off_from_the_start_and_kept(self):
+        self.assertEqual(self.mode(None), (False, False))
+        self.assertEqual(self.mode({"sprache": "en"}), (False, False))
+
+    def test_who_used_it_keeps_it(self):
+        self.assertEqual(self.mode({"klein": "winamp"}), (True, True))
+        self.assertEqual(self.mode({"klein": "apple", "winampSkin": "x.wsz"}), (True, True))
+
+    def test_a_saved_choice_wins(self):
+        self.assertEqual(self.mode({"klein": "winamp", "winampModus": False}), (False, False))
+
+
+if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
+    unittest.main()

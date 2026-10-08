@@ -47,6 +47,7 @@ class WinampTest {
         val accounts = Accounts(context)
         accounts.save(Account("test", ServerKind.Navidrome, "http://test", "test", "geheim", "Navidrome (Test)"))
         return AppState(accounts, Playback(context)) { server }.apply { probe = { _, _ -> true } }.also {
+            it.winamp.mode = true   // someone who uses Winamp (card f9a9581e: off from the start)
             it.winamp.on = true
             it.playback.preview(server.tracks[2], server.tracks.take(12))
         }

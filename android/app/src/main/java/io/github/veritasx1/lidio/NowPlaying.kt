@@ -188,8 +188,9 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                 .semantics { contentDescription = tr("Reihenfolge: {mode}", "mode" to order.label()) }, contentAlignment = Alignment.Center) {
                 SymbolIcon(order.symbol, if (order != Order.InOrder) white else soft, 22.dp)
             }
-            // The Winamp view – a gimmick, one tap away; LiDio remembers which view was last.
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
+            // The Winamp view – a gimmick, one tap away; LiDio remembers which view was last. Only with the Winamp-Modus on
+            // (card f9a9581e): without it the row is iOS's own – lyrics · order · queue.
+            if (state.winamp.mode) Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
                 .clickable(role = Role.Button, onClickLabel = "Winamp-Ansicht") { state.winamp.on = true; state.winamp.save() }
                 .semantics { contentDescription = "Winamp-Ansicht" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Bolt, soft, 22.dp) }
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(if (showQueue) white.copy(alpha = 0.25f) else Color.Transparent)

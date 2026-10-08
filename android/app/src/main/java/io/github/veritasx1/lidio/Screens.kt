@@ -1110,15 +1110,22 @@ fun ServersScreen(state: AppState) {
                     LaunchedEffect(Unit) { while (true) { allowed = LockScreen.allowed(context); kotlinx.coroutines.delay(1000) } }
                     fun permission() = runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                         android.net.Uri.parse("package:" + context.packageName))) }
-                    ListRow(tr("Winamp auf dem Sperrbildschirm"), if (w.lockScreen && !allowed) tr("Erlaubnis fehlt – hier antippen") else tr("Wenn Musik läuft und Winamp offen war"),
-                        height = 60.dp, titleColor = ink.label, onClick = if (w.lockScreen && !allowed) ({ permission() }) else null,
-                        trailing = { IosSwitch(w.lockScreen, tr("Winamp auf dem Sperrbildschirm")) { on ->
-                            w.lockScreen = on; w.save(); if (on && !LockScreen.allowed(context)) permission() } })
-                    ListRow(tr("Winamp-Skin"), height = 48.dp, separator = false, onClick = { state.open(Route.Skins) }, trailing = {
-                        Label(SkinLibrary.nameOf(state.accounts.context, w.skin), 17f, color = ink.secondary, modifier = Modifier.padding(end = 6.dp)); Chevron() })
+                    // Card f9a9581e (Olaf 08.10.): Winamp as a whole on or off – off from the start. Off, nothing of it shows, and
+                    // Android's "display over other apps" is never asked for.
+                    ListRow(tr("Winamp-Modus"), tr("Winamp-2-Ansicht mit Skins, Equalizer und Playlist"), height = 60.dp, titleColor = ink.label,
+                        separator = w.mode, trailing = { IosSwitch(w.mode, tr("Winamp-Modus")) { on -> w.switchMode(on) } })
+                    if (w.mode) {
+                        ListRow(tr("Winamp auf dem Sperrbildschirm"), if (w.lockScreen && !allowed) tr("Erlaubnis fehlt – hier antippen") else tr("Wenn Musik läuft und Winamp offen war"),
+                            height = 60.dp, titleColor = ink.label, onClick = if (w.lockScreen && !allowed) ({ permission() }) else null,
+                            trailing = { IosSwitch(w.lockScreen, tr("Winamp auf dem Sperrbildschirm")) { on ->
+                                w.lockScreen = on; w.save(); if (on && !LockScreen.allowed(context)) permission() } })
+                        ListRow(tr("Winamp-Skin"), height = 48.dp, separator = false, onClick = { state.open(Route.Skins) }, trailing = {
+                            Label(SkinLibrary.nameOf(state.accounts.context, w.skin), 17f, color = ink.secondary, modifier = Modifier.padding(end = 6.dp)); Chevron() })
+                    }
                 }
                 Label(tr("„Modern“ sieht aus wie Musik unter iOS 26: Glas, schwebende Leiste, Suche als eigener Knopf. ") +
-                    tr("Der Blitz unten in „Jetzt läuft“ wechselt in die Winamp-Ansicht, der Blitz im Winamp-Fenster wieder zurück. LiDio merkt sich, welche Ansicht du zuletzt hattest."),
+                    if (w.mode) tr("Der Blitz unten in „Jetzt läuft“ wechselt in die Winamp-Ansicht, der Blitz im Winamp-Fenster wieder zurück. LiDio merkt sich, welche Ansicht du zuletzt hattest.")
+                    else tr("Mit dem Winamp-Modus bekommt „Jetzt läuft“ einen Blitz für die Ansicht im Stil von Winamp 2."),
                     13f, color = ink.secondary, lines = 3, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 20.dp))
             }
             item { OfflineSettings(state) }

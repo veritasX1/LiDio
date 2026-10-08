@@ -38,7 +38,9 @@ object Dsp {
     /** The player may start before any screen: it reads the stored settings itself. */
     fun load(context: Context) {
         val p = context.getSharedPreferences("winamp", Context.MODE_PRIVATE)
-        set(p.getBoolean("eqAn", false), p.getFloat("pre", 0f), (0 until 10).map { p.getFloat("b$it", 0f) }, p.getFloat("balance", 0f))
+        // Winamp-Modus off (card f9a9581e): its equalizer and balance must not colour the sound unseen.
+        val mode = WinampSettings.modeAtStart(p)
+        set(mode && p.getBoolean("eqAn", false), p.getFloat("pre", 0f), (0 until 10).map { p.getFloat("b$it", 0f) }, if (mode) p.getFloat("balance", 0f) else 0f)
     }
 
     // --- what was heard: a mono ring, written by the audio thread, read by the screen ---
