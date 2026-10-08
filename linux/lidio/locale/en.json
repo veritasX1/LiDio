@@ -301,7 +301,6 @@
  "Mediathek": "Library",
  "Mediathek und Suche": "Library and search",
  "Mehr": "More",
- "Menü ☰ → Mini-Player (Strg+Umschalt+M): ein kleines Fenster wie der MiniPlayer von Musik – oder, unter Einstellungen → Mini-Player „Winamp“, die Winamp-2-Fenster mit echten Skins, Equalizer und Playlist. Skins wählst du mit dem Knopf oben links im Winamp-Fenster, auch aus dem Winamp Skin Museum.\n\nSchließt du das große Fenster, während Musik läuft, spielt LiDio weiter – steuerbar über die Medienanzeige oben und die Medientasten. Ganz beenden: Strg+Q.": "Menu ☰ → MiniPlayer (Ctrl+Shift+M): a small window like the MiniPlayer of Music – or, with Settings → MiniPlayer “Winamp”, the Winamp 2 windows with real skins, equalizer and playlist. Choose skins with the button at the top left of the Winamp window, also from the Winamp Skin Museum.\n\nIf you close the large window while music plays, LiDio keeps playing – controllable via the media controls at the top and the media keys. Quit completely: Ctrl+Q.",
  "Milkdrop als Vollbild": "Milkdrop full screen",
  "Milkdrop im Fenster": "Milkdrop in the window",
  "Milkdrop schließen": "Close Milkdrop",
@@ -769,5 +768,10 @@
  "Höchstens": "At Most",
  "Visualisierung": "Visualization",
  "Sortieren": "Sort",
- "Überspringen": "Skip"
+ "Überspringen": "Skip",
+ "Unten links die Sprechblase: der Liedtext, falls es einen gibt. Ist der Winamp-Modus eingeschaltet, steht in der Mitte der Blitz für die Winamp-Ansicht. Rechts: die Warteschlange mit Zufall, ": "Bottom left, the speech bubble: the lyrics, if there are any. With Winamp mode turned on, the lightning bolt in the middle opens the Winamp view. On the right: the queue with shuffle, ",
+ "Den Winamp-Modus schaltest du unter Einstellungen → Darstellung ein. Ab Werk ist er aus.": "Turn on Winamp mode under Settings → Appearance. It is off by default.",
+ "Antippen öffnet „Jetzt läuft“ mit Liedtext und Warteschlange.": "Tap to open “Now Playing” with lyrics and queue.",
+ "Gesten": "Gestures",
+ "Menü ☰ → Mini-Player (Strg+Umschalt+M): ein kleines Fenster wie der MiniPlayer von Musik – oder, mit eingeschaltetem Winamp-Modus (Einstellungen, ab Werk aus) und Einstellungen → Mini-Player „Winamp“, die Winamp-2-Fenster mit echten Skins, Equalizer und Playlist. Skins wählst du mit dem Knopf oben links im Winamp-Fenster, auch aus dem Winamp Skin Museum.\n\nSchließt du das große Fenster, während Musik läuft, spielt LiDio weiter – steuerbar über die Medienanzeige oben und die Medientasten. Ganz beenden: Strg+Q.": "Menu ☰ → MiniPlayer (Ctrl+Shift+M): a small window like the MiniPlayer of Music – or, with Winamp mode turned on (Settings, off by default) and Settings → MiniPlayer “Winamp”, the Winamp 2 windows with real skins, equalizer and playlist. Choose skins with the button at the top left of the Winamp window, also from the Winamp Skin Museum.\n\nIf you close the large window while music plays, LiDio keeps playing – controllable via the media controls at the top and the media keys. Quit completely: Ctrl+Q."
 }

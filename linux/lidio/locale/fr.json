@@ -301,7 +301,6 @@
  "Mediathek": "Bibliothèque",
  "Mediathek und Suche": "Bibliothèque et recherche",
  "Mehr": "Plus",
- "Menü ☰ → Mini-Player (Strg+Umschalt+M): ein kleines Fenster wie der MiniPlayer von Musik – oder, unter Einstellungen → Mini-Player „Winamp“, die Winamp-2-Fenster mit echten Skins, Equalizer und Playlist. Skins wählst du mit dem Knopf oben links im Winamp-Fenster, auch aus dem Winamp Skin Museum.\n\nSchließt du das große Fenster, während Musik läuft, spielt LiDio weiter – steuerbar über die Medienanzeige oben und die Medientasten. Ganz beenden: Strg+Q.": "Menu ☰ → Mini-lecteur (Ctrl+Maj+M) : une petite fenêtre comme le mini-lecteur de Musique – ou, avec Réglages → Mini-lecteur « Winamp », les fenêtres Winamp 2 avec de vrais skins, égaliseur et playlist. Choisissez les skins avec le bouton en haut à gauche de la fenêtre Winamp, aussi depuis le Winamp Skin Museum.\n\nSi vous fermez la grande fenêtre pendant la lecture, LiDio continue de jouer – contrôlable via les commandes multimédias en haut et les touches multimédias. Quitter complètement : Ctrl+Q.",
  "Milkdrop als Vollbild": "Milkdrop en plein écran",
  "Milkdrop im Fenster": "Milkdrop dans la fenêtre",
  "Milkdrop schließen": "Fermer Milkdrop",
@@ -769,5 +768,10 @@
  "Höchstens": "Au maximum",
  "Visualisierung": "Visualisation",
  "Sortieren": "Trier",
- "Überspringen": "Passer"
+ "Überspringen": "Passer",
+ "Unten links die Sprechblase: der Liedtext, falls es einen gibt. Ist der Winamp-Modus eingeschaltet, steht in der Mitte der Blitz für die Winamp-Ansicht. Rechts: die Warteschlange mit Zufall, ": "En bas à gauche, la bulle : les paroles, s’il y en a. Si le mode Winamp est activé, l’éclair au milieu ouvre la vue Winamp. À droite : la file d’attente avec lecture aléatoire, ",
+ "Den Winamp-Modus schaltest du unter Einstellungen → Darstellung ein. Ab Werk ist er aus.": "Active le mode Winamp dans Réglages → Apparence. Il est désactivé par défaut.",
+ "Antippen öffnet „Jetzt läuft“ mit Liedtext und Warteschlange.": "Touche pour ouvrir « À l’écoute » avec les paroles et la file d’attente.",
+ "Gesten": "Gestes",
+ "Menü ☰ → Mini-Player (Strg+Umschalt+M): ein kleines Fenster wie der MiniPlayer von Musik – oder, mit eingeschaltetem Winamp-Modus (Einstellungen, ab Werk aus) und Einstellungen → Mini-Player „Winamp“, die Winamp-2-Fenster mit echten Skins, Equalizer und Playlist. Skins wählst du mit dem Knopf oben links im Winamp-Fenster, auch aus dem Winamp Skin Museum.\n\nSchließt du das große Fenster, während Musik läuft, spielt LiDio weiter – steuerbar über die Medienanzeige oben und die Medientasten. Ganz beenden: Strg+Q.": "Menu ☰ → Mini-lecteur (Ctrl+Maj+M) : une petite fenêtre comme le mini-lecteur de Musique – ou, avec le mode Winamp activé (Réglages, désactivé par défaut) et Réglages → Mini-lecteur « Winamp », les fenêtres Winamp 2 avec de vrais skins, égaliseur et playlist. Choisissez les skins avec le bouton en haut à gauche de la fenêtre Winamp, aussi depuis le Winamp Skin Museum.\n\nSi vous fermez la grande fenêtre pendant la lecture, LiDio continue de jouer – contrôlable via les commandes multimédias en haut et les touches multimédias. Quitter complètement : Ctrl+Q."
 }

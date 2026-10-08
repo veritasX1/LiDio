@@ -77,7 +77,7 @@ object Guide {
         add(Chapter(tr("Jetzt läuft"), listOf(
             tr("Tippe auf den kleinen Player unten. Nach unten wischen schließt „Jetzt läuft“ wieder."),
             tr("Neben dem Titel: ★ macht ihn zum Lieblingstitel (auf deinem Server gespeichert), ••• öffnet Teilen, Zum Album und Ausgabegerät (Bluetooth, Lautsprecher)."),
-            tr("Unten links die Sprechblase: der Liedtext, falls es einen gibt. In der Mitte der Blitz: die Winamp-Ansicht. Rechts: die Warteschlange mit Zufall, ") +
+            tr("Unten links die Sprechblase: der Liedtext, falls es einen gibt. Ist der Winamp-Modus eingeschaltet, steht in der Mitte der Blitz für die Winamp-Ansicht. Rechts: die Warteschlange mit Zufall, ") +
                 tr("Wiederholen und Autoplay (∞ – danach geht es mit ähnlicher Musik weiter). Titel ziehst du am Griff ≡ um, nach links wischen entfernt sie."))))
         add(Chapter(tr("Playlists"), listOf(
             tr("Playlists legst du über „Zur Playlist hinzufügen“ an, oder du importierst eine Liste (Mediathek → Playlists → +). LiDio gleicht sie mit deinem Server ab."),
@@ -88,6 +88,7 @@ object Guide {
                 tr("Beides findest du unter Mediathek → Geladen; entfernen per langem Druck."))))
         Variant.helpChapter()?.let { add(it) }
         add(Chapter("Winamp", listOf(
+            tr("Den Winamp-Modus schaltest du unter Einstellungen → Darstellung ein. Ab Werk ist er aus."),
             tr("Der Blitz in „Jetzt läuft“ schaltet in die Winamp-2-Ansicht mit Equalizer, Spektrum und Playlist; der Blitz oben links im Winamp-Fenster wieder zurück."),
             tr("Skins wählst du unter Einstellungen → Darstellung → Winamp-Skin, auch aus dem Skin-Museum mit über 90 000 Skins."))))
         add(Chapter(tr("Datenschutz"), privacy()))
@@ -255,8 +256,8 @@ object Tour {
         TourStep("start", tr("Start"), tr("Zuletzt gespielt, Neues und Mixe für dich.")),
         TourStep("mediathek", tr("Mediathek"), tr("Playlists, Interpreten, Alben, Titel und Lieblingstitel. Oben rechts das Server-Symbol: Server und Einstellungen.")),
         TourStep("suchen", tr("Suchen"), Variant.text("rundgang-suchen").ifEmpty { tr("Interpreten, Alben, Titel und Playlists – vor dem Tippen Genres zum Stöbern.") }),
-        TourStep("miniplayer", tr("Was gerade läuft"), tr("Antippen öffnet „Jetzt läuft“ mit Liedtext, Warteschlange und der Winamp-Ansicht (Blitz).")),
-        TourStep(null, "Gesten", tr("Album oder Playlist gedrückt halten öffnet ein Menü. Titel nach rechts wischen: als Nächstes, nach links: ans Ende. ") +
+        TourStep("miniplayer", tr("Was gerade läuft"), tr("Antippen öffnet „Jetzt läuft“ mit Liedtext und Warteschlange.")),
+        TourStep(null, tr("Gesten"), tr("Album oder Playlist gedrückt halten öffnet ein Menü. Titel nach rechts wischen: als Nächstes, nach links: ans Ende. ") +
             tr("„Jetzt läuft“ nach unten wischen schließt es.")),
         TourStep(null, tr("Hilfe"), tr("Die ganze Anleitung findest du unter Mediathek → Server-Symbol → Anleitung – auch als PDF.")),
     )
