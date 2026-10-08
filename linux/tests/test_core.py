@@ -1,5 +1,5 @@
 """LiDio for Ubuntu: what can be tested without a window – lyrics, server answers, the queue."""
-import os, sys, unittest
+import os, re, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from lidio import lyrics
 from lidio.servers import MediaBrowser, Subsonic, Track, normal
@@ -184,9 +184,23 @@ class LicensesTest(unittest.TestCase):
             if lib["text"]:
                 self.assertGreater(len(data["texts"][lib["text"]]), 200, lib["name"])
         self.assertIn("GNU LESSER GENERAL PUBLIC LICENSE", data["texts"]["FFmpeg"])
-        whole = open(os.path.join(os.path.dirname(__file__), "..", "..", "shared", "lizenzen", "lizenzen.json"), encoding="utf-8").read().lower()
-        for private in ("yt-dlp", "youtubedl", "youtube", "newpipe"):
-            self.assertNotIn(private, whole)
+        # Nothing of the private variant may be named (Olaf 08.10.: decision A): checked against the publishing mirror's own
+        # word list, so the public source names none of those words itself. Without that script on this computer: skipped.
+        whole = open(os.path.join(os.path.dirname(__file__), "..", "..", "shared", "lizenzen", "lizenzen.json"), encoding="utf-8").read()
+        for pattern in forbidden_words():
+            self.assertIsNone(re.search(pattern, whole), pattern)
+
+
+def forbidden_words():
+    """The patterns ~/Projekte/veroeffentlichen/publish.py refuses for LiDio (empty without that script)."""
+    path = os.path.expanduser("~/Projekte/veroeffentlichen/publish.py")
+    if not os.path.exists(path):
+        return []
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("publish", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.APPS["LiDio"]["forbidden"]
 
 
 class MilkPresetsTest(unittest.TestCase):
