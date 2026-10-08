@@ -13,8 +13,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Card f9a9581e (Olaf 08.10.): „Winamp by default deaktiviert“ – a switch for the whole of Winamp. New users never meet
- *  it; who used it before the update (Olaf, Erika) keeps it; off, its equalizer and balance do not touch the sound. */
+/** Card f9a9581e (08.10.): „Winamp by default deaktiviert“ – a switch for the whole of Winamp. New users never meet
+ *  it; who used it before the update keeps it; off, its equalizer and balance do not touch the sound. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class WinampModeTest {
