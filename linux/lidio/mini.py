@@ -898,13 +898,13 @@ class WinampWindow(Gtk.Window):
         m.append(_("Zurücksetzen (flach)"), "wa.flach")
         builtin = Gio.Menu()
         for name, _b in PRESETS:
-            builtin.append(name, f"wa.preset::{name}")
+            builtin.append(name, f"wa.preset::w:{name}")
         m.append_section(_("Winamp"), builtin)
         own = self.app._setting("eqEigene", {}) or {}
         if own:
             mine = Gio.Menu()
             for name in sorted(own):
-                mine.append(name, f"wa.preset::{name}")
+                mine.append(name, f"wa.preset::e:{name}")
             m.append_section(_("Eigene"), mine)
         m.append(_("Aktuelle Einstellung sichern …"), "wa.presetsichern")
         return m
@@ -940,11 +940,19 @@ class WinampWindow(Gtk.Window):
         self._save(); self._invalidate()
 
     def _preset(self, name):
+        # "w:" Winamp's built-in, "e:" your own – an own preset named "Rock" is no longer hidden by Winamp's (Richard 076b65bd)
         from .eqpresets import PRESETS
-        bands = dict(PRESETS).get(name) or (self.app._setting("eqEigene", {}) or {}).get(name)
+        kind, _sep, name = name.partition(":") if name[:2] in ("w:", "e:") else ("w", ":", name)
+        preamp = 0.0
+        if kind == "e":
+            stored = (self.app._setting("eqEigene", {}) or {}).get(name)
+            # since 08.10. own presets keep the preamp too: {"bands": […], "preamp": x}; older ones are a plain list
+            bands, preamp = (stored.get("bands"), float(stored.get("preamp", 0.0))) if isinstance(stored, dict) else (stored, 0.0)
+        else:
+            bands = dict(PRESETS).get(name)
         if bands is None:
             return
-        self.bands = [float(b) for b in bands]; self.preamp = 0.0; self.eq_on = True
+        self.bands = [float(b) for b in bands]; self.preamp = preamp; self.eq_on = True
         self.player.set_eq(self.eq_on, self.preamp, self.bands); self._save(); self._invalidate()
 
     def _ask_name(self, title, done, text=""):
@@ -958,7 +966,8 @@ class WinampWindow(Gtk.Window):
 
     def _save_preset(self):
         def keep(name):
-            own = dict(self.app._setting("eqEigene", {}) or {}); own[name] = list(self.bands); self.app._set("eqEigene", own)
+            own = dict(self.app._setting("eqEigene", {}) or {}); own[name] = {"bands": list(self.bands), "preamp": self.preamp}
+            self.app._set("eqEigene", own)
         self._ask_name(_("Equalizer-Einstellung sichern"), keep, _("Mein Klang"))
 
     def _save_list(self):

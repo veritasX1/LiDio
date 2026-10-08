@@ -13,6 +13,11 @@ REPEAT_OFF, REPEAT_ALL, REPEAT_ONE = 0, 1, 2
 EQ_BANDS = [60, 170, 310, 600, 1000, 3000, 6000, 12000, 14000, 16000]
 
 
+
+# Winamp's equalizer bands (Hz) and a width per band from its neighbours, so the bands meet without gaps
+EQ_FREQS = (60, 170, 310, 600, 1000, 3000, 6000, 12000, 14000, 16000)
+EQ_WIDTHS = tuple(max(40, ((EQ_FREQS[min(i + 1, 9)] - EQ_FREQS[max(i - 1, 0)]) / (2 if 0 < i < 9 else 1))) for i in range(10))
+
 class Player:
     def __init__(self):
         self.server = None
@@ -25,7 +30,15 @@ class Player:
         self.playbin.set_property("flags", 0x02 | 0x10)      # audio + soft volume, no video
         # equalizer → spectrum → sink
         bin_ = Gst.Bin.new("filter")
-        self.eq = Gst.ElementFactory.make("equalizer-10bands", "eq")
+        # Winamp's own ten bands (card 076b65bd, Richard): equalizer-10bands has fixed centres 30 Hz…15 kHz, so "12K" acted
+        # near 3.8 kHz. equalizer-nbands takes each band's centre and width – peak filters at 60 Hz … 16 kHz like Winamp.
+        self.eq = Gst.ElementFactory.make("equalizer-nbands", "eq")
+        self.eq.set_property("num-bands", len(EQ_FREQS))
+        for i, freq in enumerate(EQ_FREQS):
+            band = self.eq.get_child_by_index(i)
+            band.set_property("freq", float(freq))
+            band.set_property("bandwidth", float(EQ_WIDTHS[i]))
+            band.set_property("gain", 0.0)
         conv = Gst.ElementFactory.make("audioconvert", None)
         # Float samples from here on: Milkdrop reads them right after the spectrum (card ef3a3dfb).
         caps = Gst.ElementFactory.make("capsfilter", None)
@@ -218,8 +231,9 @@ class Player:
 
     # ---------- equalizer ----------
     def set_eq(self, on, preamp, bands):
-        for i, g in enumerate(bands):
-            self.eq.set_property(f"band{i}", (g + preamp) if on else 0.0)
+        for i, g in enumerate(bands[:len(EQ_FREQS)]):
+            # equalizer-nbands allows −24 … +12 dB per band
+            self.eq.get_child_by_index(i).set_property("gain", max(-24.0, min(12.0, (g + preamp) if on else 0.0)))
 
     # ---------- autoplay ----------
     def _maybe_autoplay(self):
