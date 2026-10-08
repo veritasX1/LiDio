@@ -1121,8 +1121,26 @@ fun ServersScreen(state: AppState) {
                             height = 60.dp, titleColor = ink.label, onClick = if (w.lockScreen && !allowed) ({ permission() }) else null,
                             trailing = { IosSwitch(w.lockScreen, tr("Winamp auf dem Sperrbildschirm")) { on ->
                                 w.lockScreen = on; w.save(); if (on && !LockScreen.allowed(context)) permission() } })
-                        ListRow(tr("Winamp-Skin"), height = 48.dp, separator = false, onClick = { state.open(Route.Skins) }, trailing = {
+                        ListRow(tr("Winamp-Skin"), height = 48.dp, separator = Milk.loaded, onClick = { state.open(Route.Skins) }, trailing = {
                             Label(SkinLibrary.nameOf(state.accounts.context, w.skin), 17f, color = ink.secondary, modifier = Modifier.padding(end = 6.dp)); Chevron() })
+                        // Milkdrop's presets (card 93611f35): loaded only on request, deletable here at any time.
+                        if (Milk.loaded) {
+                            var askDelete by remember { mutableStateOf(false) }
+                            ListRow(tr("Milkdrop-Presets"), if (state.milkPresets) tr("Geladen – antippen zum Löschen") else tr("Nicht geladen – kommen auf Wunsch von projectM"),
+                                height = 60.dp, separator = false, titleColor = ink.label,
+                                onClick = { if (state.milkPresets) askDelete = true else state.withMilkPresets { } })
+                            if (askDelete) androidx.compose.ui.window.Dialog(onDismissRequest = { askDelete = false }) {
+                                Column(Modifier.clip(RoundedCornerShape(14.dp)).background(ink.elevated).padding(16.dp)) {
+                                    Label(tr("Milkdrop-Presets löschen?"), 17f, 600)
+                                    Label(tr("Sie lassen sich jederzeit wieder laden."), 15f, lines = 3, modifier = Modifier.padding(top = 8.dp))
+                                    Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.End) {
+                                        Label(tr("Abbrechen"), 17f, color = ink.tint, modifier = Modifier.clickable(role = Role.Button) { askDelete = false }.padding(8.dp))
+                                        Label(tr("Löschen"), 17f, 600, color = Color(0xFFFF3B30), modifier = Modifier.clickable(role = Role.Button) {
+                                            MilkPresets.remove(state.accounts.context); state.milkPresets = false; state.milk = false; askDelete = false }.padding(8.dp))
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 Label(tr("„Modern“ sieht aus wie Musik unter iOS 26: Glas, schwebende Leiste, Suche als eigener Knopf. ") +

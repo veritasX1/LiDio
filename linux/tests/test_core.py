@@ -188,5 +188,70 @@ class LicensesTest(unittest.TestCase):
         for private in ("yt-dlp", "youtubedl", "youtube", "newpipe"):
             self.assertNotIn(private, whole)
 
+
+class MilkPresetsTest(unittest.TestCase):
+    """Card 93611f35 (Olaf's choice): no presets shipped; on request a fixed ZIP, checked as a whole and file by file, only
+    the selection kept; anything off – nothing kept. Invented data, a server only on 127.0.0.1."""
+    def setUp(self):
+        import tempfile
+        from lidio import milk
+        self.milk = milk
+        self.old = milk.PRESETS
+        milk.PRESETS = os.path.join(tempfile.mkdtemp(), "milkdrop")
+
+    def tearDown(self):
+        self.milk.PRESETS = self.old
+
+    def serve(self, data):
+        import http.server, threading
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(h):
+                h.send_response(200); h.send_header("Content-Length", str(len(data))); h.end_headers(); h.wfile.write(data)
+            def log_message(h, *a): pass
+        server = http.server.HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        return f"http://127.0.0.1:{server.server_port}/p.zip"
+
+    def zipped(self, files):
+        import io, zipfile
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            for name, data in files.items():
+                z.writestr(name, data)
+        return buf.getvalue()
+
+    def choice(self, data, one=b"[preset00]\nzoom=1.01\n", **override):
+        import hashlib
+        c = {"zip_sha256": hashlib.sha256(data).hexdigest(), "zip_bytes": len(data),
+             "presets": [{"path": "pack/A/eins.milk", "target": "A/eins.milk", "sha256": hashlib.sha256(one).hexdigest()}]}
+        c.update(override)
+        return c
+
+    def test_repository_ships_none_and_the_list_is_fixed(self):
+        root = os.path.join(os.path.dirname(__file__), "..", "..")
+        self.assertFalse(os.path.exists(os.path.join(root, "linux", "data", "milkdrop")))
+        self.assertFalse(os.path.exists(os.path.join(root, "android", "app", "src", "main", "assets", "milkdrop")))
+        c = self.milk.choice()
+        self.assertEqual(len(c["presets"]), 240)
+        self.assertIn(c["commit"], c["url"])
+        self.assertTrue(c["url"].startswith("https://github.com/projectM-visualizer/presets-cream-of-the-crop/archive/"))
+        self.assertEqual(len({p["target"] for p in c["presets"]}), 240)
+        self.assertIn("public domain", c["notice"])
+
+    def test_only_the_checked_selection_stays(self):
+        one = b"[preset00]\nzoom=1.01\n"
+        data = self.zipped({"pack/A/eins.milk": one, "pack/B/fremd.milk": b"x"})
+        self.milk.install(url=self.serve(data), c=self.choice(data))
+        kept = sorted(os.path.relpath(os.path.join(r, f), self.milk.PRESETS) for r, _, fs in os.walk(self.milk.PRESETS) for f in fs if f.endswith(".milk"))
+        self.assertEqual(kept, ["A/eins.milk"])
+
+    def test_anything_off_keeps_nothing(self):
+        data = self.zipped({"pack/A/eins.milk": b"[preset00]\nzoom=1.01\n"})
+        for wrong in (self.choice(data, zip_sha256="0" * 64), self.choice(data, one=b"anders")):
+            with self.assertRaises(self.milk.Mismatch):
+                self.milk.install(url=self.serve(data), c=wrong)
+            self.assertFalse(os.path.exists(self.milk.PRESETS))
+
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()

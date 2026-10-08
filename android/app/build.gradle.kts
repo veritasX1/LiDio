@@ -22,7 +22,7 @@ android {
         applicationId = "io.github.veritasx1.lidio"
         minSdk = 29
         targetSdk = 35
-        versionCode = 8
+        versionCode = 9
         versionName = "0.4.2b"
     }
 
@@ -98,6 +98,8 @@ android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/lo
 // Rechtliches (card 93f6a101): the licence list, built by tools/lizenzen.py, shared with the Ubuntu app.
 val copyLicenses by tasks.registering(Sync::class) {
     from(rootProject.file("../shared/lizenzen")) { include("lizenzen.json") }
+    // Milkdrop presets on request (card 93611f35): only the list of what to fetch and check – no presets in the app.
+    from(rootProject.file("../shared/milkdrop")) { include("auswahl.json"); rename { "milkdrop-auswahl.json" } }
     into(layout.buildDirectory.dir("generated/lizenzen"))
 }
 android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/lizenzen"))

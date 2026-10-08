@@ -1,0 +1,1450 @@
+{
+ "source": "projectM-visualizer/presets-cream-of-the-crop",
+ "commit": "0180df21f5e0bd39b9060cc5de420ed2f1f9e509",
+ "url": "https://github.com/projectM-visualizer/presets-cream-of-the-crop/archive/0180df21f5e0bd39b9060cc5de420ed2f1f9e509.zip",
+ "zip_sha256": "5600f974497d8f73295393fbdf866895ceb89efe82892f5e2d019358b2659202",
+ "zip_bytes": 32781927,
+ "notice": "Milkdrop presets were, in almost all cases, not released under any specific license. Theoretically, each preset author\nholds the full copyright on any released presets. Since the presets were freely released and have been used in so many\npackages and applications in the past two decades, it is safe to assume them to be in the public domain.\n\nIf any preset author doesn't want their own creation in this repository, please contact the projectM team and we will\nremove the preset(s) from future releases.",
+ "presets": [
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Glowsticks/61 hog rot nothing works.milk",
+   "target": "Dancer/61 hog rot nothing works.milk",
+   "sha256": "3dc8a1984b78a2c7cd7f648b7161b02460b100c30c86298dfceaa52057681386",
+   "bytes": 20011
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Whirl/Beat it up AdamFX REMIX 2 Zylot - In death there is life (Geiss Layered Mix) Swelling Spiral Including Martin Remix 6.milk",
+   "target": "Dancer/Beat it up AdamFX REMIX 2 Zylot - In death there is life (Geiss Layered Mix) Swelling Spiral Including Martin Remix 6.milk",
+   "sha256": "90cb71ca02e2d66def3caffc1ac3d202ce6837a4d524885760e87ae484da3e4d",
+   "bytes": 9723
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Blobby Mirror/CantStop AdamFX 2 Stahlregen & Bmelgren + EoS + Geiss + Krash + Rocke + Rovastar - Glowstick Heart (MashUp 7) .milk",
+   "target": "Dancer/CantStop AdamFX 2 Stahlregen & Bmelgren + EoS + Geiss + Krash + Rocke + Rovastar - Glowstick Heart (MashUp 7) .milk",
+   "sha256": "e0dda0573f741d1a6567376a59fdd1137aee32081f37eff2210959fa7a6e6efd",
+   "bytes": 7918
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Comet Mirror/EoS + Phat - chasers 11 sentinel C_poltergeist_mix response daemon.milk",
+   "target": "Dancer/EoS + Phat - chasers 11 sentinel C_poltergeist_mix response daemon.milk",
+   "sha256": "699eec71d67ff7c517eae796250b11f7d1dd86c022d0c6b4797654faedee0763",
+   "bytes": 18408
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Comet Mirror/EoS + Phat - chasers 14 sentinel 616_Update_Beta6_Checker_Board_Keyboard_Command_v2.milk",
+   "target": "Dancer/EoS + Phat - chasers 14 sentinel 616_Update_Beta6_Checker_Board_Keyboard_Command_v2.milk",
+   "sha256": "8e2f07d3a0272362228d53234477fa057f5c627bfa18ba68bd0f7df30150f9d1",
+   "bytes": 24374
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Comet Mirror/EoS + Phat and Zylot - Chasers (Sentinal Wizdom Mix).milk",
+   "target": "Dancer/EoS + Phat and Zylot - Chasers (Sentinal Wizdom Mix).milk",
+   "sha256": "d5cbbc3ae8801a157d965f59cda8f5908e7bf7c3742b61a3c30e29c8d1978803",
+   "bytes": 15623
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Glowsticks Mirror/EoS + flexi - glowsticks v2 05 and proton lights (+Krash's beat code) _Phat_remix02b + illumination (Stahl's Mix) aaaaa.milk",
+   "target": "Dancer/EoS + flexi - glowsticks v2 05 and proton lights (+Krash's beat code) _Phat_remix02b + illumination (Stahl's Mix) aaaaa.milk",
+   "sha256": "d360bdb18ef31f82d67b9c104c80ebdd57079ae32fe3dd7352998d0f3ce8e173",
+   "bytes": 21211
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Glowsticks/LuX - RadioActive Lightsticks 1.milk",
+   "target": "Dancer/LuX - RadioActive Lightsticks 1.milk",
+   "sha256": "5a2deee6b93b3b91d1456e7c7a9263958ee1d53d200d70018606c3f923be2193",
+   "bytes": 17746
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Infect/LuxXx - Reacflamafish Ii.milk",
+   "target": "Dancer/LuxXx - Reacflamafish Ii.milk",
+   "sha256": "3dc9199f64c6d921558406806ee055c1ec88270e0757be657b881c57c91c957f",
+   "bytes": 11046
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Infect/LuxXx - Spiral Rainbow Sludge (tom's squidge mix tribute).milk",
+   "target": "Dancer/LuxXx - Spiral Rainbow Sludge (tom's squidge mix tribute).milk",
+   "sha256": "a92dcd81df7541149b3fd8176e1a1bab1d5811e990702cb0cb0578df1eacb953",
+   "bytes": 10232
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Infect/LuxXx - Sterile  World after Sterile World.milk",
+   "target": "Dancer/LuxXx - Sterile  World after Sterile World.milk",
+   "sha256": "3996dc7f7cff2a922f552d6656ea5adc5c4580cb90d0c200f55b8cfa07afe15e",
+   "bytes": 10622
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Whirl/Milkdrop Mashup Masters ADAMFX 2 raron + flexi  +  ORB Liquid Fire.milk",
+   "target": "Dancer/Milkdrop Mashup Masters ADAMFX 2 raron + flexi  +  ORB Liquid Fire.milk",
+   "sha256": "c2807288ba867e24a6ea8500a7c098270014a512fdb3b6b6478ea093bbb17677",
+   "bytes": 13221
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Lasers/New Creation Sensation Ft AdamFx Amandio c n Martin - Star to Another World .milk",
+   "target": "Dancer/New Creation Sensation Ft AdamFx Amandio c n Martin - Star to Another World .milk",
+   "sha256": "ee8ce36b0b9d60368aa1136936f1edcdd52e27ec87ada17cf9a8ffe44acb2378",
+   "bytes": 14243
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Whirl Mirror/ORB - Comic Book Curves 2 thine pain chasm essene ascension politique.milk",
+   "target": "Dancer/ORB - Comic Book Curves 2 thine pain chasm essene ascension politique.milk",
+   "sha256": "0aedf8d1a990b6cd1aaae7611076d25cdcff269c07b28648de63b4e7e6f95bbe",
+   "bytes": 12316
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Lasers/Rovastar - Parallel Universe.milk",
+   "target": "Dancer/Rovastar - Parallel Universe.milk",
+   "sha256": "7825a1053a2ece38222c9fcc66d1c742d4eae781179b179e377d1f0b13634ab0",
+   "bytes": 1774
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Whirl/Stahlregen & Benski + Flexi + Geiss + ORB - Beacon of Fires (Hue Mix).milk",
+   "target": "Dancer/Stahlregen & Benski + Flexi + Geiss + ORB - Beacon of Fires (Hue Mix).milk",
+   "sha256": "10267134243e3080897e12abb4507e7d1f979e6489f893f17777a161c6ddd559",
+   "bytes": 11679
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Glowsticks/Tripgnosis - Firesticks --- Isosceles edit12.milk",
+   "target": "Dancer/Tripgnosis - Firesticks --- Isosceles edit12.milk",
+   "sha256": "aa41567ff9581dc55c6895920896a24be67beacaf19d971ff46ac4343e7fb826",
+   "bytes": 20852
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Blobby/Waltra - Pair of Balls.milk",
+   "target": "Dancer/Waltra - Pair of Balls.milk",
+   "sha256": "617c06e061f9113e11dc3f197d1d7e67e3dae1e56c17985ea1a3258f2c3c1cbc",
+   "bytes": 9040
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Glowsticks Mirror/$$$ Royal - Mashup (122).milk",
+   "target": "Dancer/___ Royal - Mashup (122).milk",
+   "sha256": "690dced57f7ebb3f03a86e47d97ee5235f2a88fccea9612ecb41c987cf613252",
+   "bytes": 21860
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Glowsticks Mirror/$$$ Royal - Mashup (427).milk",
+   "target": "Dancer/___ Royal - Mashup (427).milk",
+   "sha256": "b04e688c0815187e648cc6a7efc679772f39a5d2ee81e1c650fcda953ea79a07",
+   "bytes": 19017
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Glowsticks Mirror/$$$ Royal - Mashup (541).milk",
+   "target": "Dancer/___ Royal - Mashup (541).milk",
+   "sha256": "2c215dedb8c5e0683c6b553d6adb28e5d2ee6cddf1917a04fc3b74139377386d",
+   "bytes": 21451
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Glowsticks/drugsincombat - yessomeonespikedyourdrink i --- Isosceles edit.milk",
+   "target": "Dancer/drugsincombat - yessomeonespikedyourdrink i --- Isosceles edit.milk",
+   "sha256": "ff4404484863f6d20ed85a3d0fda302ef20c687b42a2e7517be15d35fb87672d",
+   "bytes": 22328
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Shapes/suksma - dash head 'gainst elemetaries aemborael aeurael 'xpectre nz+ pstrobqroptiq2 liever.milk",
+   "target": "Dancer/suksma - dash head 'gainst elemetaries aemborael aeurael 'xpectre nz+ pstrobqroptiq2 liever.milk",
+   "sha256": "e7d76b3f4d35225d457f97a16560828019d37391b96ac817d4db22436e1758ef",
+   "bytes": 22807
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Dancer/Wake/widest swing please don't exclude me from your metatronic monogamaniacal mbo mbun ad.milk",
+   "target": "Dancer/widest swing please don't exclude me from your metatronic monogamaniacal mbo mbun ad.milk",
+   "sha256": "d103ef88cdb3ea9081e874bacb0423c3accffcb793de09369bfedf33d7ece72d",
+   "bytes": 16537
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Growth/Flexi - emergencey 2 --- Isosceles edit7a drawing.milk",
+   "target": "Drawing/Flexi - emergencey 2 --- Isosceles edit7a drawing.milk",
+   "sha256": "a9201b153d128b8bc9e8facf733657f570cbb46a871ae80a1c24c8c8e7380fa3",
+   "bytes": 10822
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Explosions/Flexi - emergencey 2 --- Isosceles edit9a pulse.milk",
+   "target": "Drawing/Flexi - emergencey 2 --- Isosceles edit9a pulse.milk",
+   "sha256": "b8e0d31a83b1653db137309c2589268c67549684860ade890212da9fabc7f00b",
+   "bytes": 5568
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Liquid Mirror/Stahlregen & Flexi + Geiss + ORB - Spotted Blob_2 - usheriah colobot - staten island vs scar burrough nz.milk",
+   "target": "Drawing/Stahlregen & Flexi + Geiss + ORB - Spotted Blob_2 - usheriah colobot - staten island vs scar burrough nz.milk",
+   "sha256": "c021ba299bf1a24b83a4a2fc0a3af960a709312c0f9a2c53e7d795c645c0308a",
+   "bytes": 12149
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Trails Mirror/Tripgnosis - Astral Flames 2.milk",
+   "target": "Drawing/Tripgnosis - Astral Flames 2.milk",
+   "sha256": "42e74e38009fe3dfc61d369e1c77b86606619d67b4ab0a103481240bf414be2f",
+   "bytes": 8701
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Liquid Mirror/fiShbRaiN + Flexi - witchcraft [graffitti attack] - reasonable affliction.milk",
+   "target": "Drawing/fiShbRaiN + Flexi - witchcraft _graffitti attack_ - reasonable affliction.milk",
+   "sha256": "8e9edba28c3c15aff99ab46e45d0ca373f9ef1523ca635d752bdb8542440d767",
+   "bytes": 10407
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Explosions/fiShbRaiN - witchcraft (metropolish remix) - test - tillex  - bob boyce' 'the cell', pulstar, singh grooves, motor up, pre-filter cyclone xapo.milk",
+   "target": "Drawing/fiShbRaiN - witchcraft (metropolish remix) - test - tillex  - bob boyce' 'the cell', pulstar, singh grooves, motor up, pre-filter cyclone xapo.milk",
+   "sha256": "b9f3274ddb4ffc603f50def23fdd5514bd1da4a942d1cb1b3d27dde3afa89b99",
+   "bytes": 16062
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Explosions Mirror/fiShbRaiN - witchcraft (metropolish remix) - test - tillex  - waqx xtrong en la ngoadzchple.milk",
+   "target": "Drawing/fiShbRaiN - witchcraft (metropolish remix) - test - tillex  - waqx xtrong en la ngoadzchple.milk",
+   "sha256": "15603995ded3a4f22d863315a2697eaeaa42c74131fac54026752adabdcff238",
+   "bytes": 14761
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Trails Mirror/fiShbRaiN - witchcraft (metropolish remix).milk",
+   "target": "Drawing/fiShbRaiN - witchcraft (metropolish remix).milk",
+   "sha256": "7a12887a702f315e574dd9ea951e930278521acbc7a386a948ba259b6ec772bd",
+   "bytes": 7903
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Liquid Mirror/gwadeloag - phusillyty nz.milk",
+   "target": "Drawing/gwadeloag - phusillyty nz.milk",
+   "sha256": "bb380a53f7cedee5bb366c62406b39de3b470ba50e5b718fee6b2076cf9ce448",
+   "bytes": 13863
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Explosions/mboanaphithe.milk",
+   "target": "Drawing/mboanaphithe.milk",
+   "sha256": "b15eba7ba65195187f6dea3d9de514a4ee3c559e9426861d428d3e4b1c83e373",
+   "bytes": 15644
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Liquid/midgitstraights of majillaen - temphem.milk",
+   "target": "Drawing/midgitstraights of majillaen - temphem.milk",
+   "sha256": "90a5fece486a12181418ed1cd27b484878fedc335fc5639c5b6cad078eaa12c9",
+   "bytes": 19397
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Explosions/my dismal dream i live and breath i realize i cannot leave nz+ r.milk",
+   "target": "Drawing/my dismal dream i live and breath i realize i cannot leave nz+ r.milk",
+   "sha256": "1f759c979e51b0143649fd3887a3aed805268c13d07f8087568b978212fee75e",
+   "bytes": 17349
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Liquid Mirror/never suggest things roam glance at sun for galactic upgrade nz+ 55 black hole merkabah upgrades only, sorry.milk",
+   "target": "Drawing/never suggest things roam glance at sun for galactic upgrade nz+ 55 black hole merkabah upgrades only, sorry.milk",
+   "sha256": "019d416fb3c183dff26cfddc8778b2915c97ffef79e377712b332debc59efac9",
+   "bytes": 12492
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Explosions/propre possess quickened through absolute inability.milk",
+   "target": "Drawing/propre possess quickened through absolute inability.milk",
+   "sha256": "20f74581bd18914cbfaba93ddd960962a4dbeeb736392a6d110f67949de289a7",
+   "bytes": 14442
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Growth/shifter + Flexi - liquid circuitry from the neon grafitti hive nz+ agony lovesickle` 't'snotkgnoztck kids hit back hard.milk",
+   "target": "Drawing/shifter + Flexi - liquid circuitry from the neon grafitti hive nz+ agony lovesickle_ 't'snotkgnoztck kids hit back hard.milk",
+   "sha256": "8c1a66fcb9bc105eb755acfb26ba8d1434747844020006c97aab5ce46fec33eb",
+   "bytes": 18178
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Explosions/signed 'nuph phoaqing death warrants i don't have time for myself.milk",
+   "target": "Drawing/signed 'nuph phoaqing death warrants i don't have time for myself.milk",
+   "sha256": "d87ed0976be9436fd068e240ebe93fb2f96fd30e4a7bb2c1b5c0858907015d75",
+   "bytes": 12892
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Liquid/sombre mess vs keep me away from instant mash music apps.milk",
+   "target": "Drawing/sombre mess vs keep me away from instant mash music apps.milk",
+   "sha256": "cfc8e80f3ddc64ed760050392d8152a5faaf31ad4ac0af729f3c3ff761586242",
+   "bytes": 11250
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Liquid/suksma + flexi geiss rovastar roosta demonld shifter - dr horicon willn't ignore - lexicolon nz+ qathead start.milk",
+   "target": "Drawing/suksma + flexi geiss rovastar roosta demonld shifter - dr horicon willn't ignore - lexicolon nz+ qathead start.milk",
+   "sha256": "4d78ba09333746ca846652bc340051e29ad5b077ad1bd9857990b0058903c103",
+   "bytes": 13280
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Trails/suksma - antiinorganics primal dialectomy.milk",
+   "target": "Drawing/suksma - antiinorganics primal dialectomy.milk",
+   "sha256": "0a4c8fb6368c50fceb6b5c8aeeccb768ae984677fc96c3741d67c524382fd12f",
+   "bytes": 9960
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Growth/suksma - chemosynthetic nosferatu - automating transformation with b n s3 - claim form fsh shf flx obl roams2.milk",
+   "target": "Drawing/suksma - chemosynthetic nosferatu - automating transformation with b n s3 - claim form fsh shf flx obl roams2.milk",
+   "sha256": "f1e1ea8a9ba7fd1a48d85d68d8b21c2bd3f192f722cd3c372e84a5027d8c1971",
+   "bytes": 15136
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Trails/suksma - fig leaves can't cover that much.milk",
+   "target": "Drawing/suksma - fig leaves can't cover that much.milk",
+   "sha256": "d003d3f59191e9809845642e5c3ccab64b9f2f1178b0be47a331a11eb4062508",
+   "bytes": 9434
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Trails/suksma - indecision about how to die - decision made.milk",
+   "target": "Drawing/suksma - indecision about how to die - decision made.milk",
+   "sha256": "3f535b893d32ea0588286252b11327b0289e11e8c8302ca24704a1fb2147523e",
+   "bytes": 11755
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Explosions/sweet choronzon lifeless entropy.milk",
+   "target": "Drawing/sweet choronzon lifeless entropy.milk",
+   "sha256": "5267d0536b1b98d8825445c090d6c778cdea9c4d876d69a088cc8bfa28999c4c",
+   "bytes": 13598
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Drawing/Explosions/va ultramix2 - 72 more of the same stagnant horribly composed uselessly overwhelming mashes i've no future.milk",
+   "target": "Drawing/va ultramix2 - 72 more of the same stagnant horribly composed uselessly overwhelming mashes i've no future.milk",
+   "sha256": "df56c16c2ab17540ba9f26af4612729d272a6edf76081d2fccf8fdf59ce95705",
+   "bytes": 16762
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Lattice/Aderrasi - Songflower (Hybrid Plant+ NEOhm's This Is Your Brain On Drugs Remix) - eid (-sdi).milk",
+   "target": "Fractal/Aderrasi - Songflower (Hybrid Plant+ NEOhm's This Is Your Brain On Drugs Remix) - eid (-sdi).milk",
+   "sha256": "ea5bb0f2e40204510bb66804b84f8352ebf316ed10f31a7e8385e19484f8f12f",
+   "bytes": 11963
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Pointy/Bdrv Aderrasi - Divine Finery (Vishnu's Tophat) bdrv etAL3.milk",
+   "target": "Fractal/Bdrv Aderrasi - Divine Finery (Vishnu's Tophat) bdrv etAL3.milk",
+   "sha256": "0a46fa6bd5be16d4122735a9e9cb9c5664edb5ef2a2d5fe7cadb12f5224ec8fe",
+   "bytes": 8952
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Core Mirror/EVET + Flexi - Gobbstopper.milk",
+   "target": "Fractal/EVET + Flexi - Gobbstopper.milk",
+   "sha256": "ae7c5c1214f8a514c3b1a69af271e90371da6c1e3ec01ba7173de7c2f549820b",
+   "bytes": 15816
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Nested Dancer/EoS + Phat - recursion frustum 02_Ananda_Flash_Remix zion G seizure 5 fractal c.milk",
+   "target": "Fractal/EoS + Phat - recursion frustum 02_Ananda_Flash_Remix zion G seizure 5 fractal c.milk",
+   "sha256": "1376e84cde9ec18dbc5f23a0f9d835ba34958b40294c49f8f295b0f4f2d4ba5a",
+   "bytes": 14123
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Nested Square/EoS - skylight a4 [budding].milk",
+   "target": "Fractal/EoS - skylight a4 _budding_.milk",
+   "sha256": "cf3b45bb2d7a01ee4b3b04513f4af654a38709c053b5d8aa2512bea67dd33cfe",
+   "bytes": 6210
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Nested Circle/EoS+Phat - spectrum bubble new colors_warp.milk",
+   "target": "Fractal/EoS+Phat - spectrum bubble new colors_warp.milk",
+   "sha256": "5a3f7907309ac2a8c683309ce00cf1ccb7798670afbe21ad1fdf055bb5c7739a",
+   "bytes": 6534
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Nested Square/EvilJim - #17 Travelling backwards in a Tunnel of Light.milk",
+   "target": "Fractal/EvilJim - _17 Travelling backwards in a Tunnel of Light.milk",
+   "sha256": "8426dc506909f130ca7863d32caee1896f7ca950e34a210ab7bb1f344a0e5d5e",
+   "bytes": 1003
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Nested Circle/Hexcollie - Jacked on way too much caffeine.milk",
+   "target": "Fractal/Hexcollie - Jacked on way too much caffeine.milk",
+   "sha256": "9b79ce4d5a8fa257187d200fee60a9fffd3db271c96380c33e03ac2a8ecf0224",
+   "bytes": 8531
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Nested Dancer/Inside A Black Whole AdamFX 2 martin - another kind of groove (Ati Fix)1.milk",
+   "target": "Fractal/Inside A Black Whole AdamFX 2 martin - another kind of groove (Ati Fix)1.milk",
+   "sha256": "d181afa5d5c7314b48003b77ead5d9382d8ffd0a1415b70cfe9bbba1661a2870",
+   "bytes": 11300
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Nested Circle/LuxXx - Circling the Drain 1a.milk",
+   "target": "Fractal/LuxXx - Circling the Drain 1a.milk",
+   "sha256": "e7aaba1b8487c13ccdd6abfd7db829a5081921e012aabdd05f51cc61737973da",
+   "bytes": 7926
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Radial/NeW Adam Master Mashup FX 2 Geiss - Reaction Diffusion 34 + Swelling Spiral  + Liquid Fire  + Geiss an36.milk",
+   "target": "Fractal/NeW Adam Master Mashup FX 2 Geiss - Reaction Diffusion 34 + Swelling Spiral  + Liquid Fire  + Geiss an36.milk",
+   "sha256": "32c7236c8f03c9cae22f1aa561784bf7ce22d0441a740156da5423d21d83a016",
+   "bytes": 8228
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Nested Triangle/NiGHtHawK - Eye of Gawd_Phat_Spiral_edit_v2.milk",
+   "target": "Fractal/NiGHtHawK - Eye of Gawd_Phat_Spiral_edit_v2.milk",
+   "sha256": "3db9b4096d0649fc69b35c313803a8cd1054a795d6303c542bb0a3bdf80ead95",
+   "bytes": 5732
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Nested Spiral/Phat_Aderrasi - Chromatic Abyss (the other side)_PhatColours__what's this.milk",
+   "target": "Fractal/Phat_Aderrasi - Chromatic Abyss (the other side)_PhatColours__what's this.milk",
+   "sha256": "4c550d0eaf2e8b1733c8ef070a71fe9110fe4fbdcb4dad086c582316e0aa3bb4",
+   "bytes": 5295
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Nested Square/Rovastar - Explosive Minds [pixel grindcore].milk",
+   "target": "Fractal/Rovastar - Explosive Minds _pixel grindcore_.milk",
+   "sha256": "99a4a06b37422642eeb7935ee588c2e53aca0402cece9e3732267b3085939252",
+   "bytes": 13030
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Lattice/Stahlregen & Aderrasi + EoS + Geiss + Unchained + Zylot - MashUp 8.milk",
+   "target": "Fractal/Stahlregen & Aderrasi + EoS + Geiss + Unchained + Zylot - MashUp 8.milk",
+   "sha256": "b055550ace83cebfd7a09f763925ebf2e75f209cc770091001bb8035a21159e0",
+   "bytes": 9652
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Nested Square/TonyMilkdrop - Angels Of Glory [Flexi - try again + techstyle] --- Isosceles edit.milk",
+   "target": "Fractal/TonyMilkdrop - Angels Of Glory _Flexi - try again + techstyle_ --- Isosceles edit.milk",
+   "sha256": "3fd2fbd80107ed96f33706c36fe13f0e35234a51bde86f269ad673504fb469f6",
+   "bytes": 6847
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Nested Square/Zylot - Azirphaeli's Mirror --- Isosceles edit.milk",
+   "target": "Fractal/Zylot - Azirphaeli's Mirror --- Isosceles edit.milk",
+   "sha256": "bb8ebbb071db95d0752d1edcfb20747d008b61a7856b54530100992c12b3adff",
+   "bytes": 4610
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Wave Interference/amandio c - interference pattern 5.milk",
+   "target": "Fractal/amandio c - interference pattern 5.milk",
+   "sha256": "de90c7d6e93c24028f355a2500c971d6ed45e4b48a673ba3622898098a2351df",
+   "bytes": 19116
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Lattice/fed + Flexi - plasma pong 1-4.milk",
+   "target": "Fractal/fed + Flexi - plasma pong 1-4.milk",
+   "sha256": "c6bc72cbe9d10dbf8772a620d9236c4ae8b140610e69e05eba826653266eb87c",
+   "bytes": 7605
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Nested Circle/shifter - brain coral cartoon.milk",
+   "target": "Fractal/shifter - brain coral cartoon.milk",
+   "sha256": "dece1c8547908d2a29d9048aa963fa52ef010aa79466cf5d2838eecb05eb973b",
+   "bytes": 10841
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Nested Ellipse/suksma - aaron funcking god and his mod file savvy.milk",
+   "target": "Fractal/suksma - aaron funcking god and his mod file savvy.milk",
+   "sha256": "70b8bd4dfd5059e8ad24c195e7b57b7f440930eb67a16bd975a4fa1870eb1c5a",
+   "bytes": 7133
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Core/suksma - ed geining hateops - severin' the hard line ap3+.milk",
+   "target": "Fractal/suksma - ed geining hateops - severin' the hard line ap3+.milk",
+   "sha256": "25bf8fea0689139c170e9de3f965c02e1fd7bcc912900b10b0ceea63988d03af",
+   "bytes": 10220
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Loops/suksma - phat_RippleNebula_update - mash0000 - the colors of autumn invoke dumpster dives.milk",
+   "target": "Fractal/suksma - phat_RippleNebula_update - mash0000 - the colors of autumn invoke dumpster dives.milk",
+   "sha256": "9a3f3a3351342859df45b8efa0ec3b5f5b0283c615186bd3f6ce85986231ffa6",
+   "bytes": 7368
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Fractal/Lattice/va ultramix - 51.milk",
+   "target": "Fractal/va ultramix - 51.milk",
+   "sha256": "f2a87bb5cf6f9ff2b45ad358622db25b7a62bbb3b8244f925181acc6f97de440",
+   "bytes": 9196
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Cube Fly/Benjam and Zylot - Tie-Dye Supernova (Sunspots Mix) - praise martin and flexi forever nz+ unnihl.milk",
+   "target": "Geometric/Benjam and Zylot - Tie-Dye Supernova (Sunspots Mix) - praise martin and flexi forever nz+ unnihl.milk",
+   "sha256": "212cd94d828d6ea448753f14483cba45bfb15c85e1fc569cc211d8ea4bdeb5f7",
+   "bytes": 9483
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Wire Flower/EVET - Fractronica.milk",
+   "target": "Geometric/EVET - Fractronica.milk",
+   "sha256": "0c63d9bb68a51fee245186c4b9ad31bd0af278f22936723665f55d343676e057",
+   "bytes": 9941
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Wire Circles/EVET - Many Colors_Secondary Voyager.milk",
+   "target": "Geometric/EVET - Many Colors_Secondary Voyager.milk",
+   "sha256": "1c2e67f41b75e2308ddf7ccc390070c8a2753843f1dc762000dd1c69c6f3fefc",
+   "bytes": 5131
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Wire Trace/EoS + Phat - CAT Scan (Nirvana flux).milk",
+   "target": "Geometric/EoS + Phat - CAT Scan (Nirvana flux).milk",
+   "sha256": "5592861e3bafd639ae3b3b3057518461af8da5777c3ff5930740e7f28da172a9",
+   "bytes": 12997
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Wire Cube Trace/EoS + Phat - cubetrace - v2_Reenen_edit.milk",
+   "target": "Geometric/EoS + Phat - cubetrace - v2_Reenen_edit.milk",
+   "sha256": "694654fbce7019ba24b315877cb19baaf8991662b17ef710e062908509c8f2b6",
+   "bytes": 16045
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Wire Circles/EoS - sarc f.milk",
+   "target": "Geometric/EoS - sarc f.milk",
+   "sha256": "292ca5b0fe89907d05bc907d4c506bd48cc77599af0b9741e88cd18ff59c8133",
+   "bytes": 10481
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Sphere Particles/EoS+ Phat - magnetosphere 13 - pulsar d - mash0000.milk",
+   "target": "Geometric/EoS+ Phat - magnetosphere 13 - pulsar d - mash0000.milk",
+   "sha256": "6c07a5aa966e75aab3a41ebf223ad0a5886545b478061db34de6bd6e23c51d72",
+   "bytes": 14888
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Wire Circles/Geiss - Many Colors 1.milk",
+   "target": "Geometric/Geiss - Many Colors 1.milk",
+   "sha256": "863c274b40b01f987fc7ef8ce389a96b81e360797b76738993a4d755ade3ec40",
+   "bytes": 1208
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Wire Morph/Phat + EoS - blah_Smooth_Colors_Shadow_Dancer_V2.milk",
+   "target": "Geometric/Phat + EoS - blah_Smooth_Colors_Shadow_Dancer_V2.milk",
+   "sha256": "67424867e24add015d427bdca2f37b7e58bc3da2fe7a013c61394483e28dd14f",
+   "bytes": 13335
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Wire Trace Mirror/Stahlregen & aderrasi + martin + rocke + rovastar - Charmed Spun Sugar.milk",
+   "target": "Geometric/Stahlregen & aderrasi + martin + rocke + rovastar - Charmed Spun Sugar.milk",
+   "sha256": "56213bc06ebf7804736efea9c1c1f2c6fc8aca629085b33290ddfde005da8a66",
+   "bytes": 7235
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Wire Spiral Flower/Stahlregen - funky Blur (lotus mix) make perfect sense of everything with zero resources.milk",
+   "target": "Geometric/Stahlregen - funky Blur (lotus mix) make perfect sense of everything with zero resources.milk",
+   "sha256": "09aa94aeb285bc99f9934d58f56a1c018e45ab2778e670d10b5e83f10e7c5512",
+   "bytes": 5803
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Stripes/$$$ Royal - Mashup (524).milk",
+   "target": "Geometric/___ Royal - Mashup (524).milk",
+   "sha256": "67b4810ca71f6c967d610c87427544f0a98d07e4233760d9ee6492207906ded4",
+   "bytes": 8140
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Tunnel Fans/amandio c - feeling well 3.milk",
+   "target": "Geometric/amandio c - feeling well 3.milk",
+   "sha256": "63ed379f7fabdedba14d3a7aecc23ad732a060aadae01a9b68f65f9495a98b35",
+   "bytes": 8775
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Tunnel Fans/amandio c - feeling well.milk",
+   "target": "Geometric/amandio c - feeling well.milk",
+   "sha256": "58e8f286b873eb7fa582716f16bd29f836cc4876113ebf13de498e6d34c6cd36",
+   "bytes": 6670
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Sphere Wild/amandio c - prime forms keylontiq pseudoskienke sno glo.milk",
+   "target": "Geometric/amandio c - prime forms keylontiq pseudoskienke sno glo.milk",
+   "sha256": "aadddb778ff18fb1ca0e0b615010276241d28780ae738619109c51fce6a2af3e",
+   "bytes": 17960
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Cube Array/amandio c - salty bits - 5 nz+ jealiousea.milk",
+   "target": "Geometric/amandio c - salty bits - 5 nz+ jealiousea.milk",
+   "sha256": "1ab32febc106ba2a1fb4b52c4227c468d7fc6dc63e6c966570f1d4258a29b1f4",
+   "bytes": 10925
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Sphere Wild/chris grease nz+.milk",
+   "target": "Geometric/chris grease nz+.milk",
+   "sha256": "8940f969acd53d598b84f130fc574adc9fd7b7db9b870b6005a6bbe66d3661d0",
+   "bytes": 17070
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/City/martin - city lights.milk",
+   "target": "Geometric/martin - city lights.milk",
+   "sha256": "4fbc0750baa2a0d1c6706a9412945306e4238601f67bd9a2c3095eb55b219d29",
+   "bytes": 19494
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Cathedral/martin - flexi - laser dome [bipolar focus intent] - anaphase.milk",
+   "target": "Geometric/martin - flexi - laser dome _bipolar focus intent_ - anaphase.milk",
+   "sha256": "f752af67f245ee2917b24bf9dfbfc9481159697349d51061d4a3810146d01213",
+   "bytes": 12310
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Sphere Particles/shifter - spun sugar - smooth cheese nz.milk",
+   "target": "Geometric/shifter - spun sugar - smooth cheese nz.milk",
+   "sha256": "a10a5070c576d717332f93b6e5cb6af01617d8e649852e031b7ff7c71ea280bf",
+   "bytes": 22103
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Wire Morph/suksma - foldrinymicull.milk",
+   "target": "Geometric/suksma - foldrinymicull.milk",
+   "sha256": "bb6b5bacdcc107b2ab09160295302f23dfa7ef212abe09ac17a4626134da9801",
+   "bytes": 14393
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Sphere Wild/suksma - more brains - hive mind neopsychoanalysass sophasm.milk",
+   "target": "Geometric/suksma - more brains - hive mind neopsychoanalysass sophasm.milk",
+   "sha256": "0abd9197f00dcea4ce3f1d5a3906bb3a87c77bbc75d2c1801c5337e89141576a",
+   "bytes": 15430
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Cube/suksma - sordid punk melt refrain.milk",
+   "target": "Geometric/suksma - sordid punk melt refrain.milk",
+   "sha256": "d87182cd5e59d69d748e4156e313b87ecedd0f7cb9ad0ed8d55a0fafea7faf92",
+   "bytes": 11653
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Geometric/Sphere Wild/suksma - water cooled red uranium vs dotes - crowded absolution - flacc ap5+.milk",
+   "target": "Geometric/suksma - water cooled red uranium vs dotes - crowded absolution - flacc ap5+.milk",
+   "sha256": "1276dd40c7bdc49ee75b0fc2ba54990eadb1fd2ef1d092d93b5ade4e34cdcc1e",
+   "bytes": 13800
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Mirror/GreatWho + Flexi - Lasershow [bipolar hangover neon].milk",
+   "target": "Hypnotic/GreatWho + Flexi - Lasershow _bipolar hangover neon_.milk",
+   "sha256": "d0734c6f7efdfa7adb7cec5305e52771e8de65ff1a4816ee5a0d747d337669ad",
+   "bytes": 10623
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Mirror/GreatWho + Flexi - Lasershow [bipolar slickery party].milk",
+   "target": "Hypnotic/GreatWho + Flexi - Lasershow _bipolar slickery party_.milk",
+   "sha256": "00596b146a4975cdd28523ae7dfad218da90283f08f89e6a0ed2da233495be2e",
+   "bytes": 9900
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Mirror/GreatWho + Flexi - Lasershow [bipolar trade neon].milk",
+   "target": "Hypnotic/GreatWho + Flexi - Lasershow _bipolar trade neon_.milk",
+   "sha256": "c797d4f51af248f106e7e781f384c1ad3d0ff7ef0dd938ea5f37f87f60abde70",
+   "bytes": 10363
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Rolling/HDFX with Flexi - AdamFX n Martin - Bubble Gum in our Mindz A.milk",
+   "target": "Hypnotic/HDFX with Flexi - AdamFX n Martin - Bubble Gum in our Mindz A.milk",
+   "sha256": "b231c383d5197928b64d18b5f5bbb052678f7876e78608634bc6ff09fbeda6f2",
+   "bytes": 9087
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Static/The NG + flexi + bdrv - ultramix#05 [alien complex mix] [underground].milk",
+   "target": "Hypnotic/The NG + flexi + bdrv - ultramix_05 _alien complex mix_ _underground_.milk",
+   "sha256": "b998b4ee6a31f7b494af72c8abe20805c188948794994c39c5bdd2df77dbf8ce",
+   "bytes": 12246
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Static/TonyMilkdrop - Angels Of Glory [Flexi - a quite bitter pink + multiverse] --- Isosceles edit.milk",
+   "target": "Hypnotic/TonyMilkdrop - Angels Of Glory _Flexi - a quite bitter pink + multiverse_ --- Isosceles edit.milk",
+   "sha256": "61aa546b6f4f3b3f9724e387ce72b77583f96528607460dd7b8fb0890cdf4811",
+   "bytes": 7778
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Static/TonyMilkdrop - Nuclear [Flexi - help out + alien complex] --- Isosceles edit2.milk",
+   "target": "Hypnotic/TonyMilkdrop - Nuclear _Flexi - help out + alien complex_ --- Isosceles edit2.milk",
+   "sha256": "6cb75bf33df85b26a53acd213a511a5ea9dd591d77e87ce9e730fe05342aafad",
+   "bytes": 7503
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Static/TonyMilkdrop - Nuclear [Flexi - why even bother + alien complex] --- Isosceles edit1.milk",
+   "target": "Hypnotic/TonyMilkdrop - Nuclear _Flexi - why even bother + alien complex_ --- Isosceles edit1.milk",
+   "sha256": "85661a7b4044705a2620f24ef11f1c68408996f35ea0438fc82bab9967a96117",
+   "bytes": 8049
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Static/TonyMilkdrop - Tricolors [Flexi - techy strain + alien complex] --- Isosceles edit.milk",
+   "target": "Hypnotic/TonyMilkdrop - Tricolors _Flexi - techy strain + alien complex_ --- Isosceles edit.milk",
+   "sha256": "26f0b43387f1a2c2462a38489b6920082f944296471553a0ce018958745a06bf",
+   "bytes": 7162
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Warp/flexi - grind my glitch up [018].milk",
+   "target": "Hypnotic/flexi - grind my glitch up _018_.milk",
+   "sha256": "9a793c81b9bdf56ee302644621ea6595c528b0f7862758c98f4c993aad5fc7d3",
+   "bytes": 14573
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Warp/flexi - grind my glitch up [065].milk",
+   "target": "Hypnotic/flexi - grind my glitch up _065_.milk",
+   "sha256": "c0ebb01e81b3fcdc415361c73787d0d71708b123292b227583094d35caa72775",
+   "bytes": 16161
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Warp/flexi - grind my glitch up [112].milk",
+   "target": "Hypnotic/flexi - grind my glitch up _112_.milk",
+   "sha256": "74acbc4cf40c69b54f4a5e50502fef6814fc47aff6ba5b6c5326b41eaa05158a",
+   "bytes": 17253
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Warp/flexi - grind my glitch up [198].milk",
+   "target": "Hypnotic/flexi - grind my glitch up _198_.milk",
+   "sha256": "384c65e460738acd8686c1635544f0ba9b80425c675cd859e02c82b8100d1a45",
+   "bytes": 16468
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Warp/flexi - grind my glitch up [227].milk",
+   "target": "Hypnotic/flexi - grind my glitch up _227_.milk",
+   "sha256": "e8e4e5ac57ca7643137b293f34c5ede3f83d4bfa6a4a1c785a4b00daf2a76f2f",
+   "bytes": 16941
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Warp/flexi - grind my glitch up [231].milk",
+   "target": "Hypnotic/flexi - grind my glitch up _231_.milk",
+   "sha256": "3a6e50e87b46df7ce4fd910c756be5f7520348b2d97fc1f67cc93ef1272c227a",
+   "bytes": 15228
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Warp/flexi - grind my glitch up [232].milk",
+   "target": "Hypnotic/flexi - grind my glitch up _232_.milk",
+   "sha256": "627f697bd9a56c9339e43e79f131ea24e62cbcf0054d76ece9541737ca893685",
+   "bytes": 15552
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Warp/flexi - grind my glitch up [233].milk",
+   "target": "Hypnotic/flexi - grind my glitch up _233_.milk",
+   "sha256": "c614b239e3a2a69dd86592a72248d621e449f91f7c211e9af0ef01343e2190ab",
+   "bytes": 15876
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Warp/flexi - grind my glitch up [340].milk",
+   "target": "Hypnotic/flexi - grind my glitch up _340_.milk",
+   "sha256": "3faa81f95c19dfd6099488012e6bcac7d4593238d5407830cdec40ab823279db",
+   "bytes": 17528
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Warp/flexi - grind my glitch up [342].milk",
+   "target": "Hypnotic/flexi - grind my glitch up _342_.milk",
+   "sha256": "95a9cf6b5feef8ca944785674019e01d17ac7ab3d203fbf1e959491fccf94385",
+   "bytes": 18190
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Closeup/goody + flexi - emotive dissonance - fused emotion chip.milk",
+   "target": "Hypnotic/goody + flexi - emotive dissonance - fused emotion chip.milk",
+   "sha256": "bdfe93452c5bf10f52c1f1bb03d96a37500cddf1bd192c6d552aa35d44fba639",
+   "bytes": 10864
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Closeup/goody + flexi - emotive dissonance - integral anomaly - dissonant rift.milk",
+   "target": "Hypnotic/goody + flexi - emotive dissonance - integral anomaly - dissonant rift.milk",
+   "sha256": "d8d64d7ec4d43cd50f10a9cfc8b4eb8677b204c110b297f4dc083af1ea328566",
+   "bytes": 8309
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Illusion Radiate/i made hexcollies day!.milk",
+   "target": "Hypnotic/i made hexcollies day_.milk",
+   "sha256": "8a99de0fc499079cc45c52e4a24a8b03b8a8af9d951a0269f4c4a748f0544137",
+   "bytes": 5274
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Polar Warp/martin + flexi - lock and release bipolar 04.milk",
+   "target": "Hypnotic/martin + flexi - lock and release bipolar 04.milk",
+   "sha256": "8b85a3fa2fda5f309665e634915c339ed46b10645c035b9cf58e7b17b82ecdfd",
+   "bytes": 16714
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Hypnotic/Radial Warp/suksma - dinner - ratios that make you feel hopeless - flx spr col(1).milk",
+   "target": "Hypnotic/suksma - dinner - ratios that make you feel hopeless - flx spr col(1).milk",
+   "sha256": "1ad74621c0601d2c3d1b49d2cf7d1e1b576c8931b06f7d237ad49e8ba4d31c99",
+   "bytes": 13221
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Points Trails/271 nz+ m12.milk",
+   "target": "Particles/271 nz+ m12.milk",
+   "sha256": "15317aa7c6c22ff4d1289f572eafaea477c29b275571fb3e7027310689e59f22",
+   "bytes": 15639
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Points Trails/EoS - cubetrace particlefly_Phat_Solarized_Mix.milk",
+   "target": "Particles/EoS - cubetrace particlefly_Phat_Solarized_Mix.milk",
+   "sha256": "857b5cac74e3ca02598c1834afee400c2dc141a6130afb353f1953f828a33cd6",
+   "bytes": 9165
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Points Trails/EoS - linefield more demon.milk",
+   "target": "Particles/EoS - linefield more demon.milk",
+   "sha256": "8b743d895ddb8fd0e9ee77e6be2f821d9ea55ab852022cc35b8412ebfc3ef16c",
+   "bytes": 14994
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Points Trails/EoS - more waveforms 5.milk",
+   "target": "Particles/EoS - more waveforms 5.milk",
+   "sha256": "411587e6f020ae91ea0146e5f7b633145f4b0c45d012c8b6e40900576e9bc7db",
+   "bytes": 7862
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Points/EoS and PieturP - AlienSpaceshipIinvasion_phats_particle edit.milk",
+   "target": "Particles/EoS and PieturP - AlienSpaceshipIinvasion_phats_particle edit.milk",
+   "sha256": "92a2070ff9e0321963518d021418bcf10878993c7f50d25a6a92ff3f7acffd21",
+   "bytes": 20589
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Points Trails/EvilJim - #19 Space Voyage.milk",
+   "target": "Particles/EvilJim - _19 Space Voyage.milk",
+   "sha256": "846b3f881f5c8b8a48207dacb0eecce81dc2271346d94a409a4e1ac77b6b062c",
+   "bytes": 1195
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Spaz/Martin - Pixies Party (Hakan mash-up) 6-5.milk",
+   "target": "Particles/Martin - Pixies Party (Hakan mash-up) 6-5.milk",
+   "sha256": "3d6e761a39b3c87f620653701762eb6beebda992ad14b1f14dfe089f8398aa15",
+   "bytes": 34548
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Points Trails/Phat+fiShbRaiN_Mandala_Bare_No_Border_mix.milk",
+   "target": "Particles/Phat+fiShbRaiN_Mandala_Bare_No_Border_mix.milk",
+   "sha256": "9d6056202e555bf262346243d9c511e3ffd7c7156a57d60461fdb1e4672a9585",
+   "bytes": 8848
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Grid/Stahlregen & flexi + Geiss + Rovastar - Tides_3.milk",
+   "target": "Particles/Stahlregen & flexi + Geiss + Rovastar - Tides_3.milk",
+   "sha256": "d1076a048aa64755ae65012819116e5da88684f3c9af38a9e60ecb136f7d32fb",
+   "bytes": 6293
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Blobby/Stahlregen - Treb Spectre PS2 nz+ gorgeous germinalth.milk",
+   "target": "Particles/Stahlregen - Treb Spectre PS2 nz+ gorgeous germinalth.milk",
+   "sha256": "b6ff79cecb128240e2ae1a797e2121f88776eaa5b2eb8f2e4d9812713bee801c",
+   "bytes": 19360
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Points/Tripgnosis - ElectroGlitter 2.milk",
+   "target": "Particles/Tripgnosis - ElectroGlitter 2.milk",
+   "sha256": "a759be6f329ac844e516336bb11728c2b99a061e9cc3b16a3277932c5baf7935",
+   "bytes": 5668
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Blobby/amandio c - pole - mess.milk",
+   "target": "Particles/amandio c - pole - mess.milk",
+   "sha256": "2496c06f5f14910c4e89bad3762575309af8db97978751330b32168368c21f1b",
+   "bytes": 8383
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Points Trails/drugsincombat - liquidfire iii.milk",
+   "target": "Particles/drugsincombat - liquidfire iii.milk",
+   "sha256": "c15fbe11bf70482431250c0b29cb248edfe650621f2ce674da1286a70cbaaa32",
+   "bytes": 10203
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Blobby/shifter + Flexi - liquid circuitry from the pataoblivion hive cute turtle bun nz+.milk",
+   "target": "Particles/shifter + Flexi - liquid circuitry from the pataoblivion hive cute turtle bun nz+.milk",
+   "sha256": "8b242b1fdfc6395e32b547b2cb38dd4b85280b51d2ee808d65578694628187a4",
+   "bytes": 22647
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Crystal/shifter - plasmic fact - witholding, with-a holding, widdaholting - voyeurulant roam3 enormous hog pig.milk",
+   "target": "Particles/shifter - plasmic fact - witholding, with-a holding, widdaholting - voyeurulant roam3 enormous hog pig.milk",
+   "sha256": "073f629f235c93734aff8153afb29dc2e71f56c059a22fe80c2f4bcf27304e9d",
+   "bytes": 10491
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Points/stahlregen & fishbrain + flexi + geiss + shifter - stonecraft (mashup 19c).milk",
+   "target": "Particles/stahlregen & fishbrain + flexi + geiss + shifter - stonecraft (mashup 19c).milk",
+   "sha256": "c99da0bf76b36cdad267884b0b8397063cc12ce7204dd1d19d2af8f057c942b4",
+   "bytes": 7094
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Points/suksma - di-brane burrow - m-theory.milk",
+   "target": "Particles/suksma - di-brane burrow - m-theory.milk",
+   "sha256": "40f637aaaa6b3b954c23b6b2ba286992d002b3d77cbcca4312cd61610e041038",
+   "bytes": 11815
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Points Fast/suksma - log smell via gandalf pipeweed taint.milk",
+   "target": "Particles/suksma - log smell via gandalf pipeweed taint.milk",
+   "sha256": "1453d65104909452b85ab6e3a3bfce440a9254919b5f9d23e53d8ea4b0683c65",
+   "bytes": 9728
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Crystal/suksma - nymphinite juice.milk",
+   "target": "Particles/suksma - nymphinite juice.milk",
+   "sha256": "43cc4d527db74290c9452670e28e88868aac225762cdfdd4c49673e690dd055e",
+   "bytes": 16331
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Blobby/suksma - penattrition - geiss crossfire shaders nz+.milk",
+   "target": "Particles/suksma - penattrition - geiss crossfire shaders nz+.milk",
+   "sha256": "50d394dc545c76390d4d382afa7ca28ef7bfe946399b71ba0ad4346d594eb1c7",
+   "bytes": 10985
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Blobby/undulate harque - auto thef.milk",
+   "target": "Particles/undulate harque - auto thef.milk",
+   "sha256": "be6ad831837f357c9abc8d2e1fbea14385595bbcf6ef1e7d52158158fcd8f381",
+   "bytes": 11451
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Blobby/undulate harque - pain tthe nz.milk",
+   "target": "Particles/undulate harque - pain tthe nz.milk",
+   "sha256": "265ab0740865231b19e29b6092a4ba9773ea98887478318e14162be9d7f07ad9",
+   "bytes": 12461
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Points/xtramartin (187).milk",
+   "target": "Particles/xtramartin (187).milk",
+   "sha256": "4a7931d8d376385f0c50a51a5b7a7401e63b8383a3db86ac0a91edbe3a29b2e8",
+   "bytes": 18081
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Particles/Swarm/yin - 314 - Ocean of Light (ascending nadi mix).milk",
+   "target": "Particles/yin - 314 - Ocean of Light (ascending nadi mix).milk",
+   "sha256": "158bc2fd0b8d9b716b8a5c44d44cd2757a2bf09f2dc80a23eac50c0e12dc87f7",
+   "bytes": 13421
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Rorschach/A HD ADAMFX Creation !!FT  Martin + flexi +  Rovastar MDropFX Collaboration E Adam HD INFECTIONFX .milk",
+   "target": "Reaction/A HD ADAMFX Creation __FT  Martin + flexi +  Rovastar MDropFX Collaboration E Adam HD INFECTIONFX .milk",
+   "sha256": "36100ac3eec22203bcf66be59f887bad359fce311f1fe4d6401bd534032c0643",
+   "bytes": 10278
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Liquid Ripples/Adam Shark - the green line.milk",
+   "target": "Reaction/Adam Shark - the green line.milk",
+   "sha256": "c4b696877385d42dfcbf0444fbbe0bec79eb63510962062aec35ce4c8731549e",
+   "bytes": 15517
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Contagion/Flexi - disruptor [vision of eggs].milk",
+   "target": "Reaction/Flexi - disruptor _vision of eggs_.milk",
+   "sha256": "12f18caada87d7d8f847f2c7ca4a89f791cdf908ae28592e8d032d93f0f4eaf9",
+   "bytes": 9937
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Liquid Ripples/Flexi, AdamFx, Geiss and Rovastar - tokamak TNG [synergy mix].milk",
+   "target": "Reaction/Flexi, AdamFx, Geiss and Rovastar - tokamak TNG _synergy mix_.milk",
+   "sha256": "ae1dda8a388d02a2701209343a1571e274406ff4081c3152967c3389d0e7f33b",
+   "bytes": 14544
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Liquid Simmering/LuxXx - ColourSturm I.milk",
+   "target": "Reaction/LuxXx - ColourSturm I.milk",
+   "sha256": "5702bcd040b38b865c1331ff76e571e0b33b00a1a749b308ab19ec5b8464f41e",
+   "bytes": 8692
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Liquid Simmering/LuxXx - Hurty Eyes I.milk",
+   "target": "Reaction/LuxXx - Hurty Eyes I.milk",
+   "sha256": "105c01be0dc2e8bcf0c91041c9a01ff251daeb63d501a9e250b66030d5a29c4b",
+   "bytes": 13100
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Liquid Blobby/Sjadoh - Fortune Teller.milk",
+   "target": "Reaction/Sjadoh - Fortune Teller.milk",
+   "sha256": "60d9ae2f5adb14e3cd6beb99da7643e33ba103178aae84d152305cfc67e2b088",
+   "bytes": 969
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Feedback/Stahlregen & Boz - Machine Code (Reaction Diffusion)_1 - Isosceles Tweak 06.milk",
+   "target": "Reaction/Stahlregen & Boz - Machine Code (Reaction Diffusion)_1 - Isosceles Tweak 06.milk",
+   "sha256": "a16daed4889d27b642c0a951f56c613e8c688249f341389b21bd44bf26943a53",
+   "bytes": 6957
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Liquid Ripples/TonyMilkdrop - Tricolors [Flexi - true meaning + $this shall not retain] --- Isosceles edit.milk",
+   "target": "Reaction/TonyMilkdrop - Tricolors _Flexi - true meaning + _this shall not retain_ --- Isosceles edit.milk",
+   "sha256": "ccdf202be870bd58b0d8b95a3f371b3134d134f23f8ee14942808f2a32d1376b",
+   "bytes": 6056
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Feedback/Zylot - In death there is life (Geiss Layered Mix) (Jelly).milk",
+   "target": "Reaction/Zylot - In death there is life (Geiss Layered Mix) (Jelly).milk",
+   "sha256": "cd24e5ebc6722408afbeb28314e0d316de334ae6dd898c93ff4f10e08086bc3d",
+   "bytes": 6388
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Liquid Simmering/big hock sara silverman.milk",
+   "target": "Reaction/big hock sara silverman.milk",
+   "sha256": "c8d53cdac4e1b592d09027a76214eb6668276d9c91235bd1fb1d21f33f1e4f39",
+   "bytes": 11888
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Maze/flexi - identity-killing petting - colon gonad type2 d mbep t.milk",
+   "target": "Reaction/flexi - identity-killing petting - colon gonad type2 d mbep t.milk",
+   "sha256": "a8624ee1b3ec4289068a7555159255d293eb1402ba2aade4f1d6da4b4ecd3dd6",
+   "bytes": 13752
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Liquid Blobby/passionless internal cow say what you want i still loavthe ewe.milk",
+   "target": "Reaction/passionless internal cow say what you want i still loavthe ewe.milk",
+   "sha256": "60c83002767c3408ddeddedc356a2e088d65947078d887e56a1910614f35689a",
+   "bytes": 19297
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Dunes/shifter + Flexi - liquid circuitry from the neon grafitti hive nz+ agony lovesickle` textyourbot.milk",
+   "target": "Reaction/shifter + Flexi - liquid circuitry from the neon grafitti hive nz+ agony lovesickle_ textyourbot.milk",
+   "sha256": "a373a12a4e9089f38362d286f85a0b03503e7341254545b715a5f4b48f38dde6",
+   "bytes": 16949
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Liquid Gradient/shifter - snakeskin.milk",
+   "target": "Reaction/shifter - snakeskin.milk",
+   "sha256": "6ada70b632edb8d77d0020f6482be586c533a82ae6778c1b9617039f44613c49",
+   "bytes": 8144
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Viscera/sone' ovaembiasche' instantaneousle' cliche' novelte' nz+.milk",
+   "target": "Reaction/sone' ovaembiasche' instantaneousle' cliche' novelte' nz+.milk",
+   "sha256": "f95213251ec1486fb58c66a4ab487776f1b2b0daf725fc5fc11361dbb14a84f2",
+   "bytes": 8980
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Liquid Closeup/suksma - Chemlock - Spot (Zylot & Aderrasi equations) martin stahlregen - dremp - meds.milk",
+   "target": "Reaction/suksma - Chemlock - Spot (Zylot & Aderrasi equations) martin stahlregen - dremp - meds.milk",
+   "sha256": "05aafd62d2dd8e4bcef2b4a8c858fbb265f3d2a5fdd2c9714c045a270575d1e1",
+   "bytes": 7326
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Liquid Closeup/suksma - Rozzor & Rovastar - Harlequin YinYang - mash0000 - textile refurbishing lobular manifest.milk",
+   "target": "Reaction/suksma - Rozzor & Rovastar - Harlequin YinYang - mash0000 - textile refurbishing lobular manifest.milk",
+   "sha256": "76a414b83bacd9a1fc7d6ac80f64b5b882b99b5ea4cd4d2bad1418f443c6832a",
+   "bytes": 5565
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Liquid Simmering/suksma - bdrv + al Aderrasi - Brilliance (Mind Twisting Substance) rmx 5 - indeterminate2.milk",
+   "target": "Reaction/suksma - bdrv + al Aderrasi - Brilliance (Mind Twisting Substance) rmx 5 - indeterminate2.milk",
+   "sha256": "9250eb6e3df1b8319f2873ad096fb4fc770fab4e7688b5a1e0f2995ea60ec929",
+   "bytes": 7711
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Growth/suksma - crotch connected siamese.milk",
+   "target": "Reaction/suksma - crotch connected siamese.milk",
+   "sha256": "955cf009615ae5180f6c1ac760b2094d359b15f27f6a467f01ead8ca32e53fbd",
+   "bytes": 9440
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Liquid Blobby/suksma - gapes to spelunkcide.milk",
+   "target": "Reaction/suksma - gapes to spelunkcide.milk",
+   "sha256": "ebee56060b15e9810f50d74c4864576b4053d4c071f97d93d58a8e424b530284",
+   "bytes": 10989
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Growth/suksma - sick star bloat --- Isosceles edit11.milk",
+   "target": "Reaction/suksma - sick star bloat --- Isosceles edit11.milk",
+   "sha256": "6e9a66f2b3121707521c73118bdb3f21a9c214988da4b3fdf37ed34f97e5861f",
+   "bytes": 6713
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Liquid Ripples/suksma - surfacing mud demon stares through you --- Isosceles edit.milk",
+   "target": "Reaction/suksma - surfacing mud demon stares through you --- Isosceles edit.milk",
+   "sha256": "af58db874db150cdcbb78cbb9de0260f15c72c2c7f510fe75c196cb340f7663e",
+   "bytes": 12523
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Reaction/Liquid Gradient/va ultramix - 147_1 ap4+ david firth, here is your oscar emmy and tony, and a grammy for who did your music.milk",
+   "target": "Reaction/va ultramix - 147_1 ap4+ david firth, here is your oscar emmy and tony, and a grammy for who did your music.milk",
+   "sha256": "dac2e110e78b33ebd85c9736cdbdeabd592908dbb539d8af8b36831b59ce451f",
+   "bytes": 11413
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Explosions/Compelling Vision.milk",
+   "target": "Sparkle/Compelling Vision.milk",
+   "sha256": "2903905193d460e39e7d9668562b6f6bcf8a5e4ef950ca7ac9bc3d5aa3e1a847",
+   "bytes": 1862
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Jewel/Serge + martin - crystal palace star004.milk",
+   "target": "Sparkle/Serge + martin - crystal palace star004.milk",
+   "sha256": "3da2ebe7df3298762497f566b9483bfc218a68aea079d2c21f881759c28fb2ed",
+   "bytes": 10916
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Jewel/Serge + martin - crystal palace001b.milk",
+   "target": "Sparkle/Serge + martin - crystal palace001b.milk",
+   "sha256": "79c36efe5725ae457a8a6d6dba685d60d5944afaaf585e0ddabfd33d27c90d55",
+   "bytes": 8302
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Jewel/Serge circles007.milk",
+   "target": "Sparkle/Serge circles007.milk",
+   "sha256": "f8a79beb81ca0428396df589c8af1df38f7dde1b27801277ab0d694db7f2bc9f",
+   "bytes": 7902
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Mass Stars/Stahlregen & bdrv + fiSHbRAiN + flexi + Geiss + shifter - Starcraft (Chaos Tile).milk",
+   "target": "Sparkle/Stahlregen & bdrv + fiSHbRAiN + flexi + Geiss + shifter - Starcraft (Chaos Tile).milk",
+   "sha256": "e44dfd706277389a723626a611ee2d3cc23da6643ae936d23e86d3740cc214cb",
+   "bytes": 7279
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Explosions/fleekus flokus - violent and insane homicidal air molecules - n777.milk",
+   "target": "Sparkle/fleekus flokus - violent and insane homicidal air molecules - n777.milk",
+   "sha256": "9e50f9e8073be170640ba8b4a53608ba5a4eed1d0e9295bf7c408553da45de97",
+   "bytes": 17478
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Squares/mddb-rar bdrv - license to drill + Flexi - drill and practice [growth] --- Isosceles edit1.milk",
+   "target": "Sparkle/mddb-rar bdrv - license to drill + Flexi - drill and practice _growth_ --- Isosceles edit1.milk",
+   "sha256": "0bd96e87d2b99987765ccb293e19744b5bd70c7fd30e11aafc8c94b4870b0959",
+   "bytes": 16499
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Mass Stars/phat + EoS - Bass_responce_Red_Movements_Disorienting nebula3_fire_works_Unnerving_gamma_mix.milk",
+   "target": "Sparkle/phat + EoS - Bass_responce_Red_Movements_Disorienting nebula3_fire_works_Unnerving_gamma_mix.milk",
+   "sha256": "75de6fbb5378cf329d8625ccc0426b04f017b7796c22c3d5b3b8dd2b7c751744",
+   "bytes": 9715
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Squares/suksma - artifactual intermutliversal borg web.milk",
+   "target": "Sparkle/suksma - artifactual intermutliversal borg web.milk",
+   "sha256": "c1383d787654bec473d475756c4cf36ef17f1a2336b62b8a2016db44fe630866",
+   "bytes": 12203
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Explosions/suksma - broadcloak nz+.milk",
+   "target": "Sparkle/suksma - broadcloak nz+.milk",
+   "sha256": "a96a0702163510fa8d9eef11f1582cd2e36477a99bbb140f69cf4e3b8cb57af6",
+   "bytes": 15144
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Mass Circles/suksma - dotes hostile undertake - bbs modicum atreatise on personal loss2 - fed,shf shaders.milk",
+   "target": "Sparkle/suksma - dotes hostile undertake - bbs modicum atreatise on personal loss2 - fed,shf shaders.milk",
+   "sha256": "7eca1299dafef6b3b0fbe941abfeffbbc5cf441be2069bc0d6562c412e69bf82",
+   "bytes": 9500
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Mass Squares/suksma - dotes hostile undertake - can't even remember her roam3.milk",
+   "target": "Sparkle/suksma - dotes hostile undertake - can't even remember her roam3.milk",
+   "sha256": "d8ababda287df64b23fef5f73b75a51b4c396f2be95a080e330960385d4a18d4",
+   "bytes": 12773
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Explosions/suksma - dotes hostile undertake - greener grass (secret, indoor, hydroponic) - flacc roam3.milk",
+   "target": "Sparkle/suksma - dotes hostile undertake - greener grass (secret, indoor, hydroponic) - flacc roam3.milk",
+   "sha256": "199ac9f5f94b991a7f6e824d0a4772d05e426792db926875e917ca2898064247",
+   "bytes": 9935
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Mass Circles/suksma - dotes hostile undertake - greener grass (secret, indoor, hydroponic) roam3.milk",
+   "target": "Sparkle/suksma - dotes hostile undertake - greener grass (secret, indoor, hydroponic) roam3.milk",
+   "sha256": "3ead8715996b6fd5cdeb96bd2001cb95a1b6f0b87c4f2b7be875d7ac1da6356c",
+   "bytes": 10151
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Mass Triangles/suksma - dotes hostile undertake - investihate.milk",
+   "target": "Sparkle/suksma - dotes hostile undertake - investihate.milk",
+   "sha256": "0da9b5a65515d48cfcefa65036bc1f14422b62ec280490f00dac8eb52c3e7127",
+   "bytes": 11277
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Explosions/suksma - dotes hostile undertake - j4+ - flacc - bryan fnord kool aid.milk",
+   "target": "Sparkle/suksma - dotes hostile undertake - j4+ - flacc - bryan fnord kool aid.milk",
+   "sha256": "cddf86b69d4d8c6ee493c474f1835e7c570aac9734f5a3c42fe88b195442fa20",
+   "bytes": 10440
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Mass Stars/suksma - ed geining hateops - Trainman Elixir Motif.milk",
+   "target": "Sparkle/suksma - ed geining hateops - Trainman Elixir Motif.milk",
+   "sha256": "9ecdb13935add2da758d73d44ed3bdff44bf2a8109e32eb9a38ff13243905623",
+   "bytes": 8682
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Explosions/suksma - ed geining hateops - flx if it is selfish to have your focus, then i am an ever unsatisfied hedonist - 1000 zeroes.milk",
+   "target": "Sparkle/suksma - ed geining hateops - flx if it is selfish to have your focus, then i am an ever unsatisfied hedonist - 1000 zeroes.milk",
+   "sha256": "3485352aa618cc5177e7acaaadc204866ee46ef14275e613f96d8804db723f21",
+   "bytes": 9258
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Explosions/suksma - god might as well2 - rst jaw complex.milk",
+   "target": "Sparkle/suksma - god might as well2 - rst jaw complex.milk",
+   "sha256": "18d7053380b76187908c79f90a39b3a9f8dfd7945ca9f5520788b1fd1cda116c",
+   "bytes": 10722
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Mass Circles/suksma - gss,sth - hogwoman style - starin' at sports carscryin' - schnig.milk",
+   "target": "Sparkle/suksma - gss,sth - hogwoman style - starin' at sports carscryin' - schnig.milk",
+   "sha256": "b29ea024a97f6f8b2eb461261f3a2dba0626d19ab2d76aeee98998949c215651",
+   "bytes": 12500
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Explosions/suksma - mtn,flx - flacc roam3.milk",
+   "target": "Sparkle/suksma - mtn,flx - flacc roam3.milk",
+   "sha256": "d73b54c628fd36b9981027f5c02f5eb25c8ef3a5c564a953d90030065321b72f",
+   "bytes": 14170
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Explosions/suksma - shape instance exp 3 - bulloxain - flacc - four cheeks is best.milk",
+   "target": "Sparkle/suksma - shape instance exp 3 - bulloxain - flacc - four cheeks is best.milk",
+   "sha256": "a744fac4bb9437344fe1303b2ef10d1430578f5be4c76deb4596c1977dfeb563",
+   "bytes": 13102
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Mass Circles/suksma - shape instance exp 3 - bulloxain - flacc2.milk",
+   "target": "Sparkle/suksma - shape instance exp 3 - bulloxain - flacc2.milk",
+   "sha256": "744ecb51763388a9310fc6399170a032787769e624c5cfc39147a8c16dc39a15",
+   "bytes": 13549
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Sparkle/Glimmer Tunnel/xtramartin (844).milk",
+   "target": "Sparkle/xtramartin (844).milk",
+   "sha256": "fc70f347ed906a777cef9562ded2f1807573cbb681cbe93d85b239ab357ae32e",
+   "bytes": 11712
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Radiate/173.milk",
+   "target": "Supernova/173.milk",
+   "sha256": "061646b5e83a542589749be1480543ddf51803573d17d290709456aba41aa379",
+   "bytes": 16389
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Gas/AdamFx 2 Aderrasi - Airhandler (Last Breath - Calm)Ilusional Discontent2.milk",
+   "target": "Supernova/AdamFx 2 Aderrasi - Airhandler (Last Breath - Calm)Ilusional Discontent2.milk",
+   "sha256": "05e4dcb1502aef58371e8f3b4c7b99404e622048cf8cbff5c0137bb6553a3162",
+   "bytes": 10838
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Radiate/Bmelgren - Liquirdo 2.milk",
+   "target": "Supernova/Bmelgren - Liquirdo 2.milk",
+   "sha256": "7251d5d5c8b8ccaa347ec34ff93c2b4eff24e227f3f6ee587428698ab6479ae7",
+   "bytes": 1649
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Burst/EVET - Mindmelt Responsive mix.milk",
+   "target": "Supernova/EVET - Mindmelt Responsive mix.milk",
+   "sha256": "4b9176587206276a25568d4c75ff7b16b8684fd9d4c82b1ffebf9f64c803afe9",
+   "bytes": 7221
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Shimmer/EoS - starburst 04 double charge.milk",
+   "target": "Supernova/EoS - starburst 04 double charge.milk",
+   "sha256": "213bcb55cc5f7cc740d8a06f005a41d5af99dafd2520c56caed099c59e9ec920",
+   "bytes": 11586
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Radiate/Geiss - 3D - Luz.milk",
+   "target": "Supernova/Geiss - 3D - Luz.milk",
+   "sha256": "ec57b7e84dd99499c357c2963304c94863944fc4826d923dc5867e7dc1b5848c",
+   "bytes": 949
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Lasers/GreatWho + goodie - Lasershow [sunset rift].milk",
+   "target": "Supernova/GreatWho + goodie - Lasershow _sunset rift_.milk",
+   "sha256": "d05c290a8268fead5f0660594dcf37dc5debef561be973201e8eb945a9d0be0d",
+   "bytes": 8352
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Burst/Hexcollie - X warp harsh - klive.milk",
+   "target": "Supernova/Hexcollie - X warp harsh - klive.milk",
+   "sha256": "378bfeb05c02eb7be5d0f9db4a51c442a5ffce1ff42ab55c8d3e7ae4b2b344d9",
+   "bytes": 6621
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Radiate/Stahlregen & Aderrasi + bdrv + EoS + flexi + Geiss + krash + shifter + TEcHNO - Liquid Star (RMX)_1.milk",
+   "target": "Supernova/Stahlregen & Aderrasi + bdrv + EoS + flexi + Geiss + krash + shifter + TEcHNO - Liquid Star (RMX)_1.milk",
+   "sha256": "1cb0f00388a0fbd49d021b28bce30970e747b23c8c08288e2e487c05b5327f6a",
+   "bytes": 8929
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Gas/Stahlregen - Do the Wave (V2 - celestial butterfly).milk",
+   "target": "Supernova/Stahlregen - Do the Wave (V2 - celestial butterfly).milk",
+   "sha256": "8bfaa75cf57b6e063e01ed62684c43f425330092528108d75c7fcc188edc9fc9",
+   "bytes": 4944
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Orbits/Syst3mFailur - satanic ring V2 nz+ --- Isosceles edit3.milk",
+   "target": "Supernova/Syst3mFailur - satanic ring V2 nz+ --- Isosceles edit3.milk",
+   "sha256": "fcc27fa0baf5bcaaed479ec0c494bc7ea6d2c645d99954f315353b2b44f664e5",
+   "bytes": 14870
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Burst/Tripgnosis - Kaleidestrobe.milk",
+   "target": "Supernova/Tripgnosis - Kaleidestrobe.milk",
+   "sha256": "85dc1dcaed62f3b1b04dcaee7ee871eae51da3a9701d93106b32147136ba9995",
+   "bytes": 8016
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Shimmer/Tripgnosis - Manastar.milk",
+   "target": "Supernova/Tripgnosis - Manastar.milk",
+   "sha256": "1345b9efa931312c0658a37c9df9df78ac30d87ac1e28a65f21c57b26582fcc7",
+   "bytes": 6304
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Radiate/Zylot and Geiss - Enlightenment.milk",
+   "target": "Supernova/Zylot and Geiss - Enlightenment.milk",
+   "sha256": "64b98a32fc74ae8ee273abac218826e84afe22a1fa6fe450f0de243800669c9a",
+   "bytes": 6144
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Burst/$$$ Royal - Mashup (276) --- Isosceles edit.milk",
+   "target": "Supernova/___ Royal - Mashup (276) --- Isosceles edit.milk",
+   "sha256": "108e3b3e3f7428cd916576d49c9a3b5043a77f54ea9bde43f521d6cb78608f1e",
+   "bytes": 11871
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Burst/$$$ Royal - Mashup (373).milk",
+   "target": "Supernova/___ Royal - Mashup (373).milk",
+   "sha256": "cb1b262ef689234ed1046f09a3da041e4a203fe8f8cc498b77e8ffe600375702",
+   "bytes": 7562
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Lasers/$$$ Royal - Mashup (85).milk",
+   "target": "Supernova/___ Royal - Mashup (85).milk",
+   "sha256": "72aa522e5cdec8866f14d90c41f18273f1db41f2e6145dafdb79a08f0d5ddcc6",
+   "bytes": 13937
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Radiate/amandio c - dark side of the sun 2.milk",
+   "target": "Supernova/amandio c - dark side of the sun 2.milk",
+   "sha256": "6bfaa7a09beba9eab375b93e8f417a6cfb78540f97298373d80b1930621a0610",
+   "bytes": 5575
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Burst/animal vd.milk",
+   "target": "Supernova/animal vd.milk",
+   "sha256": "2ff5ea730a8992ff88ed2a4e8c926c4853af23558c074b3a3932dd67bd83d4d5",
+   "bytes": 13225
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Radiate/bmelgren - Getter Sun tweek 1.milk",
+   "target": "Supernova/bmelgren - Getter Sun tweek 1.milk",
+   "sha256": "b50b164f17f1cb970db6c65c32361356dc052985f53c2d471c4506190fc66ffe",
+   "bytes": 1241
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Burst/fiShbRaiN - betelguese3 aa.milk",
+   "target": "Supernova/fiShbRaiN - betelguese3 aa.milk",
+   "sha256": "6a3f541d0af201836c132419d55901771d90dddf9b421f213ff1727c4b662443",
+   "bytes": 6862
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Burst/suksma - standing above the crowd, he had a voice that was strong and loud.milk",
+   "target": "Supernova/suksma - standing above the crowd, he had a voice that was strong and loud.milk",
+   "sha256": "3750b7b47884bb9b29ed3e559c813ff90b9949c304731e900d3906054b38e55c",
+   "bytes": 18441
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Radiate/suksma - sun pod gambit couch.milk",
+   "target": "Supernova/suksma - sun pod gambit couch.milk",
+   "sha256": "4791e8d0d818c6e02ffbee08daa277469aab2b13e8af55ea12a7f71769183476",
+   "bytes": 9713
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Supernova/Burst/suksma - time is a prison.milk",
+   "target": "Supernova/suksma - time is a prison.milk",
+   "sha256": "4eec9c7059acb3a32cd93c2fed6cd63ddf42d73932b66fdf035ad35361ed3a44",
+   "bytes": 12336
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Wire Mirror/Bmelgren&rovastar-schisathing5.milk",
+   "target": "Waveform/Bmelgren&rovastar-schisathing5.milk",
+   "sha256": "dc5cb72bab549f2d6c564358862db3e6286222b4f894d2c2c3d93597901234d8",
+   "bytes": 1486
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Wire Mirror/EVET - Spincycle 2.milk",
+   "target": "Waveform/EVET - Spincycle 2.milk",
+   "sha256": "0f44d2010b1e753c14ceabaf609273cecaa7a0107568575628dd2e64ef0780ee",
+   "bytes": 13151
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Wire Flat Double/Geiss - Cosmic Dust 2 - Game of Life mix.milk",
+   "target": "Waveform/Geiss - Cosmic Dust 2 - Game of Life mix.milk",
+   "sha256": "c134c4dc9d9cb7e16ef9000be2553818158fd2389cedd9bb508c30d1b36d0400",
+   "bytes": 7559
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Wire Flat/Geiss - Soft.milk",
+   "target": "Waveform/Geiss - Soft.milk",
+   "sha256": "7b744cd240ec550b39fe23d153ebbc2cc40e36824e6bfbc1a45709c72664f9ee",
+   "bytes": 5845
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Wire Flat Double/Geiss - Tokamak Plus Painterly.milk",
+   "target": "Waveform/Geiss - Tokamak Plus Painterly.milk",
+   "sha256": "c7d57354110a3d30b4d43d3cd76b77eb2e641d1532f2c232ce9b5284581c3721",
+   "bytes": 5339
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Wire Tangle/Hexcollie - hairy colors.milk",
+   "target": "Waveform/Hexcollie - hairy colors.milk",
+   "sha256": "6174e64231ecbac1d572ffe9985d3bed190288cf154b105e8e3aa4e35ed5be8a",
+   "bytes": 8449
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Spectrum/Jc - Flow with the Go nz+.milk",
+   "target": "Waveform/Jc - Flow with the Go nz+.milk",
+   "sha256": "c61725083ce1f9a340c88ebc814047113429c39ae368920ce6aa8b5c4217d148",
+   "bytes": 14421
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Spectrum/LuxXx - Carnivirous Star I.milk",
+   "target": "Waveform/LuxXx - Carnivirous Star I.milk",
+   "sha256": "4dde624fb2cadb6dc9eba2257875ff11b4eece6af6a4ed20c355781a21ecddad",
+   "bytes": 22628
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Wire Flat Double/MegalomaGreg - Ambitions [Flexi's mix 12 growth] [remix 11 color strike].milk",
+   "target": "Waveform/MegalomaGreg - Ambitions _Flexi's mix 12 growth_ _remix 11 color strike_.milk",
+   "sha256": "3034cb17812635f311c01ada4a629adad97c9136c2d60176b728f8e12ef1ae3e",
+   "bytes": 6698
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Wire Tangle/Mig_039.milk",
+   "target": "Waveform/Mig_039.milk",
+   "sha256": "52329ee344e81313eba74b6d759545930e624a85cf2ee2d17ddbbf41fafdfc07",
+   "bytes": 5641
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Wire Tangle/Mig_091.milk",
+   "target": "Waveform/Mig_091.milk",
+   "sha256": "a3d89f8e8c66e17db6f3f663cfff56981e767b44afd3b58b6a58455b38ef4aa8",
+   "bytes": 7236
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Wire Tangle/Rovastar - Voyage.milk",
+   "target": "Waveform/Rovastar - Voyage.milk",
+   "sha256": "af32f3b6420a81f81b1b9e8f620f05cac9bbe3473e9786e3a966f32f5b71ce41",
+   "bytes": 959
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Wire Tunnel/ShadowHarlequin - Lovely Shiny Cubes [ liquid starburst rmx ] - unchained + rovaster - luckless.milk",
+   "target": "Waveform/ShadowHarlequin - Lovely Shiny Cubes _ liquid starburst rmx _ - unchained + rovaster - luckless.milk",
+   "sha256": "d775f4b080fb1540717189b1c37dfaa50bbcc9d8af771b5cd7eeef4e8dbdaadd",
+   "bytes": 17618
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Wire Tangle/Stahlregen & Geiss + Phat + StudioMusic + Rovastar - Cataracts (Soft Mix - Dots) (Jelly).milk",
+   "target": "Waveform/Stahlregen & Geiss + Phat + StudioMusic + Rovastar - Cataracts (Soft Mix - Dots) (Jelly).milk",
+   "sha256": "7a691e24a2e700200b11c78d44746adc14f4cd16b504483e48907a77a787578f",
+   "bytes": 9274
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Wire Tangle/Valhala - Core.milk",
+   "target": "Waveform/Valhala - Core.milk",
+   "sha256": "a21d66876b025ab50947ce96bfbed5360123f860931c88271b1dcac34b64e651",
+   "bytes": 4204
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Wire Spirograph/$$$ Royal - Mashup (386).milk",
+   "target": "Waveform/___ Royal - Mashup (386).milk",
+   "sha256": "5214126d7dabd6d451d4f71c7c37482ee9a6c57fc42368dd727932ed162a0cd7",
+   "bytes": 8047
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Wire Spirograph/$$$ Royal - Mashup (400).milk",
+   "target": "Waveform/___ Royal - Mashup (400).milk",
+   "sha256": "9bfe2a2c2043975095ad58c10dfd617d150fc7efc8526f8b9f1db73267d290da",
+   "bytes": 6947
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Wire Spirograph/fat cancer arched ass nun nz+.milk",
+   "target": "Waveform/fat cancer arched ass nun nz+.milk",
+   "sha256": "27e355c4fbf2d35dfb23c2edd4a240fbe838bac2fa0c056ef6e395fb2ff7e3b6",
+   "bytes": 10399
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Wire Circular/mosaic octopus 7.milk",
+   "target": "Waveform/mosaic octopus 7.milk",
+   "sha256": "5741e53adf091c0b106e07ab32f5407667cfc558cdc53499387d5e3a5f765d98",
+   "bytes": 6445
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Wire Circular/phinjamain.milk",
+   "target": "Waveform/phinjamain.milk",
+   "sha256": "f3c0ec4b5eec34f58b392f7da440977c43956c3ba21b45facaa5d0cd3816eb90",
+   "bytes": 6037
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Spectrum/shifter - mosaique simple - foobar2000 nz+.milk",
+   "target": "Waveform/shifter - mosaique simple - foobar2000 nz+.milk",
+   "sha256": "16e54bee0b50530c391a04479f3f31bbc330a964b96c095de2a0582e1fb6b53b",
+   "bytes": 12217
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Spectrum/suksma - n19 opt - a happy innocent time that is gone, corrupted by time - long2(1).milk",
+   "target": "Waveform/suksma - n19 opt - a happy innocent time that is gone, corrupted by time - long2(1).milk",
+   "sha256": "0b88e466ae02a9b1cd7ad14dacc35087e78018f5069234251af659bb04f73238",
+   "bytes": 15806
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Spectrum/suksma - negative infinity for not flinching2.milk",
+   "target": "Waveform/suksma - negative infinity for not flinching2.milk",
+   "sha256": "2b5cfcd71d359a900f4ac42f1c0351e73017feb5e945f879fe7061e705183a2c",
+   "bytes": 11130
+  },
+  {
+   "path": "presets-cream-of-the-crop-0180df21f5e0bd39b9060cc5de420ed2f1f9e509/Waveform/Wire Tangle/suksma - supermarket, shelves, deli, cashier, optical.milk",
+   "target": "Waveform/suksma - supermarket, shelves, deli, cashier, optical.milk",
+   "sha256": "e4f4e8ffdd59aaf265b010986190b580e52771b2dfe6e312064185c220b9fa77",
+   "bytes": 6179
+  }
+ ]
+}

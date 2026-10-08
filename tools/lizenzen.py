@@ -18,6 +18,10 @@ OUT = ROOT / "shared" / "lizenzen" / "lizenzen.json"
 FONTS = ROOT / "linux" / "data" / "fonts"
 COMMON = Path("/usr/share/common-licenses")
 
+# Card 93611f35 (Olaf 08.10.): not shipped – loaded on request from projectM; the text is projectM's own notice, word for word.
+PRESETS = ("Milkdrop-Presets (auf Wunsch geladen)", "projectM cream of the crop", "ohne ausdrückliche Lizenz", "Presets",
+           "Bilder für Milkdrop, erst nach Hinweis von github.com geladen")
+
 # Name, Version, Lizenz (SPDX), Text-Schlüssel ("" = kein Text, Systempaket), Verwendung
 ANDROID = [
     ("FFmpeg (eigener Build, nur Audio)", "7.1.2", "LGPL-2.1-or-later", "FFmpeg", "Seltene Formate wie WMA, APE, WavPack, DSD im Original abspielen"),
@@ -30,10 +34,12 @@ ANDROID = [
     ("Kotlin", "2.0.21", "Apache-2.0", "Apache-2.0", "Programmiersprache"),
     ("Inter", "", "OFL-1.1", "Inter", "Schrift der App"),
     ("Caveat", "", "OFL-1.1", "Caveat", "Handschrift auf Mixtape-Hüllen"),
+    PRESETS,
 ]
 SHIPPED = [
     ("Caveat", "", "OFL-1.1", "Caveat", "Handschrift auf Mixtape-Hüllen (mitgeliefert)"),
     ("projectM", "4.1.7", "LGPL-2.1-or-later", "projectM", "Milkdrop-Visualisierung (bei der Installation aus dem Quelltext gebaut)"),
+    PRESETS,
 ]
 UBUNTU = [
     ("GTK 4, libadwaita, GLib, Pango, GdkPixbuf", "Ubuntu", "LGPL-2.1-or-later", "", "Oberfläche (Ubuntu-Pakete, nicht mitgeliefert)"),
@@ -85,6 +91,14 @@ def reflow(text):
     return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip() + "\n"
 
 
+def presets_notice():
+    """projectM's notice for the preset pack (from shared/milkdrop/auswahl.json, tools/milkdrop-auswahl.py), word for word."""
+    choice = json.loads((ROOT / "shared" / "milkdrop" / "auswahl.json").read_text(encoding="utf-8"))
+    return (f"Nicht in LiDio enthalten. Auf Wunsch lädt LiDio {len(choice['presets'])} Presets aus {choice['source']} "
+            f"(Commit {choice['commit'][:12]}) direkt von github.com und prüft jede Datei (SHA-256).\n\n"
+            f"Hinweis von projectM (LICENSE.md, wörtlich):\n\n{choice['notice']}")
+
+
 def main():
     lgpl = (COMMON / "LGPL-2.1").read_text(encoding="utf-8")
     apache = (COMMON / "Apache-2.0").read_text(encoding="utf-8")
@@ -96,6 +110,7 @@ def main():
         "Sonivox": NOTICES["Sonivox"] + "\n\n" + apache,
         "Inter": (FONTS / "OFL-Inter.txt").read_text(encoding="utf-8"),
         "Caveat": (FONTS / "OFL-Caveat.txt").read_text(encoding="utf-8"),
+        "Presets": presets_notice(),
     }
     texts = {name: reflow(text) for name, text in texts.items()}
     entry = lambda e: dict(zip(("name", "version", "license", "text", "use"), e))

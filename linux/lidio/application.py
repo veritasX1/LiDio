@@ -259,9 +259,57 @@ class Application(Adw.Application):
                 self.window.toast("Milkdrop fehlt: native/build-milk.sh einmal ausführen (siehe LIESMICH).")
             return
         w = getattr(self, "milk", None)
+        if not milk.installed():
+            self._ask_milk_presets(self.open_milkdrop)
+            return
         if not w or not w.get_visible():
             self.milk = milk.MilkWindow(self)
         self.milk.present()
+
+    def _ask_milk_presets(self, then):
+        """Card 93611f35 (Olaf's words): where the presets come from, that they carry no licence, how much – only on a click,
+        with progress; then what was asked for."""
+        from . import milk
+        c = milk.choice()
+        if c is None or not self.window:
+            return
+        dialog = Adw.AlertDialog(heading=_("Milkdrop-Presets laden?"),
+                                 body=_("Die Milkdrop-Presets kommen von projectM (github.com). Sie stehen unter keiner ausdrücklichen Lizenz, die Autoren gelten als Urheber. Jetzt laden?")
+                                 + "\n\n" + _("Geladen werden {zip} MB, auf dem Gerät bleiben {kept} Presets (etwa 3 MB). Löschen kannst du sie jederzeit in den Einstellungen.",
+                                                zip=c["zip_bytes"] // 1048576, kept=len(c["presets"])))
+        dialog.add_response("cancel", _("Abbrechen")); dialog.add_response("load", _("Laden"))
+        dialog.set_response_appearance("load", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_default_response("load"); dialog.set_close_response("cancel")
+
+        def on_response(_d, response):
+            if response != "load":
+                return
+            # While it loads: a small sheet with the progress (the question has closed by now).
+            sheet = Adw.Dialog(title=_("Milkdrop-Presets laden?"), content_width=360, can_close=False)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=24, margin_bottom=24, margin_start=24, margin_end=24)
+            box.append(Gtk.Label(label=_("Wird geladen …"), xalign=0))
+            bar = Gtk.ProgressBar(); box.append(bar)
+            sheet.set_child(box)
+            sheet.present(self.window)
+
+            def work():
+                try:
+                    milk.install(progress=lambda done, of: GLib.idle_add(bar.set_fraction, min(1.0, done / max(1, of))))
+                    problem = None
+                except Exception as error:   # network, checksum – nothing kept
+                    problem = str(error) or _("Laden ging nicht.")
+
+                def finish():
+                    sheet.set_can_close(True); sheet.close()
+                    if problem:
+                        self.window.toast(problem)
+                    else:
+                        then()
+                    return False
+                GLib.idle_add(finish)
+            threading.Thread(target=work, daemon=True).start()
+        dialog.connect("response", on_response)
+        dialog.present(self.window)
 
     def show_help(self):
         from .help import guide
@@ -323,6 +371,22 @@ class Application(Adw.Application):
         small.set_visible(mode.get_active())
         mode.connect("notify::active", lambda r, _: (self._set("winampModus", r.get_active()), small.set_visible(r.get_active())))
         look.add(small)
+        # Milkdrop's presets (card 93611f35): loaded only on request, deletable here at any time.
+        from . import milk
+        if milk.available():
+            presets_row = Adw.ActionRow(title=_("Milkdrop-Presets"))
+            button = Gtk.Button(valign=Gtk.Align.CENTER)
+            def show_state():
+                on = milk.installed()
+                presets_row.set_subtitle(_("Geladen") if on else _("Nicht geladen – kommen auf Wunsch von projectM"))
+                button.set_label(_("Löschen") if on else _("Laden"))
+            def clicked(_b):
+                if milk.installed():
+                    milk.remove(); show_state()
+                else:
+                    self._ask_milk_presets(show_state)
+            button.connect("clicked", clicked); show_state()
+            presets_row.add_suffix(button); look.add(presets_row)
         page.add(look)
         lyr = Adw.PreferencesGroup(title="Liedtexte")
         net = Adw.SwitchRow(title=_("Liedtexte aus dem Netz"), subtitle=_("Fehlt einer auf dem Server, fragt LiDio lrclib.net (nur Titel und Interpret)."),
@@ -347,7 +411,7 @@ class Application(Adw.Application):
         d.present(self.window)
 
     def about(self):
-        a = Adw.AboutDialog(application_name=APP_NAME, application_icon=APP_ID, version="0.1", developer_name="LiSoftware",
+        a = Adw.AboutDialog(application_name=APP_NAME, application_icon=APP_ID, version="0.4.2b", developer_name="LiSoftware",
                             license_type=Gtk.License.GPL_3_0, comments=_("Deine Musik vom eigenen Server – wie Musik auf dem Mac, ohne Abo."),
                             website="https://lisoftware.de/lidio/")
         a.set_copyright("© 2026 LiSoftware")

@@ -1,14 +1,85 @@
 """Milkdrop for Ubuntu (card ef3a3dfb): projectM 4 (LGPL-2.1, built by native/build-milk.sh with a small patch) in a window of
-its own, fed with what plays. The presets are projectM's public-domain "cream of the crop" (a selection, like on Android).
+its own, fed with what plays. The presets (a selection of projectM's "cream of the crop") are loaded on request, like on
+Android (card 93611f35): they carry no explicit licence, so LiDio ships none.
 Click: next preset · double click or F: full screen · ←/→: presets · Esc: close."""
-import ctypes, os, random, threading
+import ctypes, hashlib, json, os, random, shutil, threading, urllib.request, zipfile
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk, Gdk
 from .i18n import _
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PRESETS = os.path.join(HERE, "data", "milkdrop")
+PRESETS = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "lidio", "milkdrop")
+MARKER = ".geprueft"
+
+
+def choice():
+    """shared/milkdrop/auswahl.json (tools/milkdrop-auswahl.py): the fixed commit, the ZIP's checksum, projectM's notice and
+    the chosen presets with their checksums – beside the code when installed."""
+    for path in (os.path.join(os.path.dirname(HERE), "shared", "milkdrop", "auswahl.json"), os.path.join(HERE, "lidio", "milkdrop-auswahl.json")):
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+    return None
+
+
+def installed():
+    """Loaded and checked: the marker holds the checksum of the ZIP they came from."""
+    c = choice()
+    try:
+        with open(os.path.join(PRESETS, MARKER)) as f:
+            return c is not None and f.read() == c["zip_sha256"]
+    except OSError:
+        return False
+
+
+def remove():
+    shutil.rmtree(PRESETS, ignore_errors=True)
+
+
+class Mismatch(Exception):
+    pass
+
+
+def install(progress=None, url=None, c=None):
+    """Fetches the fixed commit's ZIP straight from github.com, checks it and every chosen file (SHA-256), keeps only the
+    selection and drops the ZIP. Raises on any mismatch – then nothing is kept. `url`/`c` for tests; progress(done, of)."""
+    c = c or choice()
+    cache = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "lidio")
+    os.makedirs(cache, exist_ok=True)
+    zpath = os.path.join(cache, "milkdrop.zip")
+    remove()
+    try:
+        digest = hashlib.sha256()
+        request = urllib.request.Request(url or c["url"], headers={"User-Agent": "LiDio (https://lisoftware.de/lidio)"})
+        with urllib.request.urlopen(request, timeout=30) as response, open(zpath, "wb") as out:
+            done = 0
+            while chunk := response.read(64 * 1024):
+                out.write(chunk); digest.update(chunk); done += len(chunk)
+                if progress:
+                    progress(done, c["zip_bytes"])
+        if digest.hexdigest() != c["zip_sha256"]:
+            raise Mismatch(_("Die geladene Datei ist nicht die erwartete – nichts übernommen."))
+        with zipfile.ZipFile(zpath) as archive:
+            for p in c["presets"]:
+                try:
+                    data = archive.read(p["path"])
+                except KeyError:
+                    raise Mismatch(_("Die geladene Datei ist nicht die erwartete – nichts übernommen."))
+                if hashlib.sha256(data).hexdigest() != p["sha256"]:
+                    raise Mismatch(_("Die geladene Datei ist nicht die erwartete – nichts übernommen."))
+                target = os.path.join(PRESETS, p["target"])
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with open(target, "wb") as f:
+                    f.write(data)
+        with open(os.path.join(PRESETS, MARKER), "w") as f:
+            f.write(c["zip_sha256"])
+    except Exception:
+        remove()
+        raise
+    finally:
+        if os.path.exists(zpath):
+            os.remove(zpath)
 
 
 def _library():
@@ -35,10 +106,13 @@ LIB = _library()
 
 
 def available():
-    return LIB is not None and os.path.isdir(PRESETS)
+    """projectM is there (built at installation); the presets may still have to be loaded – see installed()."""
+    return LIB is not None
 
 
 def presets():
+    if not installed():
+        return []
     out = []
     for root, _, files in os.walk(PRESETS):
         out += [os.path.join(root, f) for f in files if f.endswith(".milk")]

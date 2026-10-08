@@ -362,7 +362,7 @@ fun WinampScreen(state: AppState, server: MusicServer, onLibrary: () -> Unit) {
         }
         if (w.eq) Box(Modifier.offset { IntOffset(l.mainX, l.mainY + l.eqY) }) { EqWindow(state, skin, l.main) }
         if (w.playlist && l.plH >= 58) Box(Modifier.offset { IntOffset(l.plX, l.plY) }) {
-            if (w.milk && Milk.loaded) MilkWindow(state, with(density) { l.plScale.px(l.plW).toDp() }, with(density) { l.plScale.px(l.plH).toDp() }) { menu = true }
+            if (w.milk && Milk.loaded && state.milkPresets) MilkWindow(state, with(density) { l.plScale.px(l.plW).toDp() }, with(density) { l.plScale.px(l.plH).toDp() }) { menu = true }
             else PlaylistWindow(state, skin, l.plScale, l.plW, l.plH, onAdd = onLibrary, onMenu = { menu = true })
         }
     }
@@ -766,8 +766,10 @@ private fun WinampMenu(state: AppState, onLibrary: () -> Unit, onClose: () -> Un
             ListRow(if (w.playlist) tr("Playlist ausblenden") else tr("Playlist einblenden"), onClick = { w.playlist = !w.playlist; w.save(); onClose() })
             ListRow(tr("Skin wählen …"), onClick = { onClose(); onLibrary(); state.open(Route.Skins) })
             // Winamp's Ctrl+Shift+K: Milkdrop.
-            if (Milk.loaded) ListRow(if (w.milk) tr("Playlist statt Milkdrop") else tr("Milkdrop im Fenster"), onClick = { w.milk = !w.milk; w.playlist = true; w.save(); onClose() })
-            if (Milk.loaded) ListRow(tr("Milkdrop als Vollbild"), onClick = { onClose(); state.milk = true })
+            // Without the presets yet: first the notice and the loading (card 93611f35).
+            if (Milk.loaded) ListRow(if (w.milk && state.milkPresets) tr("Playlist statt Milkdrop") else tr("Milkdrop im Fenster"), onClick = {
+                onClose(); if (w.milk && state.milkPresets) { w.milk = false; w.save() } else state.withMilkPresets { w.milk = true; w.playlist = true; w.save() } })
+            if (Milk.loaded) ListRow(tr("Milkdrop als Vollbild"), onClick = { onClose(); state.withMilkPresets { state.milk = true } })
             ListRow(tr("Mediathek"), onClick = { onClose(); onLibrary() })
             ListRow(tr("Zur normalen Ansicht"), separator = false, titleColor = ink.tint, onClick = { w.on = false; w.save(); onClose() })
         }

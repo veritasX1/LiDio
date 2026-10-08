@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,11 +19,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -42,11 +46,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import java.io.File
+import kotlinx.coroutines.launch
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
-/** Card ef3a3dfb: Milkdrop through projectM (LGPL-2.1) – the visualisation Winamp made famous. The presets come with the app
- *  (projectM's public-domain "cream of the crop", a selection). The sound comes from the same ring as Winamp's analyser. */
+/** Card ef3a3dfb: Milkdrop through projectM (LGPL-2.1) – the visualisation Winamp made famous. The presets are loaded on
+ *  request ([MilkPresets], card 93611f35). The sound comes from the same ring as Winamp's analyser. */
 object Milk {
     val loaded: Boolean = runCatching { System.loadLibrary("projectM-4"); System.loadLibrary("lidiomilk") }.isSuccess
 
@@ -57,24 +62,75 @@ object Milk {
     @JvmStatic external fun nFrame(h: Long)
     @JvmStatic external fun nDestroy(h: Long)
 
-    /** The presets, copied once from the app's assets into its files (projectM reads files). */
-    fun presets(context: Context): List<File> {
-        val dir = File(context.filesDir, "milkdrop")
-        val marker = File(dir, ".version")
-        val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString() }.getOrDefault("1")
-        if (marker.takeIf { it.exists() }?.readText() != version) {
-            dir.deleteRecursively()
-            context.assets.list("milkdrop")?.forEach { cat ->
-                val to = File(dir, cat).apply { mkdirs() }
-                context.assets.list("milkdrop/$cat")?.forEach { f -> context.assets.open("milkdrop/$cat/$f").use { i -> File(to, f).outputStream().use { i.copyTo(it) } } }
-            }
-            marker.writeText(version)
-        }
-        return dir.walk().filter { it.isFile && it.extension == "milk" }.sortedBy { it.path }.toList()
-    }
+    /** The presets the user loaded (projectM reads files) – none until then. */
+    fun presets(context: Context): List<File> =
+        if (MilkPresets.installed(context)) MilkPresets.dir(context).walk().filter { it.isFile && it.extension == "milk" }.sortedBy { it.path }.toList()
+        else emptyList()
 }
 
-/** The GL side: projectM is created on the GL thread, fed with the last heard samples and asked for a frame each time. */
+/**
+ * Milkdrop presets on request (card 93611f35, Olaf's choice 08.10.): projectM's "cream of the crop" carries no explicit licence
+ * – its authors count as the owners – so LiDio ships none. On a tap, after a notice, it fetches one fixed commit of the pack
+ * as a ZIP straight from github.com (no stop on our side), checks the ZIP's SHA-256 and every chosen file's, keeps only
+ * the selection of shared/milkdrop/auswahl.json in its own files and drops the ZIP. Deletable at any time.
+ */
+object MilkPresets {
+    class Choice(val url: String, val zipSha256: String, val zipBytes: Long, val notice: String, val files: List<Triple<String, String, String>>)
+
+    fun choice(context: Context): Choice {
+        val o = org.json.JSONObject(context.assets.open("milkdrop-auswahl.json").use { it.readBytes().decodeToString() })
+        val list = o.getJSONArray("presets")
+        return Choice(o.getString("url"), o.getString("zip_sha256"), o.getLong("zip_bytes"), o.getString("notice"),
+            (0 until list.length()).map { list.getJSONObject(it).let { p -> Triple(p.getString("path"), p.getString("target"), p.getString("sha256")) } })
+    }
+
+    fun dir(context: Context) = File(context.filesDir, "milkdrop")
+    private fun marker(context: Context) = File(dir(context), ".geprueft")
+
+    /** Loaded and checked – the marker holds the ZIP's checksum it came from. */
+    fun installed(context: Context): Boolean = runCatching { marker(context).readText() == choice(context).zipSha256 }.getOrDefault(false)
+
+    fun remove(context: Context) { dir(context).deleteRecursively() }
+
+    /** Loads, checks and unpacks; [progress] gets (bytes, of). Throws on any mismatch – then nothing is kept. [url] for tests. */
+    fun install(context: Context, url: String? = null, progress: (Long, Long) -> Unit = { _, _ -> }, choice: Choice = choice(context)) {
+        val zip = File(context.cacheDir, "milkdrop.zip")
+        remove(context)
+        try {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            val connection = java.net.URL(url ?: choice.url).openConnection() as java.net.HttpURLConnection
+            connection.connectTimeout = 20_000; connection.readTimeout = 30_000; connection.instanceFollowRedirects = true
+            connection.setRequestProperty("User-Agent", "LiDio (https://lisoftware.de/lidio)")
+            connection.inputStream.use { input ->
+                zip.outputStream().use { out ->
+                    val buffer = ByteArray(64 * 1024); var total = 0L
+                    while (true) {
+                        val n = input.read(buffer); if (n < 0) break
+                        out.write(buffer, 0, n); digest.update(buffer, 0, n); total += n; progress(total, choice.zipBytes)
+                    }
+                }
+            }
+            if (hex(digest.digest()) != choice.zipSha256) throw java.io.IOException(tr("Die geladene Datei ist nicht die erwartete – nichts übernommen."))
+            java.util.zip.ZipFile(zip).use { archive ->
+                for ((path, target, sha) in choice.files) {
+                    val bytes = archive.getEntry(path)?.let { e -> archive.getInputStream(e).use { it.readBytes() } }
+                        ?: throw java.io.IOException(tr("Die geladene Datei ist nicht die erwartete – nichts übernommen."))
+                    if (hex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes)) != sha)
+                        throw java.io.IOException(tr("Die geladene Datei ist nicht die erwartete – nichts übernommen."))
+                    File(dir(context), target).apply { parentFile?.mkdirs() }.writeBytes(bytes)
+                }
+            }
+            marker(context).writeText(choice.zipSha256)
+        } catch (error: Exception) {
+            remove(context); throw error
+        } finally {
+            zip.delete()
+        }
+    }
+
+    private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
+}
+
 internal class MilkRenderer(private val presets: List<File>) : GLSurfaceView.Renderer {
     var handle = 0L
     @Volatile var wanted: Int = 0
@@ -185,3 +241,47 @@ fun MilkWindow(state: AppState, width: androidx.compose.ui.unit.Dp, height: andr
 
 private fun Modifier.androidx_combined(onClick: () -> Unit, onLongClick: () -> Unit, onDouble: () -> Unit) =
     pointerInput(Unit) { detectTapGestures(onTap = { onClick() }, onLongPress = { onLongClick() }, onDoubleTap = { onDouble() }) }
+
+
+/** The notice before Milkdrop's presets are loaded (card 93611f35, Olaf's words): where they come from, that they carry no
+ *  licence, how much – and only on a tap; with progress, then what was asked for. */
+@Composable
+fun MilkPresetsSheet(state: AppState, then: () -> Unit) {
+    val ink = Ink
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val choice = remember { MilkPresets.choice(context) }
+    var loading by remember { mutableStateOf<Float?>(null) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = { if (loading == null) state.milkAsk = null }) {
+        Column(Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(14.dp)).background(ink.elevated).padding(16.dp)) {
+            Label(tr("Milkdrop-Presets laden?"), 17f, 600)
+            Label(tr("Die Milkdrop-Presets kommen von projectM (github.com). Sie stehen unter keiner ausdrücklichen Lizenz, die Autoren gelten als Urheber. Jetzt laden?"),
+                15f, lines = 8, modifier = Modifier.padding(top = 8.dp))
+            Label(tr("Geladen werden {zip} MB, auf dem Gerät bleiben {kept} Presets (etwa 3 MB). Löschen kannst du sie jederzeit in den Einstellungen.",
+                "zip" to (choice.zipBytes / 1_048_576), "kept" to choice.files.size), 13f, color = ink.secondary, lines = 4, modifier = Modifier.padding(top = 8.dp))
+            problem?.let { Label(it, 13f, color = Color(0xFFFF3B30), lines = 4, modifier = Modifier.padding(top = 8.dp)) }
+            loading?.let { f ->
+                Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(ink.separator)) {
+                    Box(Modifier.fillMaxWidth(f.coerceIn(0f, 1f)).height(4.dp).background(ink.tint))
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.End) {
+                if (loading == null) {
+                    Label(tr("Abbrechen"), 17f, color = ink.tint, modifier = Modifier.clickable(role = Role.Button) { state.milkAsk = null }.padding(8.dp))
+                    Label(tr("Laden"), 17f, 600, color = ink.tint, modifier = Modifier.clickable(role = Role.Button) {
+                        problem = null; loading = 0f
+                        scope.launch {
+                            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching { MilkPresets.install(context, progress = { done, of -> loading = done.toFloat() / of.coerceAtLeast(1) }) }
+                            }
+                            loading = null
+                            result.onSuccess { state.milkPresets = true; state.milkAsk = null; then() }
+                                .onFailure { problem = it.message ?: tr("Laden ging nicht.") }
+                        }
+                    }.padding(8.dp))
+                }
+            }
+        }
+    }
+}

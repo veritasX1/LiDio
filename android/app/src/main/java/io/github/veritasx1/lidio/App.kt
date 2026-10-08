@@ -118,6 +118,16 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
     var tour by mutableStateOf<Int?>(null)
     /** Milkdrop full screen (card ef3a3dfb). */
     var milk by mutableStateOf(false)
+    /** Milkdrop's presets are loaded on request (card 93611f35): whether they are here … */
+    var milkPresets by mutableStateOf(MilkPresets.installed(accounts.context).also {
+        // Earlier versions copied the shipped presets into the app's files – not loaded on request, so they go.
+        if (!it) MilkPresets.remove(accounts.context)
+    })
+    /** … and, while the notice asks, what to do once they are (null = no notice). */
+    var milkAsk by mutableStateOf<(() -> Unit)?>(null)
+
+    /** Runs [action] with the presets – after the notice and the loading, if they are not here yet. */
+    fun withMilkPresets(action: () -> Unit) { if (milkPresets) action() else milkAsk = action }
     var adding by mutableStateOf(false)
     /** While a local folder is being read: how many titles so far (card 2d0c9407). */
     var scanning by mutableStateOf<Int?>(null)
@@ -412,7 +422,8 @@ fun LiDioApp(state: AppState) {
         }
         // Short notes go away by themselves, like iOS's banners (errors stay until tapped).
         LaunchedEffect(state.notice) { if (state.notice != null) { delay(3000); state.notice = null } }
-        if (state.milk && Milk.loaded) MilkScreen(state) { state.milk = false }
+        if (state.milk && Milk.loaded && state.milkPresets) MilkScreen(state) { state.milk = false }
+        state.milkAsk?.let { then -> MilkPresetsSheet(state, then) }
         state.tour?.let { i ->
             TourOverlay(i, anchors, onNext = { state.tour = if (i < Tour.steps().lastIndex) i + 1 else null }, onSkip = { state.tour = null })
         }
