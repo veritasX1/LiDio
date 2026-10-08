@@ -250,7 +250,7 @@ def without_duplicates(tracks):
 
 # ---------- public playlists ----------
 def _get(url, headers=None):
-    req = urllib.request.Request(url, headers={"User-Agent": "LiDio/0.1", **(headers or {})})
+    req = urllib.request.Request(url, headers={"User-Agent": "LiDio/0.4.2", **(headers or {})})
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
             return json.loads(r.read())

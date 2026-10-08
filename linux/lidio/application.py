@@ -338,7 +338,7 @@ class Application(Adw.Application):
     def about(self):
         a = Adw.AboutDialog(application_name=APP_NAME, application_icon=APP_ID, version="0.1", developer_name="LiSoftware",
                             license_type=Gtk.License.GPL_3_0, comments=_("Deine Musik vom eigenen Server – wie Musik auf dem Mac, ohne Abo."),
-                            website="https://exampleserver.lisoftware.de")
+                            website="https://lisoftware.de/lidio/")
         a.present(self.window)
 
     # ---------- server dialog ----------

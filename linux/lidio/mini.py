@@ -192,7 +192,7 @@ class Museum:
     @classmethod
     def _q(cls, query, variables):
         req = urllib.request.Request(cls.API, json.dumps({"query": query, "variables": variables}).encode(),
-                                     {"Content-Type": "application/json", "User-Agent": "LiDio/0.1 (https://exampleserver.lisoftware.de/lidio)"})
+                                     {"Content-Type": "application/json", "User-Agent": "LiDio/0.4.2"})
         with urllib.request.urlopen(req, timeout=20) as r:
             return json.loads(r.read())["data"]
 
@@ -211,7 +211,7 @@ class Museum:
     def install(node):
         os.makedirs(SKINS, exist_ok=True)
         md5 = node["md5"]
-        req = urllib.request.Request(node["download_url"], headers={"User-Agent": "LiDio/0.1 (https://exampleserver.lisoftware.de/lidio)"})
+        req = urllib.request.Request(node["download_url"], headers={"User-Agent": "LiDio/0.4.2"})
         with urllib.request.urlopen(req, timeout=30) as r:
             data = r.read(32 << 20)
         with open(os.path.join(SKINS, md5 + ".wsz"), "wb") as f:

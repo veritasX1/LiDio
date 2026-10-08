@@ -38,7 +38,7 @@ def from_srt(text):
 
 def _ask(url):
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "LiDio (https://exampleserver.lisoftware.de)"}), timeout=10) as r:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "LiDio/0.4.2"}), timeout=10) as r:
             return json.load(r)
     except Exception:
         return None

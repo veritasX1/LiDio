@@ -75,7 +75,7 @@ object Lyrics {
         fun ask(url: String): String? {
             val c = URL(url).openConnection() as HttpURLConnection
             c.connectTimeout = 8000; c.readTimeout = 12000
-            c.setRequestProperty("User-Agent", "LiDio (https://exampleserver.lisoftware.de)")
+            c.setRequestProperty("User-Agent", "LiDio/0.4.2")
             return try { if (c.responseCode == 200) c.inputStream.bufferedReader().readText() else null } finally { c.disconnect() }
         }
         fun pick(j: JSONObject): String? = if (j.optBoolean("instrumental")) null

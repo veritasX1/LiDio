@@ -137,7 +137,7 @@ def load(url, callback, fallback=None):
                 data = f.read()
         else:
             try:
-                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "LiDio/0.1 (https://exampleserver.lisoftware.de/lidio)"}), timeout=15) as r:
+                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "LiDio/0.4.2"}), timeout=15) as r:
                     data = r.read()
                 os.makedirs(CACHE, exist_ok=True)
                 with open(path + ".neu", "wb") as f:
