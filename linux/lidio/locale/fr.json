@@ -810,5 +810,9 @@
  "Zum Mixtape hinzufügen": "Ajouter à une mixtape",
  "Zum Mixtape hinzufügen …": "Ajouter à une mixtape…",
  "Mixtape „{name}“ angelegt": "Mixtape « {name} » créée",
- "Mixtape „{name}“ angelegt.": "Mixtape « {name} » créée."
+ "Mixtape „{name}“ angelegt.": "Mixtape « {name} » créée.",
+ "Verschieben": "Déplacer",
+ "Nach oben": "Monter",
+ "Nach unten": "Descendre",
+ "„{title}“ ließ sich nicht verschieben.": "Impossible de déplacer « {title} »."
 }

@@ -233,6 +233,14 @@ class SubsonicServer(base: String, private val user: String, private val passwor
         tracks.map { it.id }.chunked(100).forEach { chunk -> call("updatePlaylist", "playlistId" to playlistId, *chunk.map { "songIdToAdd" to it }.toTypedArray()) }
     }.isSuccess
 
+    /** Subsonic has no "move": createPlaylist with the playlist's id sets its whole list anew, in the new order. */
+    override fun movePlaylistItem(playlistId: String, from: Int, to: Int, trackId: String): Boolean = runCatching {
+        val ids = call("getPlaylist", "id" to playlistId).getJSONObject("playlist").optJSONArray("entry").objects().mapNotNull { it.str("id") }.toMutableList()
+        if (ids.getOrNull(from) != trackId || to !in ids.indices) return false
+        ids.add(to, ids.removeAt(from))
+        call("createPlaylist", "playlistId" to playlistId, *ids.map { "songId" to it }.toTypedArray())
+    }.isSuccess
+
     override fun noteMissing(playlistId: String, missing: List<String>): Boolean = runCatching {
         val old = call("getPlaylist", "id" to playlistId).getJSONObject("playlist").str("comment")
         call("updatePlaylist", "playlistId" to playlistId, "comment" to MissingNote.write(old, missing))

@@ -110,6 +110,29 @@ class ServerApiTest {
         assertTrue(seen.any { it.first.startsWith("/emby/Playlists/epl/Items?Ids=s101,") })
     }
 
+    /** Card 29f2d48d: moving a title – Emby by its entry id (the second "s2" is the one touched), Navidrome sets the list anew. */
+    @Test
+    fun playlistTitlesMove() {
+        answers["/emby/Playlists/epl/Items"] = """{"Items":[{"Id":"s1","PlaylistItemId":"e1"},{"Id":"s2","PlaylistItemId":"e2"},{"Id":"s3","PlaylistItemId":"e3"},
+            {"Id":"s2","PlaylistItemId":"e4"},{"Id":"s5","PlaylistItemId":"e5"}]}"""
+        answers["/emby/Playlists/epl/Items/e4/Move/0"] = ""
+        val emby = MediaBrowserServer(ServerKind.Emby, base, "u1", "tok")
+        assertTrue(emby.movePlaylistItem("epl", 3, 0, "s2"))
+        assertTrue(seen.any { it.first.startsWith("/emby/Playlists/epl/Items/e4/Move/0") })
+        // Changed meanwhile (another title at that place): nothing is moved.
+        val before = seen.size
+        assertFalse(emby.movePlaylistItem("epl", 3, 0, "s5"))
+        assertFalse(seen.drop(before).any { "/Move/" in it.first })
+
+        answers["/rest/getPlaylist"] = """{"subsonic-response":{"status":"ok","playlist":{"id":"pl1","name":"Kassette","entry":[
+            {"id":"s1","title":"Eins"},{"id":"s2","title":"Zwei"},{"id":"s3","title":"Drei"},{"id":"s4","title":"Vier"},{"id":"s5","title":"Fünf"}]}}}"""
+        answers["/rest/createPlaylist"] = """{"subsonic-response":{"status":"ok"}}"""
+        assertTrue(SubsonicServer(base, "test", "pw").movePlaylistItem("pl1", 4, 0, "s5"))
+        val set = seen.last { it.first.startsWith("/rest/createPlaylist") }.first
+        assertTrue(set.contains("playlistId=pl1"))
+        assertEquals(listOf("s5", "s1", "s2", "s3", "s4"), Regex("songId=([^&]+)").findAll(set).map { it.groupValues[1] }.toList())
+    }
+
     @Test
     fun formatsThePhoneCantOpenComeConverted() {
         val server = SubsonicServer("http://x", "u", "p")

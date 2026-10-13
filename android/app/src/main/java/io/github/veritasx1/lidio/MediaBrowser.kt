@@ -328,6 +328,13 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         tracks.map { it.id }.chunked(100).forEach { Http.post("$base/Playlists/$playlistId/Items?Ids=${it.joinToString(",")}&UserId=$userId", "{}", headers) }
     }.isSuccess
 
+    /** Emby and Jellyfin move by the entry id ("PlaylistItemId") – the same title twice moves only the one touched. */
+    override fun movePlaylistItem(playlistId: String, from: Int, to: Int, trackId: String): Boolean = runCatching {
+        val entry = get("/Playlists/$playlistId/Items", "UserId" to userId).arr("Items").objects().getOrNull(from)
+            ?.takeIf { it.id() == trackId }?.str("PlaylistItemId") ?: return false
+        Http.post("$base/Playlists/$playlistId/Items/${Http.encode(entry)}/Move/$to", "{}", headers)
+    }.isSuccess
+
     /** Emby 4.9: per-item access (None/Read/Write/Manage…); Jellyfin 10.9: the playlist's Shares + OpenAccess. */
     override fun sharing(playlistId: String): Sharing? = runCatching {
         if (kind == ServerKind.Emby) {

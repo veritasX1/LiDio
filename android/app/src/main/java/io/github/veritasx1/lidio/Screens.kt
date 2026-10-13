@@ -44,6 +44,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -736,8 +742,26 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
     val ink = Ink
     val context = androidx.compose.ui.platform.LocalContext.current
     val hide = state.playback.settings.hideDuplicates
-    val (load, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:pl:${route.id}:$hide", server, route.id, state.generation, disk = PlaylistDisk) {
-        server.playlist(route.id).let { (p, t) -> p to if (hide) Duplicates.tracks(t) else t }
+    // The whole list is kept – "Bearbeiten" moves by the position on the server; doubles are left out only when shown.
+    val (load, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:pl:${route.id}", server, route.id, state.generation, disk = PlaylistDisk) {
+        server.playlist(route.id)
+    }
+    // Card 29f2d48d (Olaf: „Titel in den Mixtapes verschieben“): like Apple Music, "Bearbeiten" → drag the ≡ on the right.
+    val editable = server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin || server.kind == ServerKind.Navidrome
+    var editing by remember(route.id) { mutableStateOf(false) }
+    var order by remember(route.id) { mutableStateOf<List<Track>?>(null) }
+    var moved by remember(route.id) { mutableStateOf(false) }
+    val drag = remember { Reorder() }
+    val scope = rememberCoroutineScope()
+    fun move(from: Int, to: Int) {
+        val list = order ?: return
+        if (from == to || to !in list.indices) return
+        val track = list[from]
+        order = list.toMutableList().apply { add(to, removeAt(from)) }; moved = true
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { server.movePlaylistItem(route.id, from, to, track.id) }
+            if (!ok) { order = list; state.notice = tr("„{title}“ ließ sich nicht verschieben.", "title" to track.title) }
+        }
     }
     Column(Modifier.fillMaxSize()) {
         // Card f3cba42b: "Freigeben" next to ↓ (own server playlists only).
@@ -747,6 +771,12 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
         var ground by remember(route.id) { mutableStateOf<Color?>(null) }
         PageFrame(state, modern, ground, trailing = load.value?.takeIf { server.kind != ServerKind.Local }?.let { {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (editable) Label(if (editing) tr("Fertig") else tr("Bearbeiten"), 17f, if (editing) 600 else 400, Ink.tint,
+                    Modifier.padding(horizontal = 8.dp).clickable(role = Role.Button) {
+                        if (editing) { editing = false; order = null; if (moved) { moved = false; state.generation++ } }
+                        else { order = it.second; editing = true }
+                    })
+                if (editing) return@Row
                 if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin || server.kind == ServerKind.Navidrome)
                     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { sharing = true }.semantics { contentDescription = tr("Freigeben") },
                         contentAlignment = Alignment.Center) { SymbolIcon(Symbol.People, Ink.tint, 24.dp) }
@@ -754,7 +784,8 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                     server.cover(it.first.coverId ?: it.second.firstOrNull()?.coverId, 900)) else DownloadButton(state, server, it.second)
             } } }) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
-            loading(load, retry) { (playlist, tracks) ->
+            loading(load, retry) { (playlist, all) ->
+                val tracks = if (hide) Duplicates.tracks(all) else all
                 if (modern) item {
                     ImmersiveHeader(server.playlistCover(playlist, 900, tracks.firstOrNull()?.coverId), playlist.name, null,
                         summary(tracks.size, tracks.sumOf { it.duration }), ground) { ground = it }
@@ -764,6 +795,11 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                         Label(playlist.name, 22f, 700, modifier = Modifier.padding(top = 16.dp, start = 24.dp, end = 24.dp), lines = 2, align = TextAlign.Center)
                         Label(summary(tracks.size, tracks.sumOf { it.duration }), 13f, color = ink.secondary, modifier = Modifier.padding(top = 4.dp))
                     }
+                }
+                val list = order
+                if (editing && list != null) {
+                    editRows(server, list, drag, ::move)
+                    return@loading
                 }
                 item { PlayButtons(state, server, tracks) }
                 // Card eea4ee65 (Olaf: „in einem leeren Mixtape kann man keine Lieder hinzufügen“): like Apple Music, every own
@@ -788,6 +824,36 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                 }
             }
         }
+        }
+    }
+}
+
+/** Card 29f2d48d: a playlist in "Bearbeiten" – the ≡ on the right drags a title (as in the queue); without dragging,
+ *  the accessibility actions "Nach oben"/"Nach unten" move it one place. Every row is as high as a title row (60 dp). */
+private class Reorder { var dragging by mutableStateOf<Int?>(null); var dragY by mutableFloatStateOf(0f) }
+
+private fun LazyListScope.editRows(server: MusicServer, list: List<Track>, drag: Reorder, move: (Int, Int) -> Unit) {
+    itemsIndexed(list, key = { i, t -> "e$i-${t.id}" }) { i, t ->
+        val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { 60.dp.toPx() }
+        val lifted = drag.dragging == i
+        Box(Modifier.zIndex(if (lifted) 1f else 0f).graphicsLayer { translationY = if (lifted) drag.dragY else 0f }
+            .background(if (lifted) Ink.background else Color.Transparent)
+            .semantics { customActions = listOfNotNull(
+                if (i > 0) CustomAccessibilityAction(tr("Nach oben")) { move(i, i - 1); true } else null,
+                if (i < list.lastIndex) CustomAccessibilityAction(tr("Nach unten")) { move(i, i + 1); true } else null) }) {
+            ListRow(t.title, t.artist, height = 60.dp, leading = { Cover(server.cover(t, 120), Modifier.size(48.dp), 5.dp) },
+                trailing = {
+                    Box(Modifier.size(44.dp).pointerInput(i, list) {
+                        detectDragGestures(onDragStart = { drag.dragging = i; drag.dragY = 0f },
+                            onDragEnd = {
+                                val to = (i + Math.round(drag.dragY / rowPx)).coerceIn(0, list.lastIndex)
+                                drag.dragging = null; drag.dragY = 0f
+                                move(i, to)
+                            }, onDragCancel = { drag.dragging = null; drag.dragY = 0f }) { change, d -> change.consume(); drag.dragY += d.y }
+                    }.semantics { contentDescription = tr("Verschieben") }, contentAlignment = Alignment.Center) {
+                        SymbolIcon(Symbol.Grip, Ink.secondary, 20.dp)
+                    }
+                })
         }
     }
 }

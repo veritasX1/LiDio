@@ -9,6 +9,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
@@ -81,6 +85,44 @@ class ScreensTest {
         assertEquals("Zweite Kassette" to listOf(track), server.created.last())
         assertEquals(listOf("neu0"), marked)
         compose.waitUntil(3000) { state.notice == "Mixtape „Zweite Kassette“ angelegt." }
+    }
+
+    /** Card 29f2d48d (Olaf 13.10.2026): titles in a Mixtape move – "Bearbeiten", then the ≡ (dragged) or, without dragging,
+     *  the accessibility action "Nach oben"; the server gets each move with the title's old and new place. */
+    @Test
+    fun mixtapeTitlesMove() {
+        val five = server.tracks.take(5)
+        val moves = mutableListOf<List<Any>>()
+        val emby = object : MusicServer by server {
+            override val kind = ServerKind.Emby
+            override fun playlist(id: String) = Playlist("m1", "Testkassette", 5, mixtape = true) to five
+            override fun movePlaylistItem(playlistId: String, from: Int, to: Int, trackId: String) = moves.add(listOf(playlistId, from, to, trackId))
+        }
+        val accounts = Accounts(context)
+        accounts.save(Account("test", ServerKind.Emby, "http://test", "test", "geheim", "Emby (Test)"))
+        val state = AppState(accounts, Playback(context)) { emby }.apply { probe = { _, _ -> true }; modern = false }
+        compose.setContent { LiDioTheme(dark = false) { PlaylistScreen(state, emby, Route.PlaylistPage("m1", "Testkassette")) } }
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Bearbeiten").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Bearbeiten").performClick()
+        compose.onAllNodesWithContentDescription("Verschieben").assertCountEquals(5)
+        compose.onAllNodesWithText("Musik hinzufügen").assertCountEquals(0)
+        shot("24-mixtape-bearbeiten")
+
+        // Without dragging: the fifth one place up.
+        val fifth = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))[4].fetchSemanticsNode()
+        compose.runOnUiThread { fifth.config[SemanticsActions.CustomActions].first { it.label == "Nach oben" }.action() }
+        compose.waitUntil(3000) { moves.isNotEmpty() }
+        assertEquals(listOf("m1", 4, 3, five[4].id), moves.single())
+
+        // Dragging the ≡ of the (now) fourth row three rows up puts it first.
+        val rowPx = with(compose.density) { 60.dp.toPx() }
+        compose.onAllNodesWithContentDescription("Verschieben")[3].performTouchInput {
+            down(center); moveBy(androidx.compose.ui.geometry.Offset(0f, -rowPx), 50); moveBy(androidx.compose.ui.geometry.Offset(0f, -rowPx), 50)
+            moveBy(androidx.compose.ui.geometry.Offset(0f, -rowPx), 50); up() }
+        compose.waitUntil(3000) { moves.size == 2 }
+        assertEquals(listOf("m1", 3, 0, five[4].id), moves[1])
+        compose.onNodeWithText("Fertig").performClick()
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Bearbeiten").fetchSemanticsNodes().isNotEmpty() }
     }
 
     /** Card b83d7561: Navidrome cannot mark Mixtapes – there the title's menu stays as it was. */
