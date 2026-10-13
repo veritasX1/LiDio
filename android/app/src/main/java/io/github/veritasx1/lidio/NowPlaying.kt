@@ -142,8 +142,10 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                     Box(Modifier.size(32.dp).clip(CircleShape).background(white.copy(alpha = 0.15f))
                         .clickable(role = Role.Button, onClickLabel = tr("Mehr")) { more = true }
                         .semantics { contentDescription = tr("Mehr") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Ellipsis, white, 18.dp) }
-                    if (more) NowPlayingMenu(state, server, track, onVideo = { video = true }, onClose = onClose, onShare = { sharing = true }) { more = false }
+                    var mixing by remember { mutableStateOf(false) }
+                    if (more) NowPlayingMenu(state, server, track, onVideo = { video = true }, onClose = onClose, onShare = { sharing = true }, onMixtape = { mixing = true }) { more = false }
                     if (sharing) ShareChoice(state, server, track) { sharing = false }
+                    if (mixing) PlaylistPicker(state, server, listOf(track), mixtapes = true) { mixing = false }
                 }
             }
         }
@@ -215,7 +217,7 @@ private fun Big(symbol: Symbol, label: String, size: Dp, onClick: () -> Unit) {
 
 /** The "•••" menu of Now Playing, shaped like an iOS menu: rounded, rows with a symbol on the right, a thin line between. */
 @Composable
-private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, onVideo: () -> Unit, onClose: () -> Unit, onShare: () -> Unit = {}, onDismiss: () -> Unit) {
+private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, onVideo: () -> Unit, onClose: () -> Unit, onShare: () -> Unit = {}, onMixtape: () -> Unit = {}, onDismiss: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val ink = Ink
@@ -259,6 +261,8 @@ private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, o
                 // From the own server: onto this phone for good (plays from there, also without the network) – also when it
                 // is only kept as "heard", which may be cleared again.
                 row(tr("Aufs Telefon laden"), Symbol.Downloaded) { Offline.download(context, account.id, server, listOf(track)); state.notice = tr("Wird aufs Telefon geladen …") }
+            // Card b83d7561 (Olaf 13.10.2026): what is playing straight onto a Mixtape (titles from the own server only).
+            if (!fromNet && server.hasMixtapes()) row(tr("Zum Mixtape hinzufügen …"), Symbol.CassetteAdd) { onMixtape() }
             if (track.artist.isNotBlank()) row(tr("Zum Interpreten"), Symbol.Artists) { onClose(); state.openArtist(track) }
             // iOS: AirPlay. Android: its output picker (phone speaker, Bluetooth, cast devices).
             row(tr("Ausgabegerät …"), Symbol.SpeakerHigh) { showOutputSwitcher(context) }

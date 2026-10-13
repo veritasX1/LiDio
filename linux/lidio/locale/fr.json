@@ -805,5 +805,10 @@
  "Auch über Mobilfunk laden": "Télécharger aussi via les données mobiles",
  "Sonst wartet es auf WLAN": "Sinon, cela attend le Wi-Fi",
  "„{name}“ gibt es auf dem Server schon": "« {name} » est déjà sur le serveur",
- " – die vom Server warten auf WLAN": " – les titres du serveur attendent le Wi-Fi"
+ " – die vom Server warten auf WLAN": " – les titres du serveur attendent le Wi-Fi",
+ "Neues Mixtape …": "Nouvelle mixtape…",
+ "Zum Mixtape hinzufügen": "Ajouter à une mixtape",
+ "Zum Mixtape hinzufügen …": "Ajouter à une mixtape…",
+ "Mixtape „{name}“ angelegt": "Mixtape « {name} » créée",
+ "Mixtape „{name}“ angelegt.": "Mixtape « {name} » créée."
 }

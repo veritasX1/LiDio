@@ -103,8 +103,11 @@ fun TrackMenu(state: AppState, server: MusicServer, track: Track, onClose: () ->
             ListRow(tr("Als Nächstes spielen"), onClick = { state.playback.playNext(server, track); onClose() }, trailing = { SymbolIcon(Symbol.PlayNext, ink.label, 20.dp) })
             ListRow(tr("Zuletzt spielen"), onClick = { state.playback.addToQueue(server, track); onClose() }, trailing = { SymbolIcon(Symbol.PlayLast, ink.label, 20.dp) })
             var picking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-            if (picking) { PlaylistPicker(state, server, listOf(track)) { picking = false; onClose() } }
-            ListRow(tr("Zur Playlist hinzufügen …"), onClick = { picking = true }, trailing = { SymbolIcon(Symbol.Playlists, ink.label, 20.dp) })
+            var mixing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            if (picking) { PlaylistPicker(state, server, listOf(track), mixing) { picking = false; onClose() } }
+            ListRow(tr("Zur Playlist hinzufügen …"), onClick = { mixing = false; picking = true }, trailing = { SymbolIcon(Symbol.Playlists, ink.label, 20.dp) })
+            // Card b83d7561 (Olaf 13.10.2026): a single title onto a Mixtape, too.
+            if (server.hasMixtapes()) ListRow(tr("Zum Mixtape hinzufügen …"), onClick = { mixing = true; picking = true }, trailing = { SymbolIcon(Symbol.CassetteAdd, ink.label, 20.dp) })
             if (server.kind != ServerKind.Local && server.kind != ServerKind.Web && state.account?.let { Offline.stored(context, it.id, track) } == null)
                 ListRow(tr("Aufs Telefon laden"), onClick = { state.account?.let { Offline.download(context, it.id, server, listOf(track)) }; onClose() },
                     trailing = { SymbolIcon(Symbol.Downloaded, ink.label, 20.dp) })

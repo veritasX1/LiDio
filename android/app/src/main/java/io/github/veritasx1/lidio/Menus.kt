@@ -97,18 +97,20 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
     // The menu closes at once; what it starts (loading the titles, sharing) must outlive it.
     val scope = menuScope
     var picking by remember { mutableStateOf<List<Track>?>(null) }
+    var mixing by remember { mutableStateOf(false) }
     val account = state.account?.id ?: ""
     fun withTracks(then: (List<Track>) -> Unit) = scope.launch {
         val tracks = withContext(Dispatchers.IO) { runCatching { if (pin.kind == "album") server.album(pin.id).second else server.playlist(pin.id).second }.getOrNull() }
         if (tracks.isNullOrEmpty()) state.notice = tr("„{name}“ ließ sich nicht laden.", "name" to pin.name) else then(tracks)
     }
-    picking?.let { PlaylistPicker(state, server, it) { picking = null; onClose() }; return }
+    picking?.let { PlaylistPicker(state, server, it, mixing) { picking = null; onClose() }; return }
     MenuSheet(pin.name, subtitle, onClose) {
         MenuRow(tr("Wiedergabe"), Symbol.Play) { withTracks { state.playback.play(server, it) }; onClose() }
         MenuRow(tr("Zufall"), Symbol.Shuffle) { withTracks { state.playback.play(server, it, shuffled = true) }; onClose() }
         MenuRow(tr("Als Nächstes spielen"), Symbol.PlayNext) { withTracks { state.playback.playNextAll(server, it) }; onClose() }
         MenuRow(tr("Zuletzt spielen"), Symbol.PlayLast) { withTracks { state.playback.addAllToQueue(server, it) }; onClose() }
-        MenuRow(tr("Zur Playlist hinzufügen …"), Symbol.Playlists) { withTracks { picking = it } }
+        MenuRow(tr("Zur Playlist hinzufügen …"), Symbol.Playlists) { withTracks { mixing = false; picking = it } }
+        if (server.hasMixtapes()) MenuRow(tr("Zum Mixtape hinzufügen …"), Symbol.CassetteAdd) { withTracks { mixing = true; picking = it } }
         if (pin.kind == "playlist" && !pin.web) {
             // Card c9b15c67: the playlist as a link – the Mixtape.
             MenuRow(tr("Als Mixtape teilen …"), Symbol.Share) {
@@ -147,34 +149,41 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
     }
 }
 
-/** "Zur Playlist hinzufügen": the own playlists, or a new one (a name, then created with these titles). */
+/** Card b83d7561 (Olaf 13.10.2026): Mixtapes are playlists marked on the server – only Emby and Jellyfin can mark them. */
+fun MusicServer.hasMixtapes() = kind == ServerKind.Emby || kind == ServerKind.Jellyfin
+
+/** "Zur Playlist hinzufügen": the own playlists, or a new one (a name, then created with these titles).
+ *  mixtapes (card b83d7561): "Zum Mixtape hinzufügen" – only the Mixtapes, a new one is marked as Mixtape. */
 @Composable
-fun PlaylistPicker(state: AppState, server: MusicServer, tracks: List<Track>, onClose: () -> Unit) {
+fun PlaylistPicker(state: AppState, server: MusicServer, tracks: List<Track>, mixtapes: Boolean = false, onClose: () -> Unit) {
     val ink = Ink
     val scope = rememberCoroutineScope()
-    val (lists, _) = rememberLoad(server, "picker") { server.playlists().filter { server.kind != ServerKind.Web || it.id.startsWith("eigene-") } }
+    val (lists, _) = rememberLoad(server, if (mixtapes) "picker-mixtapes" else "picker") {
+        server.playlists().filter { (server.kind != ServerKind.Web || it.id.startsWith("eigene-")) && (!mixtapes || it.mixtape) } }
     var naming by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     fun done(text: String) { state.notice = text; state.generation++; onClose() }
-    MenuSheet(tr("Zur Playlist hinzufügen"), if (tracks.size == 1) tracks[0].title else tr("{size} Titel", "size" to tracks.size), onClose) {
+    MenuSheet(if (mixtapes) tr("Zum Mixtape hinzufügen") else tr("Zur Playlist hinzufügen"), if (tracks.size == 1) tracks[0].title else tr("{size} Titel", "size" to tracks.size), onClose) {
         if (naming) {
+            val hint = if (mixtapes) tr("Name des Mixtapes") else tr("Name der Playlist")
             Row(Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(ink.grouped).padding(10.dp)) {
                 Box(Modifier.weight(1f)) {
-                    if (name.isEmpty()) Label(tr("Name der Playlist"), 17f, color = ink.tertiary)
+                    if (name.isEmpty()) Label(hint, 17f, color = ink.tertiary)
                     BasicTextField(name, { name = it }, singleLine = true, textStyle = style(17f, color = ink.label), cursorBrush = SolidColor(ink.tint),
-                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("Name der Playlist") })
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint })
                 }
             }
             MenuRow("Anlegen", Symbol.Plus, last = true, color = ink.tint) {
-                val n = name.trim().ifEmpty { tr("Neue Playlist") }
+                val n = name.trim().ifEmpty { if (mixtapes) tr("Neues Mixtape") else tr("Neue Playlist") }
                 scope.launch {
-                    val ok = withContext(Dispatchers.IO) { runCatching { server.createPlaylist(n, tracks) }.isSuccess }
-                    done(if (ok) tr("Playlist „{n}“ angelegt.", "n" to n) else tr("Die Playlist ließ sich nicht anlegen."))
+                    val ok = withContext(Dispatchers.IO) { runCatching { server.createPlaylist(n, tracks).also { if (mixtapes) server.markMixtape(it.id) } }.isSuccess }
+                    done(if (mixtapes) { if (ok) tr("Mixtape „{name}“ angelegt.", "name" to n) else tr("Das Mixtape ließ sich nicht anlegen.") }
+                         else if (ok) tr("Playlist „{n}“ angelegt.", "n" to n) else tr("Die Playlist ließ sich nicht anlegen."))
                 }
             }
             return@MenuSheet
         }
-        MenuRow(tr("Neue Playlist …"), Symbol.Plus, color = ink.tint) { naming = true }
+        MenuRow(if (mixtapes) tr("Neues Mixtape …") else tr("Neue Playlist …"), Symbol.Plus, color = ink.tint) { naming = true }
         LazyColumn(Modifier.heightIn(max = 360.dp)) {
             items(lists.value.orEmpty(), key = { it.id }) { p ->
                 ListRow(p.name, onClick = {

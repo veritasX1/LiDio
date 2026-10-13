@@ -805,5 +805,10 @@
  "Auch über Mobilfunk laden": "Also download over mobile data",
  "Sonst wartet es auf WLAN": "Otherwise it waits for Wi-Fi",
  "„{name}“ gibt es auf dem Server schon": "“{name}” is already on the server",
- " – die vom Server warten auf WLAN": " – the server’s titles are waiting for Wi-Fi"
+ " – die vom Server warten auf WLAN": " – the server’s titles are waiting for Wi-Fi",
+ "Neues Mixtape …": "New Mixtape…",
+ "Zum Mixtape hinzufügen": "Add to Mixtape",
+ "Zum Mixtape hinzufügen …": "Add to Mixtape…",
+ "Mixtape „{name}“ angelegt": "Mixtape “{name}” created",
+ "Mixtape „{name}“ angelegt.": "Mixtape “{name}” created."
 }

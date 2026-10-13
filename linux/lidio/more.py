@@ -27,7 +27,7 @@ class MoreMixin:
                          ("t-load", lambda: self.app.offline.download(self._ctx["tracks"])),
                          ("t-unload", lambda: self.app.offline.remove(self._ctx["tracks"])),
                          ("t-remove", self._remove_from_playlist), ("lcd-fav", self._lcd_favorite),
-                         ("t-share", self._share)]:
+                         ("t-share", self._share), ("t-addmix", lambda: self.new_mixtape(self._ctx["tracks"]))]:
             a = Gio.SimpleAction.new(name, None); a.connect("activate", lambda a, p, cb=cb: cb()); self.add_action(a)
         add = Gio.SimpleAction.new("t-add", GLib.VariantType.new("s"))
         add.connect("activate", lambda a, p: self._add_to_playlist(p.get_string()))
@@ -58,6 +58,16 @@ class MoreMixin:
                 mine.append(p.name, f"win.t-add::{p.id}")
         add.append_section(None, mine)
         s2.append_submenu(_("Zur Playlist hinzufügen"), add)
+        # Card b83d7561 (Olaf 13.10.2026): single titles onto a Mixtape, too – only the playlists led as Mixtapes, or a new one.
+        if hasattr(self.server, "mark_mixtape"):
+            mix = Gio.Menu()
+            new = Gio.Menu(); new.append(_("Neues Mixtape …"), "win.t-addmix"); mix.append_section(None, new)
+            mine = Gio.Menu()
+            for p in [p for p in getattr(self, "_playlists", []) if getattr(p, "mixtape", False)][:60]:
+                if not playlist or p.id != playlist.id:
+                    mine.append(p.name, f"win.t-add::{p.id}")
+            mix.append_section(None, mine)
+            s2.append_submenu(_("Zum Mixtape hinzufügen"), mix)
         if playlist:
             s2.append(_("Aus Playlist entfernen"), "win.t-remove")
         m.append_section(None, s2)
@@ -203,6 +213,17 @@ class MoreMixin:
                 self.reload_playlists(select=p.id)
             run(lambda: self.server.create_playlist(name, tracks), done, self.toast)
         self._ask_name(_("Neue Playlist"), "", "Anlegen", make)
+
+    def new_mixtape(self, tracks):
+        """Card b83d7561: a new Mixtape with these titles – a playlist, marked as Mixtape on the server."""
+        from .window import run
+
+        def make(name):
+            def done(p):
+                self.toast(_("Mixtape „{name}“ angelegt", name=name) + (_(" mit {count} Titeln", count=len(tracks)) if tracks else ""))
+                self.reload_playlists(select=p.id)
+            run(lambda: (lambda made: (self.server.mark_mixtape(made.id), made)[1])(self.server.create_playlist(name, tracks)), done, self.toast)
+        self._ask_name(_("Neues Mixtape"), "", _("Anlegen"), make)
 
     def _add_to_playlist(self, playlist_id):
         tracks = self._ctx["tracks"]

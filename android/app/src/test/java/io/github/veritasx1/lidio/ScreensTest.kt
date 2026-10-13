@@ -45,6 +45,52 @@ class ScreensTest {
     @Before
     fun clean() { context.getSharedPreferences("konten", 0).edit().clear().commit(); LoadCache.clear() }
 
+    /** Card b83d7561 (Olaf 13.10.2026): a single title onto a Mixtape – the menu offers only the Mixtapes, a new one is marked. */
+    @Test
+    fun aTitleGoesOntoAMixtape() {
+        val added = mutableListOf<Pair<String, List<Track>>>()
+        val marked = mutableListOf<String>()
+        val emby = object : MusicServer by server {
+            override val kind = ServerKind.Emby
+            override fun playlists() = listOf(Playlist("p1", "Lieblingstöne", 4), Playlist("m1", "Testkassette", 2, mixtape = true))
+            override fun addToPlaylist(playlistId: String, tracks: List<Track>) = added.add(playlistId to tracks)
+            override fun markMixtape(playlistId: String, on: Boolean) = marked.add(playlistId)
+        }
+        val accounts = Accounts(context)
+        accounts.save(Account("test", ServerKind.Emby, "http://test", "test", "geheim", "Emby (Test)"))
+        val state = AppState(accounts, Playback(context)) { emby }.apply { probe = { _, _ -> true }; modern = false }
+        val track = server.tracks.first()
+        val open = androidx.compose.runtime.mutableStateOf(true)
+        compose.setContent { LiDioTheme(dark = false) { if (open.value) TrackMenu(state, emby, track) { open.value = false } } }
+        compose.onNodeWithText("Zur Playlist hinzufügen …").assertExists()
+        compose.onNodeWithText("Zum Mixtape hinzufügen …").performClick()
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Testkassette").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText("Lieblingstöne").assertCountEquals(0)
+        shot("23-zum-mixtape")
+        compose.onNodeWithText("Testkassette").performClick()
+        compose.waitUntil(3000) { added.isNotEmpty() }
+        assertEquals("m1" to listOf(track), added.single())
+
+        // A new Mixtape from the same menu: created with the title, then marked as Mixtape on the server.
+        compose.runOnUiThread { open.value = true }
+        compose.onNodeWithText("Zum Mixtape hinzufügen …").performClick()
+        compose.onNodeWithText("Neues Mixtape …").performClick()
+        compose.onNodeWithContentDescription("Name des Mixtapes").performTextInput("Zweite Kassette")
+        compose.onNodeWithText("Anlegen").performClick()
+        compose.waitUntil(3000) { marked.isNotEmpty() }
+        assertEquals("Zweite Kassette" to listOf(track), server.created.last())
+        assertEquals(listOf("neu0"), marked)
+        compose.waitUntil(3000) { state.notice == "Mixtape „Zweite Kassette“ angelegt." }
+    }
+
+    /** Card b83d7561: Navidrome cannot mark Mixtapes – there the title's menu stays as it was. */
+    @Test
+    fun noMixtapeRowWithoutMixtapes() {
+        compose.setContent { LiDioTheme(dark = false) { TrackMenu(state(), server, server.tracks.first()) { } } }
+        compose.onNodeWithText("Zur Playlist hinzufügen …").assertExists()
+        compose.onAllNodesWithText("Zum Mixtape hinzufügen …").assertCountEquals(0)
+    }
+
     /** Card 8df487e8: a title row shows the server again as soon as its download is removed, without reopening the page. */
     @Test
     fun aRowNoticesTheRemovedDownload() {
