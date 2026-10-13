@@ -94,6 +94,22 @@ fun MusicServer.sharedPages(artist: Artist): List<ArtistInfo> {
     } finally { pool.shutdown() }
 }
 
+/** Card d1799111 ("Widerrufen"): puts [track] back at [index], so that the playlist is [before] again – added at the end,
+ *  then moved. Michelle 13.10.: on Emby a middle title stayed at the end, the fresh entry wasn't where the move looked for
+ *  it yet. So it reads the server's order again and moves until it is [before] (a few tries, about 4 s at most). An extension,
+ *  so that it always uses the server's own add, read and move. */
+fun MusicServer.putBack(playlistId: String, track: Track, index: Int, before: List<String>, pause: Long = 600): Boolean {
+    if (!addToPlaylist(playlistId, listOf(track))) return false
+    repeat(7) { attempt ->
+        if (attempt > 0) Thread.sleep(pause)
+        val ids = runCatching { playlist(playlistId).second.map { it.id } }.getOrNull() ?: return@repeat
+        if (ids == before) return true
+        val from = ids.lastIndexOf(track.id)
+        if (from >= 0 && from != index && ids.size == before.size) movePlaylistItem(playlistId, from, index, track.id)
+    }
+    return false
+}
+
 /** Card a841e821: [block] on its own thread at once; [get] waits for it and throws what it threw (a ServerError stays one). */
 class Later<T>(block: () -> T) {
     private val task = java.util.concurrent.FutureTask(block).also { Thread(it, "lidio-later").apply { isDaemon = true }.start() }

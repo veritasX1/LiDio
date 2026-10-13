@@ -790,9 +790,7 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
             state.notice(text) {
                 shown = playlist to all; if (editing) order = all
                 scope.launch {
-                    // Back in: added at the end, then moved to where it was.
-                    val back = withContext(Dispatchers.IO) { server.addToPlaylist(route.id, listOf(track)) && (index == all.lastIndex ||
-                        server.movePlaylistItem(route.id, all.lastIndex, index, track.id)) }
+                    val back = withContext(Dispatchers.IO) { server.putBack(route.id, track, index, all.map { it.id }) }
                     if (!back) state.notice = tr("„{title}“ ließ sich nicht wieder einfügen.", "title" to track.title)
                     LoadCache.put(key, playlist to all); retry()
                 }

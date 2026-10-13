@@ -131,13 +131,16 @@ class ScreensTest {
     @Test
     fun mixtapeTitlesGo() {
         val five = server.tracks.take(5)
+        val list = five.toMutableList()   // the server's playlist
         val removed = mutableListOf<List<Any>>(); val added = mutableListOf<String>(); val moves = mutableListOf<List<Any>>()
         val emby = object : MusicServer by server {
             override val kind = ServerKind.Emby
-            override fun playlist(id: String) = Playlist("m1", "Testkassette", 5, mixtape = true) to five
-            override fun removeFromPlaylist(playlistId: String, index: Int, trackId: String) = removed.add(listOf(playlistId, index, trackId))
-            override fun addToPlaylist(playlistId: String, tracks: List<Track>) = added.addAll(tracks.map { it.id })
-            override fun movePlaylistItem(playlistId: String, from: Int, to: Int, trackId: String) = moves.add(listOf(playlistId, from, to, trackId))
+            override fun playlist(id: String) = Playlist("m1", "Testkassette", 5, mixtape = true) to list.toList()
+            override fun removeFromPlaylist(playlistId: String, index: Int, trackId: String) =
+                removed.add(listOf(playlistId, index, trackId)).also { list.removeAt(index) }
+            override fun addToPlaylist(playlistId: String, tracks: List<Track>) = added.addAll(tracks.map { it.id }).also { list += tracks }
+            override fun movePlaylistItem(playlistId: String, from: Int, to: Int, trackId: String) =
+                moves.add(listOf(playlistId, from, to, trackId)).also { list.add(to, list.removeAt(from)) }
         }
         val accounts = Accounts(context)
         accounts.save(Account("test", ServerKind.Emby, "http://test", "test", "geheim", "Emby (Test)"))
@@ -157,6 +160,7 @@ class ScreensTest {
         compose.waitUntil(3000) { moves.isNotEmpty() }
         assertEquals(listOf(five[1].id), added)
         assertEquals(listOf("m1", 4, 1, five[1].id), moves.single())
+        compose.waitUntil(3000) { list == five }
     }
 
     /** Card d1799111: on an own playlist the title's menu ends in red with "Aus Playlist entfernen". */
