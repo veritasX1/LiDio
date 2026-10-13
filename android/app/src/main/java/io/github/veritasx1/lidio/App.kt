@@ -143,7 +143,9 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
     /** Card a2888dc6: a credit with several artists ("Michael Jackson & Janet Jackson") first asks which of them (the sheet). */
     var artistChoice by mutableStateOf<Route.ArtistPage?>(null)
     fun openCredit(route: Route.ArtistPage) { if (Credits.names(route.name).size > 1) artistChoice = route else open(route) }
-    fun back(): Boolean { val s = stack(); if (s.size <= 1 && (tab.root != null || s.isEmpty())) return false; stacks[tab] = s.dropLast(1); return true }
+    /** Card 2cb73d7c: Start, Neu and Suchen have no root route – one page pushed there is already a level to go back from. */
+    fun canGoBack(): Boolean { val s = stack(); return s.size > 1 || (tab.root == null && s.isNotEmpty()) }
+    fun back(): Boolean { if (!canGoBack()) return false; stacks[tab] = stack().dropLast(1); return true }
     fun use(account: Account) { accounts.save(account); this.account = account; address = account.address; playback.accountId = account.id; stacks.clear(); generation++ }
 
     /** A short note at the top (e.g. a shared title that isn't here). */
@@ -151,6 +153,9 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
     /** Suchen: what to look for (e.g. a missing title from an import), and whether "Im Netz" is chosen (LiDio privat). */
     var searchFor by mutableStateOf<String?>(null)
     var searchWeb by mutableStateOf(false)
+    /** What stood in Suchen – kept while a hit is open, like Apple Music (card 2cb73d7c). */
+    var searchQuery by mutableStateOf("")
+    var searchScope by mutableStateOf(SearchScope.Top)
     /** A link that came in before the app was ready. */
     var pendingShare by mutableStateOf<Shared?>(null)
     var pendingList by mutableStateOf<SharedList?>(null)
@@ -324,7 +329,7 @@ fun LiDioApp(state: AppState) {
     // … and like Winamp's eject: pick something in the library, and its windows are back.
     LaunchedEffect(playback.current?.id) { if (state.winamp.on && playback.current != null) state.nowPlaying = true }
     BackHandler(enabled = state.nowPlaying) { state.nowPlaying = false }
-    BackHandler(enabled = !state.nowPlaying && state.stack().size > 1) { state.back() }
+    BackHandler(enabled = !state.nowPlaying && state.canGoBack()) { state.back() }
 
     // Folders on the phone (card 2d0c9407): Android's picker, the grant kept; then read them in the background.
     val context = androidx.compose.ui.platform.LocalContext.current

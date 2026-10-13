@@ -766,8 +766,9 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
 @Composable
 fun SearchScreen(state: AppState, server: MusicServer) {
     val ink = Ink
-    var query by remember { mutableStateOf(state.searchFor ?: "") }
-    var asked by remember { mutableStateOf(query) }
+    var query by remember { mutableStateOf(state.searchFor ?: state.searchQuery) }
+    var asked by remember { mutableStateOf(query.trim()) }
+    LaunchedEffect(query) { state.searchQuery = query }
     LaunchedEffect(state.searchFor) { state.searchFor?.let { query = it; asked = it; state.searchFor = null } }
     LaunchedEffect(query) { delay(300); asked = query.trim() }
     // LiDio privat: "Im Netz" beside the own library, like Apple Music's "Apple Music | Deine Mediathek" (card 1843f577).
@@ -782,12 +783,12 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     val prefs = remember { context.getSharedPreferences("netz", android.content.Context.MODE_PRIVATE) }
     var source by remember { mutableStateOf(runCatching { WebSource.valueOf(prefs.getString("quelle", "")!!) }.getOrDefault(WebSource.All)) }
     // Apple Music's search: one bar of scopes below the field – "Top-Treffer", then each kind on its own (card 324583b9).
-    var scope by remember { mutableStateOf(SearchScope.Top) }
+    var scope by state::searchScope
     val webServer = remember { Variant.webServer(context) }
     val everywhere = web && source == WebSource.All
     val musicSearch = web && (source == WebSource.Music || everywhere) && !isLink(asked)
     // "Alle Quellen": video and sound sites (titles) and Deezer, Spotify (playlists) besides the music source – side by side.
-    val (more, _) = rememberLoad(asked, web, everywhere) {
+    val (more, _) = rememberCachedLoad("suche:${state.account?.id}:1:${asked}:${web}:${everywhere}", asked, web, everywhere) {
         if (!web || !everywhere || asked.isEmpty() || isLink(asked) || engine == null) Triple(emptyList<WebHit>(), emptyList<WebHit>(), emptyList<RemoteList>())
         else kotlinx.coroutines.runBlocking(Dispatchers.IO) {
             val yt = async { runCatching { engine.search(WebSource.Video, asked, 8) }.getOrDefault(emptyList()) }
@@ -799,7 +800,7 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     }
     // Deezer / Spotify in "Im Netz": their playlists (card 146a2d74).
     val playlistSource = web && !isLink(asked) && (source == WebSource.Deezer || source == WebSource.Spotify)
-    val (found, foundRetry) = rememberLoad(asked, source, playlistSource) {
+    val (found, foundRetry) = rememberCachedLoad("suche:${state.account?.id}:2:${asked}:${source}:${playlistSource}", asked, source, playlistSource) {
         if (!playlistSource || asked.isEmpty()) emptyList() else when (source) {
             WebSource.Deezer -> DeezerPlaylists().search(asked)
             else -> state.playback.settings.publicSources().firstOrNull { it.source == Source.Spotify }?.search(asked)
@@ -809,23 +810,23 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     // A Deezer or Spotify playlist link (pasted, or shared from their apps): open it right away.
     LaunchedEffect(asked) { Links.parse(asked)?.let { (src, id) -> query = ""; asked = ""; state.open(Route.RemotePage(RemoteList(src, id, ""))) } }
     val searchServer = if (musicSearch) webServer ?: server else server
-    val (result, retry) = rememberLoad(searchServer, asked, web, musicSearch) {
+    val (result, retry) = rememberCachedLoad("suche:${state.account?.id}:3:${searchServer.kind}:${asked}:${web}:${musicSearch}", searchServer, asked, web, musicSearch) {
         if (asked.isEmpty() || (web && !musicSearch)) SearchResult()
         // Without the internet the own library still answers.
         else runCatching { searchServer.search(asked) }.getOrElse { if (unified) SearchResult() else throw it }
     }
     val ownAsked = unified && asked.isNotEmpty() && !isLink(asked)
     val hideTwice = state.playback.settings.hideDuplicates
-    val (own, _) = rememberLoad(server, asked, ownAsked, hideTwice) {
+    val (own, _) = rememberCachedLoad("suche:${state.account?.id}:4:${server.kind}:${asked}:${ownAsked}:${hideTwice}", server, asked, ownAsked, hideTwice) {
         if (!ownAsked) SearchResult() else runCatching { server.search(asked) }.getOrDefault(SearchResult())
             .let { if (hideTwice) it.copy(tracks = Duplicates.tracks(it.tracks)) else it }
     }
-    val (ownLists, _) = rememberLoad(server, asked, ownAsked) { if (!ownAsked) emptyList() else runCatching { server.searchPlaylists(asked) }.getOrDefault(emptyList()) }
-    val (lists, _) = rememberLoad(searchServer, asked, web, musicSearch) {
+    val (ownLists, _) = rememberCachedLoad("suche:${state.account?.id}:5:${server.kind}:${asked}:${ownAsked}", server, asked, ownAsked) { if (!ownAsked) emptyList() else runCatching { server.searchPlaylists(asked) }.getOrDefault(emptyList()) }
+    val (lists, _) = rememberCachedLoad("suche:${state.account?.id}:6:${searchServer.kind}:${asked}:${web}:${musicSearch}", searchServer, asked, web, musicSearch) {
         if (asked.isEmpty() || (web && !musicSearch)) emptyList() else searchServer.searchPlaylists(asked)
     }
     // Video and sound sites and links: the loader's list; every title plays at once (streamed) and loads with ↓.
-    val (webResult, webRetry) = rememberLoad(asked, source, web, musicSearch) {
+    val (webResult, webRetry) = rememberCachedLoad("suche:${state.account?.id}:7:${asked}:${source}:${web}:${musicSearch}", asked, source, web, musicSearch) {
         when {
             engine == null || !web || musicSearch || asked.isEmpty() -> "" to emptyList()
             isLink(asked) -> engine.open(if (asked.startsWith("www.")) "https://$asked" else asked)
@@ -833,7 +834,7 @@ fun SearchScreen(state: AppState, server: MusicServer) {
         }
     }
     var sourcesOn by remember { mutableStateOf(state.playback.settings.publicSources().size) }
-    val (remote, _) = rememberLoad(asked, sourcesOn, web) {
+    val (remote, _) = rememberCachedLoad("suche:${state.account?.id}:8:${asked}:${sourcesOn}:${web}", asked, sourcesOn, web) {
         if (asked.isEmpty() || web) emptyList() else state.playback.settings.publicSources().flatMap { src -> runCatching { src.search(asked) }.getOrElse { throw it } }
     }
     // Start page (card 81b01b4a): recent searches (a search counts when it stood for 2 s) and genres.
