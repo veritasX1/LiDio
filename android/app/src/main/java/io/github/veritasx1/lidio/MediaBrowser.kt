@@ -37,7 +37,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     /** A shared credit's albums and titles only (card 76af351b) – two questions instead of the page's four. */
     override fun sharedPage(id: String): ArtistInfo {
         val albums = items("IncludeItemTypes" to "MusicAlbum", "Fields" to "$ALBUM_FIELDS,ChildCount", "AlbumArtistIds" to id,
-            "SortBy" to "ProductionYear,SortName", "SortOrder" to "Descending").map(::album)
+            "SortBy" to "ProductionYear,SortName", "SortOrder" to "Descending").let(::albums)
         val top = runCatching { items("IncludeItemTypes" to "Audio", "ArtistIds" to id, "SortBy" to "PlayCount,SortName",
             "SortOrder" to "Descending", "Limit" to 20).map(::track) }.getOrDefault(emptyList())
         val (singles, full) = albums.partition { it.trackCount in 1..3 }
@@ -52,7 +52,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     override fun artist(id: String): Pair<Artist, List<Album>> {
         val artist = artist(get("/Users/$userId/Items/$id"))
         val albums = items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "AlbumArtistIds" to id, "SortBy" to "ProductionYear,SortName",
-            "SortOrder" to "Descending").map(::album)
+            "SortOrder" to "Descending").let(::albums)
         return artist to albums
     }
 
@@ -62,7 +62,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         val item = get("/Users/$userId/Items/$id", "Fields" to "Overview,BackdropImageTags")
         val artist = artist(item)
         val albums = items("IncludeItemTypes" to "MusicAlbum", "Fields" to "$ALBUM_FIELDS,ChildCount", "AlbumArtistIds" to id,
-            "SortBy" to "ProductionYear,SortName", "SortOrder" to "Descending").map(::album)
+            "SortBy" to "ProductionYear,SortName", "SortOrder" to "Descending").let(::albums)
         val top = runCatching { items("IncludeItemTypes" to "Audio", "ArtistIds" to id, "SortBy" to "PlayCount,SortName",
             "SortOrder" to "Descending", "Limit" to 20).map(::track) }.getOrDefault(emptyList())
         val similar = runCatching { get("/Artists/$id/Similar", "UserId" to userId, "Limit" to 12).arr("Items").objects().map(::artist) }.getOrDefault(emptyList())
@@ -83,13 +83,67 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
             AlbumOrder.Year -> "ProductionYear,SortName" to "Descending"
         }
         return items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "SortBy" to sort, "SortOrder" to direction, "Limit" to size, "StartIndex" to offset)
-            .map(::album)
+            .let(::albums)
     }
 
+    /** A merged album ("a+b+c", card 358c962b) brings all its parts; a part opened on its own (from a title, an artist's page)
+     *  looks for its namesakes of the same year. Either way only titles in the first part's folder belong to it. */
     override fun album(id: String): Pair<Album, List<Track>> {
-        val album = album(get("/Users/$userId/Items/$id"))
-        val tracks = items("ParentId" to id, "IncludeItemTypes" to "Audio", "SortBy" to "ParentIndexNumber,IndexNumber,SortName").map(::track)
+        val ids = id.split('+')
+        val first = album(get("/Users/$userId/Items/${ids[0]}"))
+        val namesakes = runCatching {
+            if (ids.size > 1) items("Ids" to ids.drop(1).joinToString(","), "Fields" to ALBUM_FIELDS).map(::album)
+            else items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "SearchTerm" to first.title, "Years" to first.year,
+                "Limit" to 50, "EnableImages" to false, "EnableUserData" to false).map(::album).filter { it.id != first.id && key(it) == key(first) }
+        }.getOrDefault(emptyList())
+        if (namesakes.isEmpty()) {
+            val tracks = items("ParentId" to ids[0], "IncludeItemTypes" to "Audio", "SortBy" to "ParentIndexNumber,IndexNumber,SortName").map(::track)
+            return first.copy(trackCount = tracks.size, duration = tracks.sumOf { it.duration }) to tracks
+        }
+        val found = items("AlbumIds" to (listOf(first) + namesakes).joinToString(",") { it.id }, "IncludeItemTypes" to "Audio",
+            "SortBy" to "ParentIndexNumber,IndexNumber,SortName")
+        val home = found.filter { it.str("AlbumId") == first.id }.mapNotNull(::folder).toSet()
+        val tracks = found.filter { folder(it) in home }.map(::track).sortedWith(compareBy({ it.disc ?: 1 }, { it.number ?: Int.MAX_VALUE }))
+        val have = tracks.mapNotNull { it.albumId }.toSet()
+        val album = merged(listOf(first) + namesakes.filter { it.id in have }, keepFirst = true)
         return album.copy(trackCount = tracks.size, duration = tracks.sumOf { it.duration }) to tracks
+    }
+
+    /** Card 358c962b: Emby makes an album per album-artist tag – Olaf's upload "Immortal", whose titles name their guests
+     *  ("Michael Jackson, Siedah Garrett", "Jackson 5"), became eight "Immortal"s side by side. Namesakes of the same year whose
+     *  titles lie in one folder are one album, as in Apple Music; its id joins the parts ("a+b+c"). Two "Greatest Hits" from
+     *  different folders stay two. One extra question, and only when a list has namesakes. */
+    private fun albums(list: List<JSONObject>): List<Album> {
+        val parts = list.map(::album)
+        val twins = parts.groupBy { key(it) }.values.filter { it.size > 1 }.flatten()
+        if (twins.isEmpty()) return parts
+        val folders = runCatching {
+            items("AlbumIds" to twins.joinToString(",") { it.id }, "IncludeItemTypes" to "Audio", "Fields" to "Path",
+                "EnableImages" to false, "EnableUserData" to false)
+                .mapNotNull { t -> t.str("AlbumId")?.let { a -> folder(t)?.let { a to it } } }.distinctBy { it.first }.toMap()
+        }.getOrDefault(emptyMap())
+        val groups = LinkedHashMap<Any, MutableList<Album>>()
+        parts.forEach { a -> groups.getOrPut(folders[a.id]?.let { key(a) to it } ?: a.id) { mutableListOf() }.add(a) }
+        return groups.values.map { merged(it) }
+    }
+
+    private fun key(a: Album) = a.title.trim().lowercase() to a.year
+    private fun folder(track: JSONObject) = track.str("Path")?.replace('\\', '/')?.substringBeforeLast('/', "")?.ifEmpty { null }
+
+    /** One album of its parts: under the artist most parts name first (Michael Jackson); without one, "Verschiedene Interpreten". */
+    private fun merged(parts: List<Album>, keepFirst: Boolean = false): Album {
+        if (parts.size == 1) return parts[0]
+        fun lead(a: Album) = Credits.names(a.artist).firstOrNull()?.lowercase() ?: ""
+        val (lead, count) = parts.groupingBy(::lead).eachCount().maxBy { it.value }
+        val various = count * 2 < parts.size || parts.any { it.compilation }
+        val main = parts.firstOrNull { it.artist.equals(lead, true) } ?: parts.first { lead(it) == lead }
+        val head = if (keepFirst) parts[0] else main
+        val ordered = listOf(head) + parts.filter { it.id != head.id }
+        return main.copy(id = ordered.joinToString("+") { it.id },
+            artist = if (various) tr("Verschiedene Interpreten") else Credits.names(main.artist).first(),
+            artistId = if (various || !main.artist.equals(lead, true)) null else main.artistId,
+            coverId = main.coverId ?: parts.firstNotNullOfOrNull { it.coverId },
+            trackCount = parts.sumOf { it.trackCount }, duration = parts.sumOf { it.duration }, compilation = various)
     }
 
     override fun tracks(size: Int, offset: Int): List<Track> =
@@ -112,7 +166,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
 
     override fun search(query: String): SearchResult {
         val artists = get("/Artists/AlbumArtists", "UserId" to userId, "SearchTerm" to query, "Limit" to 10).arr("Items").objects().map(::artist)
-        val albums = items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "SearchTerm" to query, "Limit" to 20).map(::album)
+        val albums = items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "SearchTerm" to query, "Limit" to 20).let(::albums)
         val tracks = items("IncludeItemTypes" to "Audio", "SearchTerm" to query, "Limit" to 50).map(::track)
         return SearchResult(artists, albums, tracks)
     }
@@ -158,9 +212,9 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         return Playlist(id, name, tracks.size, tracks.sumOf { it.duration })
     }
 
-    /** Emby often has the cover in the titles (embedded) but none on the album – then the first title with one. */
+    /** Emby often has the cover in the titles (embedded) but none on the album – then the first title with one (of all parts). */
     override fun albumCoverFallback(albumId: String, size: Int): String? = runCatching {
-        items("ParentId" to albumId, "IncludeItemTypes" to "Audio", "Limit" to 5, "Fields" to "PrimaryImageAspectRatio")
+        items("AlbumIds" to albumId.replace('+', ','), "IncludeItemTypes" to "Audio", "Limit" to 5, "Fields" to "PrimaryImageAspectRatio")
             .firstOrNull { it.obj("ImageTags")?.has("Primary") == true }?.let { coverUrl(it.id(), size) }
     }.getOrNull()
 
@@ -237,7 +291,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         get("/MusicGenres", "UserId" to userId, "Recursive" to true, "Limit" to 24).arr("Items").objects().map { Genre(it.id(), it.str("Name") ?: "") }
 
     override fun genreAlbums(genre: Genre): List<Album> =
-        items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "GenreIds" to genre.id, "SortBy" to "DateCreated", "SortOrder" to "Descending", "Limit" to 200).map(::album)
+        items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "GenreIds" to genre.id, "SortBy" to "DateCreated", "SortOrder" to "Descending", "Limit" to 200).let(::albums)
 
     override fun addToPlaylist(playlistId: String, tracks: List<Track>): Boolean = runCatching {
         tracks.map { it.id }.chunked(100).forEach { Http.post("$base/Playlists/$playlistId/Items?Ids=${it.joinToString(",")}&UserId=$userId", "{}", headers) }
