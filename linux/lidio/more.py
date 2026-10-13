@@ -304,13 +304,26 @@ class MoreMixin:
         icon = "lidio-cassette-add-symbolic" if getattr(p, "mixtape", False) else "list-add-symbolic"
         added = set()
         from .importing import without_duplicates
+        from .player import Sample
+        # Card 4521aad4: a click on the row hears the title for a moment (once more: stop); the button adds it.
+        sample = Sample(self.player)
+        signs = {}
+
+        def shown():
+            for tid, sign in signs.items():
+                sign.set_visible(tid == sample.playing)
+        sample.on_change = shown
 
         def fill(tracks):
             while (r := lst.get_first_child()) is not None:
                 lst.remove(r)
+            signs.clear()
             for t in without_duplicates(tracks)[:80]:
                 h = Gtk.Box(spacing=10, margin_top=4, margin_bottom=4)
-                c = Cover(40, 4); c.show(self.server.cover_url(t.cover_id, 80) if t.cover_id else None); h.append(c)
+                c = Cover(40, 4); c.show(self.server.cover_url(t.cover_id, 80) if t.cover_id else None)
+                ov = Gtk.Overlay(child=c, valign=Gtk.Align.CENTER)
+                sign = Gtk.Image(icon_name="media-playback-pause-symbolic", css_classes=["sample-sign"], visible=t.id == sample.playing)
+                ov.add_overlay(sign); signs[t.id] = sign; h.append(ov)
                 info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
                 info.append(_label(t.title, "title")); info.append(_label(t.artist, "dim caption")); h.append(info)
                 b = Gtk.Button(icon_name="object-select-symbolic" if t.id in added else icon, css_classes=["flat", "circular"],
@@ -322,7 +335,8 @@ class MoreMixin:
                         lambda _r: w.set_icon_name("object-select-symbolic"),
                         lambda m: (added.discard(t.id), w.set_sensitive(True), self.toast(_("„{title}“ ließ sich nicht hinzufügen.", title=t.title))))
                 b.connect("clicked", add); h.append(b)
-                lst.append(Gtk.ListBoxRow(child=h, activatable=False))
+                row = Gtk.ListBoxRow(child=h, tooltip_text=_("Klicken zum Vorhören")); row.t = t
+                lst.append(row)
 
         def start():
             def work():
@@ -342,7 +356,14 @@ class MoreMixin:
             q = e.get_text().strip()
             timer["id"] = GLib.timeout_add(300, lambda: (timer.update(id=None), run(lambda: self.server.search(q).tracks, fill, self.toast) if q else start(), False)[2])
         entry.connect("search-changed", changed)
-        dlg.connect("closed", lambda *_a: self.push(self.playlist_page(p.id, p.name)) if added else None)
+        lst.set_activate_on_single_click(True)
+        lst.connect("row-activated", lambda _l, r: sample.toggle(self.server, r.t, self.toast))
+
+        def closed(*_a):
+            sample.on_change = None; sample.stop()
+            if added:
+                self.push(self.playlist_page(p.id, p.name))
+        dlg.connect("closed", closed)
         start()
         dlg.present(self)
 

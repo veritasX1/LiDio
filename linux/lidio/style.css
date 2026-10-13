@@ -148,3 +148,5 @@ window.modern .player-capsule .lcd { background: none; border: none; min-height:
 
 /* Card eea4ee65: "Musik hinzufügen" in the accent colour, like Music's row. */
 button.add-music { color: @accent_color; font-weight: 600; }
+/* Card 4521aad4: the title being heard in "Musik hinzufügen" – a pause sign on its cover */
+.sample-sign { color: white; background: alpha(black, 0.45); border-radius: 4px; -gtk-icon-size: 16px; }

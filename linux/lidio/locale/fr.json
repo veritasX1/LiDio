@@ -814,5 +814,8 @@
  "Verschieben": "Déplacer",
  "Nach oben": "Monter",
  "Nach unten": "Descendre",
- "„{title}“ ließ sich nicht verschieben.": "Impossible de déplacer « {title} »."
+ "„{title}“ ließ sich nicht verschieben.": "Impossible de déplacer « {title} ».",
+ "„{title}“ lässt sich gerade nicht vorhören.": "Impossible d’écouter un extrait de « {title} » pour le moment.",
+ "Wird vorgehört – antippen beendet": "Extrait en cours – touchez pour arrêter",
+ "Klicken zum Vorhören": "Cliquez pour écouter un extrait"
 }

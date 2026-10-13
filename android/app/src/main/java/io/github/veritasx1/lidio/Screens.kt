@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -1462,6 +1463,8 @@ fun AddMusicScreen(state: AppState, shown: MusicServer, route: Route.AddMusic) {
     var asked by remember { mutableStateOf("") }
     LaunchedEffect(query) { delay(300); asked = query.trim() }
     val added = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Sample.release() } }
     val (found, _) = rememberLoad(server, asked) {
         (if (asked.isEmpty()) (runCatching { server.favorites() }.getOrDefault(emptyList()) + runCatching { server.tracks(40, 0) }.getOrDefault(emptyList())).distinctBy { it.id }.take(60)
         else server.search(asked).tracks).let { if (state.playback.settings.hideDuplicates) Duplicates.tracks(it) else it }
@@ -1486,7 +1489,15 @@ fun AddMusicScreen(state: AppState, shown: MusicServer, route: Route.AddMusic) {
             found.value?.let { tracks ->
                 items(tracks, key = { "add" + it.id }) { t ->
                     val done = t.id in added
-                    ListRow(t.title, t.artist, height = 60.dp, leading = { Cover(server.cover(t, 120), Modifier.size(48.dp), 5.dp) },
+                    val hearing = Sample.playing == t.id
+                    // Card 4521aad4: a tap on the row hears the title for a moment (once more: stop); ＋ adds it.
+                    ListRow(t.title, t.artist, height = 60.dp, onClick = { Sample.toggle(context, state.playback, server, t) { state.notice = it } },
+                        modifier = Modifier.semantics { if (hearing) stateDescription = tr("Wird vorgehört – antippen beendet") },
+                        leading = { Box(contentAlignment = Alignment.Center) {
+                            Cover(server.cover(t, 120), Modifier.size(48.dp), 5.dp)
+                            if (hearing) Box(Modifier.size(48.dp).clip(RoundedCornerShape(5.dp)).background(Color.Black.copy(alpha = 0.45f)),
+                                contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Pause, Color.White, 20.dp) }
+                        } },
                         trailing = {
                             Box(Modifier.size(36.dp).clip(CircleShape).clickable(enabled = !done, role = Role.Button) {
                                 added += t.id

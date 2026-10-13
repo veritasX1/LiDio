@@ -376,3 +376,58 @@ enum class Order(val symbol: Symbol) {
         InOrder -> tr("Der Reihe nach"); Shuffle -> tr("Zufällig"); RepeatAll -> tr("Alle wiederholen"); RepeatOne -> tr("Diesen Titel wiederholen")
     }
 }
+
+/** Card 4521aad4 (Olaf: „… soll man den song vorhören können, um zu überprüfen ob es das richtige Lied ist“): a title heard
+ *  for a moment in "Musik hinzufügen". Its own small player, so the queue stays as it is; what was playing pauses and goes on
+ *  afterwards. From a third into the song (where it is itself, not its intro), at most [SECONDS], like Apple Music's previews. */
+object Sample {
+    const val SECONDS = 30
+    /** The title being heard, for the row's sign. */
+    var playing by mutableStateOf<String?>(null)
+        private set
+    private var player: ExoPlayer? = null
+    private var paused: Playback? = null
+    private var failed: ((String) -> Unit)? = null
+    private var heard = ""
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private val end = Runnable { stop() }
+
+    /** A tap: hear this title – or stop when it is the one being heard. On the main thread. */
+    fun toggle(context: Context, playback: Playback, server: MusicServer, track: Track, onError: (String) -> Unit) {
+        if (playing == track.id) { stop(); return }
+        val p = player ?: ExoPlayer.Builder(context.applicationContext)
+            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(Offline.playerSource(context.applicationContext)))
+            // No audio focus of its own: that would stop the music for good. The music is paused here and goes on in stop().
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
+            .build().also { made ->
+                player = made
+                made.addListener(object : Player.Listener {
+                    // The 30 seconds count from the first sound, not from the tap (a slow network).
+                    override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying && playing != null) { main.removeCallbacks(end); main.postDelayed(end, SECONDS * 1000L) } }
+                    override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) stop() }
+                    override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                        val tell = failed; val title = heard
+                        stop()
+                        tell?.invoke(tr("„{title}“ lässt sich gerade nicht vorhören.", "title" to title))
+                    }
+                })
+            }
+        if (playing == null && playback.playing) { paused = playback; playback.controller?.pause() }
+        main.removeCallbacks(end)
+        failed = onError; heard = track.title
+        playing = track.id
+        p.setMediaItem(playback.item(server, track, playback.settings.bitrate()), if (track.duration > 90) track.duration / 3 * 1000L else 0L)
+        p.prepare(); p.play()
+    }
+
+    /** Ends the hearing and gives the player back (nothing keeps running); the music that was paused for it goes on. */
+    fun stop() {
+        main.removeCallbacks(end)
+        player?.release(); player = null
+        playing = null; failed = null
+        paused?.let { paused = null; it.controller?.play() }
+    }
+
+    /** The page is left. */
+    fun release() = stop()
+}

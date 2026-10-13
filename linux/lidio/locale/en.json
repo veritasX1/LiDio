@@ -814,5 +814,8 @@
  "Verschieben": "Move",
  "Nach oben": "Move Up",
  "Nach unten": "Move Down",
- "„{title}“ ließ sich nicht verschieben.": "Couldn’t move “{title}”."
+ "„{title}“ ließ sich nicht verschieben.": "Couldn’t move “{title}”.",
+ "„{title}“ lässt sich gerade nicht vorhören.": "“{title}” can’t be previewed right now.",
+ "Wird vorgehört – antippen beendet": "Previewing – tap to stop",
+ "Klicken zum Vorhören": "Click to preview"
 }

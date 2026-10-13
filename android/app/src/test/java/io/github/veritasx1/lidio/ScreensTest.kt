@@ -133,6 +133,38 @@ class ScreensTest {
         compose.onAllNodesWithText("Zum Mixtape hinzufügen …").assertCountEquals(0)
     }
 
+    /** Card 4521aad4 (Olaf 13.10.2026): in "Musik hinzufügen" a tap on the row hears the title, a tap on another switches,
+     *  once more stops; ＋ still adds, and the queue stays untouched. */
+    @Test
+    fun addMusicHearsATitleFirst() {
+        val added = mutableListOf<Pair<String, List<Track>>>()
+        val emby = object : MusicServer by server {
+            override val kind = ServerKind.Emby
+            override fun addToPlaylist(playlistId: String, tracks: List<Track>) = added.add(playlistId to tracks)
+        }
+        val accounts = Accounts(context)
+        accounts.save(Account("test", ServerKind.Emby, "http://test", "test", "geheim", "Emby (Test)"))
+        val state = AppState(accounts, Playback(context)) { emby }.apply { probe = { _, _ -> true }; modern = false }
+        compose.setContent { LiDioTheme(dark = false) { AddMusicScreen(state, emby, Route.AddMusic("m1", "Testkassette", mixtape = true)) } }
+        val (first, second) = server.tracks.sortedBy { it.title }.take(2)
+        compose.waitUntil(3000) { compose.onAllNodesWithText(first.title).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText(first.title).onFirst().performClick()
+        compose.waitUntil(3000) { Sample.playing == first.id }
+        compose.onAllNodes(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription,
+            "Wird vorgehört – antippen beendet")).assertCountEquals(1)
+        shot("25-musik-hinzufuegen-vorhoeren")
+        compose.onAllNodesWithText(second.title).onFirst().performClick()
+        compose.waitUntil(3000) { Sample.playing == second.id }
+        compose.onAllNodesWithText(second.title).onFirst().performClick()
+        compose.waitUntil(3000) { Sample.playing == null }
+        compose.onAllNodesWithContentDescription("Hinzufügen").onFirst().performClick()
+        compose.waitForIdle()
+        compose.waitUntil(3000) { added.isNotEmpty() }
+        assertEquals("m1", added.single().first)
+        assertEquals(emptyList<Track>(), state.playback.queue)
+        compose.runOnUiThread { Sample.release() }
+    }
+
     /** Card 8df487e8: a title row shows the server again as soon as its download is removed, without reopening the page. */
     @Test
     fun aRowNoticesTheRemovedDownload() {

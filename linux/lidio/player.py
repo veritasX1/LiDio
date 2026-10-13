@@ -309,3 +309,74 @@ class Player:
             if mags:
                 self.spectrum = [max(0.0, min(1.0, (m + 80) / 80)) for m in mags]
             self._changed("spectrum")
+
+
+class Sample:
+    """Card 4521aad4 (Olaf: „… soll man den song vorhören können, um zu überprüfen ob es das richtige Lied ist“): a title heard
+    for a moment in "Musik hinzufügen". A playbin of its own, so the queue stays as it is; what was playing pauses and goes on
+    afterwards. From a third into the song (where it is itself, not its intro), at most SECONDS, like Apple Music's previews."""
+    SECONDS = 30
+
+    def __init__(self, player):
+        self.player, self.playing, self.on_change = player, None, None
+        self._paused, self._timer, self._seek, self._error, self._title = False, None, 0, None, ""
+        self.bin = Gst.ElementFactory.make("playbin", "lidio-vorhoeren")
+        self.bin.set_property("flags", 0x02 | 0x10)
+        bus = self.bin.get_bus(); bus.add_signal_watch(); bus.connect("message", self._message)
+
+    def toggle(self, server, t, on_error=None):
+        """A click: hear this title – or stop when it is the one being heard."""
+        if self.playing == t.id:
+            self.stop(); return
+        if self.playing is None and self.player.playing:
+            self.player.pause(); self._paused = True
+        self._stop_timer()
+        self.bin.set_state(Gst.State.NULL)
+        path = self.player.offline.path(t) if self.player.offline else None
+        self.bin.set_property("uri", GLib.filename_to_uri(path) if path else server.stream_url(t))
+        self.playing, self._error, self._title = t.id, on_error, t.title
+        self._seek = (t.duration or 0) // 3 if (t.duration or 0) > 90 else 0
+        # Paused first: the seek to the third needs the stream ready (ASYNC_DONE), then it plays.
+        self.bin.set_state(Gst.State.PAUSED)
+        self._changed()
+
+    def stop(self):
+        """Ends the hearing; the music that was paused for it goes on."""
+        self._stop_timer()
+        self.bin.set_state(Gst.State.NULL)
+        was = self.playing is not None
+        self.playing, self._error = None, None
+        if self._paused:
+            self._paused = False; self.player.resume()
+        if was:
+            self._changed()
+
+    def _stop_timer(self):
+        if self._timer:
+            GLib.source_remove(self._timer); self._timer = None
+
+    def _end(self):
+        self._timer = None; self.stop(); return False
+
+    def _changed(self):
+        if self.on_change:
+            self.on_change()
+
+    def _message(self, bus, msg):
+        if self.playing is None:
+            return
+        if msg.type == Gst.MessageType.ASYNC_DONE and self._timer is None:
+            if self._seek:
+                seek, self._seek = self._seek, 0
+                self.bin.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.KEY_UNIT, int(seek * Gst.SECOND))
+                return              # the seek ends in another ASYNC_DONE
+            self.bin.set_state(Gst.State.PLAYING)
+            # The 30 seconds count from the first sound, not from the click (a slow network).
+            self._timer = GLib.timeout_add_seconds(self.SECONDS, self._end)
+        elif msg.type == Gst.MessageType.EOS:
+            self.stop()
+        elif msg.type == Gst.MessageType.ERROR:
+            tell, title = self._error, self._title
+            self.stop()
+            if tell:
+                tell(_("„{title}“ lässt sich gerade nicht vorhören.", title=title))
