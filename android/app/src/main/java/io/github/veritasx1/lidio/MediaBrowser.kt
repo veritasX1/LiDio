@@ -413,7 +413,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         /** "Various Artists" itself, under one of its names. */
         fun various(j: JSONObject): Boolean = (j.str("Name") ?: "").trim().lowercase() in VARIOUS_NAMES
 
-        /** Card e05d2e1f: Emby took eleven of Olaf's artists (Janet Jackson, Billie Eilish, Calexico …) for "Various Artists" and gave
+        /** Card e05d2e1f: Emby took ten of Olaf's artists (Janet Jackson, Billie Eilish, Calexico …) for "Various Artists" and gave
          *  them its picture, a "VA – Compilations" word cloud, and its text. LiDio shows neither; the placeholder or a namesake's picture. */
         fun mistaken(j: JSONObject): Boolean = variousIds(j) && !various(j)
 

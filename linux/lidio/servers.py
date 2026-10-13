@@ -146,7 +146,7 @@ VARIOUS_NAMES = {"various artists", "various", "va", "verschiedene interpreten",
 
 
 def mistaken(j):
-    """Card e05d2e1f: carries the ids of "Various Artists" but is someone else – Emby took eleven of Olaf's artists (Janet Jackson,
+    """Card e05d2e1f: carries the ids of "Various Artists" but is someone else – Emby took ten of Olaf's artists (Janet Jackson,
     Billie Eilish, Calexico …) for it and gave them its picture and text."""
     ids = j.get("ProviderIds") or {}
     return (ids.get("MusicBrainzArtist") == VARIOUS_MBID or ids.get("DiscogsArtist") == VARIOUS_DISCOGS) and \
