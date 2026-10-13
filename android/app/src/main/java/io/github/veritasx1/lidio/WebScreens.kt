@@ -327,6 +327,7 @@ fun WebListButton(hits: List<WebHit>, state: AppState? = null, playlist: String?
     val jobs = hits.mapNotNull { WebDownloads.jobFor(it.key) }
     val done = jobs.count { it.state == WebJob.State.Done }
     val busy = jobs.any { it.state == WebJob.State.Waiting || it.state == WebJob.State.Loading || it.state == WebJob.State.Converting }
+    val search = playlist?.let { ListToServer.searching[it] }
     // Olaf 05.10.2026: a list that is loading can be stopped – a tap asks, like the server lists' button.
     var asking by remember { mutableStateOf(false) }
     if (asking) Ask(tr("Laden abbrechen?"), tr("Was schon geladen ist, bleibt auf dem Telefon."), tr("Laden stoppen"), onYes = {
@@ -341,19 +342,28 @@ fun WebListButton(hits: List<WebHit>, state: AppState? = null, playlist: String?
     val canServer = playlist != null && Variant.PRIVATE && account != null && (account.kind == ServerKind.Emby || account.kind == ServerKind.Jellyfin)
     var choosing by remember { mutableStateOf(false) }
     var asPlaylist by remember { mutableStateOf(true) }
+    // Card 492deb31: "Nur über WLAN laden" is on from the start – on mobile data the server's titles waited silently. Off WLAN the
+    // sheet says so and lets them come over mobile data now (the same switch as in the settings).
+    val settings = remember { Settings(context) }
+    val waitsForWifi = choosing && settings.wifiOnly && !settings.unmetered()
+    var mobile by remember { mutableStateOf(false) }
     if (choosing && state != null && playlist != null) MenuSheet(tr("Laden"), playlist, { choosing = false }) {
         ListRow(tr("Als Playlist auf den Server"), tr("In dieser Reihenfolge, mit Bild"), height = 60.dp,
             trailing = { IosSwitch(asPlaylist, tr("Als Playlist auf den Server")) { asPlaylist = it } })
+        if (waitsForWifi) ListRow(tr("Auch über Mobilfunk laden"), tr("Sonst wartet es auf WLAN"), height = 60.dp,
+            trailing = { IosSwitch(mobile, tr("Auch über Mobilfunk laden")) { mobile = it } })
         MenuRow(tr("Alle {size} laden", "size" to hits.size), Symbol.Downloaded, last = true) {
             choosing = false
+            if (waitsForWifi && mobile) { settings.wifiOnly = false; Offline.manager(context).requirements = Offline.requirements(context) }
             ListToServer.start(context, state, playlist, cover, hits, asPlaylist)
         }
     }
-    Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, enabled = busy || done < hits.size) {
+    Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, enabled = search == null && (busy || done < hits.size)) {
         if (busy) asking = true else if (canServer) choosing = true else WebDownloads.add(context, hits) }
-        .semantics { contentDescription = when { done == hits.size -> tr("Alle geladen"); busy -> tr("Wird geladen, {done} von {size} – antippen bricht ab", "done" to done, "size" to hits.size); else -> tr("Alle {size} laden", "size" to hits.size) } },
+        .semantics { contentDescription = when { search != null -> tr("Sucht die Titel auf deinem Server …"); done == hits.size -> tr("Alle geladen"); busy -> tr("Wird geladen, {done} von {size} – antippen bricht ab", "done" to done, "size" to hits.size); else -> tr("Alle {size} laden", "size" to hits.size) } },
         contentAlignment = Alignment.Center) {
         when {
+            search != null -> ProgressRing(search.first.toFloat() / search.second.coerceAtLeast(1), ink.tint)
             hits.isNotEmpty() && done == hits.size -> SymbolIcon(Symbol.Check, ink.secondary, 18.dp, weight = 2.4f)
             busy -> ProgressRing(done.toFloat() / hits.size.coerceAtLeast(1), ink.tint)
             else -> SymbolIcon(Symbol.Downloaded, ink.tint, 26.dp)
@@ -366,24 +376,34 @@ fun WebListButton(hits: List<WebHit>, state: AppState? = null, playlist: String?
  *  LiDio-Lader – into the library, at its place in the new playlist. Runs in the background; short notes at the top. */
 object ListToServer {
     private val scope = kotlinx.coroutines.MainScope()
+    /** Card 492deb31: the playlists whose titles are being looked up on the server – titles checked, of all – for the ↓ ring. */
+    val searching = androidx.compose.runtime.mutableStateMapOf<String, Pair<Int, Int>>()
 
     fun start(context: android.content.Context, state: AppState, name: String, cover: String?, hits: List<WebHit>, asPlaylist: Boolean) {
         val account = state.account ?: return
+        if (name in searching) return
         state.notice = tr("Sucht die Titel auf deinem Server …")
+        searching[name] = 0 to hits.size
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
         scope.launch {
             val error = withContext(Dispatchers.IO) {
                 runCatching {
                     val address = state.address.ifEmpty { account.address }
                     val own = state.serverFor(account.copy(address = address))
-                    val results = Matcher.run(own, hits.map { Wanted(it.title, it.artist, it.album ?: "", it.duration) })
+                    // Card 492deb31: each title starts loading as soon as it is checked – on the phone the server's copy of what it
+                    // has, the internet's of the rest – so the rows show their rings at once instead of after the whole search.
+                    val results = Matcher.run(own, hits.map { Wanted(it.title, it.artist, it.album ?: "", it.duration) },
+                        progress = { n -> main.post { if (name in searching) searching[name] = n to hits.size } }) { i, r ->
+                        val track = r.track?.takeIf { r.match == Match.Found }
+                        if (track != null) Offline.download(context, account.id, own, listOf(track)) else WebDownloads.add(context, listOf(hits[i]))
+                    }
                     val found = results.mapIndexedNotNull { i, r -> r.track?.takeIf { r.match == Match.Found }?.let { i to it } }
                     val missing = hits.indices.filter { i -> found.none { it.first == i } }
-                    // On the phone: the server's copies of what it has, the internet's of the rest.
-                    if (found.isNotEmpty()) Offline.download(context, account.id, own, found.map { it.second })
-                    WebDownloads.add(context, missing.map { hits[it] })
                     val lader = Lader.available(account, address)
                     var made: Playlist? = null
-                    if (asPlaylist) {
+                    // Card 492deb31: started again (Olaf tapped more than once) – the playlist that is there already stays the only one.
+                    val there = asPlaylist && runCatching { own.playlists().any { Matcher.normal(it.name) == Matcher.normal(name) } }.getOrDefault(false)
+                    if (asPlaylist && !there) {
                         made = own.createPlaylist(name, found.map { it.second })
                         val lines = missing.map { i -> "${i + 1} · ${hits[i].artist} – ${hits[i].title}" }
                         if (lines.isNotEmpty()) own.noteMissing(made.id, lines)
@@ -394,14 +414,19 @@ object ListToServer {
                         val line = "${i + 1} · ${hits[i].artist} – ${hits[i].title}"
                         runCatching { Lader.load(account, address, hits[i], made?.id, if (made != null) line else null, if (made != null) i + 1 else null) }
                     }
+                    val settings = Settings(context)
+                    val waiting = found.isNotEmpty() && settings.wifiOnly && !settings.unmetered()
                     withContext(Dispatchers.Main) {
-                        state.notice = (if (made != null) tr("„{name}“ auf dem Server angelegt", "name" to name) + " – " else "") +
+                        state.notice = (if (made != null) tr("„{name}“ auf dem Server angelegt", "name" to name) + " – "
+                            else if (there) tr("„{name}“ gibt es auf dem Server schon", "name" to name) + " – " else "") +
                             tr("{found} vom Server, {missing} aus dem Netz", "found" to found.size, "missing" to missing.size) +
-                            if (missing.isNotEmpty() && !lader) tr(" (der Server lädt nichts nach – kein LiDio-Lader)") else ""
+                            (if (missing.isNotEmpty() && !lader) tr(" (der Server lädt nichts nach – kein LiDio-Lader)") else "") +
+                            if (waiting) tr(" – die vom Server warten auf WLAN") else ""
                         state.generation++
                     }
                 }.exceptionOrNull()
             }
+            searching.remove(name)
             if (error != null) state.notice = error.message ?: tr("Laden ging nicht.")
         }
     }

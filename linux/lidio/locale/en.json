@@ -801,5 +801,9 @@
  "Menü ☰ → Mini-Player (Strg+Umschalt+M): ein kleines Fenster wie der MiniPlayer von Musik – oder, mit eingeschaltetem Winamp-Modus (Einstellungen, ab Werk aus) und Einstellungen → Mini-Player „Winamp“, die Winamp-2-Fenster mit echten Skins, Equalizer und Playlist. Skins wählst du mit dem Knopf oben links im Winamp-Fenster, auch aus dem Winamp Skin Museum.\n\nSchließt du das große Fenster, während Musik läuft, spielt LiDio weiter – steuerbar über die Medienanzeige oben und die Medientasten. Ganz beenden: Strg+Q.": "Menu ☰ → MiniPlayer (Ctrl+Shift+M): a small window like the MiniPlayer of Music – or, with Winamp mode turned on (Settings, off by default) and Settings → MiniPlayer “Winamp”, the Winamp 2 windows with real skins, equalizer and playlist. Choose skins with the button at the top left of the Winamp window, also from the Winamp Skin Museum.\n\nIf you close the large window while music plays, LiDio keeps playing – controllable via the media controls at the top and the media keys. Quit completely: Ctrl+Q.",
  "„{name}“ ist zu groß für den Server.": "“{name}” is too large for the server.",
  "„{name}“: Verbindung zum Server abgebrochen.": "“{name}”: connection to the server was lost.",
- "Nicht hochgeladen:": "Not uploaded:"
+ "Nicht hochgeladen:": "Not uploaded:",
+ "Auch über Mobilfunk laden": "Also download over mobile data",
+ "Sonst wartet es auf WLAN": "Otherwise it waits for Wi-Fi",
+ "„{name}“ gibt es auf dem Server schon": "“{name}” is already on the server",
+ " – die vom Server warten auf WLAN": " – the server’s titles are waiting for Wi-Fi"
 }

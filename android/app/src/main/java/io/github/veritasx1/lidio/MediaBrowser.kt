@@ -193,6 +193,8 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         return playlist.copy(trackCount = tracks.size, duration = tracks.sumOf { it.duration }) to tracks
     }
 
+    override fun searchTracks(query: String): List<Track> = items("IncludeItemTypes" to "Audio", "SearchTerm" to query, "Limit" to 50).map(::track)
+
     override fun search(query: String): SearchResult {
         val artists = get("/Artists/AlbumArtists", "UserId" to userId, "SearchTerm" to query, "Limit" to 10, "Fields" to "ProviderIds").arr("Items").objects().map(::artist)
         val albums = items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "SearchTerm" to query, "Limit" to 20).let(::albums)

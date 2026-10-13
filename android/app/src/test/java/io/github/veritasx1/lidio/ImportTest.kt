@@ -58,6 +58,31 @@ class ImportTest {
         assertEquals("Niemand – Gibt es nicht", Matcher.missingText(results))
     }
 
+    /** Card 492deb31: 84 titles were looked up one after the other (minutes over 5G) – now several at once, each result handed on
+     *  as soon as it is there, the list in the lines' order. */
+    @Test
+    fun runSearchesSeveralAtOnce() {
+        val slow = object : MusicServer by FakeServer() {
+            val running = java.util.concurrent.atomic.AtomicInteger(); var most = 0
+            override fun searchTracks(query: String): List<Track> {
+                val now = running.incrementAndGet(); synchronized(this) { most = maxOf(most, now) }
+                Thread.sleep(50); running.decrementAndGet()
+                return FakeServer().search(query).tracks
+            }
+        }
+        val wanted = List(24) { i -> if (i % 2 == 0) Wanted("Quinte", "Die Testtöne") else Wanted("Gibt es nicht $i", "Niemand") }
+        val heard = java.util.Collections.synchronizedList(mutableListOf<Int>())
+        var last = 0
+        val started = System.nanoTime()
+        val results = Matcher.run(slow, wanted, progress = { last = it }) { i, _ -> heard += i }
+        val ms = (System.nanoTime() - started) / 1_000_000
+        assertEquals(wanted.map { if (it.title == "Quinte") Match.Found else Match.Missing }, results.map { it.match })
+        assertEquals((0 until 24).toList(), heard.sorted())
+        assertEquals(24, last)
+        assertTrue("höchstens 6 gleichzeitig, waren ${slow.most}", slow.most in 2..6)
+        assertTrue("dauerte $ms ms", ms < 24 * 3 * 50 / 2)
+    }
+
     @Test
     fun duplicatesHidden() {
         val a = Track("1", "Kammerton A", "Die Testtöne", "Sinus & Söhne", duration = 14)

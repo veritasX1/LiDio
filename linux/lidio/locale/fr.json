@@ -801,5 +801,9 @@
  "Menü ☰ → Mini-Player (Strg+Umschalt+M): ein kleines Fenster wie der MiniPlayer von Musik – oder, mit eingeschaltetem Winamp-Modus (Einstellungen, ab Werk aus) und Einstellungen → Mini-Player „Winamp“, die Winamp-2-Fenster mit echten Skins, Equalizer und Playlist. Skins wählst du mit dem Knopf oben links im Winamp-Fenster, auch aus dem Winamp Skin Museum.\n\nSchließt du das große Fenster, während Musik läuft, spielt LiDio weiter – steuerbar über die Medienanzeige oben und die Medientasten. Ganz beenden: Strg+Q.": "Menu ☰ → Mini-lecteur (Ctrl+Maj+M) : une petite fenêtre comme le mini-lecteur de Musique – ou, avec le mode Winamp activé (Réglages, désactivé par défaut) et Réglages → Mini-lecteur « Winamp », les fenêtres Winamp 2 avec de vrais skins, égaliseur et playlist. Choisissez les skins avec le bouton en haut à gauche de la fenêtre Winamp, aussi depuis le Winamp Skin Museum.\n\nSi vous fermez la grande fenêtre pendant la lecture, LiDio continue de jouer – contrôlable via les commandes multimédias en haut et les touches multimédias. Quitter complètement : Ctrl+Q.",
  "„{name}“ ist zu groß für den Server.": "« {name} » est trop volumineux pour le serveur.",
  "„{name}“: Verbindung zum Server abgebrochen.": "« {name} » : connexion au serveur interrompue.",
- "Nicht hochgeladen:": "Non envoyé :"
+ "Nicht hochgeladen:": "Non envoyé :",
+ "Auch über Mobilfunk laden": "Télécharger aussi via les données mobiles",
+ "Sonst wartet es auf WLAN": "Sinon, cela attend le Wi-Fi",
+ "„{name}“ gibt es auf dem Server schon": "« {name} » est déjà sur le serveur",
+ " – die vom Server warten auf WLAN": " – les titres du serveur attendent le Wi-Fi"
 }

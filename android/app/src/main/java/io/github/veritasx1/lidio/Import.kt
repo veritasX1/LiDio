@@ -180,18 +180,33 @@ object Matcher {
         }
     }
 
-    /** Searches the server for each line (title first, then artist + title) and judges the hits. */
-    fun run(server: MusicServer, wanted: List<Wanted>, progress: (Int) -> Unit = {}): List<Result> = wanted.mapIndexed { i, w ->
-        progress(i)
-        val hits = runCatching { server.search(normal(w.title).ifEmpty { w.title }).tracks }.getOrDefault(emptyList())
+    /** Searches the server for each line (title first, then artist + title) and judges the hits. Card 492deb31: several lines
+     *  at once (84 titles one after the other took minutes over the mobile network); [progress] counts the lines done, [each]
+     *  hears every result as soon as it is there (in any order, one at a time) – the results come back in the lines' order. */
+    fun run(server: MusicServer, wanted: List<Wanted>, progress: (Int) -> Unit = {}, each: (Int, Result) -> Unit = { _, _ -> }): List<Result> {
+        if (wanted.size <= 1) return wanted.mapIndexed { i, w -> progress(i); one(server, w).also { each(i, it) } }
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(minOf(PARALLEL, wanted.size))
+        val done = java.util.concurrent.atomic.AtomicInteger()
+        progress(0)
+        try {
+            return wanted.mapIndexed { i, w -> pool.submit<Result> { one(server, w).also { r -> synchronized(done) { each(i, r); progress(done.incrementAndGet()) } } } }
+                .map { it.get() }
+        } finally { pool.shutdownNow() }
+    }
+
+    /** How many searches run at once – few enough for a small server at home. */
+    private const val PARALLEL = 6
+
+    private fun one(server: MusicServer, w: Wanted): Result {
+        val hits = runCatching { server.searchTracks(normal(w.title).ifEmpty { w.title }) }.getOrDefault(emptyList())
         var result = judge(w, hits)
         if (result.match != Match.Found && w.artist.isNotEmpty()) {
             // Servers search by parts of words – "Spiralen" doesn't find "Spirale". So also everything by the artist.
             val more = listOf("${w.artist} ${w.title}", w.artist.split(",").first().trim())
-                .flatMap { q -> runCatching { server.search(q).tracks }.getOrDefault(emptyList()) }
+                .flatMap { q -> runCatching { server.searchTracks(q) }.getOrDefault(emptyList()) }
             result = judge(w, hits + more)
         }
-        result
+        return result
     }
 
     /** The missing ones as text – one "Artist – Title" per line (e.g. for filling the gaps privately on the server). */

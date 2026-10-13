@@ -80,7 +80,7 @@ fun ImportScreen(state: AppState, server: MusicServer, initial: List<Wanted> = e
     fun compare() {
         results.clear(); progress = 0
         scope.launch {
-            val found = withContext(Dispatchers.IO) { Matcher.run(server, wanted) { progress = it } }
+            val found = withContext(Dispatchers.IO) { Matcher.run(server, wanted, progress = { progress = it }) }
             results.addAll(found); progress = -1
         }
     }
