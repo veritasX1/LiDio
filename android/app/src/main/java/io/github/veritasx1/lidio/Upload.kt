@@ -36,6 +36,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -107,6 +117,14 @@ object Uploads {
             }
             if (items.none { it.uri == uri }) items += Item(uri, name, size)
         }
+        message = null
+    }
+
+    /** Card 4dfae250 (Olaf 13.10.2026): "Einmal ausgewählt kann man die Lieder leider nicht mehr aus der Liste nehmen." */
+    fun remove(item: Item) {
+        if (running) return
+        items.remove(item)
+        asPlaylist.keys.retainAll(albums().toSet())
         message = null
     }
 
@@ -215,8 +233,10 @@ fun UploadScreen(state: AppState, server: MusicServer) {
                     titleColor = ink.tint, height = 60.dp, leading = { Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Albums, ink.tint, 22.dp) } })
             }
             itemsIndexed(Uploads.items, key = { _, it -> it.uri.toString() }) { _, item ->
-                ListRow(item.name, listOfNotNull(item.sub.ifEmpty { null }, if (item.size > 0) "%.1f MB".format(item.size / 1048576.0) else null).joinToString(" · "), height = 56.dp,
-                    trailing = { if (item.done) SymbolIcon(Symbol.Check, ink.secondary, 18.dp) else if (Uploads.running) ProgressRing(item.progress, ink.tint, 22.dp) })
+                SwipeToRemove(enabled = !Uploads.running, onRemove = { Uploads.remove(item) }) {
+                    ListRow(item.name, listOfNotNull(item.sub.ifEmpty { null }, if (item.size > 0) "%.1f MB".format(item.size / 1048576.0) else null).joinToString(" · "), height = 56.dp,
+                        trailing = { if (item.done) SymbolIcon(Symbol.Check, ink.secondary, 18.dp) else if (Uploads.running) ProgressRing(item.progress, ink.tint, 22.dp) })
+                }
             }
             item {
                 Spacer(Modifier.height(12.dp))
@@ -229,5 +249,44 @@ fun UploadScreen(state: AppState, server: MusicServer) {
             }
             Uploads.message?.let { item { Label(it, 15f, color = ink.secondary, lines = 4, modifier = Modifier.padding(16.dp)) } }
         }
+    }
+}
+
+/** iOS-like: swipe a row to the left → a red "Entfernen" behind it; swipe all the way → gone at once. The row itself looks as before;
+ *  TalkBack gets "Entfernen" as an action of the row. */
+@Composable
+private fun SwipeToRemove(enabled: Boolean, onRemove: () -> Unit, content: @Composable () -> Unit) {
+    val ink = Ink
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val button = with(density) { 88.dp.toPx() }
+    val offset = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var width by androidx.compose.runtime.remember { mutableStateOf(1f) }
+    androidx.compose.runtime.LaunchedEffect(enabled) { if (!enabled) offset.snapTo(0f) }
+    val label = tr("Entfernen")
+    Box(Modifier.fillMaxWidth().onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }
+        .semantics { if (enabled) customActions = listOf(CustomAccessibilityAction(label) { onRemove(); true }) }) {
+        if (offset.value < 0f) Box(Modifier.matchParentSize().background(Color(0xFFFF3B30)).clickable(role = Role.Button) { onRemove() },
+            contentAlignment = Alignment.CenterEnd) {
+            Label(label, 17f, color = Color.White, lines = 1, modifier = Modifier.width(88.dp).padding(horizontal = 8.dp), align = TextAlign.Center)
+        }
+        Box(Modifier.offset { IntOffset(offset.value.roundToInt(), 0) }.background(ink.background)
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        scope.launch {
+                            when {
+                                offset.value < -width * 0.6f -> { offset.animateTo(-width); onRemove() }
+                                offset.value < -button / 2 -> offset.animateTo(-button)
+                                else -> offset.animateTo(0f)
+                            }
+                        }
+                    },
+                    onDragCancel = { scope.launch { offset.animateTo(0f) } }) { change, dx ->
+                    change.consume()
+                    scope.launch { offset.snapTo((offset.value + dx).coerceIn(-width, 0f)) }
+                }
+            }) { content() }
     }
 }
