@@ -60,6 +60,31 @@ class ScreensTest {
         context.getSharedPreferences("offline", 0).edit().clear().commit()
     }
 
+    /** Card bffbdecd: on the artist's page what stands stays – while the albums load, empty tiles hold their place under the
+     *  top titles, and "Über …" only comes below them once they are in (before, it stood there first and was pushed down). */
+    @Test
+    fun artistPageKeepsItsOrderWhileLoading() {
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val slow = object : MusicServer by server {
+            override fun artistHead(id: String) = ArtistInfo(Artist("r2", "Kreis Quartett"), server.tracks.take(3), about = "Ein Testquartett.")
+            override fun artistPage(id: String): ArtistInfo { gate.await(); return server.artistPage(id).copy(top = server.tracks.take(3), about = "Ein Testquartett.") }
+        }
+        val accounts = Accounts(context)
+        accounts.save(Account("test", ServerKind.Navidrome, "http://test", "test", "geheim", "Navidrome (Test)"))
+        val state = AppState(accounts, Playback(context)) { slow }.apply { probe = { _, _ -> true }; modern = false }
+        state.tab = Tab.Library; state.stacks[Tab.Library] = listOf(Route.Library, Route.ArtistPage("r2", "Kreis Quartett"))
+        compose.setContent { LiDioTheme(dark = false) { LiDioApp(state) } }
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Top-Titel").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Alben").assertExists()   // the placeholder's place
+        compose.onAllNodesWithText("Über Kreis Quartett").assertCountEquals(0)
+        shot("22-interpret-laedt")
+        gate.countDown()
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Über Kreis Quartett").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithContentDescription("Rundgang von Kreis Quartett").assertCountEquals(1)
+        compose.onNodeWithText("Top-Titel").assertExists()
+        shot("23-interpret-fertig")
+    }
+
     @Test
     fun welcomeAsksForAServer() {
         // The private variant has no welcome form (its own test).

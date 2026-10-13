@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -640,6 +641,13 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
                     item { SectionHeader(tr("Top-Titel")) }
                     item { TrackPages(state, server, playable) }
                 }
+                // Card bffbdecd: what stands stays – until the albums are there, their place is held by empty tiles, and the
+                // sections below them (the music source's, "Über …", similar artists) only come once everything above is in.
+                val netDone = netServer == null || !netLoad.loading
+                if (!complete) {
+                    item { SectionHeader(tr("Alben")) }
+                    item { AlbumStripPlaceholder() }
+                }
                 if (info.albums.isNotEmpty()) {
                     item { SectionHeader(tr("Alben")) }
                     item { AlbumStrip(state, server, info.albums) }
@@ -648,7 +656,7 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
                     item { SectionHeader(tr("Singles & EPs")) }
                     item { AlbumStrip(state, server, info.singles) }
                 }
-                if (netServer != null) {
+                if (netServer != null && complete) {
                     if (netTop.isNotEmpty()) {
                         item { SectionHeader(if (playable.isEmpty()) tr("Top-Titel") else tr("Weitere Titel im Netz")) }
                         item { TrackPages(state, netServer, netTop) }
@@ -662,11 +670,11 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
                         item { AlbumStrip(state, netServer, netSingles) }
                     }
                 }
-                if (info.playlists.isNotEmpty()) {
+                if (info.playlists.isNotEmpty() && complete && netDone) {
                     item { SectionHeader(tr("Playlists")) }
                     item { PlaylistRow(state, server, info.playlists) }
                 }
-                (info.about ?: net?.about)?.let { text ->
+                (info.about ?: net?.about)?.takeIf { complete && netDone }?.let { text ->
                     item { SectionHeader(tr("Über {name}", "name" to info.artist.name.ifEmpty { route.name })) }
                     item { AboutCard(text) }
                 }
@@ -674,7 +682,7 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
                 val ownSimilarDone = complete && !similarLoad.loading
                 val similarFrom = if (info.similar.isEmpty() && ownSimilarDone && net != null && netServer != null) netServer else server
                 val similar = if (similarFrom === server) info.similar else net?.similar.orEmpty()
-                if (similar.isNotEmpty()) {
+                if (similar.isNotEmpty() && complete && netDone) {
                     item { SectionHeader(tr("Ähnliche Künstler:innen")) }
                     item {
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -691,6 +699,21 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
                 if (complete && playable.isEmpty() && info.albums.isEmpty() && info.singles.isEmpty() && info.about == null && netTop.isEmpty() && netAlbums.isEmpty())
                     item { Label(tr("Zu diesem Interpreten gibt es hier noch nichts."), 15f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
                 item { Spacer(Modifier.height(24.dp)) }
+            }
+        }
+    }
+}
+
+/** Card bffbdecd: the albums' place while they load – empty tiles of [AlbumStrip]'s size, so nothing below has to move. */
+@Composable
+fun AlbumStripPlaceholder() {
+    LazyRow(Modifier.clearAndSetSemantics { }, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+        userScrollEnabled = false) {
+        items(3) {
+            Column(Modifier.width(160.dp)) {
+                Cover(null, Modifier.fillMaxWidth().aspectRatio(1f), 8.dp)
+                Label(" ", 13f, 500, modifier = Modifier.padding(top = 6.dp))
+                Label(" ", 13f)
             }
         }
     }
