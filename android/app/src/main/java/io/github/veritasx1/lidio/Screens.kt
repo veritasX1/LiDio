@@ -583,7 +583,11 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
         // A shared credit no single artist of which is known here: the credit itself, else its first name (as before a2888dc6).
         val id = route.id.ifEmpty { server.findArtist(route.name) ?: Credits.names(route.name).drop(1).firstOrNull()
             ?.let { server.findArtist(Credits.names(route.name).first()) } ?: throw ServerError(tr("Zu „{name}“ gibt es keine Interpretenseite.", "name" to route.name)) }
-        server.artistPageWithShared(id)
+        server.artistPage(id)
+    }
+    // Card 76af351b: the shared credits' titles come quietly after – the page itself shows at once.
+    val (sharedLoad, _) = rememberCachedLoad("${state.account?.id}:${server.kind}:ar-mit:${route.id}:${route.name}", load.value?.artist, server) {
+        load.value?.artist?.let { server.sharedPages(it) }.orEmpty()
     }
     var ground by remember(route.id, route.name) { mutableStateOf<Color?>(null) }
     val web = server.kind == ServerKind.Web
@@ -598,7 +602,8 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
     PageFrame(state, modern, ground, trailing = null) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             if (!modern) largeTitle(route.name, topInset = false)
-            loading(load, retry) { info ->
+            loading(load, retry) { own ->
+                val info = withShared(own, sharedLoad.value.orEmpty())
                 val playable = if (state.playback.settings.hideDuplicates) Duplicates.tracks(info.top) else info.top
                 val net = netLoad.value
                 val ownTitles = (info.albums + info.singles).map { Matcher.normal(it.title) }.toSet()

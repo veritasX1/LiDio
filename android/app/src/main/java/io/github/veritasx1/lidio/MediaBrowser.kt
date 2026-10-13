@@ -32,6 +32,16 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         get("/Artists/AlbumArtists", "UserId" to userId, "Recursive" to true, "SortBy" to "SortName", "Fields" to "ChildCount")
             .arr("Items").objects().map(::artist)
 
+    /** A shared credit's albums and titles only (card 76af351b) – two questions instead of the page's four. */
+    override fun sharedPage(id: String): ArtistInfo {
+        val albums = items("IncludeItemTypes" to "MusicAlbum", "Fields" to "$ALBUM_FIELDS,ChildCount", "AlbumArtistIds" to id,
+            "SortBy" to "ProductionYear,SortName", "SortOrder" to "Descending").map(::album)
+        val top = runCatching { items("IncludeItemTypes" to "Audio", "ArtistIds" to id, "SortBy" to "PlayCount,SortName",
+            "SortOrder" to "Descending", "Limit" to 20).map(::track) }.getOrDefault(emptyList())
+        val (singles, full) = albums.partition { it.trackCount in 1..3 }
+        return ArtistInfo(Artist(id, ""), top, full, singles)
+    }
+
     /** Without the title counts and pictures – those make Emby's list of thousands slow (card 76af351b). */
     override fun artistNames(): List<Artist> =
         get("/Artists/AlbumArtists", "UserId" to userId, "Recursive" to true, "EnableImages" to false, "EnableUserData" to false)

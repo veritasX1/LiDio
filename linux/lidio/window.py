@@ -282,6 +282,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self._fill_sidebar([])
         run(server.playlists, self._fill_sidebar, lambda m: self.toast(m))
         self.show_page("start")
+        # Card 76af351b: the artist list for shared credits once in the background, so "A & B" answers at once.
+        from .credits import library
+        GLib.timeout_add_seconds(8, lambda: (threading.Thread(target=library, args=(server,), daemon=True).start(), False)[1])
         if server.kind == "local":
             # Folders: read what changed since last time, then show it.
             run(server.scan, lambda n: (self.toast(_("{n} Titel in deinen Ordnern", n=n)), self.show_page("start")), self.toast)

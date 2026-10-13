@@ -72,26 +72,37 @@ object Credits {
     private val separators = Regex("""\s*(?:,|;|\s/\s|\s&\s|\s(?:feat\.?|ft\.?|featuring|x)\s)\s*""", RegexOption.IGNORE_CASE)
     fun names(credit: String): List<String> = credit.split(separators).map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
     private val libraries = java.util.WeakHashMap<MusicServer, Pair<Long, List<Artist>>>()
-    /** All artists of [server], asked at most every ten minutes (an artist's page looks through them for shared credits). */
+    /** All artists of [server], asked once per server connection (Olaf 13.10.2026: the app stays quick) – a restart or a
+     *  switch of server asks again. An artist's page and the choice of artists look through them for shared credits. */
     fun library(server: MusicServer): List<Artist> {
         if (server.kind == ServerKind.Web) return emptyList()   // the web source has no whole list: its search answers
-        synchronized(libraries) { libraries[server]?.let { (at, list) -> if (System.currentTimeMillis() - at < 600_000) return list } }
+        synchronized(libraries) { libraries[server]?.let { (_, list) -> return list } }
         val list = runCatching { server.artistNames() }.getOrDefault(emptyList())
         synchronized(libraries) { libraries[server] = System.currentTimeMillis() to list }
         return list
     }
 }
 
-/** An artist's page together with the shared credits naming them (card a2888dc6): the duet's titles, albums and singles are
- *  also shown at each of its artists. */
-fun MusicServer.artistPageWithShared(id: String): ArtistInfo {
-    val info = artistPage(id)
-    val shared = sharedCredits(info.artist).take(6).mapNotNull { runCatching { artistPage(it.id) }.getOrNull() }
-    if (shared.isEmpty()) return info
-    return info.copy(top = (info.top + shared.flatMap { it.top }).distinctBy { it.id },
+/** The pages of the shared credits naming [artist] (card a2888dc6) – only their titles, albums and singles, fetched side by side
+ *  (card 76af351b: one after the other they held up the artist's page). */
+fun MusicServer.sharedPages(artist: Artist): List<ArtistInfo> {
+    val credits = sharedCredits(artist).take(6)
+    if (credits.isEmpty()) return emptyList()
+    val pool = java.util.concurrent.Executors.newFixedThreadPool(credits.size)
+    return try {
+        credits.map { c -> pool.submit<ArtistInfo?> { runCatching { sharedPage(c.id) }.getOrNull() } }.mapNotNull { it.get() }
+    } finally { pool.shutdown() }
+}
+
+/** [info] with the shared credits' titles, albums and singles added. */
+fun withShared(info: ArtistInfo, shared: List<ArtistInfo>): ArtistInfo = if (shared.isEmpty()) info else
+    info.copy(top = (info.top + shared.flatMap { it.top }).distinctBy { it.id },
         albums = (info.albums + shared.flatMap { it.albums }).distinctBy { it.id }.sortedByDescending { it.year ?: 0 },
         singles = (info.singles + shared.flatMap { it.singles }).distinctBy { it.id }.sortedByDescending { it.year ?: 0 })
-}
+
+/** An artist's page together with the shared credits naming them (card a2888dc6): the duet's titles, albums and singles are
+ *  also shown at each of its artists. */
+fun MusicServer.artistPageWithShared(id: String): ArtistInfo = artistPage(id).let { withShared(it, sharedPages(it.artist)) }
 
 /** Text from a server's description as plain text: without HTML tags and the "Read more on Last.fm" link. */
 fun plainText(html: String?): String? = html?.replace(Regex("(?is)<a\\b[^>]*>.*?</a>"), "")?.replace(Regex("(?i)<br\\s*/?>"), "\n")
@@ -123,6 +134,8 @@ interface MusicServer {
     fun artists(): List<Artist>
     /** All artists by name only, for shared credits (card 76af351b) – a server may give them quicker than [artists]. */
     fun artistNames(): List<Artist> = artists()
+    /** A shared credit's part of an artist's page (card 76af351b): its titles, albums and singles – no text, no similar artists. */
+    fun sharedPage(id: String): ArtistInfo = artistPage(id)
     fun artist(id: String): Pair<Artist, List<Album>>
     /** The artist's page; by default the albums, split into albums and singles & EPs (up to three titles). */
     fun artistPage(id: String): ArtistInfo = artist(id).let { (artist, albums) ->

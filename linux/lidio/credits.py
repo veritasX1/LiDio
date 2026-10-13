@@ -20,10 +20,10 @@ _libraries = weakref.WeakKeyDictionary()
 
 
 def library(server):
-    """All artists of [server], asked at most every ten minutes – a server's search may not find "Electric Callboy, FiNCH"
+    """All artists of [server], asked once per server connection (Olaf 13.10.2026: the app stays quick) – a server's search may not find "Electric Callboy, FiNCH"
     for "FiNCH" (Emby finds names by their start)."""
     at, found = _libraries.get(server, (0, None))
-    if found is None or time.time() - at > 600:
+    if found is None:
         try:
             found = list(server.artists())
         except Exception:
@@ -69,12 +69,20 @@ def shared_credits(server, artist):
 def artist_with_shared(server, artist_id):
     """The artist and their albums, together with the albums of the shared credits naming them (blocks)."""
     artist, albums = server.artist(artist_id)
+    shared = shared_credits(server, artist)[:6]
     extra = []
-    for c in shared_credits(server, artist)[:6]:
-        try:
-            extra += server.artist(c.id)[1]
-        except Exception:
-            pass
+    if shared:
+        # Side by side (card 76af351b: one after the other they held up the page).
+        from concurrent.futures import ThreadPoolExecutor
+
+        def albums_of(c):
+            try:
+                return server.artist(c.id)[1]
+            except Exception:
+                return []
+        with ThreadPoolExecutor(len(shared)) as pool:
+            for found in pool.map(albums_of, shared):
+                extra += found
     if not extra:
         return artist, albums
     seen, out = set(), []
