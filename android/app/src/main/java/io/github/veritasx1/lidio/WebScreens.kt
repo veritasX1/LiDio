@@ -471,18 +471,49 @@ object AlbumGaps {
             .maxByOrNull { Matcher.similar(it.title, album.title) + Matcher.artistScore(artist, it.artist) }
             ?.takeIf { Matcher.artistScore(artist, it.artist) >= 0.5 } ?: return Gaps().also { memory[cacheKey] = it }
         val online = runCatching { web.album(match.id).second }.getOrDefault(emptyList())
-        val have = tracks.map { Matcher.normal(it.title) }
-        val missing = online.withIndex().filter { (_, t) -> have.none { h -> h == Matcher.normal(t.title) || Matcher.similar(h, t.title) >= 0.9 } }
+        val found = present(online, tracks)
+        val missing = online.withIndex().filter { (i, _) -> i !in found }
             .map { (i, t) -> "${i + 1} · ${t.artist.ifBlank { artist }} – ${t.title}" to t }
         missing.forEach { (line, t) -> MissingHits.remember(context, line, t) }
-        val order = online.withIndex().associate { (i, t) -> Matcher.normal(t.title) to i + 1 }
+        // The server's file may lack the source's addition ("Dangerous" for "Dangerous (Immortal Version)") – its place
+        // then comes from the core title.
+        val order = online.withIndex().reversed().associate { (i, t) -> "core:" + core(t.title) to i + 1 } +
+            online.withIndex().associate { (i, t) -> Matcher.normal(t.title) to i + 1 }
         return Gaps(missing.map { it.first }, order).also { memory[cacheKey] = it }
+    }
+
+    /** Card ca190b71: the title without additions in brackets, after " - " or "feat." ("(Immortal Version)",
+     *  "[Remastered]") – source and server often name the same recording differently. */
+    fun core(title: String): String = Matcher.normal(title
+        .replace(Regex("""\s*[(\[][^)\]]*[)\]]"""), "")
+        .replace(Regex("""\s+-\s+.*$"""), "")
+        .replace(Regex("""\s+(feat\.?|ft\.?|featuring)\s.*$""", RegexOption.IGNORE_CASE), ""))
+
+    /** Which of the source's titles (by index) the server has. Each server file counts once: first the same title, then
+     *  the same core title when track number or length (±2 s) agree, or neither is known – so an album holding both
+     *  "Dangerous" and "Dangerous (Remix)" still shows the one the server lacks. */
+    fun present(online: List<Track>, tracks: List<Track>): Set<Int> {
+        val free = tracks.toMutableList()
+        val found = mutableSetOf<Int>()
+        fun take(i: Int, pick: (Track) -> Boolean) { if (i !in found) free.firstOrNull(pick)?.let { free.remove(it); found += i } }
+        online.forEachIndexed { i, t -> take(i) { Matcher.normal(it.title) == Matcher.normal(t.title) } }
+        online.forEachIndexed { i, t -> take(i) { Matcher.similar(it.title, t.title) >= 0.9 } }
+        online.forEachIndexed { i, t ->
+            val c = core(t.title)
+            take(i) { h ->
+                val numbers = h.number != null && t.number != null
+                val lengths = h.duration > 0 && t.duration > 0
+                c.isNotEmpty() && core(h.title) == c && ((numbers && h.number == t.number) ||
+                    (lengths && kotlin.math.abs(h.duration - t.duration) <= 2) || (!numbers && !lengths))
+            }
+        }
+        return found
     }
 
     /** The server's titles in the album's order: their own number first, else their place at the source. */
     fun sorted(tracks: List<Track>, order: Map<String, Int>): List<Track> =
         if (order.isEmpty() || tracks.all { it.number != null }) tracks
-        else tracks.withIndex().sortedBy { (i, t) -> order[Matcher.normal(t.title)] ?: t.number ?: (1000 + i) }.map { it.value }
+        else tracks.withIndex().sortedBy { (i, t) -> order[Matcher.normal(t.title)] ?: order["core:" + core(t.title)] ?: t.number ?: (1000 + i) }.map { it.value }
 }
 
 /** Above the playlist when titles are missing: how many, and (LiDio privat) "Alle laden". */
