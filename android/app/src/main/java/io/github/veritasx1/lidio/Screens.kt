@@ -199,6 +199,7 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
             val context = androidx.compose.ui.platform.LocalContext.current
             // Card 2aaf09ce: loading → a filling ring, waiting → a still dotted ring, loaded → the small arrow.
             val key = state.account?.let { Offline.downloadKey(it.id, track) }
+            Offline.revision.intValue   // card 8df487e8: redraw when a download is removed
             when {
                 unavailable -> {}
                 // From the internet but loaded onto this phone: the phone, not the cloud (card 66bd0f1b).
@@ -1000,9 +1001,11 @@ private fun ScopeBar(scope: SearchScope, scopes: List<SearchScope>, source: WebS
                 Label(source.label, 15f, 600, modifier = Modifier.padding(start = 6.dp, end = 4.dp))
                 SymbolIcon(Symbol.ChevronDown, ink.secondary, 12.dp, weight = 2.6f)
             }
-            if (menu) androidx.compose.ui.window.Popup(onDismissRequest = { menu = false }, offset = androidx.compose.ui.unit.IntOffset(0, 110),
-                properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
-                Column(Modifier.width(230.dp).shadow(24.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
+            // Card ac276900: room for the shadow, as in the Now Playing menu.
+            val room = with(androidx.compose.ui.platform.LocalDensity.current) { ShadowRoom.roundToPx() }
+            if (menu) androidx.compose.ui.window.Popup(onDismissRequest = { menu = false }, offset = androidx.compose.ui.unit.IntOffset(-room, 110 - room),
+                properties = androidx.compose.ui.window.PopupProperties(focusable = true, clippingEnabled = false)) {
+                Column(Modifier.padding(ShadowRoom).width(230.dp).shadow(24.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
                     .background(if (ink.dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7))) {
                     val all = WebSource.entries.filter { it.searchable }
                     all.forEachIndexed { i, s ->

@@ -69,11 +69,19 @@ object Offline {
         requirements = requirements(context)
         addListener(object : DownloadManager.Listener {
             override fun onDownloadChanged(manager: DownloadManager, download: Download, error: Exception?) {
-                if (download.state == Download.STATE_COMPLETED) Index.add(context, download.request.id, String(download.request.data), Index.DOWNLOADED)
+                if (download.state == Download.STATE_COMPLETED) { Index.add(context, download.request.id, String(download.request.data), Index.DOWNLOADED); changed() }
             }
-            override fun onDownloadRemoved(manager: DownloadManager, download: Download) = Index.remove(context, download.request.id)
+            override fun onDownloadRemoved(manager: DownloadManager, download: Download) = removed(context, download.request.id)
         })
     }.also { manager = it }
+
+    /** Card 8df487e8: counts the downloads that arrived or were removed. Title rows read it, so they show the server again as
+     *  soon as "Download entfernen" is done, not only when the page is opened anew. Changed on the main thread only. */
+    val revision = androidx.compose.runtime.mutableIntStateOf(0)
+    private fun changed() { revision.intValue++ }
+
+    /** A download is gone from the phone (the download manager calls this on the main thread). */
+    fun removed(context: Context, key: String) { Index.remove(context, key); changed() }
 
     /** Card 2aaf09ce: what is loading right now, per download key – queued (waiting) or its percentage. Read by every title row. */
     val live = androidx.compose.runtime.mutableStateMapOf<String, Float?>()
@@ -107,7 +115,7 @@ object Offline {
 
     fun remove(context: Context, keys: List<String>) = keys.forEach { key ->
         if (key.startsWith("d:")) DownloadService.sendRemoveDownload(context, Downloads::class.java, key, false)
-        else { runCatching { played(context).removeResource(key) }; Index.remove(context, key) }
+        else { runCatching { played(context).removeResource(key) }; removed(context, key) }
     }
 
     /** How a title can be played without the network right now (download or completely heard), or null. */

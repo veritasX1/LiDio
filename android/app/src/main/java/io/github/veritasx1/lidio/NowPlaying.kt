@@ -219,9 +219,12 @@ private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, o
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val ink = Ink
-    androidx.compose.ui.window.Popup(alignment = Alignment.BottomEnd, offset = androidx.compose.ui.unit.IntOffset(0, -120),
-        onDismissRequest = onDismiss, properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
-        Column(Modifier.width(250.dp).shadow(24.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
+    // Card ac276900: the popup window cuts the shadow off with straight edges – a clear margin around the menu lets it fade
+    // out softly; the offset makes up for the margin, so the menu stays exactly where it was.
+    val room = with(androidx.compose.ui.platform.LocalDensity.current) { ShadowRoom.roundToPx() }
+    androidx.compose.ui.window.Popup(alignment = Alignment.BottomEnd, offset = androidx.compose.ui.unit.IntOffset(room, -120 + room),
+        onDismissRequest = onDismiss, properties = androidx.compose.ui.window.PopupProperties(focusable = true, clippingEnabled = false)) {
+        Column(Modifier.padding(ShadowRoom).width(250.dp).shadow(24.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
             .background(if (ink.dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7))) {
             @Composable fun row(label: String, symbol: Symbol, last: Boolean = false, action: () -> Unit) {
                 ListRow(label, onClick = { onDismiss(); action() }, separator = !last, trailing = { SymbolIcon(symbol, ink.label, 20.dp) })

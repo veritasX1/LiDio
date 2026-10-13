@@ -66,6 +66,10 @@ object Pins {
     }
 }
 
+/** Card ac276900: clear margin around a menu in a popup window – the shadow (24 dp) fades out in it instead of being cut off by the
+ *  window's straight edges. */
+val ShadowRoom = 40.dp
+
 /** An iOS menu as a dialog: a heading, then rows with their symbol on the right. */
 @Composable
 fun MenuSheet(title: String, subtitle: String?, onClose: () -> Unit, content: @Composable () -> Unit) {

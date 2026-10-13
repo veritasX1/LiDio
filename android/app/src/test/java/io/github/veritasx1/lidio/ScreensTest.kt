@@ -45,6 +45,21 @@ class ScreensTest {
     @Before
     fun clean() { context.getSharedPreferences("konten", 0).edit().clear().commit(); LoadCache.clear() }
 
+    /** Card 8df487e8: a title row shows the server again as soon as its download is removed, without reopening the page. */
+    @Test
+    fun aRowNoticesTheRemovedDownload() {
+        val track = Track("t1", "Moll", "Die Testtöne", "Zweite Welle", "al2", 14, 3, 1, 2023, "al2")
+        Index.add(context, "d:acc1:t1", Index.encode(track).put("uri", "http://download").toString(), Index.DOWNLOADED)
+        compose.setContent {
+            Offline.revision.intValue
+            androidx.compose.foundation.text.BasicText(if (Offline.stored(context, "acc1", track) != null) "Telefon" else "Server")
+        }
+        compose.onNodeWithText("Telefon").assertExists()
+        compose.runOnUiThread { Offline.removed(context, "d:acc1:t1") }   // what the download manager calls when it is done
+        compose.onNodeWithText("Server").assertExists()
+        context.getSharedPreferences("offline", 0).edit().clear().commit()
+    }
+
     @Test
     fun welcomeAsksForAServer() {
         // The private variant has no welcome form (its own test).
@@ -123,6 +138,12 @@ class ScreensTest {
         compose.onNodeWithContentDescription("Pause").assertExists()
         compose.onNodeWithContentDescription("Position im Titel").assertExists()
         shot("06-wiedergabe")
+        // Card ac276900: the "•••" menu – its shadow fades out softly (picture of the whole screen, the menu is a window of its own).
+        compose.onNodeWithContentDescription("Mehr").performClick()
+        compose.onNodeWithText("Ausgabegerät …").assertExists()
+        compose.waitForIdle()
+        if (out != null) com.github.takahirom.roborazzi.captureScreenRoboImage("$out/06b-mehr-menue.png")
+        androidx.test.espresso.Espresso.pressBack()
         compose.onNodeWithContentDescription("Als Nächstes").performClick()
         compose.onNodeWithText("Oktave").assertExists()
         shot("07-als-naechstes")
