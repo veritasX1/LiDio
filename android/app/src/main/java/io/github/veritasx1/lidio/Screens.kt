@@ -598,6 +598,11 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
     val (sharedLoad, _) = rememberCachedLoad("${state.account?.id}:${server.kind}:ar-mit:${route.id}:${route.name}", shown?.artist, server) {
         shown?.artist?.let { server.sharedPages(it) }.orEmpty()
     }
+    // Card 358c962b: an album split over the duets' pages (Jackson 5: three "Immortal"s) once – the shared ones show when joined.
+    val (joinedLoad, _) = rememberLoad(server, load.value, sharedLoad.value) {
+        val own = load.value; val shared = sharedLoad.value
+        if (own == null || shared.isNullOrEmpty()) null else server.joined(withShared(own, shared))
+    }
     var ground by remember(route.id, route.name) { mutableStateOf<Color?>(null) }
     val web = server.kind == ServerKind.Web
     // Card e0f5b181 (Olaf 06.10.2026: "man sieht nur das, was der Server hat"): LiDio privat adds the artist's page at its
@@ -613,7 +618,7 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
             if (!modern) largeTitle(route.name, topInset = false)
             loading(Load(shown, load.error.takeIf { shown == null }, load.loading), retry) { own ->
                 val complete = load.value != null
-                val info = withShared(own, sharedLoad.value.orEmpty()).let { i -> similarLoad.value?.let { i.copy(similar = it) } ?: i }
+                val info = (joinedLoad.value ?: sharedLoad.value?.let { own.copy(top = withShared(own, it).top) } ?: own).let { i -> similarLoad.value?.let { i.copy(similar = it) } ?: i }
                 val playable = if (state.playback.settings.hideDuplicates) Duplicates.tracks(info.top) else info.top
                 val net = netLoad.value
                 val ownTitles = (info.albums + info.singles).map { Matcher.normal(it.title) }.toSet()

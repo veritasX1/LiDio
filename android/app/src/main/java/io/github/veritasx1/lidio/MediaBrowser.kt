@@ -105,49 +105,59 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
             .let(::albums)
     }
 
-    /** A merged album ("a+b+c", card 358c962b) brings all its parts; a part opened on its own (from a title, an artist's page)
-     *  looks for its namesakes of the same year. Either way only titles in the first part's folder belong to it. */
+    /** A merged album ("a+b+c", card 358c962b) brings all its parts, and so does a part opened on its own (from a title, an
+     *  artist's page): its namesakes are always looked up too – a list of twenty may have held only some parts (Michelle 13.10.:
+     *  Immortal from the start page 16 of 24 titles). Only titles in the folder of the opened parts belong to it. */
     override fun album(id: String): Pair<Album, List<Track>> {
         val ids = id.split('+')
         val first = album(get("/Users/$userId/Items/${ids[0]}"))
-        val namesakes = runCatching {
-            if (ids.size > 1) items("Ids" to ids.drop(1).joinToString(","), "Fields" to ALBUM_FIELDS).map(::album)
-            else items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "SearchTerm" to first.title, "Years" to first.year,
-                "Limit" to 50, "EnableImages" to false, "EnableUserData" to false).map(::album).filter { it.id != first.id && key(it) == key(first) }
+        val given = if (ids.size > 1) runCatching { items("Ids" to ids.drop(1).joinToString(","), "Fields" to ALBUM_FIELDS).map(::album) }
+            .getOrDefault(emptyList()) else emptyList()
+        val searched = runCatching {
+            items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "SearchTerm" to first.title, "Limit" to 50,
+                "EnableImages" to false, "EnableUserData" to false).map(::album).filter { key(it) == key(first) }
         }.getOrDefault(emptyList())
+        val namesakes = (given + searched).filter { it.id != first.id }.distinctBy { it.id }
         if (namesakes.isEmpty()) {
             val tracks = items("ParentId" to ids[0], "IncludeItemTypes" to "Audio", "SortBy" to "ParentIndexNumber,IndexNumber,SortName").map(::track)
             return first.copy(trackCount = tracks.size, duration = tracks.sumOf { it.duration }) to tracks
         }
         val found = items("AlbumIds" to (listOf(first) + namesakes).joinToString(",") { it.id }, "IncludeItemTypes" to "Audio",
             "SortBy" to "ParentIndexNumber,IndexNumber,SortName")
-        val home = found.filter { it.str("AlbumId") == first.id }.mapNotNull(::folder).toSet()
-        val tracks = found.filter { folder(it) in home }.map(::track).sortedWith(compareBy({ it.disc ?: 1 }, { it.number ?: Int.MAX_VALUE }))
+        val home = found.filter { it.str("AlbumId") in ids }.mapNotNull(::folder).toSet()
+        val tracks = found.filter { folder(it) in home }.map(::track).distinctBy { it.id }
+            .sortedWith(compareBy({ it.disc ?: 1 }, { it.number ?: Int.MAX_VALUE }))
         val have = tracks.mapNotNull { it.albumId }.toSet()
         val album = merged(listOf(first) + namesakes.filter { it.id in have }, keepFirst = true)
         return album.copy(trackCount = tracks.size, duration = tracks.sumOf { it.duration }) to tracks
     }
 
     /** Card 358c962b: Emby makes an album per album-artist tag – Olaf's upload "Immortal", whose titles name their guests
-     *  ("Michael Jackson, Siedah Garrett", "Jackson 5"), became eight "Immortal"s side by side. Namesakes of the same year whose
-     *  titles lie in one folder are one album, as in Apple Music; its id joins the parts ("a+b+c"). Two "Greatest Hits" from
-     *  different folders stay two. One extra question, and only when a list has namesakes. */
-    private fun albums(list: List<JSONObject>): List<Album> {
-        val parts = list.map(::album)
-        val twins = parts.groupBy { key(it) }.values.filter { it.size > 1 }.flatten()
-        if (twins.isEmpty()) return parts
+     *  ("Michael Jackson, Siedah Garrett", "Jackson 5"), became eight "Immortal"s side by side. Namesakes whose titles lie in one
+     *  folder are one album, as in Apple Music; its id joins the parts ("a+b+c"). Two "Greatest Hits" from different folders
+     *  stay two. One extra question, and only when a list has namesakes. */
+    private fun albums(list: List<JSONObject>): List<Album> = joinParts(list.map(::album))
+
+    /** Also for lists put together from several answers – an artist's page with its shared credits (Jackson 5: three
+     *  "Immortal"s, one from each duet's page). Parts already joined ("a+b") join further. */
+    override fun joinParts(albums: List<Album>): List<Album> {
+        val twins = albums.groupBy { key(it) }.values.filter { it.size > 1 }.flatten()
+        if (twins.isEmpty()) return albums
         val folders = runCatching {
-            items("AlbumIds" to twins.joinToString(",") { it.id }, "IncludeItemTypes" to "Audio", "Fields" to "Path",
+            items("AlbumIds" to twins.flatMap { it.id.split('+') }.distinct().joinToString(","), "IncludeItemTypes" to "Audio", "Fields" to "Path",
                 "EnableImages" to false, "EnableUserData" to false)
                 .mapNotNull { t -> t.str("AlbumId")?.let { a -> folder(t)?.let { a to it } } }.distinctBy { it.first }.toMap()
         }.getOrDefault(emptyMap())
         val groups = LinkedHashMap<Any, MutableList<Album>>()
-        parts.forEach { a -> groups.getOrPut(folders[a.id]?.let { key(a) to it } ?: a.id) { mutableListOf() }.add(a) }
+        albums.forEach { a -> groups.getOrPut(folders[a.id.substringBefore('+')]?.let { key(a) to it } ?: a.id) { mutableListOf() }.add(a) }
         return groups.values.map { merged(it) }
     }
 
-    private fun key(a: Album) = a.title.trim().lowercase() to a.year
+    /** Only the name: the folder decides – the parts of one upload need not carry the same year. */
+    private fun key(a: Album) = a.title.trim().lowercase()
+    /** A title's folder; "CD 1", "Disc 2" … count as the album's folder (a double album in two folders is one). */
     private fun folder(track: JSONObject) = track.str("Path")?.replace('\\', '/')?.substringBeforeLast('/', "")?.ifEmpty { null }
+        ?.let { f -> if (DISC_FOLDER.matches(f.substringAfterLast('/'))) f.substringBeforeLast('/', f) else f }
 
     /** One album of its parts: under the artist most parts name first (Michael Jackson); without one, "Verschiedene Interpreten". */
     private fun merged(parts: List<Album>, keepFirst: Boolean = false): Album {
@@ -400,6 +410,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     companion object {
         /** Album lists need no title counts, paths or media data – with them Emby took 6.7 s for 826 albums, without 0.2 s (05.10.2026). */
         const val ALBUM_FIELDS = "ProductionYear,Genres,AlbumArtist,AlbumArtists,DateCreated"
+        private val DISC_FOLDER = Regex("(?i)(cd|disc|disk|teil|part)[ ._-]*\\d+")
         const val FIELDS = "ChildCount,Genres,ProductionYear,Path,MediaSources,DateCreated,AlbumArtist,AlbumArtists,Artists"
         /** MusicBrainz's and Discogs' "Various Artists". */
         private const val VARIOUS_MBID = "89ad4ac3-39f7-470e-963a-56509c546377"

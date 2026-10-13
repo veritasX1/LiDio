@@ -108,7 +108,17 @@ fun withShared(info: ArtistInfo, shared: List<ArtistInfo>): ArtistInfo = if (sha
 
 /** An artist's page together with the shared credits naming them (card a2888dc6): the duet's titles, albums and singles are
  *  also shown at each of its artists. */
-fun MusicServer.artistPageWithShared(id: String): ArtistInfo = artistPage(id).let { withShared(it, sharedPages(it.artist)) }
+fun MusicServer.artistPageWithShared(id: String): ArtistInfo = artistPage(id).let { joined(withShared(it, sharedPages(it.artist))) }
+
+/** [info]'s albums and singles with the parts of one album joined (card 358c962b: at Jackson 5 "Immortal" came from three
+ *  duets' pages) – sorted again into albums and singles & EPs by the titles they now have together. */
+fun MusicServer.joined(info: ArtistInfo): ArtistInfo {
+    val all = info.albums + info.singles
+    val one = runCatching { joinParts(all) }.getOrDefault(all)
+    if (one.size == all.size) return info
+    val (singles, full) = one.partition { it.trackCount in 1..3 }
+    return info.copy(albums = full.sortedByDescending { it.year ?: 0 }, singles = singles.sortedByDescending { it.year ?: 0 })
+}
 
 /** Text from a server's description as plain text: without HTML tags and the "Read more on Last.fm" link. */
 fun plainText(html: String?): String? = html?.replace(Regex("(?is)<a\\b[^>]*>.*?</a>"), "")?.replace(Regex("(?i)<br\\s*/?>"), "\n")
@@ -142,6 +152,9 @@ interface MusicServer {
     fun artistNames(): List<Artist> = artists()
     /** A shared credit's part of an artist's page (card 76af351b): its titles, albums and singles – no text, no similar artists. */
     fun sharedPage(id: String): ArtistInfo = artistPage(id)
+    /** Albums a server split in parts (Emby: one per album-artist tag, card 358c962b) as one – for lists put together from
+     *  several answers. Asks the server; by default nothing to join. */
+    fun joinParts(albums: List<Album>): List<Album> = albums
     fun artist(id: String): Pair<Artist, List<Album>>
     /** The artist's page; by default the albums, split into albums and singles & EPs (up to three titles). */
     fun artistPage(id: String): ArtistInfo = artist(id).let { (artist, albums) ->
