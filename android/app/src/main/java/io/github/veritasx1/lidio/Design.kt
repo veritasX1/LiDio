@@ -28,6 +28,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -179,11 +180,14 @@ fun Segmented(labels: List<String>, selected: Int, modifier: Modifier = Modifier
 /** iOS switch: green when on. */
 @Composable
 fun IosSwitch(on: Boolean, description: String, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    Box(Modifier.size(51.dp, 31.dp).clip(RoundedCornerShape(50)).background(if (on) Color(0xFF34C759) else Ink.fill)
+    // Card 492deb31 (Michelle: "aus" in the dark sheet a nearly white area without a knob): iOS's off track is an opaque grey
+    // (light #E9E9EA, dark #39393D) and the knob carries a small shadow, so it stands out on any ground.
+    val off = if (Ink.dark) Color(0xFF39393D) else Color(0xFFE9E9EA)
+    Box(Modifier.size(51.dp, 31.dp).clip(RoundedCornerShape(50)).background(if (on) Color(0xFF34C759) else off)
         // Card dec75df3: toggleable, so TalkBack hears "an"/"aus" (checkable/checked) – it looks as before.
         .toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = onChange).semantics { contentDescription = description }
         .padding(2.dp), contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
-        Box(Modifier.size(27.dp).clip(RoundedCornerShape(50)).background(Color.White))
+        Box(Modifier.size(27.dp).shadow(2.dp, RoundedCornerShape(50)).background(Color.White, RoundedCornerShape(50)))
     }
 }
 

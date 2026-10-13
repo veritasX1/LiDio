@@ -532,7 +532,8 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
     }
     var ground by remember(route.id) { mutableStateOf<Color?>(null) }
     val trailing: (@Composable () -> Unit)? = load.value?.takeIf { server.kind != ServerKind.Local }?.let { {
-        if (server.kind == ServerKind.Web) WebListButton(it.second.map { t -> t.asHit(server) }) else DownloadButton(state, server, it.second) } }
+        if (server.kind == ServerKind.Web) WebListButton(it.second.filter { t -> !t.unavailable }.map { t -> t.asHit(server) })
+        else DownloadButton(state, server, it.second, it.first.title) } }
     PageFrame(state, modern, ground, trailing) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             loading(load, retry) { (album, all) ->
@@ -781,8 +782,9 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                 if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin || server.kind == ServerKind.Navidrome)
                     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { sharing = true }.semantics { contentDescription = tr("Freigeben") },
                         contentAlignment = Alignment.Center) { SymbolIcon(Symbol.People, Ink.tint, 24.dp) }
-                if (server.kind == ServerKind.Web) WebListButton(it.second.map { t -> t.asHit(server) }, state, it.first.name,
-                    server.cover(it.first.coverId ?: it.second.firstOrNull()?.coverId, 900)) else DownloadButton(state, server, it.second)
+                // Card 492deb31: "Alle 8 laden" counted the 3 titles that aren't available – only what can come is offered.
+                if (server.kind == ServerKind.Web) WebListButton(it.second.filter { t -> !t.unavailable }.map { t -> t.asHit(server) }, state, it.first.name,
+                    server.cover(it.first.coverId ?: it.second.firstOrNull()?.coverId, 900)) else DownloadButton(state, server, it.second, it.first.name)
             } } }) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             loading(load, retry) { (playlist, all) ->
@@ -799,7 +801,7 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                 }
                 val list = order
                 if (editing && list != null) {
-                    editRows(server, list, drag, ::move)
+                    editRows(server, list, drag, hide, ::move)
                     return@loading
                 }
                 item { PlayButtons(state, server, tracks) }
@@ -833,7 +835,11 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
  *  the accessibility actions "Nach oben"/"Nach unten" move it one place. Every row is as high as a title row (60 dp). */
 private class Reorder { var dragging by mutableStateOf<Int?>(null); var dragY by mutableFloatStateOf(0f) }
 
-private fun LazyListScope.editRows(server: MusicServer, list: List<Track>, drag: Reorder, move: (Int, Int) -> Unit) {
+private fun LazyListScope.editRows(server: MusicServer, list: List<Track>, drag: Reorder, hide: Boolean, move: (Int, Int) -> Unit) {
+    // Michelle (29f2d48d): "Bearbeiten" shows 5 rows, the head says "4 Titel" – moving needs every entry of the server's list,
+    // so the hidden doubles stay, but say what they are (Duplicates.tracks keeps the order, so one walk finds them).
+    val doubles = HashSet<Int>()
+    if (hide) { val kept = Duplicates.tracks(list); var k = 0; list.forEachIndexed { i, t -> if (k < kept.size && kept[k] === t) k++ else doubles += i } }
     itemsIndexed(list, key = { i, t -> "e$i-${t.id}" }) { i, t ->
         val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { 60.dp.toPx() }
         val lifted = drag.dragging == i
@@ -842,7 +848,8 @@ private fun LazyListScope.editRows(server: MusicServer, list: List<Track>, drag:
             .semantics { customActions = listOfNotNull(
                 if (i > 0) CustomAccessibilityAction(tr("Nach oben")) { move(i, i - 1); true } else null,
                 if (i < list.lastIndex) CustomAccessibilityAction(tr("Nach unten")) { move(i, i + 1); true } else null) }) {
-            ListRow(t.title, t.artist, height = 60.dp, leading = { Cover(server.cover(t, 120), Modifier.size(48.dp), 5.dp) },
+            ListRow(t.title, if (i in doubles) tr("{artist} · doppelt, sonst ausgeblendet", "artist" to t.artist) else t.artist, height = 60.dp,
+                leading = { Cover(server.cover(t, 120), Modifier.size(48.dp), 5.dp) },
                 trailing = {
                     Box(Modifier.size(44.dp).pointerInput(i, list) {
                         detectDragGestures(onDragStart = { drag.dragging = i; drag.dragY = 0f },

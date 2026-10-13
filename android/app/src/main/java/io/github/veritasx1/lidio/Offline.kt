@@ -96,6 +96,15 @@ object Offline {
 
     fun requirements(context: Context) = Requirements(if (Settings(context).wifiOnly) Requirements.NETWORK_UNMETERED else Requirements.NETWORK)
 
+    /** Card 492deb31: "Auch über Mobilfunk laden" in a "Laden" sheet – the same switch as "Nur über WLAN laden" in the settings,
+     *  so the server's downloads and the internet's queue go on over mobile data at once. */
+    fun allowMobile(context: Context, allowed: Boolean = true) {
+        Settings(context).wifiOnly = !allowed
+        // Only a manager that is there – a new one reads the setting when it is made.
+        synchronized(this) { manager }?.let { m -> runCatching { m.requirements = requirements(context) } }
+        WebDownloads.start(context)
+    }
+
     fun downloadKey(account: String, track: Track) = "d:$account:${track.id}"
     fun streamKey(account: String, track: Track, kbit: Int) = "s:$account:${track.id}:$kbit"
 

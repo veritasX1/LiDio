@@ -116,7 +116,7 @@ fun WebLoadButton(hit: WebHit, state: AppState? = null, playlistId: String? = nu
         LaunchedEffect(Unit) { laderThere = withContext(Dispatchers.IO) { Lader.available(state.account, state.address) } }
     }
     val description = when (job?.state) {
-        null -> tr("Laden"); WebJob.State.Waiting -> tr("Wartet – antippen bricht ab"); WebJob.State.Loading -> tr("Wird geladen – antippen bricht ab")
+        null -> tr("Laden"); WebJob.State.Waiting -> if (WebDownloads.waitsForWifi) tr("Wartet auf WLAN – antippen bricht ab") else tr("Wartet – antippen bricht ab"); WebJob.State.Loading -> tr("Wird geladen – antippen bricht ab")
         WebJob.State.Converting -> tr("Wird umgewandelt"); WebJob.State.Done -> tr("Geladen"); WebJob.State.Failed -> tr("Fehlgeschlagen – erneut versuchen")
     }
     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) {
@@ -301,7 +301,7 @@ private fun JobRow(job: WebJob) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
                 SourceBadge(job.hit.source)
                 Label(when (job.state) {
-                    WebJob.State.Waiting -> "Wartet"
+                    WebJob.State.Waiting -> if (WebDownloads.waitsForWifi) tr("Wartet auf WLAN") else tr("Wartet")
                     WebJob.State.Failed -> "Fehlgeschlagen"
                     else -> WebDownloads.progress[job.id].let { WebDownloads.noteOf(job) }
                 }, 13f, color = if (job.state == WebJob.State.Failed) Red else ink.secondary, modifier = Modifier.padding(start = 6.dp))
@@ -354,7 +354,7 @@ fun WebListButton(hits: List<WebHit>, state: AppState? = null, playlist: String?
             trailing = { IosSwitch(mobile, tr("Auch über Mobilfunk laden")) { mobile = it } })
         MenuRow(tr("Alle {size} laden", "size" to hits.size), Symbol.Downloaded, last = true) {
             choosing = false
-            if (waitsForWifi && mobile) { settings.wifiOnly = false; Offline.manager(context).requirements = Offline.requirements(context) }
+            if (waitsForWifi && mobile) Offline.allowMobile(context)
             ListToServer.start(context, state, playlist, cover, hits, asPlaylist)
         }
     }
@@ -414,14 +414,14 @@ object ListToServer {
                         val line = "${i + 1} · ${hits[i].artist} – ${hits[i].title}"
                         runCatching { Lader.load(account, address, hits[i], made?.id, if (made != null) line else null, if (made != null) i + 1 else null) }
                     }
-                    val settings = Settings(context)
-                    val waiting = found.isNotEmpty() && settings.wifiOnly && !settings.unmetered()
+                    // Card 492deb31: "Nur über WLAN laden" holds the internet's titles as well, so all of them wait.
+                    val waiting = !WebDownloads.mayLoad(context)
                     withContext(Dispatchers.Main) {
                         state.notice = (if (made != null) tr("„{name}“ auf dem Server angelegt", "name" to name) + " – "
                             else if (there) tr("„{name}“ gibt es auf dem Server schon", "name" to name) + " – " else "") +
                             tr("{found} vom Server, {missing} aus dem Netz", "found" to found.size, "missing" to missing.size) +
                             (if (missing.isNotEmpty() && !lader) tr(" (der Server lädt nichts nach – kein LiDio-Lader)") else "") +
-                            if (waiting) tr(" – die vom Server warten auf WLAN") else ""
+                            if (waiting) tr(" – wartet auf WLAN") else ""
                         state.generation++
                     }
                 }.exceptionOrNull()

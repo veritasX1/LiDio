@@ -805,7 +805,6 @@
  "Auch über Mobilfunk laden": "Also download over mobile data",
  "Sonst wartet es auf WLAN": "Otherwise it waits for Wi-Fi",
  "„{name}“ gibt es auf dem Server schon": "“{name}” is already on the server",
- " – die vom Server warten auf WLAN": " – the server’s titles are waiting for Wi-Fi",
  "Neues Mixtape …": "New Mixtape…",
  "Zum Mixtape hinzufügen": "Add to Mixtape",
  "Zum Mixtape hinzufügen …": "Add to Mixtape…",
@@ -817,5 +816,11 @@
  "„{title}“ ließ sich nicht verschieben.": "Couldn’t move “{title}”.",
  "„{title}“ lässt sich gerade nicht vorhören.": "“{title}” can’t be previewed right now.",
  "Wird vorgehört – antippen beendet": "Previewing – tap to stop",
- "Klicken zum Vorhören": "Click to preview"
+ "Klicken zum Vorhören": "Click to preview",
+ " – wartet auf WLAN": " – waiting for Wi-Fi",
+ "Wartet": "Waiting",
+ "Wartet auf WLAN – antippen bricht ab": "Waiting for Wi-Fi – tap to cancel",
+ "Wartet auf WLAN, {done} von {total}": "Waiting for Wi-Fi, {done} of {total}",
+ "Wartet auf WLAN – lädt von selbst, sobald WLAN da ist": "Waiting for Wi-Fi – loads by itself as soon as Wi-Fi is there",
+ "{artist} · doppelt, sonst ausgeblendet": "{artist} · duplicate, otherwise hidden"
 }

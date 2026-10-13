@@ -54,7 +54,7 @@ fun rememberDownloadState(account: String, tracks: List<Track>): Pair<Int, Int> 
 
 /** Apple Music's download button for an album or playlist: arrow → progress → check (tap again to remove). */
 @Composable
-fun DownloadButton(state: AppState, server: MusicServer, tracks: List<Track>) {
+fun DownloadButton(state: AppState, server: MusicServer, tracks: List<Track>, name: String? = null) {
     val ink = Ink
     val context = LocalContext.current
     val account = state.account?.id ?: return
@@ -63,10 +63,32 @@ fun DownloadButton(state: AppState, server: MusicServer, tracks: List<Track>) {
     // A title may stand twice in a playlist – it is one download (2Pac Top 30: 26 rows, 25 titles), so count distinct titles.
     val total = remember(tracks) { tracks.distinctBy { it.id }.size }
     val complete = total > 0 && done >= total
-    val label = when { complete -> tr("Geladen – entfernen"); running > 0 -> tr("Wird geladen, {done} von {total}", "done" to done, "total" to total); else -> tr("Laden") }
+    // Card 492deb31 (Michelle: ↓ on a server playlist off WLAN – no sheet, „0/4“, dashed rings, not a word of WLAN): like the
+    // internet's lists, a sheet says it waits for WLAN and offers mobile data now ("Nur über WLAN laden" is on from the start).
+    val settings = remember { Settings(context) }
+    val waits = !complete && settings.wifiOnly && !settings.unmetered()
+    var offering by remember { mutableStateOf(false) }
+    var mobile by remember { mutableStateOf(false) }
+    val label = when {
+        complete -> tr("Geladen – entfernen")
+        waits && running > 0 -> tr("Wartet auf WLAN, {done} von {total}", "done" to done, "total" to total)
+        running > 0 -> tr("Wird geladen, {done} von {total}", "done" to done, "total" to total)
+        else -> tr("Laden")
+    }
+    if (offering) MenuSheet(tr("Laden"), name, { offering = false }) {
+        ListRow(tr("Auch über Mobilfunk laden"), tr("Sonst wartet es auf WLAN"), height = 60.dp,
+            trailing = { IosSwitch(mobile, tr("Auch über Mobilfunk laden")) { mobile = it } })
+        MenuRow(tr("Alle {size} laden", "size" to total), Symbol.Downloaded, last = running == 0 && done == 0) {
+            offering = false
+            if (mobile) Offline.allowMobile(context) else state.notice = tr("Wartet auf WLAN – lädt von selbst, sobald WLAN da ist")
+            Offline.download(context, account, server, tracks)
+        }
+        if (running > 0 || done > 0) MenuRow(tr("Laden stoppen"), Symbol.Close, last = true, color = Color(0xFFFF3B30)) { offering = false; asking = true }
+    }
     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label) {
-        // Like the App Store: tapping while it loads stops it (and removes what was loaded of this list).
-        if (complete || running > 0 || done > 0) asking = true else Offline.download(context, account, server, tracks)
+        // Like the App Store: tapping while it loads stops it (and removes what was loaded of this list) – off WLAN the sheet first.
+        if (waits) offering = true
+        else if (complete || running > 0 || done > 0) asking = true else Offline.download(context, account, server, tracks)
     }.semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         when {
             complete -> SymbolIcon(Symbol.Check, ink.tint, 20.dp, weight = 2.6f)
@@ -175,7 +197,7 @@ fun OfflineSettings(state: AppState) {
                 13f, color = ink.secondary, lines = 3, modifier = Modifier.padding(top = 6.dp))
         }
         ListRow(tr("Nur über WLAN laden"), height = 48.dp, trailing = { IosSwitch(wifi, tr("Nur über WLAN laden")) {
-            wifi = it; settings.wifiOnly = it; Offline.manager(context).requirements = Offline.requirements(context) } })
+            wifi = it; Offline.allowMobile(context, !it) } })
         ListRow("Belegt", tr("Geladen {mb} · Gehört {mb2}", "mb" to (mb(usage.first)), "mb2" to (mb(usage.second))), height = 60.dp, separator = true)
         ListRow(tr("Gehörtes löschen"), onClick = { Offline.clearHeard(context) }, titleColor = Color(0xFFFF3B30), separator = false)
     }

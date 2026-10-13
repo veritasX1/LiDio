@@ -198,8 +198,38 @@ object WebDownloads {
         }.start()
     }
 
+    /** Card 492deb31 (Michelle: titles from the internet came over 5G with "Nur über WLAN laden" on): the setting holds this
+     *  queue, too. Off WLAN the waiting titles stay waiting – the rows say "Wartet auf WLAN" – and go on by themselves as soon as
+     *  a network without a data limit is there (or the setting is switched off). */
+    var waitsForWifi by mutableStateOf(false); private set
+    private val listening = java.util.concurrent.atomic.AtomicBoolean(false)
+    fun mayLoad(context: Context): Boolean = Settings(context).let { !it.wifiOnly || it.unmetered() }
+
+    private fun waitForWifi(context: Context) {
+        main.post { waitsForWifi = true }
+        if (!listening.compareAndSet(false, true)) return
+        val app = context.applicationContext
+        val manager = app.getSystemService(android.net.ConnectivityManager::class.java) ?: return
+        val request = android.net.NetworkRequest.Builder().addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED).build()
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+            // Only when loading is really allowed now – otherwise it stays registered and quiet (no loop of register → call → start).
+            override fun onAvailable(network: android.net.Network) = settle()
+            override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) = settle()
+            private fun settle() {
+                if (!mayLoad(app) || !listening.compareAndSet(true, false)) return
+                runCatching { manager.unregisterNetworkCallback(this) }
+                main.post { start(app) }
+            }
+        }
+        if (runCatching { manager.registerNetworkCallback(request, callback) }.isFailure) listening.set(false)
+    }
+
     fun start(context: Context) {
-        if (jobs.none { it.state == WebJob.State.Waiting }) return
+        // Compose state – only from the main thread (add() also comes from the server search's thread).
+        if (jobs.none { it.state == WebJob.State.Waiting }) { main.post { waitsForWifi = false }; return }
+        if (!mayLoad(context)) { waitForWifi(context); return }
+        main.post { waitsForWifi = false }
         val intent = Intent(context, WebLoadService::class.java)
         if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
     }
@@ -231,6 +261,8 @@ object WebDownloads {
             try {
                 val engine = Variant.engine(context) ?: return@execute
                 while (true) {
+                    // WLAN gone while the queue runs: the rest waits (the running title finishes).
+                    if (!mayLoad(context)) { waitForWifi(context); break }
                     val job = synchronized(this) {
                         jobs.firstOrNull { it.state == WebJob.State.Waiting }?.also { j -> change(context, j.id) { it.copy(state = WebJob.State.Loading, note = tr("Wird vorbereitet …")) } }
                     } ?: break
