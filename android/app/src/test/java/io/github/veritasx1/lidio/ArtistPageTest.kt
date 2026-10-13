@@ -82,4 +82,13 @@ class ArtistPageTest {
         val server = credits(prefixSearch = true)
         assertEquals(listOf("xa8", "xa4", "xa3"), server.artistPageWithShared("x2").singles.map { it.id })
     }
+
+    // Card 76af351b (Michelle: 5.5 s per tap): with the whole artist list at hand, a tap asks no search – the list once.
+    @Test fun aTapAsksNoSearch() {
+        val server = credits()
+        server.creditedArtists("Alma Nord & Bert Süd")
+        server.artistPageWithShared("x1")
+        server.creditedArtists("Zora Ost, Bert Süd")
+        assertEquals(0, server.searches)
+    }
 }

@@ -32,6 +32,11 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         get("/Artists/AlbumArtists", "UserId" to userId, "Recursive" to true, "SortBy" to "SortName", "Fields" to "ChildCount")
             .arr("Items").objects().map(::artist)
 
+    /** Without the title counts and pictures – those make Emby's list of thousands slow (card 76af351b). */
+    override fun artistNames(): List<Artist> =
+        get("/Artists/AlbumArtists", "UserId" to userId, "Recursive" to true, "EnableImages" to false, "EnableUserData" to false)
+            .arr("Items").objects().map(::artist)
+
     override fun artist(id: String): Pair<Artist, List<Album>> {
         val artist = artist(get("/Users/$userId/Items/$id"))
         val albums = items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "AlbumArtistIds" to id, "SortBy" to "ProductionYear,SortName",

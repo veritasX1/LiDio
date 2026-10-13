@@ -33,15 +33,14 @@ def library(server):
 
 
 def _candidates(server, name):
+    """The whole list when the server gives it (card 76af351b: a search per name took seconds), else its search."""
+    found = library(server)
+    if found:
+        return found
     try:
-        found = server.search(name).artists
+        return list(server.search(name).artists)
     except Exception:
-        found = []
-    seen, out = set(), []
-    for a in library(server) + list(found):
-        if a.id not in seen:
-            seen.add(a.id); out.append(a)
-    return out
+        return []
 
 
 def _exact(server, name):

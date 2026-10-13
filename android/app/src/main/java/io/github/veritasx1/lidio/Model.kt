@@ -74,8 +74,9 @@ object Credits {
     private val libraries = java.util.WeakHashMap<MusicServer, Pair<Long, List<Artist>>>()
     /** All artists of [server], asked at most every ten minutes (an artist's page looks through them for shared credits). */
     fun library(server: MusicServer): List<Artist> {
+        if (server.kind == ServerKind.Web) return emptyList()   // the web source has no whole list: its search answers
         synchronized(libraries) { libraries[server]?.let { (at, list) -> if (System.currentTimeMillis() - at < 600_000) return list } }
-        val list = runCatching { server.artists() }.getOrDefault(emptyList())
+        val list = runCatching { server.artistNames() }.getOrDefault(emptyList())
         synchronized(libraries) { libraries[server] = System.currentTimeMillis() to list }
         return list
     }
@@ -120,6 +121,8 @@ interface MusicServer {
     /** Checks address and login; returns the server's own name/version for the account list. */
     fun check(): String
     fun artists(): List<Artist>
+    /** All artists by name only, for shared credits (card 76af351b) – a server may give them quicker than [artists]. */
+    fun artistNames(): List<Artist> = artists()
     fun artist(id: String): Pair<Artist, List<Album>>
     /** The artist's page; by default the albums, split into albums and singles & EPs (up to three titles). */
     fun artistPage(id: String): ArtistInfo = artist(id).let { (artist, albums) ->
@@ -134,16 +137,16 @@ interface MusicServer {
     fun creditedArtists(credit: String): List<Artist> {
         val names = Credits.names(credit)
         if (names.size < 2) return emptyList()
+        // The whole list when the server gives it (card 76af351b: a search per name took seconds each tap), else its search.
         val all = Credits.library(this)
-        return names.mapNotNull { name -> (all.filter { Matcher.normal(it.name) == Matcher.normal(name) } +
-            runCatching { search(name).artists }.getOrDefault(emptyList())).firstOrNull { Matcher.normal(it.name) == Matcher.normal(name) } }
-            .distinctBy { it.id }
+        return names.mapNotNull { name -> (all.ifEmpty { runCatching { search(name).artists }.getOrDefault(emptyList()) })
+            .firstOrNull { Matcher.normal(it.name) == Matcher.normal(name) } }.distinctBy { it.id }
     }
     /** Card a2888dc6: shared credits that name [artist] ("Michael Jackson & Janet Jackson" for Michael Jackson) – their titles
      *  belong on the artist's page too, like in Apple Music. */
     /** The whole artist list (kept a few minutes), since a server's search may not find "Electric Callboy, FiNCH" for "FiNCH". */
-    fun sharedCredits(artist: Artist): List<Artist> = (Credits.library(this) + runCatching { search(artist.name).artists }.getOrDefault(emptyList()))
-        .distinctBy { it.id }.filter { other -> other.id != artist.id && Credits.names(other.name).let { names -> names.size > 1 &&
+    fun sharedCredits(artist: Artist): List<Artist> = Credits.library(this).ifEmpty { runCatching { search(artist.name).artists }.getOrDefault(emptyList()) }
+        .filter { other -> other.id != artist.id && Credits.names(other.name).let { names -> names.size > 1 &&
             names.any { Matcher.normal(it) == Matcher.normal(artist.name) } } }
     fun albums(order: AlbumOrder, size: Int = 60, offset: Int = 0): List<Album>
     fun album(id: String): Pair<Album, List<Track>>

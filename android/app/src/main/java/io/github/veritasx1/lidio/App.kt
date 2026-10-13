@@ -360,6 +360,11 @@ fun LiDioApp(state: AppState) {
         }
         // While on the fallback: look for the own server again every minute.
         LaunchedEffect(state.fallback) { while (state.fallback) { delay(60_000); state.resolve() } }
+        // Card 76af351b: the artist list for shared credits is fetched once in the background, so a tap on "A & B" answers at once.
+        LaunchedEffect(server) {
+            delay(8_000)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { Credits.library(server) } }
+        }
         // How long music stays on the phone (Olaf 05.10.2026): tidied quietly a while after the start, at most once a day.
         LaunchedEffect(account.id, state.fallback) {
             if (state.fallback) return@LaunchedEffect
