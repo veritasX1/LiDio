@@ -559,7 +559,7 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
                         TrackRow(state, server, r, number = if (gaps.isEmpty()) r.number ?: (t + 1) else i + 1, showArt = false,
                             subtitle = r.artist.takeIf { album.compilation || it != album.artist }) {
                             if (gaps.isEmpty()) state.playback.play(server, tracks, t) else queue().let { q -> state.playback.play(server, q, q.indexOf(r)) } }
-                    } else MissingTrackRow(state, r as String, number = i + 1, onPlay = { found ->
+                    } else MissingTrackRow(state, r as String, number = i + 1, showArt = false, albumArtist = album.artist.takeUnless { album.compilation }, onPlay = { found ->
                         val q = queue().let { list -> if (list.none { it.id == found.id }) list + found else list }
                         state.playback.play(server, q, q.indexOfFirst { it.id == found.id }.coerceAtLeast(0))
                     })

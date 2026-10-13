@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -512,7 +513,10 @@ object MissingTick { val value = androidx.compose.runtime.mutableIntStateOf(0) }
  *  a tap plays it from the internet, ↓ loads it. */
 @Composable
 fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, dim: Boolean = true, number: Int? = null,
-                    cover: String? = null, onPlay: ((Track) -> Unit)? = null) {
+                    cover: String? = null,
+                    /** Card abf3ee19: on an album page no cover – the number, like the album's own titles; the artist only when
+                     *  it isn't the album's. */
+                    showArt: Boolean = true, albumArtist: String? = null, onPlay: ((Track) -> Unit)? = null) {
     val ink = Ink
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -541,7 +545,9 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
             if (Lader.jobs[hit.key]?.first == "fertig") { Keep.onServer(context, hit.key); state.generation++ }
         }
     }
-    Row(Modifier.fillMaxWidth().clickable(enabled = web != null, role = Role.Button, onClickLabel = tr("Spielen und laden")) {
+    Box(Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth().then(if (showArt) Modifier else Modifier.heightIn(min = 48.dp))
+        .clickable(enabled = web != null, role = Role.Button, onClickLabel = tr("Spielen und laden")) {
             scope.launch { (found ?: withContext(Dispatchers.IO) { MissingHits.find(context, line) })?.let { t -> found = t
                 if (onPlay != null) onPlay(t) else web?.let { state.playback.play(it, listOf(t)) }
                 // Olaf 05.10.2026: a tap on a missing title plays it AND loads it – onto the phone and onto the server.
@@ -557,14 +563,19 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
             } } }
         .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp).semantics { contentDescription = "${wanted.title}${if (dim) ", fehlt auf dem Server" else ""}" },
         verticalAlignment = Alignment.CenterVertically) {
-        number?.let { Label("$it", 15f, color = ink.secondary, tabular = true, modifier = Modifier.padding(end = 10.dp)) }
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(5.dp)).graphicsLayer { alpha = if (dim) 0.45f else 1f }) {
-            Cover(found?.let { t -> web?.cover(t, 120) } ?: cover, Modifier.size(48.dp), 5.dp)
+        if (!showArt) Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) {
+            Label("${number ?: ""}", 15f, color = if (dim) ink.tertiary else ink.secondary, tabular = true)
+        } else {
+            number?.let { Label("$it", 15f, color = ink.secondary, tabular = true, modifier = Modifier.padding(end = 10.dp)) }
+            Box(Modifier.size(48.dp).clip(RoundedCornerShape(5.dp)).graphicsLayer { alpha = if (dim) 0.45f else 1f }) {
+                Cover(found?.let { t -> web?.cover(t, 120) } ?: cover, Modifier.size(48.dp), 5.dp)
+            }
         }
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
             val playing = found?.id != null && state.playback.current?.id == found?.id
             Label(wanted.title, 17f, color = if (playing) ink.tint else if (dim) ink.tertiary else ink.label)
-            Label(wanted.artist.ifEmpty { found?.artist ?: "" }, 13f, color = if (dim) ink.tertiary else ink.secondary)
+            wanted.artist.ifEmpty { found?.artist ?: "" }.takeIf { it.isNotEmpty() && (albumArtist == null || !it.equals(albumArtist, true)) }
+                ?.let { Label(it, 13f, color = if (dim) ink.tertiary else ink.secondary) }
         }
         // Cloud: out in the internet. Crossed out (grey): nowhere to be had – the public LiDio loads nothing from the internet,
         // Nothing found at the music source, or loading failed (e.g. blocked in Germany).
@@ -581,5 +592,8 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
                     scope.launch { withContext(Dispatchers.IO) { MissingHits.find(context, line) }?.let { t -> found = t; WebDownloads.add(context, listOf(t.asHit(web))) } } }
                 .semantics { contentDescription = tr("Aus dem Netz laden") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Downloaded, ink.tint, 26.dp) }
         }
+    }
+    // Like the album's own rows: the hairline from the title on.
+    if (!showArt) Box(Modifier.align(Alignment.BottomStart).padding(start = 52.dp).fillMaxWidth().height(0.5.dp).background(ink.separator))
     }
 }
