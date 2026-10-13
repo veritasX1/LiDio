@@ -119,4 +119,16 @@ class ServerApiTest {
         assertTrue(server.streamUrl(Track("4", "a", "b", "", suffix = "wv")).contains("maxBitRate=320"))
         assertTrue(Formats.playable("Opus") && Formats.playable(null) && !Formats.playable("dsf"))
     }
+
+    @Test
+    fun embyArtistListWithoutTitleCounts() {
+        // Card 1bf8600b: ChildCount made Emby's list of thousands take ~15 s; the pictures stay.
+        answers["/emby/Artists/AlbumArtists"] = """{"Items":[{"Id":"ar1","Name":"Die Testtöne","ImageTags":{"Primary":"x"}},{"Id":"ar2","Name":"Kreis Quartett"}]}"""
+        val server = MediaBrowserServer(ServerKind.Emby, base, "u1", "tok-1", "geraet-1")
+        val artists = server.artists()
+        assertEquals(listOf("Die Testtöne", "Kreis Quartett"), artists.map { it.name })
+        assertEquals(listOf("ar1", null), artists.map { it.coverId })
+        val asked = seen.single { it.first.contains("/Artists/AlbumArtists") }.first
+        assertTrue(!asked.contains("ChildCount") && asked.contains("EnableImageTypes=Primary"))
+    }
 }

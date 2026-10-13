@@ -28,8 +28,10 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         return "${kind.label} ${info.str("Version") ?: ""}".trim()
     }
 
+    /** Card 1bf8600b: without the title counts (nothing shows them) – those took Emby ~15 s for a library of thousands. */
     override fun artists(): List<Artist> =
-        get("/Artists/AlbumArtists", "UserId" to userId, "Recursive" to true, "SortBy" to "SortName", "Fields" to "ChildCount")
+        get("/Artists/AlbumArtists", "UserId" to userId, "Recursive" to true, "SortBy" to "SortName", "EnableImageTypes" to "Primary",
+            "ImageTypeLimit" to 1, "EnableUserData" to false)
             .arr("Items").objects().map(::artist)
 
     /** A shared credit's albums and titles only (card 76af351b) – two questions instead of the page's four. */

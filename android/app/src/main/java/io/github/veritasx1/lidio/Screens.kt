@@ -345,7 +345,8 @@ fun LibraryScreen(state: AppState, server: MusicServer) {
 
 @Composable
 fun ArtistsScreen(state: AppState, server: MusicServer) {
-    val (artists, retry) = rememberLoad(server, state.generation) { server.artists() }
+    // Card 1bf8600b: the list from last time shows at once (even after a restart), the fresh one replaces it quietly.
+    val (artists, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:interpreten", server, state.generation, disk = ArtistsDisk) { server.artists() }
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {

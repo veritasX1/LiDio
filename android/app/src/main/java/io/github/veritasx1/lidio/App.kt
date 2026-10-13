@@ -277,6 +277,21 @@ interface DiskCache<T> {
     fun write(context: android.content.Context, key: String, value: T)
 }
 
+/** The library's artists (card 1bf8600b), as JSON in the app's own cache folder like [PlaylistDisk]. */
+object ArtistsDisk : DiskCache<List<Artist>> {
+    private fun file(context: android.content.Context, key: String) =
+        java.io.File(java.io.File(context.cacheDir, "interpreten").apply { mkdirs() }, SubsonicServer.md5(key) + ".json")
+    override fun read(context: android.content.Context, key: String): List<Artist>? = runCatching {
+        org.json.JSONArray(file(context, key).readText()).objects().map { Artist(it.getString("id"), it.optString("name"), it.optInt("albums"), it.str("cover")) }
+    }.getOrNull()
+    override fun write(context: android.content.Context, key: String, value: List<Artist>) {
+        runCatching {
+            file(context, key).writeText(org.json.JSONArray(value.map { org.json.JSONObject().put("id", it.id).put("name", it.name)
+                .put("albums", it.albumCount).put("cover", it.coverId) }).toString())
+        }
+    }
+}
+
 /** Playlists with their titles, as JSON in the app's own cache folder (Android may clear it – then they simply load again). */
 object PlaylistDisk : DiskCache<Pair<Playlist, List<Track>>> {
     private fun file(context: android.content.Context, key: String) =
