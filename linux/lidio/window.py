@@ -489,7 +489,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             info.append(label(album.title, "album-title", wrap=True, lines=2))
             artist = Gtk.Button(css_classes=["flat"], halign=Gtk.Align.START); artist.set_child(label(album.artist, "album-artist"))
             if album.artist_id:
-                artist.connect("clicked", lambda *_: self.push(self.artist_page(album.artist_id)))
+                artist.connect("clicked", lambda *_: self.open_credit(album.artist, album.artist_id))
             info.append(artist)
             info.append(label(" · ".join(x for x in [self.genre_name(album.genre) if album.genre else "", str(album.year or "")] if x).upper(), "dim caption"))
             info.append(self._play_buttons(tracks))
@@ -654,7 +654,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             for a in albums:
                 grid.append(self.album_tile(a))
             box.append(grid)
-        run(lambda: self.server.artist(artist_id), show, self.toast)
+        from .credits import artist_with_shared
+        run(lambda: artist_with_shared(self.server, artist_id), show, self.toast)
         return page
 
     def tracks_page(self, title, load):

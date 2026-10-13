@@ -67,6 +67,23 @@ data class ArtistInfo(val artist: Artist, val top: List<Track> = emptyList(), va
                       val singles: List<Album> = emptyList(), val playlists: List<Playlist> = emptyList(), val about: String? = null,
                       val similar: List<Artist> = emptyList(), val picture: String? = null)
 
+/** Card a2888dc6: a credit naming several artists ("A & B", "A feat. B", "A, B", "A x B") – its single names, in order. */
+object Credits {
+    private val separators = Regex("""\s*(?:,|;|\s/\s|\s&\s|\s(?:feat\.?|ft\.?|featuring|x)\s)\s*""", RegexOption.IGNORE_CASE)
+    fun names(credit: String): List<String> = credit.split(separators).map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+}
+
+/** An artist's page together with the shared credits naming them (card a2888dc6): the duet's titles, albums and singles are
+ *  also shown at each of its artists. */
+fun MusicServer.artistPageWithShared(id: String): ArtistInfo {
+    val info = artistPage(id)
+    val shared = sharedCredits(info.artist).take(6).mapNotNull { runCatching { artistPage(it.id) }.getOrNull() }
+    if (shared.isEmpty()) return info
+    return info.copy(top = (info.top + shared.flatMap { it.top }).distinctBy { it.id },
+        albums = (info.albums + shared.flatMap { it.albums }).distinctBy { it.id }.sortedByDescending { it.year ?: 0 },
+        singles = (info.singles + shared.flatMap { it.singles }).distinctBy { it.id }.sortedByDescending { it.year ?: 0 })
+}
+
 /** Text from a server's description as plain text: without HTML tags and the "Read more on Last.fm" link. */
 fun plainText(html: String?): String? = html?.replace(Regex("(?is)<a\\b[^>]*>.*?</a>"), "")?.replace(Regex("(?i)<br\\s*/?>"), "\n")
     ?.replace(Regex("<[^>]+>"), "")?.replace("&amp;", "&")?.replace("&quot;", "\"")?.replace("&#39;", "'")?.replace("&nbsp;", " ")
@@ -104,6 +121,19 @@ interface MusicServer {
     /** An artist's id by name (a title only knows the name): the search's artist of exactly that name. */
     fun findArtist(name: String): String? = search(name).artists.let { found ->
         found.firstOrNull { Matcher.normal(it.name) == Matcher.normal(name) }?.id ?: found.firstOrNull()?.id }
+    /** Card a2888dc6: the single artists of a shared credit ("Michael Jackson & Janet Jackson") the library knows by exactly
+     *  that name – a band like "Simon & Garfunkel" stays whole, its halves aren't artists here. */
+    fun creditedArtists(credit: String): List<Artist> {
+        val names = Credits.names(credit)
+        if (names.size < 2) return emptyList()
+        return names.mapNotNull { name -> runCatching { search(name).artists }.getOrDefault(emptyList())
+            .firstOrNull { Matcher.normal(it.name) == Matcher.normal(name) } }.distinctBy { it.id }
+    }
+    /** Card a2888dc6: shared credits that name [artist] ("Michael Jackson & Janet Jackson" for Michael Jackson) – their titles
+     *  belong on the artist's page too, like in Apple Music. */
+    fun sharedCredits(artist: Artist): List<Artist> = runCatching { search(artist.name).artists }.getOrDefault(emptyList())
+        .filter { other -> other.id != artist.id && Credits.names(other.name).let { names -> names.size > 1 &&
+            names.any { Matcher.normal(it) == Matcher.normal(artist.name) } } }
     fun albums(order: AlbumOrder, size: Int = 60, offset: Int = 0): List<Album>
     fun album(id: String): Pair<Album, List<Track>>
     fun tracks(size: Int = 500, offset: Int = 0): List<Track>

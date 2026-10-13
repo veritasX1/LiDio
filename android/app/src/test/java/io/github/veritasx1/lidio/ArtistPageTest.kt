@@ -29,4 +29,45 @@ class ArtistPageTest {
         assertNull(plainText("  <p></p> "))
         assertNull(plainText(null))
     }
+
+    // Card a2888dc6 (Olaf 13.10.2026): a title by "Michael Jackson & Janet Jackson" belongs to each of them – made-up artists here.
+    private fun credits() = FakeServer(listOf(
+        Artist("x1", "Alma Nord") to listOf(Album("xa1", "Nordlicht", "Alma Nord", "x1", 2020, trackCount = 9)),
+        Artist("x2", "Bert Süd") to listOf(Album("xa2", "Südwind", "Bert Süd", "x2", 2018, trackCount = 10)),
+        Artist("x3", "Alma Nord & Bert Süd") to listOf(Album("xa3", "Zusammen", "Alma Nord & Bert Süd", "x3", 2022, trackCount = 2)),
+        Artist("x4", "Alma Nord feat. Bert Süd") to listOf(Album("xa4", "Gast", "Alma Nord feat. Bert Süd", "x4", 2023, trackCount = 1)),
+        Artist("x5", "Funk & Funke") to emptyList(), Artist("x6", "Cleo West") to emptyList(),
+        Artist("x7", "Erde, Wind & Feuer") to emptyList()))
+
+    @Test fun aCreditIsSplitIntoItsNames() {
+        assertEquals(listOf("A", "B"), Credits.names("A & B"))
+        assertEquals(listOf("A", "B"), Credits.names("A feat. B"))
+        assertEquals(listOf("A", "B", "C"), Credits.names("A, B ft. C"))
+        assertEquals(listOf("A", "B"), Credits.names("A x B"))
+        assertEquals(listOf("AC/DC"), Credits.names("AC/DC"))
+        assertEquals(listOf("Erika Analog"), Credits.names("Erika Analog"))
+    }
+
+    @Test fun aSharedCreditOffersEachKnownArtist() {
+        val server = credits()
+        assertEquals(listOf("x1", "x2"), server.creditedArtists("Alma Nord & Bert Süd").map { it.id })
+        assertEquals(listOf("x1", "x2"), server.creditedArtists("Alma Nord feat. Bert Süd").map { it.id })
+        // A band whose halves aren't artists here stays whole: nothing to choose.
+        assertEquals(emptyList<String>(), server.creditedArtists("Funk & Funke").map { it.id })
+        assertEquals(emptyList<String>(), server.creditedArtists("Alma Nord").map { it.id })
+        // Olaf 13.10.2026: also split at commas and "ft." – "A, B & C", "A ft. B"; a band's name with a comma stays whole.
+        assertEquals(listOf("x1", "x2", "x6"), server.creditedArtists("Alma Nord, Bert Süd & Cleo West").map { it.id })
+        assertEquals(listOf("x1", "x6"), server.creditedArtists("Alma Nord ft. Cleo West").map { it.id })
+        assertEquals(listOf("x2", "x6"), server.creditedArtists("Bert Süd featuring Cleo West").map { it.id })
+        assertEquals(emptyList<String>(), server.creditedArtists("Erde, Wind & Feuer").map { it.id })
+    }
+
+    @Test fun theSharedTitlesAppearAtEachArtist() {
+        val server = credits()
+        assertEquals(listOf("xa1"), server.artistPageWithShared("x1").albums.map { it.id })
+        assertEquals(listOf("xa4", "xa3"), server.artistPageWithShared("x1").singles.map { it.id })
+        assertEquals(listOf("xa4", "xa3"), server.artistPageWithShared("x2").singles.map { it.id })
+        // An artist without shared credits keeps the page as it was.
+        assertEquals(server.artistPage("r1"), server.artistPageWithShared("r1"))
+    }
 }

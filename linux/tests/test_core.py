@@ -269,3 +269,45 @@ class MilkPresetsTest(unittest.TestCase):
 
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()
+
+
+class CreditsTest(unittest.TestCase):
+    """Card a2888dc6 (Olaf 13.10.2026): a title by several artists belongs to each of them – made-up artists, like Android."""
+    def server(self):
+        from lidio.servers import Artist, Album, SearchResult
+        arts = [Artist("x1", "Alma Nord"), Artist("x2", "Bert Süd"), Artist("x6", "Cleo West"), Artist("x3", "Alma Nord & Bert Süd"),
+                Artist("x5", "Funk & Funke"), Artist("x7", "Erde, Wind & Feuer")]
+        albums = {"x1": [Album("xa1", "Nordlicht", "Alma Nord", "x1", 2020)], "x2": [], "x6": [], "x5": [], "x7": [],
+                  "x3": [Album("xa3", "Zusammen", "Alma Nord & Bert Süd", "x3", 2022)]}
+
+        class Fake:
+            def search(self, q):
+                return SearchResult([a for a in arts if q.lower() in a.name.lower()], [], [], [])
+
+            def artist(self, i):
+                return next(a for a in arts if a.id == i), list(albums[i])
+        return Fake()
+
+    def test_names(self):
+        from lidio.credits import names
+        self.assertEqual(names("A & B"), ["A", "B"])
+        self.assertEqual(names("A, B & C"), ["A", "B", "C"])
+        self.assertEqual(names("A ft. B"), ["A", "B"])
+        self.assertEqual(names("A featuring B"), ["A", "B"])
+        self.assertEqual(names("AC/DC"), ["AC/DC"])
+
+    def test_choice_and_bands(self):
+        from lidio.credits import credited_artists
+        s = self.server()
+        self.assertEqual([a.id for a in credited_artists(s, "Alma Nord & Bert Süd")], ["x1", "x2"])
+        self.assertEqual([a.id for a in credited_artists(s, "Alma Nord, Bert Süd & Cleo West")], ["x1", "x2", "x6"])
+        self.assertEqual([a.id for a in credited_artists(s, "Alma Nord ft. Cleo West")], ["x1", "x6"])
+        self.assertEqual(credited_artists(s, "Funk & Funke"), [])
+        self.assertEqual(credited_artists(s, "Erde, Wind & Feuer"), [])
+
+    def test_shared_albums_at_each_artist(self):
+        from lidio.credits import artist_with_shared
+        s = self.server()
+        self.assertEqual([a.id for a in artist_with_shared(s, "x1")[1]], ["xa3", "xa1"])
+        self.assertEqual([a.id for a in artist_with_shared(s, "x2")[1]], ["xa3"])
+        self.assertEqual([a.id for a in artist_with_shared(s, "x6")[1]], [])

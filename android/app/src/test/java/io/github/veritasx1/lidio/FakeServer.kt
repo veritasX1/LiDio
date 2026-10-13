@@ -5,7 +5,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 
 /** A server in memory with LiDio's own test music (the same names as the generated test library). */
-class FakeServer : MusicServer {
+/** [more]: further made-up artists with their albums (e.g. shared credits, card a2888dc6). */
+class FakeServer(private val more: List<Pair<Artist, List<Album>>> = emptyList()) : MusicServer {
     override val kind = ServerKind.Navidrome
     private val colours = mapOf("a1" to 0xFFFA2D48.toInt(), "a2" to 0xFFFF9500.toInt(), "a3" to 0xFF34C759.toInt(), "a4" to 0xFF007AFF.toInt(), "a5" to 0xFFAF52DE.toInt())
     val albums = listOf(
@@ -35,8 +36,9 @@ class FakeServer : MusicServer {
     }
 
     override fun check() = "Navidrome (Test)"
-    override fun artists() = listOf(Artist("r3", "Erika Analog", 1), Artist("r1", "Die Testtöne", 2), Artist("r2", "Kreis Quartett", 1), Artist("r4", "Verschiedene", 1))
-    override fun artist(id: String) = artists().first { it.id == id } to albums.filter { it.artistId == id }
+    override fun artists() = listOf(Artist("r3", "Erika Analog", 1), Artist("r1", "Die Testtöne", 2), Artist("r2", "Kreis Quartett", 1), Artist("r4", "Verschiedene", 1)) +
+        more.map { it.first }
+    override fun artist(id: String) = more.firstOrNull { it.first.id == id } ?: (artists().first { it.id == id } to albums.filter { it.artistId == id })
     override fun albums(order: AlbumOrder, size: Int, offset: Int) = when (order) {
         AlbumOrder.Alphabetical -> albums.sortedBy { it.title }
         AlbumOrder.Recent -> albums.take(2)

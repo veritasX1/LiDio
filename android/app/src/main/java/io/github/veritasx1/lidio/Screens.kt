@@ -532,7 +532,7 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
                 if (modern) item {
                     ImmersiveHeader(server.cover(album.coverId, 900), album.title, album.artist,
                         listOfNotNull(album.genre?.let { GenreNames.local(it) }, album.year?.toString()).joinToString(" · "), ground,
-                        onSubtitle = album.artist.takeIf { it.isNotBlank() }?.let { { state.open(Route.ArtistPage(album.artistId ?: "", album.artist, web = server.kind == ServerKind.Web)) } },
+                        onSubtitle = album.artist.takeIf { it.isNotBlank() }?.let { { state.openCredit(Route.ArtistPage(album.artistId ?: "", album.artist, web = server.kind == ServerKind.Web)) } },
                         fallback = { tracks.firstOrNull { it.coverId != null }?.let { server.cover(it, 900) } }) { ground = it }
                 } else item {
                     Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -540,7 +540,7 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
                             Modifier.size(260.dp), 10.dp)
                         Label(album.title, 22f, 700, modifier = Modifier.padding(top = 16.dp, start = 24.dp, end = 24.dp), lines = 2, align = TextAlign.Center)
                         Label(album.artist, 22f, 400, ink.tint, Modifier.clickable(enabled = album.artist.isNotBlank()) {
-                            state.open(Route.ArtistPage(album.artistId ?: "", album.artist, web = server.kind == ServerKind.Web)) })
+                            state.openCredit(Route.ArtistPage(album.artistId ?: "", album.artist, web = server.kind == ServerKind.Web)) })
                         Label(listOfNotNull(album.genre?.let { GenreNames.local(it) }, album.year?.toString()).joinToString(" · "), 13f, 600, ink.secondary, Modifier.padding(top = 4.dp))
                     }
                 }
@@ -580,8 +580,10 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
     val modern = LocalModern.current
     // A title only knows its artist's name: then the page looks the artist up first (route.id empty).
     val (load, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:ar:${route.id}:${route.name}", server, route.id, route.name) {
-        val id = route.id.ifEmpty { server.findArtist(route.name) ?: throw ServerError(tr("Zu „{name}“ gibt es keine Interpretenseite.", "name" to route.name)) }
-        server.artistPage(id)
+        // A shared credit no single artist of which is known here: the credit itself, else its first name (as before a2888dc6).
+        val id = route.id.ifEmpty { server.findArtist(route.name) ?: Credits.names(route.name).drop(1).firstOrNull()
+            ?.let { server.findArtist(Credits.names(route.name).first()) } ?: throw ServerError(tr("Zu „{name}“ gibt es keine Interpretenseite.", "name" to route.name)) }
+        server.artistPageWithShared(id)
     }
     var ground by remember(route.id, route.name) { mutableStateOf<Color?>(null) }
     val web = server.kind == ServerKind.Web

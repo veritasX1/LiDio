@@ -138,11 +138,11 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
 
     fun stack(tab: Tab = this.tab): List<Route> = stacks[tab] ?: listOfNotNull(tab.root)
     fun open(route: Route) { stacks[tab] = stack() + route }
-    /** A title's artist (Now Playing): the first named one, looked up by name on the title's own source. */
-    fun openArtist(track: Track) {
-        val name = track.artist.split(", ", " & ", " feat. ", " Feat. ", " ft. ", " x ").first().trim()
-        open(Route.ArtistPage("", name, web = track.path?.startsWith("https://") == true))
-    }
+    /** A title's artist (Now Playing), looked up by name on the title's own source. */
+    fun openArtist(track: Track) = openCredit(Route.ArtistPage("", track.artist.trim(), web = track.path?.startsWith("https://") == true))
+    /** Card a2888dc6: a credit with several artists ("Michael Jackson & Janet Jackson") first asks which of them (the sheet). */
+    var artistChoice by mutableStateOf<Route.ArtistPage?>(null)
+    fun openCredit(route: Route.ArtistPage) { if (Credits.names(route.name).size > 1) artistChoice = route else open(route) }
     fun back(): Boolean { val s = stack(); if (s.size <= 1 && (tab.root != null || s.isEmpty())) return false; stacks[tab] = s.dropLast(1); return true }
     fun use(account: Account) { accounts.save(account); this.account = account; address = account.address; playback.accountId = account.id; stacks.clear(); generation++ }
 
@@ -424,6 +424,7 @@ fun LiDioApp(state: AppState) {
         LaunchedEffect(state.notice) { if (state.notice != null) { delay(3000); state.notice = null } }
         if (state.milk && Milk.loaded && state.milkPresets) MilkScreen(state) { state.milk = false }
         state.milkAsk?.let { then -> MilkPresetsSheet(state, then) }
+        state.artistChoice?.let { route -> ArtistChoiceSheet(state, webOr(route.web, server), route) }
         state.tour?.let { i ->
             TourOverlay(i, anchors, onNext = { state.tour = if (i < Tour.steps().lastIndex) i + 1 else null }, onSkip = { state.tour = null })
         }

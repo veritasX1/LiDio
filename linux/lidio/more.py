@@ -130,17 +130,50 @@ class MoreMixin:
             self.push(self.album_page(t.album_id))
 
     def _go_artist(self):
-        t = self._ctx["tracks"][0]
-        name = t.artist.split(",")[0].split(" feat.")[0].strip()
-        from .window import run
+        self.open_credit(self._ctx["tracks"][0].artist)
 
-        def found(r):
-            a = next((a for a in r.artists if a.name.lower() == name.lower()), (r.artists or [None])[0])
-            if a:
-                self.push(self.artist_page(a.id))
-            else:
-                self.toast(_("„{name}“ nicht als Interpret gefunden.", name=name))
-        run(lambda: self.server.search(name), found, self.toast)
+    def open_credit(self, credit, artist_id=None):
+        """Card a2888dc6: a credit with several artists ("Michael Jackson & Janet Jackson") asks which of them, like Apple Music;
+        otherwise (one artist, or a band whose parts aren't artists here) the credit's own page as before."""
+        from .window import run
+        from . import credits
+        credit = (credit or "").strip()
+
+        def single():
+            if artist_id:
+                self.push(self.artist_page(artist_id))
+                return
+            parts = credits.names(credit)
+
+            def found(r):
+                a = next((a for a in r.artists if a.name.lower() == credit.lower()), None)
+                if a is None and len(parts) > 1:
+                    run(lambda: self.server.search(parts[0]), lambda r2: show(r2, parts[0]), self.toast)
+                else:
+                    show(r, credit, a)
+
+            def show(r, name, a=None):
+                a = a or next((a for a in r.artists if a.name.lower() == name.lower()), (r.artists or [None])[0])
+                if a:
+                    self.push(self.artist_page(a.id))
+                else:
+                    self.toast(_("„{name}“ nicht als Interpret gefunden.", name=name))
+            run(lambda: self.server.search(credit), found, self.toast)
+
+        def choose(found):
+            if len(found) < 2:
+                single()
+                return
+            d = Adw.AlertDialog(heading=credit)
+            for i, a in enumerate(found):
+                d.add_response(str(i), a.name)
+            d.add_response("cancel", _("Abbrechen")); d.set_close_response("cancel")
+            d.connect("response", lambda d, r: self.push(self.artist_page(found[int(r)].id)) if r != "cancel" else None)
+            d.present(self)
+        if len(credits.names(credit)) > 1:
+            run(lambda: credits.credited_artists(self.server, credit), choose, self.toast)
+        else:
+            single()
 
     # ---------- playlists ----------
     def _ask_name(self, heading, initial, button, then):
