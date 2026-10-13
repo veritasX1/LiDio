@@ -161,14 +161,18 @@ class MoreMixin:
             run(lambda: self.server.search(credit), found, self.toast)
 
         def choose(found):
-            if len(found) < 2:
+            if not found:
                 single()
                 return
             d = Adw.AlertDialog(heading=credit)
             for i, a in enumerate(found):
                 d.add_response(str(i), a.name)
+            # Only some parts are artists of their own (Michelle 13.10.2026: "Electric Callboy, FiNCH"): the credit, too.
+            if len(found) < len(credits.names(credit)):
+                d.add_response("whole", credit)
             d.add_response("cancel", _("Abbrechen")); d.set_close_response("cancel")
-            d.connect("response", lambda d, r: self.push(self.artist_page(found[int(r)].id)) if r != "cancel" else None)
+            d.connect("response", lambda d, r: single() if r == "whole" else
+                      self.push(self.artist_page(found[int(r)].id)) if r != "cancel" else None)
             d.present(self)
         if len(credits.names(credit)) > 1:
             run(lambda: credits.credited_artists(self.server, credit), choose, self.toast)

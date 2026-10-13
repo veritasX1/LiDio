@@ -261,24 +261,22 @@ fun ShareSheet(state: AppState, server: MusicServer, playlist: Playlist, onClose
 }
 
 /** Card a2888dc6: a title or album by several artists – like Apple Music, a tap on the artist offers each of them. Shown once
- *  the server has answered; a credit whose parts aren't artists here (a band like "Simon & Garfunkel") opens directly, as before. */
+ *  the server has answered; a credit none of whose parts is an artist here (a band like "Earth, Wind & Fire") opens directly,
+ *  as before. When only some are known ("Electric Callboy, FiNCH" with FiNCH alone), the credit itself is offered too. */
 @Composable
 fun ArtistChoiceSheet(state: AppState, server: MusicServer, route: Route.ArtistPage) {
     val (load, _) = rememberLoad(route, server) { server.creditedArtists(route.name) }
     val close = { state.artistChoice = null }
     androidx.compose.runtime.LaunchedEffect(load.loading, load.value) {
-        if (load.loading) return@LaunchedEffect
-        val found = load.value.orEmpty()
-        if (found.size < 2) {
-            close()
-            state.open(route)
-        }
+        if (!load.loading && load.value.isNullOrEmpty()) { close(); state.open(route) }
     }
     val found = load.value.orEmpty()
-    if (found.size < 2) return
+    if (found.isEmpty()) return
+    val whole = found.size < Credits.names(route.name).size
     MenuSheet(route.name, null, close) {
         found.forEachIndexed { i, artist ->
-            MenuRow(artist.name, Symbol.Artists, last = i == found.lastIndex) { close(); state.open(Route.ArtistPage(artist.id, artist.name, route.web)) }
+            MenuRow(artist.name, Symbol.Artists, last = !whole && i == found.lastIndex) { close(); state.open(Route.ArtistPage(artist.id, artist.name, route.web)) }
         }
+        if (whole) MenuRow(route.name, Symbol.Artists, last = true) { close(); state.open(route) }
     }
 }

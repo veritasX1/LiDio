@@ -71,6 +71,14 @@ data class ArtistInfo(val artist: Artist, val top: List<Track> = emptyList(), va
 object Credits {
     private val separators = Regex("""\s*(?:,|;|\s/\s|\s&\s|\s(?:feat\.?|ft\.?|featuring|x)\s)\s*""", RegexOption.IGNORE_CASE)
     fun names(credit: String): List<String> = credit.split(separators).map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+    private val libraries = java.util.WeakHashMap<MusicServer, Pair<Long, List<Artist>>>()
+    /** All artists of [server], asked at most every ten minutes (an artist's page looks through them for shared credits). */
+    fun library(server: MusicServer): List<Artist> {
+        synchronized(libraries) { libraries[server]?.let { (at, list) -> if (System.currentTimeMillis() - at < 600_000) return list } }
+        val list = runCatching { server.artists() }.getOrDefault(emptyList())
+        synchronized(libraries) { libraries[server] = System.currentTimeMillis() to list }
+        return list
+    }
 }
 
 /** An artist's page together with the shared credits naming them (card a2888dc6): the duet's titles, albums and singles are
@@ -126,13 +134,16 @@ interface MusicServer {
     fun creditedArtists(credit: String): List<Artist> {
         val names = Credits.names(credit)
         if (names.size < 2) return emptyList()
-        return names.mapNotNull { name -> runCatching { search(name).artists }.getOrDefault(emptyList())
-            .firstOrNull { Matcher.normal(it.name) == Matcher.normal(name) } }.distinctBy { it.id }
+        val all = Credits.library(this)
+        return names.mapNotNull { name -> (all.filter { Matcher.normal(it.name) == Matcher.normal(name) } +
+            runCatching { search(name).artists }.getOrDefault(emptyList())).firstOrNull { Matcher.normal(it.name) == Matcher.normal(name) } }
+            .distinctBy { it.id }
     }
     /** Card a2888dc6: shared credits that name [artist] ("Michael Jackson & Janet Jackson" for Michael Jackson) – their titles
      *  belong on the artist's page too, like in Apple Music. */
-    fun sharedCredits(artist: Artist): List<Artist> = runCatching { search(artist.name).artists }.getOrDefault(emptyList())
-        .filter { other -> other.id != artist.id && Credits.names(other.name).let { names -> names.size > 1 &&
+    /** The whole artist list (kept a few minutes), since a server's search may not find "Electric Callboy, FiNCH" for "FiNCH". */
+    fun sharedCredits(artist: Artist): List<Artist> = (Credits.library(this) + runCatching { search(artist.name).artists }.getOrDefault(emptyList()))
+        .distinctBy { it.id }.filter { other -> other.id != artist.id && Credits.names(other.name).let { names -> names.size > 1 &&
             names.any { Matcher.normal(it) == Matcher.normal(artist.name) } } }
     fun albums(order: AlbumOrder, size: Int = 60, offset: Int = 0): List<Album>
     fun album(id: String): Pair<Album, List<Track>>

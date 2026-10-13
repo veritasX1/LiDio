@@ -6,7 +6,8 @@ import android.graphics.Paint
 
 /** A server in memory with LiDio's own test music (the same names as the generated test library). */
 /** [more]: further made-up artists with their albums (e.g. shared credits, card a2888dc6). */
-class FakeServer(private val more: List<Pair<Artist, List<Album>>> = emptyList()) : MusicServer {
+/** [prefixSearch]: artists are found only by the start of their name, like Emby's search (card a2888dc6). */
+class FakeServer(private val more: List<Pair<Artist, List<Album>>> = emptyList(), private val prefixSearch: Boolean = false) : MusicServer {
     override val kind = ServerKind.Navidrome
     private val colours = mapOf("a1" to 0xFFFA2D48.toInt(), "a2" to 0xFFFF9500.toInt(), "a3" to 0xFF34C759.toInt(), "a4" to 0xFF007AFF.toInt(), "a5" to 0xFFAF52DE.toInt())
     val albums = listOf(
@@ -48,7 +49,7 @@ class FakeServer(private val more: List<Pair<Artist, List<Album>>> = emptyList()
     override fun tracks(size: Int, offset: Int) = tracks.sortedBy { it.title }.drop(offset).take(size)
     override fun playlists() = listOf(Playlist("p1", "Lieblingstöne", 4, 60, "a3"))
     override fun playlist(id: String) = playlists().first() to tracks.filter { it.title.length < 6 }.take(4)
-    override fun search(query: String) = SearchResult(artists().filter { it.name.contains(query, true) },
+    override fun search(query: String) = SearchResult(artists().filter { if (prefixSearch) it.name.startsWith(query, true) else it.name.contains(query, true) },
         albums.filter { it.title.contains(query, true) },
         // Like real servers: titles are found by their title, artist or album.
         tracks.filter { t -> listOf(t.title, t.artist, t.album, "${t.artist} ${t.title}").any { it.contains(query, true) } })

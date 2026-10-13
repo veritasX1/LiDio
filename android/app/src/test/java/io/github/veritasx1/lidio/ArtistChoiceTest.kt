@@ -2,6 +2,7 @@ package io.github.veritasx1.lidio
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -27,7 +28,8 @@ class ArtistChoiceTest {
     private val out = System.getProperty("lidio.shots")
     private val server = FakeServer(listOf(
         Artist("x1", "Alma Nord") to emptyList(), Artist("x2", "Bert Süd") to emptyList(),
-        Artist("x3", "Alma Nord & Bert Süd") to emptyList(), Artist("x5", "Funk & Funke") to emptyList()))
+        Artist("x3", "Alma Nord & Bert Süd") to emptyList(), Artist("x5", "Funk & Funke") to emptyList(),
+        Artist("x8", "Zora Ost, Bert Süd") to emptyList()), prefixSearch = true)
 
     private fun state(): AppState {
         val accounts = Accounts(context)
@@ -69,5 +71,19 @@ class ArtistChoiceTest {
         compose.waitForIdle()
         assertNull(state.artistChoice)
         assertEquals(Route.ArtistPage("", "Kreis Quartett"), state.stack().last())
+    }
+
+    @Test
+    fun oneKnownPartOffersItAndTheCredit() {
+        val state = state()
+        compose.setContent { LiDioTheme(dark = false) { LiDioApp(state) } }
+        compose.runOnIdle { state.openCredit(Route.ArtistPage("x8", "Zora Ost, Bert Süd")) }
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Bert Süd").fetchSemanticsNodes().isNotEmpty() }
+        // The sheet's title and its last row both read the credit.
+        compose.onAllNodesWithText("Zora Ost, Bert Süd").assertCountEquals(2)
+        compose.onAllNodesWithText("Zora Ost, Bert Süd")[1].performClick()
+        compose.waitForIdle()
+        assertNull(state.artistChoice)
+        assertEquals(Route.ArtistPage("x8", "Zora Ost, Bert Süd"), state.stack().last())
     }
 }

@@ -1,7 +1,7 @@
 """LiDio for Ubuntu – titles by several artists (card a2888dc6, Olaf 13.10.2026), like the Android app's Credits: a title by
 "Michael Jackson & Janet Jackson" belongs to each of them, and a tap on the artist offers both. A band like "Simon & Garfunkel"
 or "Earth, Wind & Fire" stays whole – its parts aren't artists in the library."""
-import re
+import re, time, weakref
 from .importing import normal
 
 _SEPARATORS = re.compile(r"\s*(?:,|;|\s/\s|\s&\s|\s(?:feat\.?|ft\.?|featuring|x)\s)\s*", re.I)
@@ -16,16 +16,41 @@ def names(credit):
     return out
 
 
-def _exact(server, name):
+_libraries = weakref.WeakKeyDictionary()
+
+
+def library(server):
+    """All artists of [server], asked at most every ten minutes – a server's search may not find "Electric Callboy, FiNCH"
+    for "FiNCH" (Emby finds names by their start)."""
+    at, found = _libraries.get(server, (0, None))
+    if found is None or time.time() - at > 600:
+        try:
+            found = list(server.artists())
+        except Exception:
+            found = []
+        _libraries[server] = (time.time(), found)
+    return found
+
+
+def _candidates(server, name):
     try:
         found = server.search(name).artists
     except Exception:
-        return []
-    return [a for a in found if normal(a.name) == normal(name)]
+        found = []
+    seen, out = set(), []
+    for a in library(server) + list(found):
+        if a.id not in seen:
+            seen.add(a.id); out.append(a)
+    return out
+
+
+def _exact(server, name):
+    return [a for a in _candidates(server, name) if normal(a.name) == normal(name)]
 
 
 def credited_artists(server, credit):
-    """The single artists of a shared credit the library knows by exactly that name (blocks – run it in a thread)."""
+    """The single artists of a shared credit the library knows by exactly that name (blocks – run it in a thread). Some may be
+    missing ("Electric Callboy" only as part of "Electric Callboy, FiNCH") – then the dialog offers the credit as well."""
     parts = names(credit)
     if len(parts) < 2:
         return []
@@ -39,11 +64,7 @@ def credited_artists(server, credit):
 
 def shared_credits(server, artist):
     """Shared credits naming [artist] ("Michael Jackson & Janet Jackson" for Michael Jackson)."""
-    try:
-        found = server.search(artist.name).artists
-    except Exception:
-        return []
-    return [a for a in found if a.id != artist.id and len(names(a.name)) > 1 and any(normal(n) == normal(artist.name) for n in names(a.name))]
+    return [a for a in _candidates(server, artist.name) if a.id != artist.id and len(names(a.name)) > 1 and any(normal(n) == normal(artist.name) for n in names(a.name))]
 
 
 def artist_with_shared(server, artist_id):
