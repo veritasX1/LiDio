@@ -66,17 +66,26 @@ object Lader {
         // sub: the file's folder inside a chosen folder (album folders); several: more than one ZIP – each becomes its own album.
         val c = URL("$b/hochladen?batch=${Http.encode(batch)}&name=${Http.encode(name)}&sub=${Http.encode(sub)}" + if (several) "&several=1" else "")
             .openConnection() as HttpURLConnection
-        c.connectTimeout = 5000; c.readTimeout = 120_000
+        // Card 14927785: the server unpacks a ZIP before it answers – that may take minutes on the Pi.
+        c.connectTimeout = 5000; c.readTimeout = if (name.endsWith(".zip", ignoreCase = true)) 900_000 else 120_000
         c.requestMethod = "POST"; c.doOutput = true
         c.setRequestProperty("X-Emby-Token", account.secret); c.setRequestProperty("X-LiDio-User", account.userId)
         c.setRequestProperty("Content-Type", "application/octet-stream")
         c.setFixedLengthStreamingMode(size)
+        fun refusal(code: Int): String = runCatching { JSONObject(c.errorStream.bufferedReader().readText()).optString("error").ifEmpty { null } }.getOrNull()
+            ?: if (code == 413) tr("„{name}“ ist zu groß für den Server.", "name" to name) else tr("Lader: Fehler {responseCode}", "responseCode" to code)
         try {
-            c.outputStream.use { out ->
-                val buffer = ByteArray(256 * 1024); var sent = 0L
-                input.use { inp -> while (true) { val n = inp.read(buffer); if (n < 0) break; out.write(buffer, 0, n); sent += n; progress(sent.toFloat() / size.coerceAtLeast(1)) } }
+            try {
+                c.outputStream.use { out ->
+                    val buffer = ByteArray(256 * 1024); var sent = 0L
+                    input.use { inp -> while (true) { val n = inp.read(buffer); if (n < 0) break; out.write(buffer, 0, n); sent += n; progress(sent.toFloat() / size.coerceAtLeast(1)) } }
+                }
+            } catch (e: java.io.IOException) {
+                // Card 14927785: a server (or nginx) that refuses the file closes while we still send – "Broken pipe". Its answer says why.
+                val code = runCatching { c.responseCode }.getOrNull()
+                throw ServerError(if (code != null && code !in 200..299) refusal(code) else tr("„{name}“: Verbindung zum Server abgebrochen.", "name" to name), e)
             }
-            if (c.responseCode !in 200..299) throw ServerError(runCatching { JSONObject(c.errorStream.bufferedReader().readText()).optString("error") }.getOrNull() ?: tr("Lader: Fehler {responseCode}", "responseCode" to c.responseCode))
+            if (c.responseCode !in 200..299) throw ServerError(refusal(c.responseCode))
         } finally { c.disconnect() }
     }
 

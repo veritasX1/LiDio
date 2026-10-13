@@ -92,6 +92,8 @@ object Uploads {
     val items = mutableStateListOf<Item>()
     var running by mutableStateOf(false); private set
     var message by mutableStateOf<String?>(null)
+    /** Card 14927785: the files of the last run that did not go through, one message per line. */
+    @Volatile private var skipped: String? = null
     private val scope = kotlinx.coroutines.MainScope()
 
     fun add(context: Context, uris: List<Uri>) {
@@ -117,10 +119,19 @@ object Uploads {
                 runCatching {
                     if (!Lader.available(account, state.address)) throw ServerError(tr("Braucht den LiDio-Lader auf dem Server."))
                     val several = items.count { it.name.endsWith(".zip", ignoreCase = true) } > 1
+                    // Card 14927785: one file that does not go through does not stop the others; the failed ones stay in the list.
+                    val failed = mutableListOf<String>()
                     for (item in items.filter { !it.done }) {
-                        val input = context.contentResolver.openInputStream(item.uri) ?: throw ServerError(tr("„{name}“ ließ sich nicht lesen.", "name" to item.name))
-                        Lader.upload(account, state.address, batch.trim(), item.name, item.size, input, item.sub, several) { p -> scope.launch { item.progress = p } }
-                        withContext(Dispatchers.Main) { item.progress = 1f; item.done = true }
+                        val error = runCatching {
+                            val input = context.contentResolver.openInputStream(item.uri) ?: throw ServerError(tr("„{name}“ ließ sich nicht lesen.", "name" to item.name))
+                            Lader.upload(account, state.address, batch.trim(), item.name, item.size, input, item.sub, several) { p -> scope.launch { item.progress = p } }
+                        }.exceptionOrNull()
+                        if (error == null) withContext(Dispatchers.Main) { item.progress = 1f; item.done = true }
+                        else { failed += error.message ?: item.name; withContext(Dispatchers.Main) { item.progress = 0f } }
+                    }
+                    if (failed.isNotEmpty()) {
+                        if (items.none { it.done }) throw ServerError(failed.first())
+                        withContext(Dispatchers.Main) { skipped = failed.joinToString("\n") }
                     }
                     val job = Lader.finishUpload(account, state.address, batch.trim(), albums().filter { asPlaylist[it] == true })
                     withContext(Dispatchers.Main) { message = tr("Hochgeladen – der Server liest ein …") }
@@ -135,7 +146,14 @@ object Uploads {
                 }.exceptionOrNull()
             }
             running = false
+            val notUp = skipped
+            skipped = null
             if (error != null) message = error.message ?: tr("Hochladen ging nicht.")
+            else if (notUp != null) {
+                // The rest is on the server; what did not go through stays here to try again.
+                items.removeAll { it.done }; asPlaylist.clear(); state.generation++
+                message = tr("Nicht hochgeladen:") + "\n" + notUp
+            }
             else { items.clear(); asPlaylist.clear(); state.generation++ }
         }
     }
