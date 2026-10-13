@@ -477,7 +477,7 @@ object AlbumGaps {
         missing.forEach { (line, t) -> MissingHits.remember(context, line, t) }
         // The server's file may lack the source's addition ("Dangerous" for "Dangerous (Immortal Version)") – its place
         // then comes from the core title.
-        val order = online.withIndex().reversed().associate { (i, t) -> "core:" + core(t.title) to i + 1 } +
+        val order = online.withIndex().reversed().flatMap { (i, t) -> cores(t.title).map { "core:$it" to i + 1 } }.toMap() +
             online.withIndex().associate { (i, t) -> Matcher.normal(t.title) to i + 1 }
         return Gaps(missing.map { it.first }, order).also { memory[cacheKey] = it }
     }
@@ -489,6 +489,12 @@ object AlbumGaps {
         .replace(Regex("""\s+-\s+.*$"""), "")
         .replace(Regex("""\s+(feat\.?|ft\.?|featuring)\s.*$""", RegexOption.IGNORE_CASE), ""))
 
+    /** Card ca190b71 (Michelle 13.10.): brackets can hold the title itself – "The Mime Segment: (I Like) [the Way You Love Me / …]
+     *  [Immortal Version]" against the file "The Mime Segment: (I Like) the Way You Love Me / …". So besides [core] the title
+     *  with only its last bracket at the end taken off, the other brackets' words kept. */
+    fun cores(title: String): Set<String> =
+        setOf(core(title), Matcher.normal(title.replace(Regex("""\s*[(\[][^)\]]*[)\]]\s*$"""), ""))).filter { it.isNotEmpty() }.toSet()
+
     /** Which of the source's titles (by index) the server has. Each server file counts once: first the same title, then
      *  the same core title when track number or length (±2 s) agree, or neither is known – so an album holding both
      *  "Dangerous" and "Dangerous (Remix)" still shows the one the server lacks. */
@@ -499,11 +505,11 @@ object AlbumGaps {
         online.forEachIndexed { i, t -> take(i) { Matcher.normal(it.title) == Matcher.normal(t.title) } }
         online.forEachIndexed { i, t -> take(i) { Matcher.similar(it.title, t.title) >= 0.9 } }
         online.forEachIndexed { i, t ->
-            val c = core(t.title)
+            val c = cores(t.title)
             take(i) { h ->
                 val numbers = h.number != null && t.number != null
                 val lengths = h.duration > 0 && t.duration > 0
-                c.isNotEmpty() && core(h.title) == c && ((numbers && h.number == t.number) ||
+                cores(h.title).any { it in c } && ((numbers && h.number == t.number) ||
                     (lengths && kotlin.math.abs(h.duration - t.duration) <= 2) || (!numbers && !lengths))
             }
         }
@@ -513,7 +519,7 @@ object AlbumGaps {
     /** The server's titles in the album's order: their own number first, else their place at the source. */
     fun sorted(tracks: List<Track>, order: Map<String, Int>): List<Track> =
         if (order.isEmpty() || tracks.all { it.number != null }) tracks
-        else tracks.withIndex().sortedBy { (i, t) -> order[Matcher.normal(t.title)] ?: order["core:" + core(t.title)] ?: t.number ?: (1000 + i) }.map { it.value }
+        else tracks.withIndex().sortedBy { (i, t) -> order[Matcher.normal(t.title)] ?: cores(t.title).firstNotNullOfOrNull { order["core:$it"] } ?: t.number ?: (1000 + i) }.map { it.value }
 }
 
 /** Above the playlist when titles are missing: how many, and (LiDio privat) "Alle laden". */

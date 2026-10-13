@@ -14,6 +14,13 @@ class AlbumGapsTest {
         assertEquals(setOf(0, 1, 2), AlbumGaps.present(online, server))
     }
 
+    /** Michelle 13.10.: the medley's parts stand in brackets at the source, without them on the server – same length. */
+    @Test fun bracketsThatHoldTheTitleItself() {
+        val online = listOf(t("Wandersegment: (Ich geh) [den Weg / Bergauf / Talab] [Neue Version]", 12, 172), t("Bergauf (Neue Version)", 13, 200))
+        val server = listOf(t("Wandersegment: (Ich geh) den Weg / Bergauf / Talab", 12, 172), t("Talab", 7, 300))
+        assertEquals(setOf(0), AlbumGaps.present(online, server))
+    }
+
     @Test fun aRealGapStaysMissing() {
         val online = listOf(t("Morgenlied (Neue Version)", 1, 200), t("Abendlied (Neue Version)", 2, 180), t("Mittagslied", 3, 150))
         val server = listOf(t("Morgenlied", 1, 200), t("Abendlied", 2, 180))
