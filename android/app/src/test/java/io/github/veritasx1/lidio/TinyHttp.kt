@@ -17,8 +17,10 @@ class TinyHttp(private val answer: (path: String) -> String?) {
                 runCatching {
                     client.use { c ->
                         val input = c.getInputStream().bufferedReader(Charsets.ISO_8859_1)
-                        val target = input.readLine()?.split(" ")?.getOrNull(1) ?: return@use
-                        val headers = mutableMapOf<String, String>()
+                        val request = input.readLine()?.split(" ") ?: return@use
+                        val target = request.getOrNull(1) ?: return@use
+                        // The method as a header of its own (":method", like HTTP/2), for tests that check DELETE.
+                        val headers = mutableMapOf(":method" to request[0])
                         while (true) { val line = input.readLine() ?: break; if (line.isEmpty()) break; line.split(": ", limit = 2).let { if (it.size == 2) headers[it[0]] = it[1] } }
                         headers.entries.firstOrNull { it.key.equals("Content-Length", true) }?.value?.toIntOrNull()?.let { n -> repeat(n) { input.read() } }
                         seen += String(target.toByteArray(Charsets.ISO_8859_1), Charsets.UTF_8) to headers

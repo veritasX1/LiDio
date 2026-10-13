@@ -246,6 +246,18 @@ object WebDownloads {
 
     @Synchronized fun clearDone(context: Context) { jobs = jobs.filter { it.state != WebJob.State.Done }; save(context) }
 
+    /** Card ebe507ed (Michelle: loaded titles "Aus dem Netz" could not be removed): "Download entfernen" – the files go, and
+     *  their entries in the list with them. On the main thread (the list is Compose state). */
+    fun delete(context: Context, files: List<File>) {
+        val gone = files.map { it.absolutePath }.toSet()
+        files.forEach { it.delete() }
+        synchronized(this) { jobs = jobs.filter { j -> j.file == null || File(j.file).absolutePath !in gone }; save(context) }
+        WebLibrary.changed()
+    }
+
+    /** The file of a title in "Aus dem Netz › Geladen" (file://…). */
+    fun fileOf(track: Track): File? = track.path?.let(Uri::parse)?.takeIf { it.scheme == "file" }?.path?.let(::File)?.takeIf { it.isFile }
+
     /** The service's loop: takes the next waiting title until none is left. */
     fun run(context: Context, notify: (WebJob?) -> Unit) {
         // Up to PARALLEL loops; each takes the next waiting title (taken and marked in one step, so no title runs twice).
@@ -315,6 +327,8 @@ object WebLibrary {
 
     /** A new file: read the folder again (unchanged files keep their entry). */
     fun added(context: Context) { runCatching { get(context).scan() }; generation++ }
+    /** Files went away: "Geladen" reads the folder again. */
+    fun changed() { generation++ }
 }
 
 /** Keeps the queue going while LiDio is in the background; the notification says what is loaded from where. */

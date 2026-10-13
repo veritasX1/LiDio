@@ -265,6 +265,15 @@ class LocalLibrary(private val context: Context, private val accountId: String, 
         file.writeText(json.toString()); return true
     }
 
+    override fun removeFromPlaylist(playlistId: String, index: Int, trackId: String): Boolean {
+        val file = File(dir, "$accountId-playlists.json")
+        val json = runCatching { JSONObject(file.readText()) }.getOrDefault(JSONObject())
+        val ids = json.optJSONObject(playlistId)?.getJSONArray("ids") ?: return false
+        if (index !in 0 until ids.length() || ids.optString(index) != trackId) return false
+        ids.remove(index)
+        file.writeText(json.toString()); return true
+    }
+
     override fun search(query: String): SearchResult {
         val q = Matcher.normal(query)
         if (q.isEmpty()) return SearchResult()

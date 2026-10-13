@@ -335,6 +335,13 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         Http.post("$base/Playlists/$playlistId/Items/${Http.encode(entry)}/Move/$to", "{}", headers)
     }.isSuccess
 
+    /** Card d1799111: Emby and Jellyfin remove by the entry id – of the same title twice only the one touched goes. */
+    override fun removeFromPlaylist(playlistId: String, index: Int, trackId: String): Boolean = runCatching {
+        val entry = get("/Playlists/$playlistId/Items", "UserId" to userId).arr("Items").objects().getOrNull(index)
+            ?.takeIf { it.id() == trackId }?.str("PlaylistItemId") ?: return false
+        Http.send("DELETE", "$base/Playlists/$playlistId/Items?EntryIds=${Http.encode(entry)}", null, "application/json", headers)
+    }.isSuccess
+
     /** Emby 4.9: per-item access (None/Read/Write/Manage…); Jellyfin 10.9: the playlist's Shares + OpenAccess. */
     override fun sharing(playlistId: String): Sharing? = runCatching {
         if (kind == ServerKind.Emby) {

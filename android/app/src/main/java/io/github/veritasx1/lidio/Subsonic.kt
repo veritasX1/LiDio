@@ -241,6 +241,13 @@ class SubsonicServer(base: String, private val user: String, private val passwor
         call("createPlaylist", "playlistId" to playlistId, *ids.map { "songId" to it }.toTypedArray())
     }.isSuccess
 
+    /** Card d1799111: Subsonic removes by the position in the list. */
+    override fun removeFromPlaylist(playlistId: String, index: Int, trackId: String): Boolean = runCatching {
+        val ids = call("getPlaylist", "id" to playlistId).getJSONObject("playlist").optJSONArray("entry").objects().mapNotNull { it.str("id") }
+        if (ids.getOrNull(index) != trackId) return false
+        call("updatePlaylist", "playlistId" to playlistId, "songIndexToRemove" to index)
+    }.isSuccess
+
     override fun noteMissing(playlistId: String, missing: List<String>): Boolean = runCatching {
         val old = call("getPlaylist", "id" to playlistId).getJSONObject("playlist").str("comment")
         call("updatePlaylist", "playlistId" to playlistId, "comment" to MissingNote.write(old, missing))

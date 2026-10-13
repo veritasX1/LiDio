@@ -150,6 +150,9 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
 
     /** A short note at the top (e.g. a shared title that isn't here). */
     var notice by mutableStateOf<String?>(null)
+    /** Card d1799111: "Widerrufen" beside a notice – only while that very notice shows. */
+    var undo by mutableStateOf<Pair<String, () -> Unit>?>(null)
+    fun notice(text: String, undo: () -> Unit) { notice = text; this.undo = text to undo }
     /** Suchen: what to look for (e.g. a missing title from an import), and whether "Im Netz" is chosen (LiDio privat). */
     var searchFor by mutableStateOf<String?>(null)
     var searchWeb by mutableStateOf(false)
@@ -446,7 +449,7 @@ fun LiDioApp(state: AppState) {
             scope.launch { state.openShared(shared) }
         }
         // Short notes go away by themselves, like iOS's banners (errors stay until tapped).
-        LaunchedEffect(state.notice) { if (state.notice != null) { delay(3000); state.notice = null } }
+        LaunchedEffect(state.notice) { if (state.notice != null) { delay(if (state.undo?.first == state.notice) 5000 else 3000); state.notice = null; state.undo = null } }
         if (state.milk && Milk.loaded && state.milkPresets) MilkScreen(state) { state.milk = false }
         state.milkAsk?.let { then -> MilkPresetsSheet(state, then) }
         state.artistChoice?.let { route -> ArtistChoiceSheet(state, webOr(route.web, server), route) }
@@ -456,7 +459,13 @@ fun LiDioApp(state: AppState) {
         (playback.error ?: state.notice)?.let { text ->
             Box(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 8.dp, start = 16.dp, end = 16.dp)
                 .clip(RoundedCornerShape(14.dp)).background(ink.elevated).clickable { playback.error = null; state.notice = null }.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Label(text, 15f, 500, lines = 3)
+                val undo = state.undo?.takeIf { playback.error == null && it.first == text }
+                if (undo == null) Label(text, 15f, 500, lines = 3)
+                else Row(verticalAlignment = Alignment.CenterVertically) {
+                    Label(text, 15f, 500, modifier = Modifier.weight(1f, fill = false), lines = 3)
+                    Label(tr("Widerrufen"), 15f, 600, ink.tint, Modifier.padding(start = 16.dp).clickable(role = Role.Button) {
+                        state.notice = null; state.undo = null; undo.second() })
+                }
             }
         }
     }

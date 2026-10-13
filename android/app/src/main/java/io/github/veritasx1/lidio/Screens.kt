@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -169,27 +170,30 @@ fun LazyListScope.albumGrid(state: AppState, server: MusicServer, albums: List<A
 fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = null, showArt: Boolean = true,
              subtitle: String? = if (number == null) track.artist else null,
              /** Off in rows that are swiped through sideways (pages of titles): there a sideways swipe turns the page. */
-             swipeable: Boolean = true, onClick: () -> Unit) {
+             swipeable: Boolean = true,
+             /** Cards d1799111/ebe507ed: "Aus Playlist entfernen", "Download entfernen" … – red in the menu, and the swipe to the left. */
+             remove: Pair<String, () -> Unit>? = null, onClick: () -> Unit) {
     val ink = Ink
     val playing = state.playback.current?.id == track.id
     // Card 2c35cd98 / Olaf 05.10.2026: what the source cannot deliver is grey and does not pretend to play or load.
     val unavailable = state.playback.isUnavailable(track)
     var menu by remember { mutableStateOf(false) }
-    if (menu) TrackMenu(state, server, track) { menu = false }
-    // iOS: swipe a title to the right → "Als Nächstes", to the left → "Zuletzt spielen".
+    if (menu) TrackMenu(state, server, track, remove) { menu = false }
+    // iOS: swipe a title to the right → "Als Nächstes", to the left → "Zuletzt spielen" – or, where it can go, red: remove it.
     var swipe by remember(track.id) { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val limit = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.toPx() }
     Box(Modifier.fillMaxWidth().pointerInput(track.id, swipeable) {
         if (!swipeable) return@pointerInput
         detectHorizontalDragGestures(onDragEnd = {
             if (swipe > limit) { state.playback.playNext(server, track); state.notice = tr("„{title}“ kommt als Nächstes.", "title" to track.title) }
+            else if (swipe < -limit && remove != null) remove.second()
             else if (swipe < -limit) { state.playback.addToQueue(server, track); state.notice = tr("„{title}“ kommt zuletzt.", "title" to track.title) }
             swipe = 0f
         }, onDragCancel = { swipe = 0f }) { _, dx -> swipe = (swipe + dx).coerceIn(-limit * 1.4f, limit * 1.4f) }
     }) {
-        if (swipe != 0f) Row(Modifier.matchParentSize().background(if (swipe > 0) Color(0xFF5856D6) else Color(0xFFFF9500)).padding(horizontal = 20.dp),
+        if (swipe != 0f) Row(Modifier.matchParentSize().background(if (swipe > 0) Color(0xFF5856D6) else if (remove != null) Red else Color(0xFFFF9500)).padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (swipe > 0) Arrangement.Start else Arrangement.End) {
-            SymbolIcon(if (swipe > 0) Symbol.PlayNext else Symbol.PlayLast, Color.White, 22.dp)
+            SymbolIcon(if (swipe > 0) Symbol.PlayNext else if (remove != null) Symbol.Trash else Symbol.PlayLast, Color.White, 22.dp)
         }
         Box(Modifier.graphicsLayer { translationX = swipe }.background(if (swipe != 0f) ink.background else Color.Transparent)) {
     ListRow(track.title, if (unavailable) tr("Nicht verfügbar") else subtitle,
@@ -745,9 +749,13 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
     val context = androidx.compose.ui.platform.LocalContext.current
     val hide = state.playback.settings.hideDuplicates
     // The whole list is kept – "Bearbeiten" moves by the position on the server; doubles are left out only when shown.
-    val (load, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:pl:${route.id}", server, route.id, state.generation, disk = PlaylistDisk) {
+    val key = "${state.account?.id}:${server.kind}:pl:${route.id}"
+    val (load, retry) = rememberCachedLoad(key, server, route.id, state.generation, disk = PlaylistDisk) {
         server.playlist(route.id)
     }
+    // Card d1799111: a removed title disappears at once; the server's answer replaces this as soon as it is there.
+    var shown by remember(route.id) { mutableStateOf<Pair<Playlist, List<Track>>?>(null) }
+    LaunchedEffect(load.value) { shown = null }
     // Card 29f2d48d (Olaf: „Titel in den Mixtapes verschieben“): like Apple Music, "Bearbeiten" → drag the ≡ on the right.
     val editable = server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin || server.kind == ServerKind.Navidrome
     var editing by remember(route.id) { mutableStateOf(false) }
@@ -763,6 +771,32 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
         scope.launch {
             val ok = withContext(Dispatchers.IO) { server.movePlaylistItem(route.id, from, to, track.id) }
             if (!ok) { order = list; state.notice = tr("„{title}“ ließ sich nicht verschieben.", "title" to track.title) }
+        }
+    }
+    /** Card d1799111 (Michelle: a title added by mistake stayed for good): takes the title at [index] of the whole list out –
+     *  on the server at once, like a move – with "Widerrufen" (puts it back at its place). */
+    fun remove(index: Int) {
+        val (playlist, all) = shown ?: load.value ?: return
+        val track = all.getOrNull(index) ?: return
+        val without = all.toMutableList().apply { removeAt(index) }
+        shown = playlist to without
+        if (editing) order = order?.let { o -> if (o.getOrNull(index)?.id == track.id) o.toMutableList().apply { removeAt(index) } else o }
+        moved = moved || editing
+        val text = if (playlist.mixtape) tr("„{title}“ aus dem Mixtape entfernt.", "title" to track.title) else tr("„{title}“ aus der Playlist entfernt.", "title" to track.title)
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { server.removeFromPlaylist(route.id, index, track.id) }
+            if (!ok) { shown = null; order = if (editing) all else order; state.notice = tr("„{title}“ ließ sich nicht entfernen.", "title" to track.title); return@launch }
+            LoadCache.put(key, playlist to without); retry()
+            state.notice(text) {
+                shown = playlist to all; if (editing) order = all
+                scope.launch {
+                    // Back in: added at the end, then moved to where it was.
+                    val back = withContext(Dispatchers.IO) { server.addToPlaylist(route.id, listOf(track)) && (index == all.lastIndex ||
+                        server.movePlaylistItem(route.id, all.lastIndex, index, track.id)) }
+                    if (!back) state.notice = tr("„{title}“ ließ sich nicht wieder einfügen.", "title" to track.title)
+                    LoadCache.put(key, playlist to all); retry()
+                }
+            }
         }
     }
     Column(Modifier.fillMaxSize()) {
@@ -787,7 +821,7 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                     server.cover(it.first.coverId ?: it.second.firstOrNull()?.coverId, 900)) else DownloadButton(state, server, it.second, it.first.name)
             } } }) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
-            loading(load, retry) { (playlist, all) ->
+            loading(shown?.let { Load(it, null, false) } ?: load, retry) { (playlist, all) ->
                 val tracks = if (hide) Duplicates.tracks(all) else all
                 if (modern) item {
                     ImmersiveHeader(server.playlistCover(playlist, 900, tracks.firstOrNull()?.coverId), playlist.name, null,
@@ -801,7 +835,7 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                 }
                 val list = order
                 if (editing && list != null) {
-                    editRows(server, list, drag, hide, ::move)
+                    editRows(server, list, drag, hide, ::move, ::remove)
                     return@loading
                 }
                 item { PlayButtons(state, server, tracks) }
@@ -819,7 +853,9 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                 // were found in the internet or loaded onto the phone; the rest is skipped.
                 fun queue(): List<Track> = rows.mapNotNull { r -> if (r is Track) r else MissingHits.known(context, r as String) }
                 itemsIndexed(rows, key = { i, r -> if (r is Track) "$i-${r.id}" else "m$i-$r" }) { _, r ->
-                    if (r is Track) TrackRow(state, server, r) { val q = queue(); state.playback.play(server, q, q.indexOf(r)) }
+                    if (r is Track) TrackRow(state, server, r, remove = if (!editable) null else
+                        (if (playlist.mixtape) tr("Aus Mixtape entfernen") else tr("Aus Playlist entfernen")) to { all.indexOfFirst { it === r }.takeIf { it >= 0 }?.let(::remove) }) {
+                        val q = queue(); state.playback.play(server, q, q.indexOf(r)) }
                     else MissingTrackRow(state, r as String, playlist.id, onPlay = { found ->
                         val q = queue().let { list -> if (list.none { it.id == found.id }) list + found else list }
                         state.playback.play(server, q, q.indexOfFirst { it.id == found.id }.coerceAtLeast(0))
@@ -833,9 +869,11 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
 
 /** Card 29f2d48d: a playlist in "Bearbeiten" – the ≡ on the right drags a title (as in the queue); without dragging,
  *  the accessibility actions "Nach oben"/"Nach unten" move it one place. Every row is as high as a title row (60 dp). */
-private class Reorder { var dragging by mutableStateOf<Int?>(null); var dragY by mutableFloatStateOf(0f) }
+private class Reorder { var dragging by mutableStateOf<Int?>(null); var dragY by mutableFloatStateOf(0f)
+    /** Card d1799111: the row whose red minus was tapped – it shows "Entfernen" on the right (iOS). */
+    var armed by mutableStateOf<Int?>(null) }
 
-private fun LazyListScope.editRows(server: MusicServer, list: List<Track>, drag: Reorder, hide: Boolean, move: (Int, Int) -> Unit) {
+private fun LazyListScope.editRows(server: MusicServer, list: List<Track>, drag: Reorder, hide: Boolean, move: (Int, Int) -> Unit, remove: (Int) -> Unit) {
     // Michelle (29f2d48d): "Bearbeiten" shows 5 rows, the head says "4 Titel" – moving needs every entry of the server's list,
     // so the hidden doubles stay, but say what they are (Duplicates.tracks keeps the order, so one walk finds them).
     val doubles = HashSet<Int>()
@@ -847,11 +885,25 @@ private fun LazyListScope.editRows(server: MusicServer, list: List<Track>, drag:
             .background(if (lifted) Ink.background else Color.Transparent)
             .semantics { customActions = listOfNotNull(
                 if (i > 0) CustomAccessibilityAction(tr("Nach oben")) { move(i, i - 1); true } else null,
-                if (i < list.lastIndex) CustomAccessibilityAction(tr("Nach unten")) { move(i, i + 1); true } else null) }) {
+                if (i < list.lastIndex) CustomAccessibilityAction(tr("Nach unten")) { move(i, i + 1); true } else null,
+                CustomAccessibilityAction(tr("Entfernen")) { remove(i); true }) }) {
+            val armed = drag.armed == i
             ListRow(t.title, if (i in doubles) tr("{artist} · doppelt, sonst ausgeblendet", "artist" to t.artist) else t.artist, height = 60.dp,
-                leading = { Cover(server.cover(t, 120), Modifier.size(48.dp), 5.dp) },
+                leading = { Row(verticalAlignment = Alignment.CenterVertically) {
+                    // iOS: the red minus in front – tapped, the row offers "Entfernen" on the right; tapped again, it doesn't.
+                    Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { drag.armed = if (armed) null else i }
+                        .semantics { contentDescription = tr("„{title}“ entfernen", "title" to t.title) }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(22.dp).clip(CircleShape).background(Red), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(width = 11.dp, height = 2.dp).clip(RoundedCornerShape(1.dp)).background(Color.White))
+                        }
+                    }
+                    Box(Modifier.width(8.dp))
+                    Cover(server.cover(t, 120), Modifier.size(48.dp), 5.dp)
+                } },
                 trailing = {
-                    Box(Modifier.size(44.dp).pointerInput(i, list) {
+                    if (armed) Box(Modifier.fillMaxHeight().background(Red).clickable(role = Role.Button) { drag.armed = null; remove(i) }
+                        .padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { Label(tr("Entfernen"), 17f, 400, Color.White) }
+                    else Box(Modifier.size(44.dp).pointerInput(i, list) {
                         detectDragGestures(onDragStart = { drag.dragging = i; drag.dragY = 0f },
                             onDragEnd = {
                                 val to = (i + Math.round(drag.dragY / rowPx)).coerceIn(0, list.lastIndex)

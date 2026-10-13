@@ -253,6 +253,11 @@ fun WebScreen(state: AppState) {
     LaunchedEffect(Unit) { version = withContext(Dispatchers.IO) { runCatching { engine.version() }.getOrNull() } }
     val open = WebDownloads.jobs.filter { it.state != WebJob.State.Done }
     val done = WebDownloads.jobs.count { it.state == WebJob.State.Done }
+    var askAll by remember { mutableStateOf(false) }
+    if (askAll) load.value.orEmpty().let { all ->
+        Ask(tr("Alle {count} geladenen Titel entfernen?", "count" to all.size), tr("Sie werden von diesem Telefon gelöscht. Im Netz bleiben sie und lassen sich wieder laden."),
+            tr("Alle entfernen"), onYes = { askAll = false; WebDownloads.delete(context, all.mapNotNull(WebDownloads::fileOf)) }, onNo = { askAll = false })
+    }
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
@@ -263,13 +268,17 @@ fun WebScreen(state: AppState) {
                 Label(tr("Alles geladen."), 15f, color = ink.secondary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             }
             val tracks = load.value.orEmpty()
-            item { SectionHeader(tr("Geladen")) }
+            // Card ebe507ed: like iOS, what is loaded can go again – each title (menu, swipe left) or all at once, after asking.
+            item { SectionHeader(tr("Geladen"), if (tracks.isNotEmpty()) tr("Alle entfernen") else null) { askAll = true } }
             if (tracks.isEmpty() && !load.loading) item {
                 Label(Variant.text("netz-leer"),
                     15f, color = ink.secondary, lines = 4, modifier = Modifier.padding(horizontal = 16.dp))
             } else if (tracks.isNotEmpty()) item { PlayButtons(state, library, tracks) }
             itemsIndexed(tracks, key = { _, t -> "t" + t.id }) { i, track ->
-                TrackRow(state, library, track, subtitle = listOf(track.artist, track.album).filter { it.isNotEmpty() }.joinToString(" · ")) {
+                val file = WebDownloads.fileOf(track)
+                TrackRow(state, library, track, subtitle = listOf(track.artist, track.album).filter { it.isNotEmpty() }.joinToString(" · "),
+                    remove = file?.let { f -> tr("Download entfernen") to {
+                        WebDownloads.delete(context, listOf(f)); state.notice = tr("„{title}“ ist nicht mehr auf diesem Telefon.", "title" to track.title) } }) {
                     state.playback.play(library, tracks, i) }
             }
             item {

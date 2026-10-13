@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -123,6 +124,48 @@ class ScreensTest {
         assertEquals(listOf("m1", 3, 0, five[4].id), moves[1])
         compose.onNodeWithText("Fertig").performClick()
         compose.waitUntil(3000) { compose.onAllNodesWithText("Bearbeiten").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** Card d1799111 (Michelle: a title added by mistake could not go again): "Bearbeiten" → red minus → "Entfernen" takes it
+     *  out on the server at once; "Widerrufen" puts it back at its place (added, then moved). */
+    @Test
+    fun mixtapeTitlesGo() {
+        val five = server.tracks.take(5)
+        val removed = mutableListOf<List<Any>>(); val added = mutableListOf<String>(); val moves = mutableListOf<List<Any>>()
+        val emby = object : MusicServer by server {
+            override val kind = ServerKind.Emby
+            override fun playlist(id: String) = Playlist("m1", "Testkassette", 5, mixtape = true) to five
+            override fun removeFromPlaylist(playlistId: String, index: Int, trackId: String) = removed.add(listOf(playlistId, index, trackId))
+            override fun addToPlaylist(playlistId: String, tracks: List<Track>) = added.addAll(tracks.map { it.id })
+            override fun movePlaylistItem(playlistId: String, from: Int, to: Int, trackId: String) = moves.add(listOf(playlistId, from, to, trackId))
+        }
+        val accounts = Accounts(context)
+        accounts.save(Account("test", ServerKind.Emby, "http://test", "test", "geheim", "Emby (Test)"))
+        val state = AppState(accounts, Playback(context)) { emby }.apply { probe = { _, _ -> true }; modern = false }
+        compose.setContent { LiDioTheme(dark = false) { PlaylistScreen(state, emby, Route.PlaylistPage("m1", "Testkassette")) } }
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Bearbeiten").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Bearbeiten").performClick()
+        compose.onNodeWithContentDescription("„${five[1].title}“ entfernen").performClick()
+        shot("26-mixtape-entfernen")
+        compose.onNodeWithText("Entfernen").performClick()
+        compose.waitUntil(3000) { removed.isNotEmpty() }
+        assertEquals(listOf("m1", 1, five[1].id), removed.single())
+        compose.onAllNodesWithContentDescription("Verschieben").assertCountEquals(4)
+        compose.waitUntil(3000) { state.undo != null }
+        assertEquals("„${five[1].title}“ aus dem Mixtape entfernt.", state.notice)
+        compose.runOnUiThread { state.undo!!.second() }
+        compose.waitUntil(3000) { moves.isNotEmpty() }
+        assertEquals(listOf(five[1].id), added)
+        assertEquals(listOf("m1", 4, 1, five[1].id), moves.single())
+    }
+
+    /** Card d1799111: on an own playlist the title's menu ends in red with "Aus Playlist entfernen". */
+    @Test
+    fun playlistMenuRemoves() {
+        var gone = false
+        compose.setContent { LiDioTheme(dark = false) { TrackMenu(state(), server, server.tracks.first(), "Aus Playlist entfernen" to { gone = true }) { } } }
+        compose.onNodeWithText("Aus Playlist entfernen").performClick()
+        assertTrue(gone)
     }
 
     /** Card b83d7561: Navidrome cannot mark Mixtapes – there the title's menu stays as it was. */

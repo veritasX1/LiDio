@@ -133,6 +133,31 @@ class ServerApiTest {
         assertEquals(listOf("s5", "s1", "s2", "s3", "s4"), Regex("songId=([^&]+)").findAll(set).map { it.groupValues[1] }.toList())
     }
 
+    /** Card d1799111: removing a title – Emby by its entry id (only the touched "s2" of two goes), Navidrome by its place. */
+    @Test
+    fun playlistTitlesGo() {
+        answers["/emby/Playlists/epl/Items"] = """{"Items":[{"Id":"s1","PlaylistItemId":"e1"},{"Id":"s2","PlaylistItemId":"e2"},{"Id":"s3","PlaylistItemId":"e3"},
+            {"Id":"s2","PlaylistItemId":"e4"}]}"""
+        val emby = MediaBrowserServer(ServerKind.Emby, base, "u1", "tok")
+        assertTrue(emby.removeFromPlaylist("epl", 3, "s2"))
+        val delete = seen.last()
+        assertTrue(delete.first.startsWith("/emby/Playlists/epl/Items?EntryIds=e4"))
+        assertEquals("DELETE", delete.second[":method"])
+        // Changed meanwhile: nothing goes.
+        val before = seen.size
+        assertFalse(emby.removeFromPlaylist("epl", 2, "s2"))
+        assertFalse(seen.drop(before).any { it.second[":method"] == "DELETE" })
+
+        answers["/rest/getPlaylist"] = """{"subsonic-response":{"status":"ok","playlist":{"id":"pl1","name":"Kassette","entry":[
+            {"id":"s1","title":"Eins"},{"id":"s2","title":"Zwei"},{"id":"s3","title":"Drei"}]}}}"""
+        answers["/rest/updatePlaylist"] = """{"subsonic-response":{"status":"ok"}}"""
+        val navidrome = SubsonicServer(base, "test", "pw")
+        assertTrue(navidrome.removeFromPlaylist("pl1", 1, "s2"))
+        val update = seen.last { it.first.startsWith("/rest/updatePlaylist") }.first
+        assertTrue(update.contains("playlistId=pl1") && update.contains("songIndexToRemove=1"))
+        assertFalse(navidrome.removeFromPlaylist("pl1", 1, "s3"))
+    }
+
     @Test
     fun formatsThePhoneCantOpenComeConverted() {
         val server = SubsonicServer("http://x", "u", "p")

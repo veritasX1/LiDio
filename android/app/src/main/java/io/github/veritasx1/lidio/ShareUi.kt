@@ -89,7 +89,7 @@ fun ShareChoice(state: AppState, server: MusicServer, track: Track, onClose: () 
 
 /** The context menu of a title (long press), like iOS: play next, play last, share, remove the download. */
 @Composable
-fun TrackMenu(state: AppState, server: MusicServer, track: Track, onClose: () -> Unit) {
+fun TrackMenu(state: AppState, server: MusicServer, track: Track, remove: Pair<String, () -> Unit>? = null, onClose: () -> Unit) {
     val ink = Ink
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -115,13 +115,20 @@ fun TrackMenu(state: AppState, server: MusicServer, track: Track, onClose: () ->
             ListRow(if (fav) tr("Aus Favoriten entfernen") else "Favorit", onClick = { state.playback.toggleFavorite(track, server); onClose() },
                 trailing = { SymbolIcon(Symbol.Star, ink.label, 20.dp, filled = fav) })
             val stored = state.account?.let { Offline.stored(context, it.id, track) }
+            // Card ebe507ed: a title from the internet loaded onto this phone can go again, too.
+            val web = if (server.kind == ServerKind.Web && remove == null) WebDownloads.fileFor(track) else null
+            val red = listOfNotNull(remove,
+                stored?.let { tr("Download entfernen") to { Offline.remove(context, listOf(it.first)) } },
+                web?.let { tr("Download entfernen") to { WebDownloads.delete(context, listOf(it)) } })
             var sharing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             if (sharing) ShareChoice(state, server, track) { sharing = false; onClose() }
-            ListRow(tr("Teilen …"), separator = stored != null, onClick = { sharing = true },
+            ListRow(tr("Teilen …"), separator = red.isNotEmpty(), onClick = { sharing = true },
                 trailing = { SymbolIcon(Symbol.Share, ink.label, 20.dp) })
-            // Like iOS: "Download entfernen" in red, only when the title is on the phone.
-            if (stored != null) ListRow(tr("Download entfernen"), separator = false, titleColor = Red, onClick = { Offline.remove(context, listOf(stored.first)); onClose() },
-                trailing = { SymbolIcon(Symbol.Trash, Red, 20.dp) })
+            // Like iOS: what takes the title away in red, last ("Aus Playlist entfernen", "Download entfernen").
+            red.forEachIndexed { i, (label, run) ->
+                ListRow(label, separator = i < red.lastIndex, titleColor = Red, onClick = { run(); onClose() },
+                    trailing = { SymbolIcon(Symbol.Trash, Red, 20.dp) })
+            }
         }
     }
 }
