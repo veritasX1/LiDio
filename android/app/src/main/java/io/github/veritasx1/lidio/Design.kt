@@ -4,6 +4,7 @@ import io.github.veritasx1.lidio.i18n.tr
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -179,7 +180,8 @@ fun Segmented(labels: List<String>, selected: Int, modifier: Modifier = Modifier
 @Composable
 fun IosSwitch(on: Boolean, description: String, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Box(Modifier.size(51.dp, 31.dp).clip(RoundedCornerShape(50)).background(if (on) Color(0xFF34C759) else Ink.fill)
-        .clickable(enabled = enabled, role = Role.Switch) { onChange(!on) }.semantics { contentDescription = description }
+        // Card dec75df3: toggleable, so TalkBack hears "an"/"aus" (checkable/checked) – it looks as before.
+        .toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = onChange).semantics { contentDescription = description }
         .padding(2.dp), contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
         Box(Modifier.size(27.dp).clip(RoundedCornerShape(50)).background(Color.White))
     }

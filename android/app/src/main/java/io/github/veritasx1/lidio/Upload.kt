@@ -102,6 +102,8 @@ object Uploads {
     val items = mutableStateListOf<Item>()
     var running by mutableStateOf(false); private set
     var message by mutableStateOf<String?>(null)
+    /** Counts finished uploads; the screen empties its name field when it changes. */
+    var finished by mutableStateOf(0); internal set
     /** Card 14927785: the files of the last run that did not go through, one message per line. */
     @Volatile private var skipped: String? = null
     private val scope = kotlinx.coroutines.MainScope()
@@ -173,6 +175,8 @@ object Uploads {
                 message = tr("Nicht hochgeladen:") + "\n" + notUp
             }
             else { items.clear(); asPlaylist.clear(); state.generation++ }
+            // Card 76cc06c2: everything went up – the next batch gets its own name from its file or folder.
+            if (items.isEmpty()) finished++
         }
     }
 }
@@ -182,6 +186,8 @@ fun UploadScreen(state: AppState, server: MusicServer) {
     val ink = Ink
     val context = LocalContext.current
     var name by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var seen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(Uploads.finished) }
+    if (seen != Uploads.finished) { seen = Uploads.finished; name = "" }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         Uploads.add(context, uris)
         // A ZIP or the first file names the batch, when no name is given yet.
@@ -258,17 +264,21 @@ fun UploadScreen(state: AppState, server: MusicServer) {
 private fun SwipeToRemove(enabled: Boolean, onRemove: () -> Unit, content: @Composable () -> Unit) {
     val ink = Ink
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val button = with(density) { 88.dp.toPx() }
+    val label = tr("Entfernen")
+    // Card dec75df3: as wide as the word in the app's language plus iOS's margins, never cut to "Entfern…".
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val button = with(density) { (measurer.measure(label, style(17f)).size.width + 32.dp.toPx()).coerceAtLeast(74.dp.toPx()) }
     val offset = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var width by androidx.compose.runtime.remember { mutableStateOf(1f) }
     androidx.compose.runtime.LaunchedEffect(enabled) { if (!enabled) offset.snapTo(0f) }
-    val label = tr("Entfernen")
     Box(Modifier.fillMaxWidth().onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }
         .semantics { if (enabled) customActions = listOf(CustomAccessibilityAction(label) { onRemove(); true }) }) {
         if (offset.value < 0f) Box(Modifier.matchParentSize().background(Color(0xFFFF3B30)).clickable(role = Role.Button) { onRemove() },
-            contentAlignment = Alignment.CenterEnd) {
-            Label(label, 17f, color = Color.White, lines = 1, modifier = Modifier.width(88.dp).padding(horizontal = 8.dp), align = TextAlign.Center)
+            contentAlignment = Alignment.CenterStart) {
+            // The word comes in with the row's edge, as on iOS, and stands whole once the row rests.
+            Label(label, 17f, color = Color.White, lines = 1, align = TextAlign.Center,
+                modifier = Modifier.offset { IntOffset((width + offset.value).roundToInt(), 0) }.width(with(density) { button.toDp() }))
         }
         Box(Modifier.offset { IntOffset(offset.value.roundToInt(), 0) }.background(ink.background)
             .pointerInput(enabled) {
