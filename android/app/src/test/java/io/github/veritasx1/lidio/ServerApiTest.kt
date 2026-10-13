@@ -150,4 +150,26 @@ class ServerApiTest {
         assertTrue(seen.none { it.first.contains("Similar") })
         assertEquals(listOf("Kreis Quartett"), server.similarArtists("ar1").map { it.name })
     }
+
+    @Test
+    fun embyArtistTakenForVariousArtists() {
+        // Card e05d2e1f: Emby gave an artist the ids, picture and text of "Various Artists" – neither shows; the namesake's picture does.
+        val va = """"ProviderIds":{"MusicBrainzArtist":"89ad4ac3-39f7-470e-963a-56509c546377","DiscogsArtist":"194"}"""
+        answers["/emby/Users/u1/Items/ar1"] = """{"Id":"ar1","Name":"Die Testtöne","Overview":"Eine Kompilation ist …","ImageTags":{"Primary":"x"},
+            "BackdropImageTags":["b"],$va}"""
+        answers["/emby/Users/u1/Items"] = """{"Items":[]}"""
+        answers["/emby/Artists/AlbumArtists"] = """{"Items":[{"Id":"ar1","Name":"Die Testtöne","ImageTags":{"Primary":"x"},$va},
+            {"Id":"ar2","Name":"die testtöne","ImageTags":{"Primary":"y"},"ProviderIds":{"MusicBrainzArtist":"0000"}},
+            {"Id":"ar3","Name":"Various Artists","ImageTags":{"Primary":"z"},$va}]}"""
+        answers["/emby/Artists/ar2/Similar"] = """{"Items":[{"Id":"ar3","Name":"Various Artists",$va},{"Id":"ar4","Name":"Kreis Quartett"},
+            {"Id":"ar1","Name":"Die Testtöne",$va}]}"""
+        val server = MediaBrowserServer(ServerKind.Emby, base, "u1", "tok-1", "geraet-1")
+        assertEquals(listOf(null, "ar2", "ar3"), server.artists().map { it.coverId })   // "Various Artists" itself keeps its picture
+        assertEquals(listOf(null, "ar2", "ar3"), server.search("Testtöne").artists.map { it.coverId })
+        assertTrue(seen.filter { it.first.contains("/Artists/AlbumArtists") }.all { it.first.contains("Fields=ProviderIds") })
+        val head = server.artistHead("ar1")
+        assertEquals(null, head.about)
+        assertTrue(head.picture!!.contains("/Items/ar2/Images/Primary"))
+        assertEquals(listOf("Kreis Quartett", "Die Testtöne"), server.similarArtists("ar2").map { it.name })
+    }
 }

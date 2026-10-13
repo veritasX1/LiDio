@@ -21,6 +21,18 @@ class Servers(unittest.TestCase):
                                   "IndexNumber": 3, "AlbumPrimaryImageTag": "x", "UserData": {"IsFavorite": True}})
         self.assertEqual((t.artist, t.duration, t.cover_id, t.favorite), ("A, B", 185, "9", True))
 
+    def test_emby_artist_taken_for_various_artists(self):
+        # Card e05d2e1f: Emby gave an artist the ids and picture of "Various Artists" – no picture, the namesake's on the page.
+        va = {"MusicBrainzArtist": "89ad4ac3-39f7-470e-963a-56509c546377", "DiscogsArtist": "194"}
+        wrong = {"Id": "ar1", "Name": "Die Testtöne", "ImageTags": {"Primary": "x"}, "ProviderIds": va}
+        right = {"Id": "ar2", "Name": "Die Testtöne", "ImageTags": {"Primary": "y"}, "ProviderIds": {"MusicBrainzArtist": "0000"}}
+        various = {"Id": "ar3", "Name": "Various Artists", "ImageTags": {"Primary": "z"}, "ProviderIds": va}
+        self.assertEqual([MediaBrowser._artist(j).cover_id for j in (wrong, right, various)], [None, "ar2", "ar3"])
+        m = MediaBrowser("emby", "x:8096", "u", "tok", "dev")
+        m._get = lambda path, **q: wrong if path.endswith("/ar1") else {"Items": [wrong, right, various]}
+        m._items = lambda **q: []
+        self.assertEqual(m.artist("ar1")[0].cover_id, "ar2")
+
     def test_navidrome_track(self):
         t = Subsonic._track({"id": "5", "title": "T", "artist": "A", "album": "Al", "duration": 200, "coverArt": "al-1", "starred": "2026"})
         self.assertEqual((t.title, t.cover_id, t.favorite), ("T", "al-1", True))

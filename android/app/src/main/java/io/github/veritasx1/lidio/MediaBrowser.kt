@@ -31,7 +31,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     /** Card 1bf8600b: without the title counts (nothing shows them) – those took Emby ~15 s for a library of thousands. */
     override fun artists(): List<Artist> =
         get("/Artists/AlbumArtists", "UserId" to userId, "Recursive" to true, "SortBy" to "SortName", "EnableImageTypes" to "Primary",
-            "ImageTypeLimit" to 1, "EnableUserData" to false)
+            "ImageTypeLimit" to 1, "EnableUserData" to false, "Fields" to "ProviderIds")
             .arr("Items").objects().map(::artist)
 
     /** A shared credit's albums and titles only (card 76af351b) – two questions instead of the page's four. */
@@ -73,14 +73,24 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
             "SortOrder" to "Descending", "Limit" to 20).map(::track) }.getOrDefault(emptyList()) }
         val item = get("/Users/$userId/Items/$id", "Fields" to "Overview,BackdropImageTags")
         val artist = artist(item)
-        val backdrop = if ((item.arr("BackdropImageTags")?.length() ?: 0) > 0)
+        val mistaken = mistaken(item)
+        val backdrop = if (!mistaken && (item.arr("BackdropImageTags")?.length() ?: 0) > 0)
             "$base/Items/$id/Images/Backdrop/0?maxWidth=1200&quality=90&$keyParam=${Http.encode(token)}" else null
-        return ArtistInfo(artist, top.get(), about = plainText(item.str("Overview")),
-            picture = artist.coverId?.let { coverUrl(it, 1200) } ?: backdrop)
+        val namesake = if (mistaken) namesakePicture(artist) else null
+        return ArtistInfo(artist, top.get(), about = if (mistaken) null else plainText(item.str("Overview")),
+            picture = artist.coverId?.let { coverUrl(it, 1200) } ?: namesake?.let { coverUrl(it, 1200) } ?: backdrop)
     }
 
+    /** Card e05d2e1f: a mistaken artist's picture from a namesake Emby got right (Janet Jackson twice, the second one right). */
+    private fun namesakePicture(artist: Artist): String? = runCatching {
+        get("/Artists/AlbumArtists", "UserId" to userId, "SearchTerm" to artist.name, "Fields" to "ProviderIds", "Limit" to 10).arr("Items").objects()
+            .firstOrNull { it.id() != artist.id && it.str("Name").equals(artist.name, true) && !mistaken(it) }?.let(::artist)?.coverId
+    }.getOrNull()
+
+    /** Card e05d2e1f: not "Various Artists" (Emby's own similar artists name it, Michael Jackson's twice). */
     override fun similarArtists(id: String): List<Artist> =
-        runCatching { get("/Artists/$id/Similar", "UserId" to userId, "Limit" to 12).arr("Items").objects().map(::artist) }.getOrDefault(emptyList())
+        runCatching { get("/Artists/$id/Similar", "UserId" to userId, "Limit" to 14, "Fields" to "ProviderIds").arr("Items").objects()
+            .filterNot(::various).map(::artist).take(12) }.getOrDefault(emptyList())
 
     override fun albums(order: AlbumOrder, size: Int, offset: Int): List<Album> {
         val (sort, direction) = when (order) {
@@ -174,7 +184,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     }
 
     override fun search(query: String): SearchResult {
-        val artists = get("/Artists/AlbumArtists", "UserId" to userId, "SearchTerm" to query, "Limit" to 10).arr("Items").objects().map(::artist)
+        val artists = get("/Artists/AlbumArtists", "UserId" to userId, "SearchTerm" to query, "Limit" to 10, "Fields" to "ProviderIds").arr("Items").objects().map(::artist)
         val albums = items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "SearchTerm" to query, "Limit" to 20).let(::albums)
         val tracks = items("IncludeItemTypes" to "Audio", "SearchTerm" to query, "Limit" to 50).map(::track)
         return SearchResult(artists, albums, tracks)
@@ -251,7 +261,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     override fun played(track: Track) { runCatching { Http.post("$base/Users/$userId/PlayedItems/${track.id}", "{}", headers) } }
 
     private fun artist(j: JSONObject) = Artist(j.id(), j.str("Name") ?: tr("Unbekannt"), (j.int("ChildCount") ?: 0),
-        if (j.obj("ImageTags")?.has("Primary") == true) j.id() else null)
+        if (j.obj("ImageTags")?.has("Primary") == true && !mistaken(j)) j.id() else null)
 
     private fun album(j: JSONObject): Album {
         val artist = j.arr("AlbumArtists").objects().firstOrNull()
@@ -391,6 +401,22 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         /** Album lists need no title counts, paths or media data – with them Emby took 6.7 s for 826 albums, without 0.2 s (05.10.2026). */
         const val ALBUM_FIELDS = "ProductionYear,Genres,AlbumArtist,AlbumArtists,DateCreated"
         const val FIELDS = "ChildCount,Genres,ProductionYear,Path,MediaSources,DateCreated,AlbumArtist,AlbumArtists,Artists"
+        /** MusicBrainz's and Discogs' "Various Artists". */
+        private const val VARIOUS_MBID = "89ad4ac3-39f7-470e-963a-56509c546377"
+        private const val VARIOUS_DISCOGS = "194"
+        private val VARIOUS_NAMES = setOf("various artists", "various", "va", "verschiedene interpreten", "varios artistas", "diverse interpreten", "artistes divers")
+
+        /** Carries the ids of "Various Artists" (MusicBrainz, Discogs) – the real one or one Emby mistook for it. */
+        fun variousIds(j: JSONObject): Boolean = j.obj("ProviderIds")?.let {
+            it.optString("MusicBrainzArtist") == VARIOUS_MBID || it.optString("DiscogsArtist") == VARIOUS_DISCOGS } == true
+
+        /** "Various Artists" itself, under one of its names. */
+        fun various(j: JSONObject): Boolean = (j.str("Name") ?: "").trim().lowercase() in VARIOUS_NAMES
+
+        /** Card e05d2e1f: Emby took eleven of Olaf's artists (Janet Jackson, Billie Eilish, Calexico …) for "Various Artists" and gave
+         *  them its picture, a "VA – Compilations" word cloud, and its text. LiDio shows neither; the placeholder or a namesake's picture. */
+        fun mistaken(j: JSONObject): Boolean = variousIds(j) && !various(j)
+
         /** Replaced by the app with this installation's own id (Accounts/App); servers list the device under it. */
         var DEVICE = "lidio-test"
 

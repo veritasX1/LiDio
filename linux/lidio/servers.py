@@ -141,6 +141,18 @@ def _tags_of(j):
     return {t.get("Name") for t in j.get("TagItems") or []} | set(j.get("Tags") or [])
 
 
+VARIOUS_MBID, VARIOUS_DISCOGS = "89ad4ac3-39f7-470e-963a-56509c546377", "194"   # MusicBrainz's and Discogs' "Various Artists"
+VARIOUS_NAMES = {"various artists", "various", "va", "verschiedene interpreten", "varios artistas", "diverse interpreten", "artistes divers"}
+
+
+def mistaken(j):
+    """Card e05d2e1f: carries the ids of "Various Artists" but is someone else – Emby took eleven of Olaf's artists (Janet Jackson,
+    Billie Eilish, Calexico …) for it and gave them its picture and text."""
+    ids = j.get("ProviderIds") or {}
+    return (ids.get("MusicBrainzArtist") == VARIOUS_MBID or ids.get("DiscogsArtist") == VARIOUS_DISCOGS) and \
+        (j.get("Name") or "").strip().lower() not in VARIOUS_NAMES
+
+
 class MediaBrowser:
     """Emby and Jellyfin. Emby lives under /emby and takes X-Emby-Token; Jellyfin under / with "Authorization: MediaBrowser …"."""
     # Lists stay light: title counts, paths and media data cost Emby seconds (measured on Olaf's server, 05.10.2026).
@@ -186,6 +198,11 @@ class MediaBrowser:
                      j.get("ProductionYear"), cover, bool((j.get("UserData") or {}).get("IsFavorite")))
 
     @staticmethod
+    def _artist(j):
+        """Card e05d2e1f: no picture for an artist Emby mistook for "Various Artists" (the "VA – Compilations" word cloud)."""
+        return Artist(j["Id"], j.get("Name") or "?", j["Id"] if "Primary" in (j.get("ImageTags") or {}) and not mistaken(j) else None)
+
+    @staticmethod
     def _album(j):
         aa = (j.get("AlbumArtists") or [{}])[0]
         return Album(j["Id"], j.get("Name") or _("Unbekanntes Album"), j.get("AlbumArtist") or aa.get("Name") or _("Unbekannt"), aa.get("Id"),
@@ -204,14 +221,21 @@ class MediaBrowser:
         return a, tracks
 
     def artists(self):
-        r = self._get("/Artists/AlbumArtists", UserId=self.user_id, Recursive="true", SortBy="SortName")
-        return [Artist(j["Id"], j.get("Name") or "?", j["Id"] if "Primary" in (j.get("ImageTags") or {}) else None) for j in r.get("Items", [])]
+        r = self._get("/Artists/AlbumArtists", UserId=self.user_id, Recursive="true", SortBy="SortName", Fields="ProviderIds")
+        return [self._artist(j) for j in r.get("Items", [])]
 
     def artist(self, artist_id):
         a = self._get(f"/Users/{self.user_id}/Items/{artist_id}")
         albums = [self._album(j) for j in self._items(IncludeItemTypes="MusicAlbum", AlbumArtistIds=artist_id, Fields=self.ALBUM_FIELDS,
                                                        SortBy="ProductionYear,SortName", SortOrder="Descending")]
-        return Artist(a["Id"], a.get("Name") or "?", a["Id"] if "Primary" in (a.get("ImageTags") or {}) else None), albums
+        artist = self._artist(a)
+        if mistaken(a):   # Janet Jackson twice, the second one right: its picture
+            namesakes = self._get("/Artists/AlbumArtists", UserId=self.user_id, SearchTerm=artist.name, Fields="ProviderIds", Limit=10).get("Items", [])
+            twin = next((self._artist(j) for j in namesakes if j["Id"] != artist.id and (j.get("Name") or "").lower() == artist.name.lower()
+                         and not mistaken(j)), None)
+            if twin:
+                artist.cover_id = twin.cover_id
+        return artist, albums
 
     def tracks(self, size=500, offset=0):
         return [self._track(j) for j in self._items(IncludeItemTypes="Audio", Fields=self.TRACK_FIELDS, SortBy="SortName", Limit=size, StartIndex=offset)]
@@ -385,8 +409,8 @@ class MediaBrowser:
                 .get("Items", []) if j["Id"] != track.id]
 
     def search(self, query):
-        artists = [Artist(j["Id"], j.get("Name") or "?", j["Id"] if "Primary" in (j.get("ImageTags") or {}) else None)
-                   for j in self._get("/Artists/AlbumArtists", UserId=self.user_id, SearchTerm=query, Limit=12).get("Items", [])]
+        artists = [self._artist(j) for j in self._get("/Artists/AlbumArtists", UserId=self.user_id, SearchTerm=query, Limit=12,
+                                                       Fields="ProviderIds").get("Items", [])]
         albums = [self._album(j) for j in self._items(IncludeItemTypes="MusicAlbum", SearchTerm=query, Limit=24, Fields=self.ALBUM_FIELDS)]
         tracks = [self._track(j) for j in self._items(IncludeItemTypes="Audio", SearchTerm=query, Limit=60, Fields=self.TRACK_FIELDS)]
         playlists = [p for p in self.playlists() if query.lower() in p.name.lower()]
