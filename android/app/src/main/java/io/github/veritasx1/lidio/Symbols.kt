@@ -73,9 +73,9 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
             note(15.5f, 19f, 0.85f)
         }
         Symbol.Artists -> {
-            // A microphone: head, handle.
-            drawCircle(color, 4.3f * u, p(15f, 8.5f), style = if (filled) Fill else stroke)
-            shape { m(12f, 11.8f); l(4.5f, 19.6f); m(6.4f, 17.6f); l(8.2f, 19.4f) }
+            // An upright microphone like SF "music.mic": capsule, holder, stand (the slanted one read as a key).
+            box(8.6f, 2.8f, 6.8f, 11.4f, 3.4f, fill = filled)
+            shape { m(5.6f, 10.8f); q(5.6f, 17.6f, 12f, 17.6f); q(18.4f, 17.6f, 18.4f, 10.8f); m(12f, 17.6f); l(12f, 21f); m(8.6f, 21f); l(15.4f, 21f) }
         }
         Symbol.Albums -> {
             box(3.5f, 7f, 15f, 14f, 2.5f, fill = filled)
