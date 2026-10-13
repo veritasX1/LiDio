@@ -131,4 +131,23 @@ class ServerApiTest {
         val asked = seen.single { it.first.contains("/Artists/AlbumArtists") }.first
         assertTrue(!asked.contains("ChildCount") && asked.contains("EnableImageTypes=Primary"))
     }
+
+    @Test
+    fun embyArtistPageHeadFirstSimilarApart() {
+        // Card a841e821: the page stayed empty 2–3 s while Emby answered four questions one after the other.
+        answers["/emby/Users/u1/Items/ar1"] = """{"Id":"ar1","Name":"Die Testtöne","Type":"MusicArtist","Overview":"Eine Band.","ImageTags":{"Primary":"x"}}"""
+        answers["/emby/Users/u1/Items"] = """{"Items":[{"Id":"a1","Name":"Nordlicht","Type":"MusicAlbum","AlbumArtist":"Die Testtöne","ProductionYear":2020,"ChildCount":9}]}"""
+        answers["/emby/Artists/ar1/Similar"] = """{"Items":[{"Id":"ar2","Name":"Kreis Quartett"}]}"""
+        val server = MediaBrowserServer(ServerKind.Emby, base, "u1", "tok-1", "geraet-1")
+        val head = server.artistHead("ar1")
+        assertEquals("Die Testtöne", head.artist.name)
+        assertEquals("Eine Band.", head.about)
+        assertEquals(1, head.top.size)
+        assertTrue(seen.none { it.first.contains("MusicAlbum") || it.first.contains("Similar") })
+        val page = server.artistPage("ar1")
+        assertEquals(listOf("a1"), page.albums.map { it.id })
+        assertEquals(emptyList<Artist>(), page.similar)
+        assertTrue(seen.none { it.first.contains("Similar") })
+        assertEquals(listOf("Kreis Quartett"), server.similarArtists("ar1").map { it.name })
+    }
 }

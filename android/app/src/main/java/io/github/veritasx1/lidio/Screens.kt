@@ -580,15 +580,23 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
     val ink = Ink
     val modern = LocalModern.current
     // A title only knows its artist's name: then the page looks the artist up first (route.id empty).
-    val (load, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:ar:${route.id}:${route.name}", server, route.id, route.name) {
-        // A shared credit no single artist of which is known here: the credit itself, else its first name (as before a2888dc6).
-        val id = route.id.ifEmpty { server.findArtist(route.name) ?: Credits.names(route.name).drop(1).firstOrNull()
-            ?.let { server.findArtist(Credits.names(route.name).first()) } ?: throw ServerError(tr("Zu „{name}“ gibt es keine Interpretenseite.", "name" to route.name)) }
-        server.artistPage(id)
+    // A shared credit no single artist of which is known here: the credit itself, else its first name (as before a2888dc6).
+    fun artistId() = route.id.ifEmpty { server.findArtist(route.name) ?: Credits.names(route.name).drop(1).firstOrNull()
+        ?.let { server.findArtist(Credits.names(route.name).first()) } ?: throw ServerError(tr("Zu „{name}“ gibt es keine Interpretenseite.", "name" to route.name)) }
+    val key = "${state.account?.id}:${server.kind}:ar:${route.id}:${route.name}"
+    val (load, retry) = rememberCachedLoad(key, server, route.id, route.name) { server.artistPage(artistId()) }
+    // Card a841e821: name, picture and top titles first (Emby < 0.3 s), the albums come quietly after – no empty page.
+    val (headLoad, _) = rememberCachedLoad(if (load.value == null) "$key:kopf" else null, server, route.id, route.name) {
+        if (load.value == null) server.artistHead(artistId()) else null
+    }
+    val shown = load.value ?: headLoad.value
+    // … and the similar artists after that, where the server asks for them apart (Emby 1.3–1.9 s).
+    val (similarLoad, _) = rememberCachedLoad("$key:aehnlich", shown?.artist?.id, server) {
+        shown?.artist?.id?.let { server.similarArtists(it) }
     }
     // Card 76af351b: the shared credits' titles come quietly after – the page itself shows at once.
-    val (sharedLoad, _) = rememberCachedLoad("${state.account?.id}:${server.kind}:ar-mit:${route.id}:${route.name}", load.value?.artist, server) {
-        load.value?.artist?.let { server.sharedPages(it) }.orEmpty()
+    val (sharedLoad, _) = rememberCachedLoad("${state.account?.id}:${server.kind}:ar-mit:${route.id}:${route.name}", shown?.artist, server) {
+        shown?.artist?.let { server.sharedPages(it) }.orEmpty()
     }
     var ground by remember(route.id, route.name) { mutableStateOf<Color?>(null) }
     val web = server.kind == ServerKind.Web
@@ -603,8 +611,9 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
     PageFrame(state, modern, ground, trailing = null) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             if (!modern) largeTitle(route.name, topInset = false)
-            loading(load, retry) { own ->
-                val info = withShared(own, sharedLoad.value.orEmpty())
+            loading(Load(shown, load.error.takeIf { shown == null }, load.loading), retry) { own ->
+                val complete = load.value != null
+                val info = withShared(own, sharedLoad.value.orEmpty()).let { i -> similarLoad.value?.let { i.copy(similar = it) } ?: i }
                 val playable = if (state.playback.settings.hideDuplicates) Duplicates.tracks(info.top) else info.top
                 val net = netLoad.value
                 val ownTitles = (info.albums + info.singles).map { Matcher.normal(it.title) }.toSet()
@@ -656,7 +665,8 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
                     item { AboutCard(text) }
                 }
                 // The own server's similar artists, else the music source's (they open as its pages).
-                val similarFrom = if (info.similar.isEmpty() && net != null && netServer != null) netServer else server
+                val ownSimilarDone = complete && !similarLoad.loading
+                val similarFrom = if (info.similar.isEmpty() && ownSimilarDone && net != null && netServer != null) netServer else server
                 val similar = if (similarFrom === server) info.similar else net?.similar.orEmpty()
                 if (similar.isNotEmpty()) {
                     item { SectionHeader(tr("Ähnliche Künstler:innen")) }
@@ -672,7 +682,7 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
                         }
                     }
                 }
-                if (playable.isEmpty() && info.albums.isEmpty() && info.singles.isEmpty() && info.about == null && netTop.isEmpty() && netAlbums.isEmpty())
+                if (complete && playable.isEmpty() && info.albums.isEmpty() && info.singles.isEmpty() && info.about == null && netTop.isEmpty() && netAlbums.isEmpty())
                     item { Label(tr("Zu diesem Interpreten gibt es hier noch nichts."), 15f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
                 item { Spacer(Modifier.height(24.dp)) }
             }

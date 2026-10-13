@@ -57,21 +57,30 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     }
 
     /** The artist's page: the text about them (the server's own, e.g. from its metadata), the most played titles, the
-     *  albums with their title count (singles & EPs apart), similar artists from the own library and the backdrop. */
+     *  albums with their title count (singles & EPs apart) and the backdrop. Card a841e821: the three questions at once, not
+     *  one after the other (Michael Jackson 3.6 s → 1.4 s); the similar artists (Emby 1.3–1.9 s) come apart, [similarArtists]. */
     override fun artistPage(id: String): ArtistInfo {
-        val item = get("/Users/$userId/Items/$id", "Fields" to "Overview,BackdropImageTags")
-        val artist = artist(item)
+        val head = Later { artistHead(id) }
         val albums = items("IncludeItemTypes" to "MusicAlbum", "Fields" to "$ALBUM_FIELDS,ChildCount", "AlbumArtistIds" to id,
             "SortBy" to "ProductionYear,SortName", "SortOrder" to "Descending").let(::albums)
-        val top = runCatching { items("IncludeItemTypes" to "Audio", "ArtistIds" to id, "SortBy" to "PlayCount,SortName",
-            "SortOrder" to "Descending", "Limit" to 20).map(::track) }.getOrDefault(emptyList())
-        val similar = runCatching { get("/Artists/$id/Similar", "UserId" to userId, "Limit" to 12).arr("Items").objects().map(::artist) }.getOrDefault(emptyList())
+        val (singles, full) = albums.partition { it.trackCount in 1..3 }
+        return head.get().copy(albums = full, singles = singles)
+    }
+
+    /** Card a841e821: name, picture, text and top titles – Emby answers them in under 0.3 s, so the page shows before its albums. */
+    override fun artistHead(id: String): ArtistInfo {
+        val top = Later { runCatching { items("IncludeItemTypes" to "Audio", "ArtistIds" to id, "SortBy" to "PlayCount,SortName",
+            "SortOrder" to "Descending", "Limit" to 20).map(::track) }.getOrDefault(emptyList()) }
+        val item = get("/Users/$userId/Items/$id", "Fields" to "Overview,BackdropImageTags")
+        val artist = artist(item)
         val backdrop = if ((item.arr("BackdropImageTags")?.length() ?: 0) > 0)
             "$base/Items/$id/Images/Backdrop/0?maxWidth=1200&quality=90&$keyParam=${Http.encode(token)}" else null
-        val (singles, full) = albums.partition { it.trackCount in 1..3 }
-        return ArtistInfo(artist, top, full, singles, about = plainText(item.str("Overview")), similar = similar,
+        return ArtistInfo(artist, top.get(), about = plainText(item.str("Overview")),
             picture = artist.coverId?.let { coverUrl(it, 1200) } ?: backdrop)
     }
+
+    override fun similarArtists(id: String): List<Artist> =
+        runCatching { get("/Artists/$id/Similar", "UserId" to userId, "Limit" to 12).arr("Items").objects().map(::artist) }.getOrDefault(emptyList())
 
     override fun albums(order: AlbumOrder, size: Int, offset: Int): List<Album> {
         val (sort, direction) = when (order) {

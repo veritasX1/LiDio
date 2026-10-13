@@ -94,6 +94,12 @@ fun MusicServer.sharedPages(artist: Artist): List<ArtistInfo> {
     } finally { pool.shutdown() }
 }
 
+/** Card a841e821: [block] on its own thread at once; [get] waits for it and throws what it threw (a ServerError stays one). */
+class Later<T>(block: () -> T) {
+    private val task = java.util.concurrent.FutureTask(block).also { Thread(it, "lidio-later").apply { isDaemon = true }.start() }
+    fun get(): T = try { task.get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e }
+}
+
 /** [info] with the shared credits' titles, albums and singles added. */
 fun withShared(info: ArtistInfo, shared: List<ArtistInfo>): ArtistInfo = if (shared.isEmpty()) info else
     info.copy(top = (info.top + shared.flatMap { it.top }).distinctBy { it.id },
@@ -142,6 +148,10 @@ interface MusicServer {
         val (singles, full) = albums.partition { it.trackCount in 1..3 }
         ArtistInfo(artist, albums = full, singles = singles)
     }
+    /** Card a841e821: the quick part of the page (name, picture, text, top titles), shown before [artistPage] is done; null: none apart. */
+    fun artistHead(id: String): ArtistInfo? = null
+    /** Card a841e821: the similar artists asked apart, after the page; null: they come with [artistPage]. */
+    fun similarArtists(id: String): List<Artist>? = null
     /** An artist's id by name (a title only knows the name): the search's artist of exactly that name. */
     fun findArtist(name: String): String? = search(name).artists.let { found ->
         found.firstOrNull { Matcher.normal(it.name) == Matcher.normal(name) }?.id ?: found.firstOrNull()?.id }
