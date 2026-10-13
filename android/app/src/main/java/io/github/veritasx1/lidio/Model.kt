@@ -163,6 +163,9 @@ interface MusicServer {
     }
     /** Card 492deb31: only the titles of a search, for matching lists – a server may answer them with one question instead of three. */
     fun searchTracks(query: String): List<Track> = search(query).tracks
+    /** Card a6ffa818: titles for "Musik hinzufügen" – like iOS, found by their title, artist or album. A server whose search
+     *  already looks at all three (Navidrome, the phone's own files) answers with its search. */
+    fun addMusicSearch(query: String): List<Track> = search(query).tracks
     /** Card a841e821: the quick part of the page (name, picture, text, top titles), shown before [artistPage] is done; null: none apart. */
     fun artistHead(id: String): ArtistInfo? = null
     /** Card a841e821: the similar artists asked apart, after the page; null: they come with [artistPage]. */

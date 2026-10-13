@@ -195,6 +195,21 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
 
     override fun searchTracks(query: String): List<Track> = items("IncludeItemTypes" to "Audio", "SearchTerm" to query, "Limit" to 50).map(::track)
 
+    /** Card a6ffa818: Emby's SearchTerm on titles looks at their names only ("Stranglers" found nothing, "Golden" did). So the
+     *  titles of the artists (also those only on single titles) and albums the search finds come after the own hits, all at once. */
+    override fun addMusicSearch(query: String): List<Track> {
+        val artists = Later { runCatching { get("/Artists", "UserId" to userId, "SearchTerm" to query, "Limit" to 3, "EnableImages" to false,
+            "EnableUserData" to false).arr("Items").objects().mapNotNull { it.id() } }.getOrDefault(emptyList()) }
+        val albums = Later { runCatching { items("IncludeItemTypes" to "MusicAlbum", "Fields" to "SortName", "SearchTerm" to query,
+            "Limit" to 3).mapNotNull { it.id() } }.getOrDefault(emptyList()) }
+        val titles = items("IncludeItemTypes" to "Audio", "SearchTerm" to query, "Limit" to 50).map(::track)
+        val byArtist = artists.get().map { id -> Later { runCatching { items("IncludeItemTypes" to "Audio", "ArtistIds" to id,
+            "SortBy" to "PlayCount,SortName", "SortOrder" to "Descending", "Limit" to 50).map(::track) }.getOrDefault(emptyList()) } }
+        val byAlbum = albums.get().map { id -> Later { runCatching { items("ParentId" to id, "IncludeItemTypes" to "Audio",
+            "SortBy" to "ParentIndexNumber,IndexNumber,SortName").map(::track) }.getOrDefault(emptyList()) } }
+        return (titles + byArtist.flatMap { it.get() } + byAlbum.flatMap { it.get() }).distinctBy { it.id }.take(150)
+    }
+
     override fun search(query: String): SearchResult {
         val artists = get("/Artists/AlbumArtists", "UserId" to userId, "SearchTerm" to query, "Limit" to 10, "Fields" to "ProviderIds").arr("Items").objects().map(::artist)
         val albums = items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "SearchTerm" to query, "Limit" to 20).let(::albums)

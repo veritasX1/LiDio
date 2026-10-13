@@ -33,6 +33,17 @@ class Servers(unittest.TestCase):
         m._items = lambda **q: []
         self.assertEqual(m.artist("ar1")[0].cover_id, "ar2")
 
+    def test_emby_add_music_finds_by_artist_and_album(self):
+        # Card a6ffa818: "Stranglers" found nothing in „Musik hinzufügen“ – Emby's title search looks at the names only.
+        m = MediaBrowser("emby", "x:8096", "u", "tok", "dev")
+        song = {"Id": "t1", "Name": "Golden Brown", "Artists": ["The Stranglers"], "AlbumId": "al9"}
+        asked = []
+        m._get = lambda path, **q: {"Items": [{"Id": "ar9", "Name": "The Stranglers"}]} if path == "/Artists" else {}
+        m._items = lambda **q: (asked.append(q), [] if q.get("SearchTerm") and q["IncludeItemTypes"] == "Audio"
+                                else [{"Id": "al9"}] if q["IncludeItemTypes"] == "MusicAlbum" else [song])[1]
+        self.assertEqual([t.title for t in m.add_music_search("Stranglers")], ["Golden Brown"])   # once, though two answers name it
+        self.assertTrue(any(q.get("ArtistIds") == "ar9" for q in asked) and any(q.get("ParentId") == "al9" for q in asked))
+
     def test_navidrome_track(self):
         t = Subsonic._track({"id": "5", "title": "T", "artist": "A", "album": "Al", "duration": 200, "coverArt": "al-1", "starred": "2026"})
         self.assertEqual((t.title, t.cover_id, t.favorite), ("T", "al-1", True))

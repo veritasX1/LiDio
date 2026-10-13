@@ -208,6 +208,18 @@ class ScreensTest {
         compose.runOnUiThread { Sample.release() }
     }
 
+    /** Card a6ffa818: a search in "Musik hinzufügen" without a match says so, with the word. */
+    @Test
+    fun addMusicSaysWhenNothingIsFound() {
+        val accounts = Accounts(context)
+        accounts.save(Account("test", ServerKind.Emby, "http://test", "test", "geheim", "Emby (Test)"))
+        val emby = object : MusicServer by server { override val kind = ServerKind.Emby }
+        val state = AppState(accounts, Playback(context)) { emby }.apply { probe = { _, _ -> true }; modern = false }
+        compose.setContent { LiDioTheme(dark = false) { AddMusicScreen(state, emby, Route.AddMusic("m1", "Testkassette", mixtape = true)) } }
+        compose.onNodeWithContentDescription("Suchen").performTextInput("xyzq")
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Auf deinem Server nichts zu „xyzq“.").fetchSemanticsNodes().isNotEmpty() }
+    }
+
     /** Card 8df487e8: a title row shows the server again as soon as its download is removed, without reopening the page. */
     @Test
     fun aRowNoticesTheRemovedDownload() {

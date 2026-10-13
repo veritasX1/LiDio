@@ -289,6 +289,11 @@ class MoreMixin:
         lst.connect("row-activated", lambda l, r: self.push(self.playlist_page(r.p.id, r.p.name)))
         return self._page(_("Mixtapes"), self._scroll(box))
 
+    def _add_music_search(self, q):
+        """Card a6ffa818: titles by title, artist or album – a server that has no own way answers with its search."""
+        f = getattr(self.server, "add_music_search", None)
+        return f(q) if f else self.server.search(q).tracks
+
     def add_music_dialog(self, p):
         """Card eea4ee65 (desktop too – Olaf: „am Desktop sehe ich nicht, wie ich Musik dem Mixtape hinzufüge“): search the own
         library, without a word the favourites and what came in lately; the button adds at once and turns into a tick."""
@@ -318,6 +323,9 @@ class MoreMixin:
             while (r := lst.get_first_child()) is not None:
                 lst.remove(r)
             signs.clear()
+            if not tracks and entry.get_text().strip():
+                # Card a6ffa818: an empty search says so, like the search page.
+                lst.append(Gtk.ListBoxRow(child=_label(_("Auf deinem Server nichts zu „{q}“.", q=entry.get_text().strip()), "dim"), activatable=False))
             for t in without_duplicates(tracks)[:80]:
                 h = Gtk.Box(spacing=10, margin_top=4, margin_bottom=4)
                 c = Cover(40, 4); c.show(self.server.cover_url(t.cover_id, 80) if t.cover_id else None)
@@ -354,7 +362,7 @@ class MoreMixin:
             if timer["id"]:
                 GLib.source_remove(timer["id"])
             q = e.get_text().strip()
-            timer["id"] = GLib.timeout_add(300, lambda: (timer.update(id=None), run(lambda: self.server.search(q).tracks, fill, self.toast) if q else start(), False)[2])
+            timer["id"] = GLib.timeout_add(300, lambda: (timer.update(id=None), run(lambda: self._add_music_search(q), fill, self.toast) if q else start(), False)[2])
         entry.connect("search-changed", changed)
         lst.set_activate_on_single_click(True)
         lst.connect("row-activated", lambda _l, r: sample.toggle(self.server, r.t, self.toast))

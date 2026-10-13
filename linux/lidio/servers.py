@@ -408,6 +408,31 @@ class MediaBrowser:
         return [self._track(j) for j in self._get(f"/Items/{track.id}/InstantMix", UserId=self.user_id, Limit=count, Fields=self.TRACK_FIELDS)
                 .get("Items", []) if j["Id"] != track.id]
 
+    def add_music_search(self, query):
+        """Card a6ffa818: Emby's SearchTerm on titles looks at their names only ("Stranglers" found nothing). Like iOS
+        „Musik hinzufügen“ the titles of the artists and albums the search finds come after the own hits, asked at once."""
+        from concurrent.futures import ThreadPoolExecutor
+
+        def quiet(f):
+            try:
+                return f()
+            except Exception:      # noqa: BLE001
+                return []
+        with ThreadPoolExecutor(6) as pool:
+            artists = pool.submit(quiet, lambda: [j["Id"] for j in self._get("/Artists", UserId=self.user_id, SearchTerm=query, Limit=3,
+                                                                              EnableImages="false", EnableUserData="false").get("Items", [])])
+            albums = pool.submit(quiet, lambda: [j["Id"] for j in self._items(IncludeItemTypes="MusicAlbum", SearchTerm=query, Limit=3)])
+            titles = [self._track(j) for j in self._items(IncludeItemTypes="Audio", SearchTerm=query, Limit=60, Fields=self.TRACK_FIELDS)]
+            more = [pool.submit(quiet, lambda i=i: self._items(IncludeItemTypes="Audio", ArtistIds=i, SortBy="PlayCount,SortName",
+                                                               SortOrder="Descending", Limit=50, Fields=self.TRACK_FIELDS)) for i in artists.result()]
+            more += [pool.submit(quiet, lambda i=i: self._items(ParentId=i, IncludeItemTypes="Audio", SortBy="ParentIndexNumber,IndexNumber,SortName",
+                                                                Fields=self.TRACK_FIELDS)) for i in albums.result()]
+            seen, out = set(), []
+            for t in titles + [self._track(j) for f in more for j in f.result()]:
+                if t.id not in seen:
+                    seen.add(t.id); out.append(t)
+        return out[:150]
+
     def search(self, query):
         artists = [self._artist(j) for j in self._get("/Artists/AlbumArtists", UserId=self.user_id, SearchTerm=query, Limit=12,
                                                        Fields="ProviderIds").get("Items", [])]

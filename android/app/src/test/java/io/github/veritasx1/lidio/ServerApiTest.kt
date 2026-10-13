@@ -220,4 +220,17 @@ class ServerApiTest {
         assertTrue(head.picture!!.contains("/Items/ar2/Images/Primary"))
         assertEquals(listOf("Kreis Quartett", "Die Testtöne"), server.similarArtists("ar2").map { it.name })
     }
+    @Test
+    fun embyAddMusicFindsByArtistAndAlbum() {
+        // Card a6ffa818: "Stranglers" found nothing in "Musik hinzufügen" – Emby's title search looks at the names only.
+        answers["/emby/Artists"] = """{"Items":[{"Id":"ar9","Name":"The Stranglers"}]}"""
+        answers["/emby/Users/u1/Items"] = """{"Items":[{"Id":"t1","Name":"Golden Brown","Artists":["The Stranglers"],"AlbumId":"al9","Type":"Audio"}]}"""
+        val server = MediaBrowserServer(ServerKind.Emby, base, "u1", "tok-1", "geraet-1")
+        assertEquals(listOf("Golden Brown"), server.addMusicSearch("Stranglers").map { it.title })   // once, though three answers name it
+        val asked = seen.map { it.first }
+        assertTrue(asked.any { it.contains("/Artists?") && it.contains("SearchTerm=Stranglers") })
+        assertTrue(asked.any { it.contains("ArtistIds=ar9") && it.contains("IncludeItemTypes=Audio") })
+        assertTrue(asked.any { it.contains("ParentId=t1") })   // the album search's answer, here the same canned list
+        assertFalse(asked.any { it.contains("/Artists/AlbumArtists") })
+    }
 }

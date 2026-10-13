@@ -1526,7 +1526,7 @@ fun AddMusicScreen(state: AppState, shown: MusicServer, route: Route.AddMusic) {
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Sample.release() } }
     val (found, _) = rememberLoad(server, asked) {
         (if (asked.isEmpty()) (runCatching { server.favorites() }.getOrDefault(emptyList()) + runCatching { server.tracks(40, 0) }.getOrDefault(emptyList())).distinctBy { it.id }.take(60)
-        else server.search(asked).tracks).let { if (state.playback.settings.hideDuplicates) Duplicates.tracks(it) else it }
+        else server.addMusicSearch(asked)).let { if (state.playback.settings.hideDuplicates) Duplicates.tracks(it) else it }
     }
     Column(Modifier.fillMaxSize()) {
         NavBar(state, trailing = { Label(tr("Fertig"), 17f, 600, ink.tint, Modifier.clickable(role = Role.Button) { state.generation++; state.back() }) })
@@ -1546,6 +1546,9 @@ fun AddMusicScreen(state: AppState, shown: MusicServer, route: Route.AddMusic) {
             }
             if (asked.isEmpty()) item { SectionHeader(tr("Lieblingstitel und zuletzt hinzugefügt")) }
             found.value?.let { tracks ->
+                // Card a6ffa818: an empty search says so, like the search tab.
+                if (tracks.isEmpty() && asked.isNotEmpty()) item { Label(tr("Auf deinem Server nichts zu „{asked}“.", "asked" to asked), 17f,
+                    color = ink.secondary, modifier = Modifier.padding(16.dp)) }
                 items(tracks, key = { "add" + it.id }) { t ->
                     val done = t.id in added
                     val hearing = Sample.playing == t.id
