@@ -175,8 +175,23 @@ fun OfflineSettings(state: AppState) {
     var autoplay by remember { mutableStateOf(state.playback.autoplay) }
     Label(tr("WIEDERGABE"), 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))
     Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
-        ListRow(tr("Autoplay"), tr("Am Ende der Warteschlange geht es mit ähnlicher Musik weiter"), height = 60.dp, separator = false,
+        ListRow(tr("Autoplay"), tr("Am Ende der Warteschlange geht es mit ähnlicher Musik weiter"), height = 60.dp,
             trailing = { IosSwitch(autoplay, tr("Autoplay")) { autoplay = it; if (it != state.playback.autoplay) state.playback.toggleAutoplay() } })
+        // Card 437eb092 (Olaf 14.10.): the volume past 100 % – off from the start, a word of caution before it goes on.
+        var askBoost by remember { mutableStateOf(false) }
+        ListRow(tr("Lautstärke-Boost"), tr("Lautstärke bis 200 %"), height = 60.dp,
+            trailing = { IosSwitch(state.playback.boost, tr("Lautstärke-Boost")) { if (it) askBoost = true else state.playback.changeBoost(false) } })
+        if (askBoost) Ask(tr("Lautstärke-Boost einschalten?"), tr("Über 100 % verstärkt LiDio selbst. Laute Stellen können dann verzerren (übersteuern) – ab wo, zeigt der Regler: Ab der Marke bei 100 % wird er rot. Schone deine Ohren und deine Lautsprecher."),
+            tr("Einschalten"), onYes = { askBoost = false; state.playback.changeBoost(true) }, onNo = { askBoost = false })
+        ListRow(tr("Pegelanzeige"), tr("Balken unter dem Lautstärkeregler"), height = 60.dp,
+            trailing = { IosSwitch(state.playback.meter, tr("Pegelanzeige")) { state.playback.meter = it; settings.meter = it } })
+        // Card 88a28fb0: bass like the old Sony car radios' knob (Off · 1 · 2 · 3) – in iOS a segmented control.
+        Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)) {
+            Label(tr("Bassverstärkung"), 17f, modifier = Modifier.padding(bottom = 6.dp))
+            Segmented(listOf(tr("Aus"), "1", "2", "3"), state.playback.bass) { state.playback.changeBass(it) }
+            Label(tr("Mehr Tiefen – ohne Boost wird es dafür etwas leiser, damit nichts verzerrt"), 13f, color = ink.secondary, lines = 3,
+                modifier = Modifier.padding(top = 6.dp))
+        }
     }
     Spacer(Modifier.height(24.dp))
     Label(tr("OFFLINE"), 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))
@@ -214,7 +229,7 @@ fun Ask(title: String, body: String, yes: String, onYes: () -> Unit, onNo: () ->
     androidx.compose.ui.window.Dialog(onDismissRequest = onNo) {
         Column(Modifier.clip(RoundedCornerShape(14.dp)).background(ink.elevated), horizontalAlignment = Alignment.CenterHorizontally) {
             Label(title, 17f, 600, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp), lines = 2)
-            Label(body, 13f, modifier = Modifier.padding(16.dp), lines = 4, align = androidx.compose.ui.text.style.TextAlign.Center)
+            Label(body, 13f, modifier = Modifier.padding(16.dp), lines = 6, align = androidx.compose.ui.text.style.TextAlign.Center)
             Box(Modifier.fillMaxWidth().height(0.5.dp).background(ink.separator))
             Row(Modifier.fillMaxWidth()) {
                 Label(tr("Abbrechen"), 17f, 400, ink.tint, Modifier.weight(1f).clickable(role = Role.Button, onClick = onNo).padding(vertical = 12.dp),

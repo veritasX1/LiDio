@@ -14,6 +14,10 @@ EQ_BANDS = [60, 170, 310, 600, 1000, 3000, 6000, 12000, 14000, 16000]
 
 
 
+# Bass, Aus · 1 · 2 · 3 (card 88a28fb0): a low shelf, gains in dB – the same in the Android app (Dsp.kt)
+BASS_HZ = 100.0
+BASS_DB = (0.0, 4.0, 7.0, 10.0)
+
 # Winamp's equalizer bands (Hz) and a width per band from its neighbours, so the bands meet without gaps
 EQ_FREQS = (60, 170, 310, 600, 1000, 3000, 6000, 12000, 14000, 16000)
 EQ_WIDTHS = tuple(max(40, ((EQ_FREQS[min(i + 1, 9)] - EQ_FREQS[max(i - 1, 0)]) / (2 if 0 < i < 9 else 1))) for i in range(10))
@@ -24,6 +28,10 @@ class Player:
         self.queue, self.order, self.index = [], [], -1
         self.shuffle, self.repeat, self.autoplay = False, REPEAT_OFF, True
         self.autoplayed = set()
+        self.boost = False
+        self.bass = 0                                 # 0 = Aus, 1–3 (card 88a28fb0)
+        self.meter = False                            # the level under the volume slider – a setting, off from the start
+        self.peak, self.clipped_at = 0.0, 0.0        # what is heard (after the volume, 1.0 = full scale); when it last went over
         self.listeners = []
         self.spectrum = [0.0] * 75
         self.playbin = Gst.ElementFactory.make("playbin", "lidio")
@@ -45,13 +53,24 @@ class Player:
         caps.set_property("caps", Gst.Caps.from_string("audio/x-raw,format=F32LE"))
         # Balance (Winamp's slider, card 50adb215): −1 left … +1 right.
         self.pan = Gst.ElementFactory.make("audiopanorama", "pan")
+        # Bass (card 88a28fb0, like the old Sony car radios: Aus · 1 · 2 · 3): a low shelf at 100 Hz, and without the boost
+        # the level goes down by as much, so it never overdrives.
+        self.bass_eq = Gst.ElementFactory.make("equalizer-nbands", "bass")
+        self.bass_eq.set_property("num-bands", 1)
+        shelf = self.bass_eq.get_child_by_index(0)
+        shelf.set_property("type", 1); shelf.set_property("freq", BASS_HZ); shelf.set_property("bandwidth", 150.0); shelf.set_property("gain", 0.0)
+        self.bass_room = Gst.ElementFactory.make("volume", "bassraum")
+        # The peak (card 437eb092): for the level meter under the volume slider and the glow when the sound really overdrives.
+        meter = Gst.ElementFactory.make("level", "pegel")
+        meter.set_property("interval", 33_333_333); meter.set_property("post-messages", True)
         spec = Gst.ElementFactory.make("spectrum", "spectrum")
         spec.set_property("bands", 75); spec.set_property("interval", 16_666_667)   # 60 values a second, for a smooth analyzer
         spec.set_property("threshold", -80)
         spec.set_property("post-messages", True); spec.set_property("message-magnitude", True)
-        for e in (self.eq, conv, caps, self.pan, spec):
+        for e in (self.eq, conv, caps, self.bass_eq, self.bass_room, self.pan, meter, spec):
             bin_.add(e)
-        self.eq.link(conv); conv.link(caps); caps.link(self.pan); self.pan.link(spec)
+        self.eq.link(conv); conv.link(caps); caps.link(self.bass_eq); self.bass_eq.link(self.bass_room); self.bass_room.link(self.pan)
+        self.pan.link(meter); meter.link(spec)
         self.pcm_listeners = []          # f(bytes of interleaved float32, channels) – only while Milkdrop is open
         self.wave = [0.0] * 76           # the last samples (mono), for Winamp's oscilloscope – filled while wanted
         self.want_wave = False
@@ -159,8 +178,35 @@ class Player:
         self.playbin.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.KEY_UNIT, int(seconds * Gst.SECOND))
         self._changed("position")
 
+    # Card 437eb092 (Olaf 14.10.): the boost lets the volume go past 100 % – up to 200 % (+6 dB), off from the start. What goes
+    # over full scale is clipped by the sink: overdriving is allowed, the slider shows where it begins (red from 100 %).
+    BOOST_MAX = 2.0
+
+    @property
+    def max_volume(self):
+        return self.BOOST_MAX if self.boost else 1.0
+
+    def set_boost(self, on):
+        self.boost = bool(on)
+        if not self.boost and self.volume() > 1.0:
+            self.playbin.set_property("volume", 1.0); self._changed("volume")
+        self._bass_room()
+        self._changed("boost")
+
+    def set_bass(self, level):
+        self.bass = max(0, min(3, int(level)))
+        self.bass_eq.get_child_by_index(0).set_property("gain", BASS_DB[self.bass])
+        self._bass_room(); self._changed("bass")
+
+    def _bass_room(self):
+        # Without the boost the bass must not overdrive: everything goes down by the shelf's gain. With it, overdriving is allowed.
+        self.bass_room.set_property("volume", 1.0 if self.boost else 10 ** (-BASS_DB[self.bass] / 20))
+
+    def set_meter(self, on):
+        self.meter = bool(on); self._changed("meter")
+
     def set_volume(self, v):
-        self.playbin.set_property("volume", max(0.0, min(1.0, v))); self._changed("volume")
+        self.playbin.set_property("volume", max(0.0, min(self.max_volume, v))); self._changed("volume")
 
     def volume(self):
         return self.playbin.get_property("volume")
@@ -300,6 +346,15 @@ class Player:
             err, _dbg = msg.parse_error()
             self.error = _("Wiedergabe nicht möglich – ") + (_("keine Verbindung zum Server") if "Could not" in err.message or "resolve" in err.message else err.message)
             self.playing = False; self._changed("error")
+        elif msg.type == Gst.MessageType.ELEMENT and msg.get_structure() and msg.get_structure().get_name() == "level":
+            text = msg.get_structure().to_string()
+            part = text[text.find("peak"):]
+            part = part[part.find("{") + 1:part.find("}")]
+            dbs = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?(?:e[-+]?\d+)?", part)]
+            # The filters run before playbin's volume: what is heard is their peak times the volume.
+            self.peak = (10 ** (max(dbs) / 20) if dbs else 0.0) * self.volume()
+            if self.peak > 1.0:
+                self.clipped_at = GLib.get_monotonic_time() / 1e6
         elif msg.type == Gst.MessageType.ELEMENT and msg.get_structure() and msg.get_structure().get_name() == "spectrum":
             # PyGObject can't hand out GstValueList – the numbers come from the structure's text form.
             text = msg.get_structure().to_string()

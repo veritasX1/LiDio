@@ -125,7 +125,13 @@ class Playback(private val context: Context) {
         private set
     var repeat by mutableIntStateOf(Player.REPEAT_MODE_OFF)
         private set
+    /** The slider's value: the phone's volume times LiDio's boost – 0…1, with the boost on up to 2 (card 437eb092). */
     var volume by mutableFloatStateOf(1f)
+    var boost by mutableStateOf(settings.boost)
+        private set
+    val maxVolume get() = if (boost) Settings.BOOST_MAX else 1f
+    /** The level under the volume slider – a setting, off from the start (Olaf: „sowas gefällt nicht jedem“). */
+    var meter by mutableStateOf(settings.meter)
     /** Titles Autoplay added (shown under "Autoplay" in the queue, like iOS). */
     val autoplayed = androidx.compose.runtime.mutableStateListOf<String>()
     var autoplay by mutableStateOf(settings.autoplay)
@@ -195,7 +201,7 @@ class Playback(private val context: Context) {
         index = c.currentMediaItemIndex
         shuffle = c.shuffleModeEnabled
         repeat = c.repeatMode
-        volume = systemVolume()
+        volume = systemVolume() * Dsp.boost
         val items = (0 until c.mediaItemCount).map { c.getMediaItemAt(it) }
         // The whole title travels in the item's extras – a second screen (the lock screen) gets it complete, length too.
         queue = items.map { tracks.getOrPut(it.mediaId) { trackOf(it) ?: fromMetadata(it) } }
@@ -316,10 +322,23 @@ class Playback(private val context: Context) {
     private val audio = context.getSystemService(android.media.AudioManager::class.java)
     private fun systemVolume(): Float = audio?.let { it.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toFloat() /
         it.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1) } ?: 1f
+    /** Up to 100 % the phone's volume; past it (boost on) the phone stays at full and LiDio amplifies itself. */
     fun changeVolume(v: Float) {
-        audio?.let { it.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, Math.round(v * it.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)), 0) }
-        volume = v
+        val value = v.coerceIn(0f, maxVolume)
+        val phone = value.coerceAtMost(1f)
+        audio?.let { it.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, Math.round(phone * it.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)), 0) }
+        if (boost) { Dsp.boost(value.coerceAtLeast(1f), true); settings.boostLevel = Dsp.boost }
+        volume = value
     }
+    /** Off: back to the phone's 100 % at most, LiDio adds nothing. */
+    fun changeBoost(on: Boolean) {
+        boost = on; settings.boost = on
+        Dsp.boost(settings.boostNow(), on)
+        volume = systemVolume() * Dsp.boost
+    }
+    var bass by mutableStateOf(settings.bass)
+        private set
+    fun changeBass(level: Int) { bass = level; settings.bass = level; Dsp.bass(level) }
     fun playNext(server: MusicServer, track: Track) { tracks[track.id] = track; controller?.run { addMediaItem((currentMediaItemIndex + 1).coerceAtMost(mediaItemCount), item(server, track, settings.bitrate())) }; refresh() }
     fun playNextAll(server: MusicServer, list: List<Track>) {
         list.forEach { tracks[it.id] = it }

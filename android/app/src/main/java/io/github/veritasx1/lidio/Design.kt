@@ -11,11 +11,13 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,6 +37,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -148,40 +151,98 @@ fun ListRow(title: String, subtitle: String? = null, onClick: (() -> Unit)? = nu
 @Composable
 fun Chevron() = SymbolIcon(Symbol.ChevronRight, Ink.tertiary, 14.dp, weight = 2.2f)
 
-/** iOS slider: thin track, filled part in `fill`, round thumb (or no thumb, like the Now Playing scrubber). */
+/** iOS slider: thin track, filled part in `fill`, round thumb (or no thumb, like the Now Playing scrubber).
+ *
+ *  Card 437eb092 (the volume boost, Olaf's variant C): with `top` above 1 the value runs 0…top; a mark at 1 (100 %) and red from
+ *  there show where overdriving can begin, the red part glows while `clipping`, the value shows in % while it moves, and it
+ *  holds at 100 % for a moment with a tick one feels. */
 @Composable
 fun IosSlider(value: Float, onChange: (Float) -> Unit, description: String, modifier: Modifier = Modifier, fill: Color = Ink.label,
-              track: Color = Ink.fill, thumb: Boolean = true, onRelease: () -> Unit = {}) {
+              track: Color = Ink.fill, thumb: Boolean = true, onRelease: () -> Unit = {}, top: Float = 1f, clipping: Boolean = false) {
     val current by rememberUpdatedState(value)
     val change by rememberUpdatedState(onChange)
     val release by rememberUpdatedState(onRelease)
+    val end by rememberUpdatedState(top)
+    val boost = top > 1f
+    val view = androidx.compose.ui.platform.LocalView.current
+    var moving by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val hold = androidx.compose.runtime.remember { longArrayOf(0L) }
+    // The fraction along the track → the value; over the mark it holds at 1 for a quarter second, with a tick.
+    fun to(f: Float) {
+        var v = f.coerceIn(0f, 1f) * end
+        if (end > 1f) {
+            val now = android.os.SystemClock.uptimeMillis()
+            if ((current < 1f && v >= 1f) || (current > 1f && v <= 1f)) {
+                if (kotlin.math.abs(v - 1f) <= 0.08f) hold[0] = now + 250
+                view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+            }
+            if (now < hold[0] && kotlin.math.abs(v - 1f) <= 0.08f) v = 1f
+        }
+        change(v)
+    }
+    val glow by androidx.compose.animation.core.animateFloatAsState(if (clipping && boost) 1f else 0f,
+        androidx.compose.animation.core.tween(if (clipping) 80 else 300), label = "glow")
     Box(modifier.fillMaxWidth().height(if (thumb) 44.dp else 28.dp)
         .semantics {
             contentDescription = description
-            progressBarRangeInfo = ProgressBarRangeInfo(current, 0f..1f)
-            setProgress { target -> change(target.coerceIn(0f, 1f)); release(); true }
+            progressBarRangeInfo = ProgressBarRangeInfo(current, 0f..end)
+            setProgress { target -> change(target.coerceIn(0f, end)); release(); true }
         }
-        .pointerInput(Unit) { detectTapGestures { change((it.x / size.width).coerceIn(0f, 1f)); release() } }
+        .pointerInput(Unit) { detectTapGestures { to(it.x / size.width); release() } }
         .pointerInput(Unit) {
-            detectDragGestures(onDragEnd = { release() }, onDragCancel = { release() }) { pointer, _ ->
-                pointer.consume(); change((pointer.position.x / size.width).coerceIn(0f, 1f))
+            detectDragGestures(onDragStart = { moving = true }, onDragEnd = { moving = false; release() }, onDragCancel = { moving = false; release() }) { pointer, _ ->
+                pointer.consume(); to(pointer.position.x / size.width)
             }
         }) {
         Canvas(Modifier.fillMaxWidth().height(if (thumb) 44.dp else 28.dp)) {
             val knob = if (thumb) 13.dp.toPx() else 0f
             val y = size.height / 2
             val left = knob; val right = size.width - knob
-            val x = left + (right - left) * current
+            val x = left + (right - left) * (current / top).coerceIn(0f, 1f)
             val h = if (thumb) 4.dp.toPx() else 7.dp.toPx()
             drawRoundRect(track, Offset(left, y - h / 2), Size(right - left, h), CornerRadius(h / 2))
-            drawRoundRect(fill, Offset(left, y - h / 2), Size((x - left).coerceAtLeast(0f), h), CornerRadius(h / 2))
+            if (boost) {
+                val mark = left + (right - left) / top
+                val red = androidx.compose.ui.graphics.lerp(BoostRed, ClipRed, glow)
+                if (glow > 0f && x > mark) for (i in 1..4) {
+                    val g = i * 2.dp.toPx()
+                    drawRoundRect(ClipRed.copy(alpha = 0.18f * glow), Offset(mark - g, y - h / 2 - g), Size(x - mark + 2 * g, h + 2 * g), CornerRadius(h / 2 + g))
+                }
+                // Zone and red part stay inside the track's round ends.
+                clipPath(androidx.compose.ui.graphics.Path().apply {
+                    addRoundRect(androidx.compose.ui.geometry.RoundRect(left, y - h / 2, right, y + h / 2, CornerRadius(h / 2))) }) {
+                    drawRect(BoostRed.copy(alpha = 0.32f), Offset(mark, y - h / 2), Size(right - mark, h))
+                    drawRoundRect(fill, Offset(left, y - h / 2), Size((minOf(x, mark) - left).coerceAtLeast(0f), h), CornerRadius(h / 2))
+                    if (x > mark) drawRect(red, Offset(mark, y - h / 2), Size(x - mark, h))
+                }
+                drawRect(fill.copy(alpha = 0.85f), Offset(mark - 1.dp.toPx(), y - 8.5.dp.toPx()), Size(2.dp.toPx(), 17.dp.toPx()))
+            } else drawRoundRect(fill, Offset(left, y - h / 2), Size((x - left).coerceAtLeast(0f), h), CornerRadius(h / 2))
             if (thumb) {
                 drawCircle(Color(0x26000000), knob + 1.dp.toPx(), Offset(x, y + 1.5.dp.toPx()))
                 drawCircle(Color.White, knob, Offset(x, y))
             }
         }
+        if (boost) {
+            // "100 %" under the mark, and the value over the thumb while it moves.
+            BoxWithConstraints(Modifier.matchParentSize()) {
+                val knob = if (thumb) 13.dp else 0.dp
+                val span = maxWidth - knob * 2
+                Label("100 %", 10f, color = fill.copy(alpha = 0.55f), modifier = Modifier.align(Alignment.CenterStart)
+                    .offset(x = knob + span / top - 12.dp, y = 14.dp))
+                if (moving) {
+                    val over = current > 1f
+                    Label("${kotlin.math.round(current * 100).toInt()} %", 12f, 600, if (over) Color(0xFF2A0B0B) else Color.White, tabular = true,
+                        modifier = Modifier.align(Alignment.CenterStart).offset(x = knob + span * (current / top) - 20.dp, y = (-22).dp)
+                            .clip(RoundedCornerShape(6.dp)).background(if (over) BoostRed else Color(0x73000000)).padding(horizontal = 6.dp, vertical = 1.dp))
+                }
+            }
+        }
     }
 }
+
+/** The boost's red (past 100 %) and the red of real overdriving – the glow (card 437eb092, Olaf's preview). */
+val BoostRed = Color(0xFFFF6B6B)
+val ClipRed = Color(0xFFFF3B30)
 
 /** iOS segmented control. */
 @Composable

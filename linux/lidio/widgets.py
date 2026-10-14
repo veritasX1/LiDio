@@ -3,7 +3,8 @@ the download button of albums and playlists, horizontal rows of tiles."""
 import math
 import gi
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk
+gi.require_version("Gdk", "4.0"); gi.require_version("Gsk", "4.0"); gi.require_version("Graphene", "1.0")
+from gi.repository import GLib, Gdk, Graphene, Gsk, Gtk, Pango
 from .i18n import _
 
 
@@ -121,3 +122,150 @@ def shelf(children):
     s = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER, hscrollbar_policy=Gtk.PolicyType.AUTOMATIC)
     s.set_child(box); s.set_propagate_natural_height(True)
     return s
+
+
+GLOW_SECONDS = 0.7      # how long the red part glows after the sound went over full scale (card 437eb092, Olaf: variant C)
+
+
+def _rgba(text, alpha=1.0):
+    c = Gdk.RGBA(); c.parse(text); c.alpha = alpha
+    return c
+
+
+class VolumeScale(Gtk.Scale):
+    """The volume slider (card 437eb092). With the boost on it reaches 200 %: a mark at 100 % and red from there on show where
+    overdriving can begin (Olaf: „man soll wissen, ab wann man übersteuert“, like VLC); when the sound really goes over full
+    scale, the red part glows for a moment. While it is moved, the value shows in %, and it holds briefly at 100 %."""
+
+    def __init__(self, player, label100=False, **kw):
+        super().__init__(orientation=Gtk.Orientation.HORIZONTAL, draw_value=False, **kw)
+        self.set_range(0, player.max_volume); self.set_increments(0.01, 0.1)
+        self.player, self.label100, self._sync, self._hide, self._hold, self._lit = player, label100, False, 0, 0.0, False
+        self.tip = Gtk.Popover(autohide=False, position=Gtk.PositionType.TOP, can_focus=False, has_arrow=False, css_classes=["boost-pct"])
+        self.tip_label = Gtk.Label(); self.tip.set_child(self.tip_label); self.tip.set_parent(self)
+        self.connect("value-changed", lambda s: None if self._sync else self.player.set_volume(s.get_value()))
+        self.connect("change-value", self._moved)          # only what the user does (drag, click, keys, wheel)
+        self.connect("destroy", lambda *_: self.tip.unparent())
+        self.add_tick_callback(self._tick)
+        player.listeners.append(self._changed)
+        self._changed("boost")
+
+    def _changed(self, what):
+        if what not in ("volume", "boost"):
+            return
+        self._sync = True
+        self.set_range(0, self.player.max_volume); self.set_value(self.player.volume())
+        self._sync = False
+        self.queue_draw()
+
+    def _tick(self, _w, _clock):
+        lit = self.player.boost and GLib.get_monotonic_time() / 1e6 - self.player.clipped_at < GLOW_SECONDS
+        if lit != self._lit:
+            self._lit = lit; self.queue_draw()
+        return GLib.SOURCE_CONTINUE
+
+    def _moved(self, _s, _scroll, value):
+        value = max(0.0, min(self.player.max_volume, value))
+        now, before = GLib.get_monotonic_time() / 1e6, self.get_value()
+        if self.player.boost:
+            # Over the mark: it holds at 100 % for a moment, so one feels where the boost begins.
+            if (before < 1.0 <= value or before > 1.0 >= value) and abs(value - 1.0) <= 0.08:
+                self._hold = now + 0.25
+            if now < self._hold and abs(value - 1.0) <= 0.08:
+                value = 1.0
+        self.tip_label.set_text(f"{round(value * 100)} %")
+        (self.tip.add_css_class if value > 1.0 else self.tip.remove_css_class)("over")
+        x = self._x(value)
+        if x is not None:
+            r = Gdk.Rectangle(); r.x, r.y, r.width, r.height = int(x), 0, 1, self.get_height() // 2
+            self.tip.set_pointing_to(r)
+        self.tip.popup()
+        if self._hide:
+            GLib.source_remove(self._hide)
+        self._hide = GLib.timeout_add(900, self._hide_tip)
+        self.set_value(value)
+        return True
+
+    def _hide_tip(self):
+        self._hide = 0; self.tip.popdown(); return False
+
+    def _track(self):
+        rect = self.get_range_rect()
+        if rect.width <= 0:
+            return None
+        s0, s1 = self.get_slider_range()
+        knob = max(0, s1 - s0)
+        return rect, rect.x + knob / 2, rect.width - knob, (s0, s1)
+
+    def _x(self, value):
+        t = self._track()
+        if not t:
+            return None
+        _rect, left, width, _s = t
+        return left + width * value / max(0.01, self.player.max_volume)
+
+    def do_snapshot(self, snapshot):
+        Gtk.Scale.do_snapshot(self, snapshot)
+        if not self.player.boost:
+            return
+        t = self._track()
+        if not t:
+            return
+        rect, left, width, (s0, s1) = t
+        x100, xv, right = self._x(1.0), self._x(self.get_value()), left + width
+        y, h = rect.y + rect.height / 2, 5
+        red = _rgba("#ff3b30") if self._lit else _rgba("#ff6b6b")
+        if self._lit and xv > x100:
+            # The glow: a soft red halo round the red part of the track.
+            box = Gsk.RoundedRect(); box.init_from_rect(Graphene.Rect().init(x100, y - h / 2, xv - x100, h), h / 2)
+            snapshot.append_outset_shadow(box, _rgba("#ff3b30", 0.75), 0, 0, 2, 10)
+
+        def bar(a, b, color):
+            # Not over the knob: it stays on top.
+            for lo, hi in ((a, min(b, s0)), (max(a, s1), b)):
+                if hi > lo:
+                    snapshot.append_color(color, Graphene.Rect().init(lo, y - h / 2, hi - lo, h))
+        bar(x100, right, _rgba("#ff6b6b", 0.32))
+        bar(x100, xv, red)
+        fg = self.get_color(); fg.alpha *= 0.85
+        if not (s0 <= x100 <= s1):
+            snapshot.append_color(fg, Graphene.Rect().init(x100 - 1, y - 8.5, 2, 17))
+        if self.label100:
+            layout = self.create_pango_layout("100 %")
+            layout.set_font_description(Pango.FontDescription.from_string("9"))
+            w, _h = layout.get_pixel_size()
+            dim = self.get_color(); dim.alpha *= 0.55
+            snapshot.save(); snapshot.translate(Graphene.Point().init(x100 - w / 2, y + 9))
+            snapshot.append_layout(layout, dim); snapshot.restore()
+
+
+class LevelMeter(Gtk.DrawingArea):
+    """The level under the volume slider (card 437eb092, switchable – Olaf: „sowas gefällt nicht jedem“): what is heard,
+    red while it goes over full scale."""
+
+    def __init__(self, player, **kw):
+        super().__init__(content_height=4, valign=Gtk.Align.CENTER, hexpand=True, **kw)
+        self.player = player
+        self.set_draw_func(self._draw)
+        self.add_tick_callback(lambda *_: (self.queue_draw(), GLib.SOURCE_CONTINUE)[1])
+
+    def _draw(self, _a, cr, w, h):
+        c = self.get_color()
+        peak = self.player.peak if self.player.playing else 0.0
+        hot = self.player.playing and GLib.get_monotonic_time() / 1e6 - self.player.clipped_at < 0.1
+        cr.set_source_rgba(c.red, c.green, c.blue, 0.22); _round(cr, 0, 0, w, h); cr.fill()
+        if hot:
+            cr.set_source_rgba(1.0, 0.231, 0.188, 1.0)
+        else:
+            cr.set_source_rgba(c.red, c.green, c.blue, 0.55)
+        _round(cr, 0, 0, w * min(1.0, peak), h); cr.fill()
+
+
+def _round(cr, x, y, w, h):
+    r = min(h / 2, w / 2)
+    if w <= 0:
+        return
+    cr.new_sub_path()
+    cr.arc(x + w - r, y + r, r, -math.pi / 2, 0); cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+    cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi); cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+    cr.close_path()

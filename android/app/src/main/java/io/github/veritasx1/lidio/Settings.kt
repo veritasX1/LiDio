@@ -63,6 +63,24 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("autoplay", true)
         set(value) { prefs.edit().putBoolean("autoplay", value).apply() }
 
+    /** Card 437eb092 (Olaf 14.10.): the volume slider past 100 % – off from the start. The level above 100 % is kept, so the
+     *  quiet Bluetooth receiver stays loud after a restart. */
+    var boost: Boolean
+        get() = prefs.getBoolean("boost", false)
+        set(value) { prefs.edit().putBoolean("boost", value).apply() }
+    var boostLevel: Float
+        get() = prefs.getFloat("boostStufe", 1f).coerceIn(1f, BOOST_MAX)
+        set(value) { prefs.edit().putFloat("boostStufe", value.coerceIn(1f, BOOST_MAX)).apply() }
+    var meter: Boolean
+        get() = prefs.getBoolean("pegel", false)
+        set(value) { prefs.edit().putBoolean("pegel", value).apply() }
+    /** Card 88a28fb0: bass Aus · 1 · 2 · 3 (0–3), off from the start. */
+    var bass: Int
+        get() = prefs.getInt("bass", 0).coerceIn(0, 3)
+        set(value) { prefs.edit().putInt("bass", value.coerceIn(0, 3)).apply() }
+    /** LiDio's own gain for now: 1 with the boost off. */
+    fun boostNow(): Float = if (boost) boostLevel else 1f
+
     /** True on WLAN (or any network that isn't metered). */
     fun unmetered(): Boolean {
         val manager = context.getSystemService(ConnectivityManager::class.java) ?: return true
@@ -74,6 +92,8 @@ class Settings(private val context: Context) {
     fun bitrate(): Int = if (unmetered()) wifiBitrate else mobileBitrate
 
     companion object {
+        /** 200 % = +6 dB. */
+        const val BOOST_MAX = 2f
         val BITRATES = listOf(0, 320, 256, 192, 128)
         fun label(kbit: Int) = if (kbit == 0) "Original" else "$kbit"
         val LIMITS = listOf(1024, 2048, 5120, 10240)

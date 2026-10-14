@@ -429,7 +429,7 @@ internal fun MainWindow(state: AppState, skin: Skin, k: Scale, onLibrary: () -> 
             // Volume and balance: the background frame follows the value.
             val vf = (p.volume * 27).roundToInt().coerceIn(0, 27)
             sprite(skin, "MAIN_VOLUME_BACKGROUND", k.px(107), k.px(57), k.px(175) - k.px(107), k.px(70) - k.px(57), srcH = 13, srcY = vf * 15)
-            at(skin, k, "MAIN_VOLUME_THUMB", 107 + (p.volume * 51).roundToInt(), 58)
+            at(skin, k, "MAIN_VOLUME_THUMB", 107 + (p.volume.coerceAtMost(1f) * 51).roundToInt(), 58)
             val bf = (abs(w.balance) * 27).roundToInt().coerceIn(0, 27)
             sprite(skin, "MAIN_BALANCE_BACKGROUND", k.px(177), k.px(57), k.px(215) - k.px(177), k.px(70) - k.px(57), srcH = 13, srcY = bf * 15)
             at(skin, k, "MAIN_BALANCE_THUMB", 177 + ((w.balance + 1) / 2 * 24).roundToInt(), 58)

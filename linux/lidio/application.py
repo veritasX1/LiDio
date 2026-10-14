@@ -30,6 +30,11 @@ def load_licenses():
             return json.loads(path.read_text(encoding="utf-8"))
     return None
 
+def boost_warning():
+    return _("Über 100 % verstärkt LiDio selbst. Laute Stellen können dann verzerren (übersteuern) – ab wo, zeigt der Regler: "
+             "Ab der Marke bei 100 % wird er rot. Schone deine Ohren und deine Lautsprecher.")
+
+
 class Application(Adw.Application):
     def __init__(self):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_OPEN)
@@ -115,6 +120,8 @@ class Application(Adw.Application):
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.mpris = Mpris(self, self.player)
         self.player.listeners.append(self._playing_changed)
+        self.player.set_boost(self._setting("boost", False)); self.player.set_meter(self._setting("pegel", False))
+        self.player.set_bass(self._setting("bass", 0))
 
     def do_activate(self):
         self.present_window()
@@ -388,6 +395,44 @@ class Application(Adw.Application):
             button.connect("clicked", clicked); show_state()
             presets_row.add_suffix(button); look.add(presets_row)
         page.add(look)
+        # Card 437eb092 (Olaf 14.10.): volume past 100 % – off from the start, a word of caution when it is switched on.
+        play = Adw.PreferencesGroup(title=_("WIEDERGABE").capitalize())     # "Wiedergabe" alone is the play button (en: "Play")
+        boost = Adw.SwitchRow(title=_("Lautstärke-Boost"), subtitle=_("Lautstärke bis 200 %"),
+                              active=self.player.boost)
+
+        def boost_changed(row, _p):
+            on = row.get_active()
+            if on == self.player.boost:
+                return
+            if not on:
+                self.player.set_boost(False); self._set("boost", False); return
+            ask = Adw.AlertDialog(heading=_("Lautstärke-Boost einschalten?"), body=boost_warning())
+            ask.add_response("cancel", _("Abbrechen")); ask.add_response("on", _("Einschalten"))
+            ask.set_response_appearance("on", Adw.ResponseAppearance.DESTRUCTIVE)
+            ask.set_default_response("cancel"); ask.set_close_response("cancel")
+
+            def answered(_d, response):
+                if response == "on":
+                    self.player.set_boost(True); self._set("boost", True)
+                else:
+                    row.set_active(False)
+            ask.connect("response", answered); ask.present(d)
+        boost.connect("notify::active", boost_changed)
+        play.add(boost)
+        meter = Adw.SwitchRow(title=_("Pegelanzeige"), subtitle=_("Balken unter dem Lautstärkeregler"), active=self.player.meter)
+        meter.connect("notify::active", lambda r, _p: (self.player.set_meter(r.get_active()), self._set("pegel", r.get_active())))
+        play.add(meter)
+        # Card 88a28fb0: bass like the old Sony car radios' knob – Aus · 1 · 2 · 3.
+        bass = Adw.ActionRow(title=_("Bassverstärkung"), subtitle=_("Mehr Tiefen – ohne Boost wird es dafür etwas leiser, damit nichts verzerrt"))
+        steps = Gtk.Box(css_classes=["linked"], valign=Gtk.Align.CENTER)
+        first = None
+        for i, text in enumerate((_("Aus"), "1", "2", "3")):
+            b = Gtk.ToggleButton(label=text, active=self.player.bass == i, group=first)
+            first = first or b
+            b.connect("toggled", lambda b, i=i: b.get_active() and (self.player.set_bass(i), self._set("bass", i)))
+            steps.append(b)
+        bass.add_suffix(steps); play.add(bass)
+        page.add(play)
         lyr = Adw.PreferencesGroup(title="Liedtexte")
         net = Adw.SwitchRow(title=_("Liedtexte aus dem Netz"), subtitle=_("Fehlt einer auf dem Server, fragt LiDio lrclib.net (nur Titel und Interpret)."),
                             active=self._setting("liedtexteNetz", True))

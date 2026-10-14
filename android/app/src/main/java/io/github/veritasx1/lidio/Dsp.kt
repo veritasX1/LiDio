@@ -28,8 +28,22 @@ object Dsp {
     @Volatile var preamp = 0f
     @Volatile var bands = FloatArray(10)
     @Volatile var balance = 0f
+    /** Card 437eb092: LiDio's own gain past the phone's 100 % (1…2 = 100…200 %), for every title and without the Winamp-Modus. */
+    @Volatile var boost = 1f
+        private set
+    /** With the boost on, overdriving is allowed; off, the bass makes room for itself (below). */
+    @Volatile var boostOn = false
+        private set
+    /** Card 88a28fb0, like the old Sony car radios' knob: 0 = Aus, 1–3. A low shelf at [BASS_HZ]. */
+    @Volatile var bass = 0
+        private set
+    val BASS_DB = floatArrayOf(0f, 4f, 7f, 10f)
+    const val BASS_HZ = 100f
     /** Bumped on every change, so the processor recomputes its filters once. */
     @Volatile var version = 0
+
+    fun boost(factor: Float, on: Boolean = boostOn) { boost = factor.coerceIn(1f, Settings.BOOST_MAX); boostOn = on; version++ }
+    fun bass(level: Int) { bass = level.coerceIn(0, 3); version++ }
 
     fun set(eqOn: Boolean, preamp: Float, bands: List<Float>, balance: Float) {
         this.eqOn = eqOn; this.preamp = preamp; this.bands = bands.toFloatArray(); this.balance = balance; version++
@@ -41,20 +55,37 @@ object Dsp {
         // Winamp-Modus off (card f9a9581e): its equalizer and balance must not colour the sound unseen.
         val mode = WinampSettings.modeAtStart(p)
         set(mode && p.getBoolean("eqAn", false), p.getFloat("pre", 0f), (0 until 10).map { p.getFloat("b$it", 0f) }, if (mode) p.getFloat("balance", 0f) else 0f)
+        Settings(context).let { boost(it.boostNow(), it.boost); bass(it.bass) }
     }
 
     // --- what was heard: a mono ring, written by the audio thread, read by the screen ---
     private const val RING = 1 shl 15
     private val ring = FloatArray(RING)
+    /** The loudest channel per frame before clipping (1 = full scale) – for the level meter and the boost's glow (card 437eb092). */
+    private val loud = FloatArray(RING)
     @Volatile private var written = 0L
     @Volatile var sampleRate = 44100
         private set
 
-    internal fun hear(sample: Float) { ring[(written and (RING - 1).toLong()).toInt()] = sample; written++ }
+    internal fun hear(sample: Float, peak: Float = kotlin.math.abs(sample)) {
+        val at = (written and (RING - 1).toLong()).toInt(); ring[at] = sample; loud[at] = peak; written++
+    }
     internal fun rate(r: Int) { sampleRate = r }
 
     /** The audio is processed ahead of what's heard by about the sink's buffer (Media3: 250 ms for PCM). */
     private const val AHEAD_SECONDS = 0.25
+
+    /** The peak of what is being heard now, over the last `seconds` (> 1: it is overdriving, the sink clips it). */
+    fun level(seconds: Double = 1.0 / 30): Float {
+        val end = written - (AHEAD_SECONDS * sampleRate).toLong()
+        val n = (seconds * sampleRate).toInt().coerceIn(1, RING / 2)
+        var top = 0f
+        for (i in 0 until n) {
+            val at = end - n + i
+            if (at >= 0 && written - at <= RING) top = max(top, loud[(at and (RING - 1).toLong()).toInt()])
+        }
+        return top
+    }
 
     /** The last `n` samples that are being heard now (oldest first). */
     fun recent(n: Int, out: FloatArray = FloatArray(n)): FloatArray {
@@ -67,17 +98,19 @@ object Dsp {
     }
 }
 
-/** RBJ peaking filters (one per band and channel), preamp, balance – on 16-bit PCM, as Media3 hands it to processors. */
+/** RBJ peaking filters (one per band and channel), preamp, boost, balance – on 16-bit PCM, as Media3 hands it to processors.
+ *  What goes past full scale is clipped: with the boost, overdriving is allowed (card 437eb092). */
 class WinampProcessor : BaseAudioProcessor() {
+    private companion object { const val BANDS = 11 }
     private var channels = 2
     private var rate = 44100
     private var version = -1
     private var gain = 1f
     private var left = 1f; private var right = 1f
     private var active = 0
-    // Coefficients per band: b0 b1 b2 a1 a2 (normalised); state per band and channel: x1 x2 y1 y2.
-    private val coef = Array(10) { FloatArray(5) }
-    private var state = Array(10) { Array(2) { FloatArray(4) } }
+    // Coefficients per band: b0 b1 b2 a1 a2 (normalised); state per band and channel: x1 x2 y1 y2. Band 10 is the bass shelf.
+    private val coef = Array(BANDS) { FloatArray(5) }
+    private var state = Array(BANDS) { Array(2) { FloatArray(4) } }
 
     override fun onConfigure(format: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (format.encoding != C.ENCODING_PCM_16BIT) throw AudioProcessor.UnhandledAudioFormatException(format)
@@ -86,7 +119,7 @@ class WinampProcessor : BaseAudioProcessor() {
         return format
     }
 
-    override fun onFlush() { state = Array(10) { Array(max(2, channels)) { FloatArray(4) } } }
+    override fun onFlush() { state = Array(BANDS) { Array(max(2, channels)) { FloatArray(4) } } }
 
     private fun prepare() {
         version = Dsp.version
@@ -102,10 +135,22 @@ class WinampProcessor : BaseAudioProcessor() {
             coef[i][3] = (-2 * cos(w) / a0).toFloat(); coef[i][4] = ((1 - alpha / a) / a0).toFloat()
             active++
         } else for (i in 0 until 10) coef[i][0] = Float.NaN
-        gain = if (Dsp.eqOn) 10f.pow(Dsp.preamp / 20f) else 1f
+        // Bass (card 88a28fb0): RBJ low shelf, slope 1 – no bump, at most +G dB. Without the boost everything goes down by G,
+        // so it never overdrives; with it, overdriving is allowed and the level meter counts the bass.
+        val g = Dsp.BASS_DB[Dsp.bass]
+        if (g > 0f) {
+            val a = 10.0.pow(g / 40.0); val w = 2 * PI * Dsp.BASS_HZ / rate; val c = cos(w); val alpha = sin(w) / 2 * kotlin.math.sqrt(2.0)
+            val r = 2 * kotlin.math.sqrt(a) * alpha
+            val a0 = (a + 1) + (a - 1) * c + r
+            coef[10][0] = (a * ((a + 1) - (a - 1) * c + r) / a0).toFloat(); coef[10][1] = (2 * a * ((a - 1) - (a + 1) * c) / a0).toFloat()
+            coef[10][2] = (a * ((a + 1) - (a - 1) * c - r) / a0).toFloat()
+            coef[10][3] = (-2 * ((a - 1) + (a + 1) * c) / a0).toFloat(); coef[10][4] = (((a + 1) + (a - 1) * c - r) / a0).toFloat()
+            active++
+        } else coef[10][0] = Float.NaN
+        gain = (if (Dsp.eqOn) 10f.pow(Dsp.preamp / 20f) else 1f) * Dsp.boost * (if (Dsp.boostOn) 1f else 10f.pow(-g / 20f))
         val b = Dsp.balance
         left = min(1f, 1f - b); right = min(1f, 1f + b)
-        if (state[0].size < channels) state = Array(10) { Array(max(2, channels)) { FloatArray(4) } }
+        if (state[0].size < channels) state = Array(BANDS) { Array(max(2, channels)) { FloatArray(4) } }
     }
 
     override fun queueInput(input: ByteBuffer) {
@@ -118,10 +163,11 @@ class WinampProcessor : BaseAudioProcessor() {
         val touch = active > 0 || gain != 1f || left != 1f || right != 1f
         for (frame in 0 until frames) {
             var mono = 0f
+            var peak = 0f
             for (ch in 0 until channels) {
                 var x = src.getShort().toFloat() / 32768f
                 if (touch) {
-                    if (ch < 2) for (i in 0 until 10) {
+                    if (ch < 2) for (i in 0 until BANDS) {
                         val c = coef[i]; if (c[0].isNaN()) continue
                         val s = state[i][ch]
                         val y = c[0] * x + c[1] * s[0] + c[2] * s[1] - c[3] * s[2] - c[4] * s[3]
@@ -130,9 +176,10 @@ class WinampProcessor : BaseAudioProcessor() {
                     x *= gain * (if (channels >= 2 && ch == 0) left else if (channels >= 2 && ch == 1) right else 1f)
                 }
                 mono += x
+                peak = max(peak, kotlin.math.abs(x))
                 out.putShort((x.coerceIn(-1f, 0.99997f) * 32768f).toInt().toShort())
             }
-            Dsp.hear(mono / channels)
+            Dsp.hear(mono / channels, peak)
         }
         out.flip()
     }

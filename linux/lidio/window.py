@@ -12,7 +12,7 @@ from . import accounts
 from .covers import Cover
 from .servers import ServerError
 from .player import REPEAT_OFF, REPEAT_ONE
-from .widgets import Where, DownloadButton
+from .widgets import Where, DownloadButton, LevelMeter, VolumeScale
 from .more import MoreMixin
 from .importui import ImportMixin
 from .i18n import _
@@ -113,15 +113,17 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
 
         self.queue_btn = self._button("view-list-bullet-symbolic", _("Als Nächstes"), self._toggle_queue, toggle=True)
         self.lyrics_btn = self._button("chat-bubble-text-symbolic", _("Liedtext"), self._toggle_lyrics, toggle=True)
-        self.volume = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 1, 0.01); self.volume.set_draw_value(False)
-        self.volume.set_size_request(110, -1); self.volume.set_value(1.0)
-        self.volume.connect("value-changed", lambda s: self.player.set_volume(s.get_value()))
+        self.volume = VolumeScale(self.player); self.volume.set_size_request(110, -1)
         menu = Gtk.MenuButton(icon_name="open-menu-symbolic", tooltip_text="Menü")
         m = Gtk.PopoverMenu.new_from_model(self.app.menu_model())
         menu.set_popover(m)
         header.pack_end(menu); header.pack_end(self.queue_btn); header.pack_end(self.lyrics_btn)
         vol_box = Gtk.Box(spacing=2, valign=Gtk.Align.CENTER); self.vol_box = vol_box
-        vol_box.append(Gtk.Image.new_from_icon_name("audio-volume-low-symbolic")); vol_box.append(self.volume)
+        vol_box.append(Gtk.Image.new_from_icon_name("audio-volume-low-symbolic"))
+        # Card 437eb092: the level (switchable) right under the slider.
+        slider = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER); slider.append(self.volume)
+        self.meter = LevelMeter(self.player, margin_start=10, margin_end=10, visible=self.player.meter); slider.append(self.meter)
+        vol_box.append(slider)
         header.pack_end(vol_box)
 
         # ---- sidebar ----
@@ -854,6 +856,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
     def _player_changed(self, what):
         if what == "spectrum":
             return
+        if what == "meter":
+            self.meter.set_visible(self.player.meter); return
         t = self.player.current
         self._syncing = True
         self.play_btn.set_icon_name("media-playback-pause-symbolic" if self.player.playing else "media-playback-start-symbolic")

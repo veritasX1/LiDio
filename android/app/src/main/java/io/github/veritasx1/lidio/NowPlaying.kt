@@ -168,12 +168,29 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
             Big(Symbol.Forward, tr("Weiter"), 40.dp) { playback.next() }
         }
 
+        // Card 437eb092: with the boost the slider goes to 200 %; the red part glows while the sound really overdrives
+        // (heard in Dsp, 0.7 s afterglow), and the level shows under it when switched on.
+        var clipping by remember { mutableStateOf(false) }
+        var level by remember { mutableFloatStateOf(0f) }
+        val meter = playback.meter
+        LaunchedEffect(playback.boost, meter, playback.playing) {
+            if (!playback.playing || !(playback.boost || meter)) { clipping = false; level = 0f; return@LaunchedEffect }
+            var until = 0L
+            while (true) {
+                val now = androidx.compose.runtime.withFrameMillis { it }
+                val heard = Dsp.level()
+                if (heard > 1f) until = now + 700
+                clipping = now < until
+                level = (heard * (playback.volume / Dsp.boost).coerceAtMost(1f)).coerceAtMost(1f).let { if (heard > 1f) -it else it }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             SymbolIcon(Symbol.SpeakerLow, soft, 16.dp)
             IosSlider(playback.volume, { playback.changeVolume(it) }, tr("Lautstärke"), Modifier.weight(1f).padding(horizontal = 10.dp),
-                fill = white.copy(alpha = 0.9f), track = white.copy(alpha = 0.25f), thumb = false)
+                fill = white.copy(alpha = 0.9f), track = white.copy(alpha = 0.25f), thumb = false, top = playback.maxVolume, clipping = clipping)
             SymbolIcon(Symbol.SpeakerHigh, soft, 18.dp)
         }
+        if (meter) LevelMeter(level, soft, white, Modifier.padding(start = 26.dp, end = 28.dp, top = if (playback.boost) 10.dp else 2.dp))
         // Like iOS's bottom row (lyrics · AirPlay · queue): lyrics · order · Winamp · queue. The music video is in "•••".
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             // No text found: the button stays dim and does nothing – the listener is never disturbed (card 7ac89c11).
@@ -366,5 +383,19 @@ fun showOutputSwitcher(context: android.content.Context) {
     runCatching {
         context.sendBroadcast(android.content.Intent("com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG").setPackage("com.android.systemui")
             .putExtra("package_name", context.packageName))
+    }
+}
+
+
+/** The level under the volume slider (card 437eb092, switchable): `level` 0…1, negative while it overdrives – then red. */
+@Composable
+fun LevelMeter(level: Float, dim: Color, track: Color, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Label(tr("Pegel"), 12f, color = dim, modifier = Modifier.padding(end = 8.dp))
+        androidx.compose.foundation.Canvas(Modifier.weight(1f).height(4.dp).semantics { contentDescription = tr("Pegel") }) {
+            val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
+            drawRoundRect(track.copy(alpha = 0.22f), cornerRadius = r)
+            drawRoundRect(if (level < 0f) ClipRed else dim, size = androidx.compose.ui.geometry.Size(size.width * kotlin.math.abs(level), size.height), cornerRadius = r)
+        }
     }
 }

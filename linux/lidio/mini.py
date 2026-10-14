@@ -467,7 +467,7 @@ class WinampWindow(Gtk.Window):
             self._sprite(cr, "MAIN_STEREO", 239, 41)
         self._sprite(cr, "MAIN_MONO", 212, 41)
         self._vis_at.append(("main", 24, 43))      # drawn every frame, on top of the still picture
-        vol = p.volume()
+        vol = min(1.0, p.volume())     # Winamp's own slider ends at 100 % – the boost is set in LiDio's sliders (card 437eb092)
         self._sprite(cr, "MAIN_VOLUME_BACKGROUND", 107, 57, 68, 13, 0, round(vol * 27) * 15)
         self._sprite(cr, "MAIN_VOLUME_THUMB", 107 + round(vol * 51), 58)
         # Balance (card 50adb215): the background darkens towards the sides like Winamp's, the thumb travels 24 px.

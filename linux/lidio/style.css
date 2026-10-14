@@ -150,3 +150,10 @@ window.modern .player-capsule .lcd { background: none; border: none; min-height:
 button.add-music { color: @accent_color; font-weight: 600; }
 /* Card 4521aad4: the title being heard in "Musik hinzufügen" – a pause sign on its cover */
 .sample-sign { color: white; background: alpha(black, 0.45); border-radius: 4px; -gtk-icon-size: 16px; }
+/* Card 437eb092: the value over the volume slider while it moves – red past 100 % (boost) */
+popover.boost-pct > contents { padding: 1px 6px; min-height: 0; border-radius: 6px; background: alpha(black, 0.6); color: white; box-shadow: none; }
+popover.boost-pct label { font-size: 12px; font-weight: 600; font-feature-settings: "tnum"; color: white; }
+popover.boost-pct.over > contents { background: #ff6b6b; }
+popover.boost-pct.over label { color: #2a0b0b; }
+.np-meter label { opacity: 0.55; }
+.np-meter { color: white; }

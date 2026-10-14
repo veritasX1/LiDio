@@ -7,6 +7,7 @@ from gi.repository import GLib, Gtk, Gdk, Pango
 from .covers import Cover, load
 from .player import REPEAT_OFF, REPEAT_ONE
 from .i18n import _
+from .widgets import LevelMeter, VolumeScale
 
 
 class NowPlaying(Gtk.Overlay):
@@ -45,10 +46,14 @@ class NowPlaying(Gtk.Overlay):
         left.append(controls)
         vol = Gtk.Box(spacing=8, margin_top=10)
         vol.append(Gtk.Image.new_from_icon_name("audio-volume-low-symbolic"))
-        self.volume = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 1, 0.01); self.volume.set_draw_value(False); self.volume.set_hexpand(True)
-        self.volume.connect("value-changed", lambda s: self.player.set_volume(s.get_value()) if not self._sync else None)
+        self.volume = VolumeScale(self.player, label100=True, hexpand=True)
+        self.volume.set_margin_bottom(8)        # room for "100 %" under the mark
         vol.append(self.volume); vol.append(Gtk.Image.new_from_icon_name("audio-volume-high-symbolic"))
         left.append(vol)
+        # Card 437eb092: the level, when switched on in the settings.
+        self.meter = Gtk.Box(spacing=8, margin_start=26, margin_end=26, css_classes=["np-meter"], visible=self.player.meter)
+        self.meter.append(Gtk.Label(label=_("Pegel"), css_classes=["caption"])); self.meter.append(LevelMeter(self.player))
+        left.append(self.meter)
         body.append(left)
 
         self.lyrics = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, width_request=460, margin_top=200, margin_bottom=260)
@@ -78,13 +83,14 @@ class NowPlaying(Gtk.Overlay):
     def _changed(self, what):
         if what == "spectrum":
             return
+        if what == "meter":
+            self.meter.set_visible(self.player.meter); return
         p, t = self.player, self.player.current
         self._sync = True
         self.play.set_icon_name("media-playback-pause-symbolic" if p.playing else "media-playback-start-symbolic")
         for b, on in ((self.shuffle, p.shuffle), (self.repeat, p.repeat != REPEAT_OFF)):
             (b.add_css_class if on else b.remove_css_class)("np-on")
         self.repeat.set_icon_name("media-playlist-repeat-song-symbolic" if p.repeat == REPEAT_ONE else "media-playlist-repeat-symbolic")
-        self.volume.set_value(p.volume())
         self._sync = False
         if what in ("track", "state") and t:
             self.title.set_text(t.title); self.artist.set_text(" — ".join(x for x in (t.artist, t.album) if x))
