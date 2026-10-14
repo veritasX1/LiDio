@@ -2,22 +2,27 @@ package io.github.veritasx1.lidio
 
 import io.github.veritasx1.lidio.i18n.tr
 
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -25,19 +30,23 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -87,42 +96,54 @@ fun GlassCircle(symbol: Symbol, description: String, size: Dp = 44.dp, onClick: 
 }
 
 /** Bottom of the "Modern" look: the mini player as a glass capsule, below it the tab bar as a glass pill and Search as its own
- *  glass circle beside it – like Music in iOS 26. */
+ *  glass circle beside it – like Music in iOS 26. Scrolling down shrinks it (card 100fe1a1, Olaf: „weich schrumpfen“): one
+ *  progress value runs from 0 (full) to 1 (small) on a spring without overshoot, and everything follows it – the pill narrows
+ *  into the circle of the current tab while its labels fade out and the tab's symbol fades in, the mini player glides down
+ *  into the row between that circle and Search, Search gets a little smaller. Nothing is swapped from one frame to the next. */
 @Composable
 fun ModernChrome(state: AppState, server: MusicServer, modifier: Modifier = Modifier) {
     val ink = Ink
     val playback = state.playback
     val small = state.chromeSmall
-    Column(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, end = 16.dp, bottom = 6.dp)
-        .animateContentSize(spring(dampingRatio = 0.8f, stiffness = 400f))) {
-        val track = playback.current
-        if (track != null && !small) {
-            MiniCapsule(state, server, track, Modifier.fillMaxWidth().tourAnchor("miniplayer"))
-            Spacer(Modifier.height(10.dp))
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (small) {
-                // Shrunk: only the current tab, as a circle (in Search the search circle on the right is that already);
-                // a tap brings the whole bar back.
-                if (state.tab != Tab.Search) Box(Modifier.size(56.dp).glass(CircleShape).clickable(role = Role.Button) { state.chromeSmall = false }
+    val p by animateFloatAsState(if (small) 1f else 0f, spring(dampingRatio = 1f, stiffness = 380f), label = "chrome")
+    val track = playback.current
+    val search = state.tab == Tab.Search
+    BoxWithConstraints(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, end = 16.dp, bottom = 6.dp)) {
+        val w = maxWidth
+        val mini = if (track != null) 56.dp + 10.dp else 0.dp
+        val rowH = lerp(62.dp, 56.dp, p)
+        val rowY = lerp(mini, 0.dp, p)
+        val searchSize = rowH
+        // The pill keeps its left edge and narrows into the tab circle (in Search there is no circle: it narrows away and fades).
+        val pillW = lerp(w - 62.dp - 12.dp, if (search) 0.dp else 56.dp, p)
+        val pillAlpha = if (search) 1f - p else 1f
+        // Small: the mini player sits between the circle and Search.
+        val miniX = lerp(0.dp, if (search) 0.dp else 66.dp, p)
+        val miniW = lerp(w, w - searchSize - 10.dp - miniX, p)
+        Box(Modifier.fillMaxWidth().height(rowY + rowH)) {
+            if (track != null) MiniCapsule(state, server, track, p,
+                Modifier.offset(x = miniX).width(miniW).tourAnchor("miniplayer"))
+            if (pillW > 0.5.dp) Box(Modifier.offset(y = rowY).width(pillW).height(rowH).graphicsLayer { alpha = pillAlpha }
+                .glass(RoundedCornerShape(rowH / 2))) {
+                // Full: the three tabs. They fade out over the first half of the way, so they never squeeze visibly.
+                val tabsAlpha = (1f - 2f * p).coerceIn(0f, 1f)
+                if (tabsAlpha > 0f) Row(Modifier.requiredWidth(w - 62.dp - 12.dp).fillMaxHeight().padding(4.dp)
+                    .graphicsLayer { alpha = tabsAlpha }.then(if (small) Modifier.clearAndSetSemantics {} else Modifier),
+                    horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    Tab.entries.filter { it != Tab.Search }.forEach { tab -> ModernTab(state, tab, Modifier.weight(1f).tourAnchor(when (tab) { Tab.Start -> "start"; Tab.New -> "neu"; else -> "mediathek" })) }
+                }
+                // Small: only the current tab as a circle; a tap brings the whole bar back.
+                val iconAlpha = (2f * p - 1f).coerceIn(0f, 1f)
+                if (small && !search) Box(Modifier.fillMaxSize().graphicsLayer { alpha = iconAlpha }.clickable(role = Role.Button) { state.chromeSmall = false }
                     .semantics { contentDescription = tr("{label} – Leiste zeigen", "label" to state.tab.label) }, contentAlignment = Alignment.Center) {
                     SymbolIcon(state.tab.symbol, ink.tint, 24.dp, filled = true)
                 }
-                if (state.tab != Tab.Search) Spacer(Modifier.width(10.dp))
-                if (track != null) MiniCapsule(state, server, track, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
-                Spacer(Modifier.width(10.dp))
-            } else {
-                Row(Modifier.weight(1f).height(62.dp).glass(RoundedCornerShape(31.dp)).padding(4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Tab.entries.filter { it != Tab.Search }.forEach { tab -> ModernTab(state, tab, Modifier.weight(1f).tourAnchor(when (tab) { Tab.Start -> "start"; Tab.New -> "neu"; else -> "mediathek" })) }
-                }
-                Spacer(Modifier.width(12.dp))
             }
             // Search sits apart, a circle of its own (iOS 26).
-            val on = state.tab == Tab.Search
-            val size = if (small) 56.dp else 62.dp
-            Box(Modifier.size(size).tourAnchor("suchen").glass(CircleShape).clickable(role = Role.Tab) { select(state, Tab.Search) }
+            Box(Modifier.offset(x = w - searchSize, y = rowY).size(searchSize).tourAnchor("suchen").glass(CircleShape)
+                .clickable(role = Role.Tab) { select(state, Tab.Search) }
                 .semantics { contentDescription = Tab.Search.label }, contentAlignment = Alignment.Center) {
-                SymbolIcon(Symbol.Search, if (on) ink.tint else ink.label, 26.dp, weight = 2.2f)
+                SymbolIcon(Symbol.Search, if (search) ink.tint else ink.label, 26.dp, weight = 2.2f)
             }
         }
     }
@@ -130,7 +151,7 @@ fun ModernChrome(state: AppState, server: MusicServer, modifier: Modifier = Modi
 
 /** The mini player as a glass capsule: art, title and artist, play/pause, next; a tap opens Now Playing. */
 @Composable
-private fun MiniCapsule(state: AppState, server: MusicServer, track: Track, modifier: Modifier) {
+private fun MiniCapsule(state: AppState, server: MusicServer, track: Track, p: Float, modifier: Modifier) {
     val ink = Ink
     val playback = state.playback
     Row(modifier.height(56.dp).glass(RoundedCornerShape(28.dp))
@@ -145,8 +166,10 @@ private fun MiniCapsule(state: AppState, server: MusicServer, track: Track, modi
             .semantics { contentDescription = if (playback.playing) tr("Pause") else tr("Wiedergabe") }, contentAlignment = Alignment.Center) {
             SymbolIcon(if (playback.playing) Symbol.Pause else Symbol.Play, ink.label, 22.dp, filled = true)
         }
-        if (!state.chromeSmall) Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { playback.next() }
-            .semantics { contentDescription = tr("Nächster Titel") }, contentAlignment = Alignment.Center) {
+        // "Next" makes room as the bar shrinks: it narrows and fades with the same progress.
+        if (p < 1f) Box(Modifier.width(lerp(44.dp, 0.dp, p)).height(44.dp).graphicsLayer { alpha = 1f - p }.clip(CircleShape)
+            .then(if (state.chromeSmall) Modifier.clearAndSetSemantics {} else Modifier.clickable(role = Role.Button) { playback.next() }
+                .semantics { contentDescription = tr("Nächster Titel") }), contentAlignment = Alignment.Center) {
             SymbolIcon(Symbol.Forward, ink.label, 24.dp, filled = true)
         }
     }

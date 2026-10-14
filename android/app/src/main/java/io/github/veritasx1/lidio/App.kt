@@ -401,10 +401,18 @@ fun LiDioApp(state: AppState) {
             val bottom = chromeHeight(playback.current != null) +
                 androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze, LocalModern provides true, LocalBottomChrome provides bottom) {
-                val scroll = remember {
+                // Card 100fe1a1: the bar changes only after a stretch of scrolling in one direction (48 dp), not on every
+                // 6 px step – a small move back and forth leaves it as it is.
+                val stretch = with(androidx.compose.ui.platform.LocalDensity.current) { 48.dp.toPx() }
+                val scroll = remember(stretch) {
                     object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+                        var run = 0f
                         override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-                            if (available.y < -6f) state.chromeSmall = true else if (available.y > 6f) state.chromeSmall = false
+                            val dy = available.y
+                            if (dy == 0f) return androidx.compose.ui.geometry.Offset.Zero
+                            run = if ((dy < 0f) == (run < 0f) || run == 0f) run + dy else dy
+                            if (run < -stretch) { state.chromeSmall = true; run = 0f }
+                            else if (run > stretch) { state.chromeSmall = false; run = 0f }
                             return androidx.compose.ui.geometry.Offset.Zero
                         }
                     }

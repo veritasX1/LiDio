@@ -313,6 +313,29 @@ class ScreensTest {
         compose.onNodeWithText("Interpreten").assertExists()
     }
 
+    /** Card 100fe1a1: the bar shrinks over several frames (no swap in one frame) and a tap on the circle brings it back. */
+    @Test
+    fun modernBarShrinksSoftly() {
+        val state = state()
+        state.modern = true
+        compose.setContent { LiDioTheme(dark = true) { LiDioApp(state) } }
+        compose.onNodeWithText("Neu hinzugefügt").assertExists()
+        compose.mainClock.autoAdvance = false
+        state.chromeSmall = true
+        for (ms in listOf(0, 60, 120, 180)) {
+            compose.mainClock.advanceTimeBy(if (ms == 0) 16 else 60)
+            if (out != null) compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst().captureRoboImage("$out/22-leiste-$ms.png")
+        }
+        compose.mainClock.advanceTimeBy(400)
+        compose.mainClock.autoAdvance = true
+        shot("22-leiste-klein")
+        compose.onNodeWithContentDescription("Start – Leiste zeigen").performClick()
+        compose.waitForIdle()
+        assert(!state.chromeSmall)
+        compose.onNodeWithContentDescription("Neu").assertExists()
+        compose.onAllNodesWithContentDescription("Start – Leiste zeigen").assertCountEquals(0)
+    }
+
     @Test
     fun albumPlaysFromTheTappedTitle() {
         val state = state()
