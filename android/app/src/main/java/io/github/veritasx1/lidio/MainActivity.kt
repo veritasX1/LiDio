@@ -43,6 +43,13 @@ class MainActivity : ComponentActivity() {
     private fun handle(intent: android.content.Intent?) {
         intent?.data?.let(Shared::parse)?.let { state.pendingShare = it }
         intent?.data?.let(SharedList::parse)?.let { state.pendingList = it }
+        // Card c9b15c67: LiDio's own link handed over through "In LiDio laden" opens like a tap on it, not in the Lader.
+        if (intent?.action == android.content.Intent.ACTION_SEND) {
+            val own = intent.getStringExtra(android.content.Intent.EXTRA_TEXT)?.let { Regex("""(https|lidio)://\S+""").find(it)?.value }
+                ?.let { android.net.Uri.parse(it) }
+            own?.let(Shared::parse)?.let { state.pendingShare = it; return }
+            own?.let(SharedList::parse)?.let { state.pendingList = it; return }
+        }
         if (!Variant.PRIVATE || intent == null) return
         // LiDio privat: the download notification opens "Aus dem Netz" …
         if (intent.getBooleanExtra("netz", false)) {

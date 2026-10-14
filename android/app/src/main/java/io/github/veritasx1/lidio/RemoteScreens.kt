@@ -83,22 +83,36 @@ fun RemoteScreen(state: AppState, server: MusicServer, route: Route.RemotePage) 
     // A pasted or shared link knows only the id – name, owner and picture come with the titles.
     val list = load.value?.first ?: route.list
     val web = androidx.compose.runtime.remember { Variant.webServer(context) }
+    /** Card c9b15c67: LiDio privat looks in the own library first – what is there plays from the own server, only the rest
+     *  comes from the internet (before, a received Mixtape played every title from the internet, sometimes the wrong song). */
+    val wantedList = load.value?.second
+    var own by remember(wantedList) { mutableStateOf<Map<Int, Track>?>(null) }
+    fun ownOf(wanted: List<Wanted>): Map<Int, Track> = if (server.kind == ServerKind.Web) emptyMap()
+        else Matcher.run(server, wanted).withIndex().mapNotNull { (i, r) -> r.track?.takeIf { r.match == Match.Found }?.let { i to it } }.toMap()
+    if (web != null && wantedList != null) androidx.compose.runtime.LaunchedEffect(wantedList) {
+        own = withContext(Dispatchers.IO) { runCatching { ownOf(wantedList) }.getOrDefault(emptyMap()) }
+    }
     /** Card 970f3578: playing from here – through the variant's music source (one title found after the other, the first plays at once);
-     *  the public LiDio from the own server, as far as it has the titles. */
+     *  the public LiDio from the own server, as far as it has the titles. [started] already plays: the titles from [from] on follow it. */
     fun playAll(wanted: List<Wanted>, from: Int = 0, shuffled: Boolean = false, started: Track? = null) {
-        val order = (if (shuffled) wanted.shuffled() else wanted.drop(from) + wanted.take(from))
+        val order = wanted.indices.toList().let { if (shuffled) it.shuffled() else if (started != null) it.drop(from) else it.drop(from) + it.take(from) }
         scope.launch {
             if (web != null) {
-                val lines = order.map { it.toString() }
-                // A tapped title already plays (started): the others follow behind it.
-                val first = started ?: lines.firstNotNullOfOrNull { l -> withContext(Dispatchers.IO) { MissingHits.find(context, l) } }
-                    ?: run { state.notice = tr("Bei {MUSIC} nichts davon gefunden.", "MUSIC" to Variant.MUSIC); return@launch }
-                if (started == null) state.playback.play(web, listOf(first))
-                lines.forEach { l -> withContext(Dispatchers.IO) { MissingHits.find(context, l) }?.let { t ->
-                    if (t.id != first.id && state.playback.current != null) state.playback.addToQueue(web, t) } }
+                val mine = own ?: withContext(Dispatchers.IO) { runCatching { ownOf(wanted) }.getOrDefault(emptyMap()) }
+                suspend fun pick(i: Int): Pair<MusicServer, Track>? = mine[i]?.let { server to it }
+                    ?: withContext(Dispatchers.IO) { MissingHits.find(context, wanted[i].toString()) }?.let { web to it }
+                var rest = order
+                if (started == null) {
+                    var first: Pair<MusicServer, Track>? = null
+                    while (first == null && rest.isNotEmpty()) { first = pick(rest.first()); rest = rest.drop(1) }
+                    if (first == null) { state.notice = tr("Bei {MUSIC} nichts davon gefunden.", "MUSIC" to Variant.MUSIC); return@launch }
+                    state.playback.play(first.first, listOf(first.second))
+                }
+                rest.forEach { i -> pick(i)?.let { (source, t) -> if (state.playback.current != null) state.playback.addToQueue(source, t) } }
             } else {
+                val tracks = order.map { wanted[it] }
                 state.notice = tr("Sucht die Titel auf deinem Server …")
-                val found = withContext(Dispatchers.IO) { Matcher.run(server, order) }.filter { it.match == Match.Found }.mapNotNull { it.track }
+                val found = withContext(Dispatchers.IO) { Matcher.run(server, tracks) }.filter { it.match == Match.Found }.mapNotNull { it.track }
                 if (found.isEmpty()) state.notice = tr("Keiner dieser Titel liegt auf deinem Server.") else state.playback.play(server, found)
             }
         }
@@ -127,21 +141,29 @@ fun RemoteScreen(state: AppState, server: MusicServer, route: Route.RemotePage) 
                         Capsule(Symbol.Play, tr("Wiedergabe"), Modifier.weight(1f)) { playAll(wanted) }
                         Capsule(Symbol.Shuffle, tr("Zufall"), Modifier.weight(1f)) { playAll(wanted, shuffled = true) }
                     }
-                    Label(if (web != null) tr("Antippen spielt einen Titel über {MUSIC}, ↓ lädt ihn. Oben rechts überträgst du die ganze Playlist auf deinen Server.", "MUSIC" to Variant.MUSIC)
+                    Label(if (web != null) tr("Was in deiner Mediathek liegt, spielt von deinem Server, die übrigen Titel über {MUSIC}, ↓ lädt sie. Oben rechts überträgst du die ganze Playlist auf deinen Server.", "MUSIC" to Variant.MUSIC)
                         else tr("Antippen spielt einen Titel von deinem Server, wenn er dort liegt. Oben rechts überträgst du die Playlist auf deinen Server."),
                         13f, color = ink.secondary, lines = 3, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
                 }
-                if (web != null) item {
-                    // Covers and lengths come in one after the other in the background, without tapping.
-                    androidx.compose.runtime.LaunchedEffect(wanted) {
-                        wanted.forEach { w -> if (MissingHits.known(context, w.toString()) == null) {
+                val mine = own
+                if (web != null && mine != null) item {
+                    // Covers and lengths of the missing ones come in one after the other in the background, without tapping.
+                    androidx.compose.runtime.LaunchedEffect(wanted, mine) {
+                        wanted.forEachIndexed { i, w -> if (i !in mine && MissingHits.known(context, w.toString()) == null) {
                             withContext(Dispatchers.IO) { MissingHits.find(context, w.toString()) }; MissingTick.value.intValue++ } }
                     }
                 }
-                if (web != null) itemsIndexed(wanted, key = { i, w -> "w$i$w" }) { i, w ->
-                    MissingTrackRow(state, w.toString(), dim = false, number = i + 1, cover = w.cover) { t -> state.playback.play(web, listOf(t)); playAll(wanted.drop(i + 1), started = t) }
+                // Until the own library has answered, the titles as sent – neither from the server nor from the internet yet.
+                if (web != null && mine == null) itemsIndexed(wanted, key = { i, w -> "s$i$w" }) { i, w ->
+                    ListRow(w.title, w.artist, height = 60.dp, leading = { Cover(w.cover, Modifier.size(48.dp), 5.dp) })
                 }
-                else itemsIndexed(wanted) { i, w -> ListRow(w.title, w.artist, height = 60.dp, leading = {
+                if (web != null && mine != null) itemsIndexed(wanted, key = { i, w -> "w$i$w" }) { i, w ->
+                    // Like a playlist in Apple Music: cover, title, artist – no numbers, own and internet rows alike.
+                    val t = mine[i]
+                    if (t != null) TrackRow(state, server, t) { state.playback.play(server, listOf(t)); playAll(wanted, from = i + 1, started = t) }
+                    else MissingTrackRow(state, w.toString(), dim = false, cover = w.cover) { t -> state.playback.play(web, listOf(t)); playAll(wanted, from = i + 1, started = t) }
+                }
+                if (web == null) itemsIndexed(wanted) { i, w -> ListRow(w.title, w.artist, height = 60.dp, leading = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Label("${i + 1}", 15f, color = ink.secondary, tabular = true, modifier = Modifier.padding(end = 10.dp))
                             Cover(w.cover, Modifier.size(48.dp), 5.dp)
