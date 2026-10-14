@@ -164,6 +164,39 @@ class ScreensTest {
         compose.waitUntil(3000) { list == five }
     }
 
+    /** Card fc184653 (Olaf: „wir halten uns hier an apple“): taking a loaded title out of a Mixtape only changes the list –
+     *  the download stays on the phone, also once the title is in the Mixtape again. */
+    @Test
+    fun aRemovedTitleKeepsItsDownload() {
+        val five = server.tracks.take(5)
+        val list = five.toMutableList()
+        val emby = object : MusicServer by server {
+            override val kind = ServerKind.Emby
+            override fun playlist(id: String) = Playlist("m1", "Testkassette", list.size, mixtape = true) to list.toList()
+            override fun removeFromPlaylist(playlistId: String, index: Int, trackId: String) = list.removeAt(index).let { true }
+            override fun addToPlaylist(playlistId: String, tracks: List<Track>) = list.addAll(tracks)
+        }
+        val accounts = Accounts(context)
+        accounts.save(Account("test", ServerKind.Emby, "http://test", "test", "geheim", "Emby (Test)"))
+        val key = Offline.downloadKey("test", five[1])
+        Index.add(context, key, Index.encode(five[1]).put("uri", "http://download").toString(), Index.DOWNLOADED)
+        val state = AppState(accounts, Playback(context)) { emby }.apply { probe = { _, _ -> true }; modern = false }
+        compose.setContent { LiDioTheme(dark = false) { PlaylistScreen(state, emby, Route.PlaylistPage("m1", "Testkassette")) } }
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Bearbeiten").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithContentDescription("Auf diesem Telefon").assertCountEquals(1)
+        compose.onNodeWithText("Bearbeiten").performClick()
+        compose.onNodeWithContentDescription("„${five[1].title}“ entfernen").performClick()
+        compose.onNodeWithText("Entfernen").performClick()
+        compose.waitUntil(3000) { list.size == 4 }
+        compose.onNodeWithText("Fertig").performClick()
+        assertTrue(Index.entry(context, key) != null)
+        emby.addToPlaylist("m1", listOf(five[1]))   // "Musik hinzufügen" puts it in again
+        compose.runOnUiThread { LoadCache.clear(); state.generation++ }
+        compose.waitUntil(3000) { compose.onAllNodesWithText(five[1].title).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithContentDescription("Auf diesem Telefon").assertCountEquals(1)
+        Index.remove(context, key)
+    }
+
     /** Card d1799111: on an own playlist the title's menu ends in red with "Aus Playlist entfernen". */
     @Test
     fun playlistMenuRemoves() {
