@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -71,7 +72,22 @@ val Ink: Palette @Composable get() = LocalPalette.current
 
 @Composable
 fun LiDioTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    // Card a8fcbf19: the activity keeps running when the phone switches light ↔ dark (configChanges uiMode), so the bar icons
+    // follow the theme here on every change – enableEdgeToEdge() only set them once at the start. On a cover page they stay white.
+    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+    val covered = StatusBar.covers
+    androidx.compose.runtime.SideEffect {
+        activity?.window?.let { androidx.core.view.WindowCompat.getInsetsController(it, it.decorView) }?.run {
+            isAppearanceLightStatusBars = !dark && covered == 0
+            isAppearanceLightNavigationBars = !dark
+        }
+    }
     CompositionLocalProvider(LocalPalette provides if (dark) DarkPalette else LightPalette, content = content)
+}
+
+/** How many cover-coloured pages are open – while one is, the status bar writes white. */
+object StatusBar {
+    var covers by androidx.compose.runtime.mutableIntStateOf(0)
 }
 
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)

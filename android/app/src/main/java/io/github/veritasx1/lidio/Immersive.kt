@@ -1,6 +1,5 @@
 package io.github.veritasx1.lidio
 
-import android.app.Activity
 import android.graphics.Bitmap
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -26,10 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 
 /**
  * Album and playlist pages like Apple Music in iOS 26.4 (Olaf 05.10.2026, "den modernen Apple Music Modus"): the cover fills
@@ -69,12 +66,10 @@ object PageColor {
 @Composable
 fun ImmersivePage(ground: Color?, content: @Composable () -> Unit) {
     val colour by animateColorAsState(ground ?: PageColor.waiting, tween(350), label = "Seitenfarbe")
-    val activity = LocalContext.current as? Activity
-    DisposableEffect(activity) {
-        val bars = activity?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }
-        val before = bars?.isAppearanceLightStatusBars
-        bars?.isAppearanceLightStatusBars = false
-        onDispose { if (before != null) bars.isAppearanceLightStatusBars = before }
+    // The theme sets the bar from the current light/dark (card a8fcbf19), not from a value remembered when the page opened.
+    DisposableEffect(Unit) {
+        StatusBar.covers++
+        onDispose { StatusBar.covers-- }
     }
     CompositionLocalProvider(LocalPalette provides PageColor.palette(colour)) {
         Box(Modifier.fillMaxSize().background(colour)) { content() }
