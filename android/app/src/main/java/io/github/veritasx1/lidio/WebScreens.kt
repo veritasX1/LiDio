@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -582,6 +583,7 @@ object MissingTick { val value = androidx.compose.runtime.mutableIntStateOf(0) }
 
 /** A missing title in its place: greyed like an unavailable title in Apple Music; cover and length as soon as known. LiDio privat:
  *  a tap plays it from the internet, ↓ loads it. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, dim: Boolean = true, number: Int? = null,
                     cover: String? = null,
@@ -616,9 +618,16 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
             if (Lader.jobs[hit.key]?.first == "fertig") { Keep.onServer(context, hit.key); state.generation++ }
         }
     }
+    // Card 95e28659 / 0aaed7d3: a long press opens the title's menu (next, last, playlist, Mixtape, load, share) instead of
+    // counting as a tap when released – the title is looked up at the music source first, if not known yet.
+    var menu by remember { mutableStateOf<Track?>(null) }
+    menu?.let { t -> web?.let { w -> TrackMenu(state, w, t) { menu = null } } }
     Box(Modifier.fillMaxWidth()) {
     Row(Modifier.fillMaxWidth().then(if (showArt) Modifier else Modifier.heightIn(min = 48.dp))
-        .clickable(enabled = web != null, role = Role.Button, onClickLabel = tr("Spielen und laden")) {
+        .combinedClickable(enabled = web != null, role = Role.Button, onClickLabel = tr("Spielen und laden"), onLongClickLabel = tr("Mehr"), onLongClick = {
+            scope.launch { (found ?: withContext(Dispatchers.IO) { MissingHits.find(context, line) }).let { t ->
+                if (t != null) { found = t; menu = t } else state.notice = tr("„{title}“ ist im Netz nicht zu finden.", "title" to wanted.title) } }
+        }) {
             scope.launch { (found ?: withContext(Dispatchers.IO) { MissingHits.find(context, line) })?.let { t -> found = t
                 if (onPlay != null) onPlay(t) else web?.let { state.playback.play(it, listOf(t)) }
                 // Olaf 05.10.2026: a tap on a missing title plays it AND loads it – onto the phone and onto the server.

@@ -589,6 +589,9 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
     }
 }
 
+/** Sharing outlives the page it starts from. */
+private val artistShareScope = kotlinx.coroutines.MainScope()
+
 @Composable
 fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) {
     val ink = Ink
@@ -627,7 +630,15 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
         val net = netServer ?: return@rememberLoad null
         runCatching { net.findArtist(route.name)?.let { net.artistPage(it) } }.getOrNull()
     }
-    PageFrame(state, modern, ground, trailing = null) {
+    // Card 0aaed7d3: "Teilen" like iOS's artist page – the top titles as a list link the receiver's LiDio rebuilds.
+    val shareable = shown?.top.orEmpty().filter { !it.unavailable }
+    val trailing: (@Composable () -> Unit)? = if (shareable.isEmpty()) null else { {
+        Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) {
+            val name = shown?.artist?.name?.ifEmpty { null } ?: route.name
+            artistShareScope.launch { shareList(context, state, server, name, null, shareable) }
+        }.semantics { contentDescription = tr("Teilen") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Share, Ink.tint, 22.dp) }
+    } }
+    PageFrame(state, modern, ground, trailing) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             if (!modern) largeTitle(route.name, topInset = false)
             loading(Load(shown, load.error.takeIf { shown == null }, load.loading), retry) { own ->

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -100,16 +101,20 @@ fun Label(text: String, size: Float = 17f, weight: Int = 400, color: Color = Ink
 @Composable
 fun ListRow(title: String, subtitle: String? = null, onClick: (() -> Unit)? = null, leading: (@Composable () -> Unit)? = null,
             trailing: (@Composable () -> Unit)? = null, titleColor: Color = Ink.label, separator: Boolean = true, height: Dp = 44.dp,
-            inset: Dp = 16.dp, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null, subtitleSymbol: Symbol? = null) {
+            inset: Dp = 16.dp, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null, subtitleSymbol: Symbol? = null,
+            /** Card 0aaed7d3: menu rows break into a second line like iOS instead of being cut off ("Zum Mixtape hinzufüg…"). */
+            titleLines: Int = 1) {
     val ink = Ink
     Row(modifier.fillMaxWidth().then(if (onClick != null) Modifier.combinedClickable(role = Role.Button, onClick = onClick,
             onLongClick = onLongClick, onLongClickLabel = if (onLongClick != null) tr("Mehr") else null) else Modifier)
         .padding(start = inset), verticalAlignment = Alignment.CenterVertically) {
         leading?.let { it(); Box(Modifier.width(12.dp)) }
         Box(Modifier.weight(1f)) {
-            Row(Modifier.fillMaxWidth().padding(end = 16.dp).padding(vertical = 6.dp).height(height - 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Label(title, color = titleColor)
+            Row(Modifier.fillMaxWidth().padding(end = 16.dp).padding(vertical = 6.dp).then(if (titleLines > 1) Modifier.heightIn(min = height - 12.dp) else Modifier.height(height - 12.dp)),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).then(if (titleLines > 1 && trailing != null) Modifier.padding(end = 8.dp) else Modifier)) {
+                    // The "…" of a menu entry stays with its last word when the line breaks.
+                    Label(if (titleLines > 1) title.replace(" …", "\u00A0…") else title, color = titleColor, lines = titleLines)
                     subtitle?.let {
                         if (subtitleSymbol == null) Label(it, 13f, color = ink.secondary)
                         else Row(verticalAlignment = Alignment.CenterVertically) {

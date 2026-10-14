@@ -110,7 +110,13 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
         MenuRow(tr("Als Nächstes spielen"), Symbol.PlayNext) { withTracks { state.playback.playNextAll(server, it) }; onClose() }
         MenuRow(tr("Zuletzt spielen"), Symbol.PlayLast) { withTracks { state.playback.addAllToQueue(server, it) }; onClose() }
         MenuRow(tr("Zur Playlist hinzufügen …"), Symbol.Playlists) { withTracks { mixing = false; picking = it } }
-        if (server.hasMixtapes()) MenuRow(tr("Zum Mixtape hinzufügen …"), Symbol.CassetteAdd) { withTracks { mixing = true; picking = it } }
+        // Card 0aaed7d3: an album from the internet onto a Mixtape of the own server, too (LiDio-Lader).
+        if (remember(server) { state.addTarget(server) }.hasMixtapes()) MenuRow(tr("Zum Mixtape hinzufügen …"), Symbol.CassetteAdd) { withTracks { mixing = true; picking = it } }
+        // Card 0aaed7d3: albums (and playlists from the internet) can be shared like in iOS – as a list link.
+        if (pin.kind == "album" || pin.web) MenuRow(tr("Teilen …"), Symbol.Share) {
+            withTracks { tracks -> scope.launch { shareList(context, state, server, pin.name, subtitle?.takeIf { pin.kind == "album" }, tracks) } }
+            onClose()
+        }
         if (pin.kind == "playlist" && !pin.web) {
             // Card c9b15c67: the playlist as a link – the Mixtape.
             MenuRow(tr("Als Mixtape teilen …"), Symbol.Share) {
@@ -152,17 +158,52 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
 /** Card b83d7561 (Olaf 13.10.2026): Mixtapes are playlists marked on the server – only Emby and Jellyfin can mark them. */
 fun MusicServer.hasMixtapes() = kind == ServerKind.Emby || kind == ServerKind.Jellyfin
 
+/** Card 0aaed7d3 (Olaf 14.10.2026: „von überall aus lieder den playlists und mixtapes hinzufügen“): where "Zur Playlist/Zum Mixtape
+ *  hinzufügen" puts titles. Titles from the internet go to the own Emby/Jellyfin server in LiDio privat – the LiDio-Lader brings them
+ *  there; otherwise (and while the own server doesn't answer) they stay with their source, the phone's own web playlists. */
+fun AppState.addTarget(server: MusicServer): MusicServer {
+    if (server.kind != ServerKind.Web || !Variant.PRIVATE || fallback) return server
+    val a = account?.takeIf { it.kind == ServerKind.Emby || it.kind == ServerKind.Jellyfin } ?: return server
+    return serverFor(a.copy(address = address.ifEmpty { a.address }))
+}
+
+/** Puts titles of [source] into a playlist of [target] (blocking). The same server: straight in. Titles from the internet: what the
+ *  own library has already goes in at once (Matcher, like an opened link), the rest the LiDio-Lader loads onto the server and puts
+ *  at the playlist's end. Returns how many are still being loaded, or null when it didn't work. */
+fun AppState.addAnywhere(source: MusicServer, target: MusicServer, playlistId: String, tracks: List<Track>): Int? {
+    if (source === target || source.kind != ServerKind.Web) return if (target.addToPlaylist(playlistId, tracks)) 0 else null
+    val a = account ?: return null
+    val results = Matcher.run(target, tracks.map { Wanted(it.title, it.artist, it.album) })
+    val have = results.filter { it.match != Match.Missing }.mapNotNull { it.track }
+    val missing = tracks.filterIndexed { i, _ -> results[i].match == Match.Missing || results[i].track == null }
+    if (have.isNotEmpty() && !target.addToPlaylist(playlistId, have)) return null
+    if (missing.isEmpty()) return 0
+    if (!Lader.available(a, address)) return null
+    missing.forEach { t ->
+        val hit = t.asHit(source)
+        // Loaded before without a playlist: the Lader is asked again, this time for the playlist.
+        if (Lader.jobs[hit.key]?.first == "fertig") Lader.jobs.remove(hit.key)
+        Lader.load(a, address, hit, playlistId)
+    }
+    return missing.size
+}
+
 /** "Zur Playlist hinzufügen": the own playlists, or a new one (a name, then created with these titles).
  *  mixtapes (card b83d7561): "Zum Mixtape hinzufügen" – only the Mixtapes, a new one is marked as Mixtape. */
 @Composable
 fun PlaylistPicker(state: AppState, server: MusicServer, tracks: List<Track>, mixtapes: Boolean = false, onClose: () -> Unit) {
     val ink = Ink
     val scope = rememberCoroutineScope()
-    val (lists, _) = rememberLoad(server, if (mixtapes) "picker-mixtapes" else "picker") {
-        server.playlists().filter { (server.kind != ServerKind.Web || it.id.startsWith("eigene-")) && (!mixtapes || it.mixtape) } }
+    // Card 0aaed7d3: titles from the internet into the own server's playlists (LiDio-Lader) where there is one.
+    val target = remember(server, state.account?.id) { state.addTarget(server) }
+    val (lists, _) = rememberLoad(target, if (mixtapes) "picker-mixtapes" else "picker") {
+        target.playlists().filter { (target.kind != ServerKind.Web || it.id.startsWith("eigene-")) && (!mixtapes || it.mixtape) } }
     var naming by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     fun done(text: String) { state.notice = text; state.generation++; onClose() }
+    /** What the notice adds when titles still come through the Lader. */
+    fun later(loading: Int) = if (loading == 0) "" else " " + if (loading == 1) tr("Der Titel wird erst auf den Server geladen.")
+        else tr("{n} Titel werden erst auf den Server geladen.", "n" to loading)
     MenuSheet(if (mixtapes) tr("Zum Mixtape hinzufügen") else tr("Zur Playlist hinzufügen"), if (tracks.size == 1) tracks[0].title else tr("{size} Titel", "size" to tracks.size), onClose) {
         if (naming) {
             val hint = if (mixtapes) tr("Name des Mixtapes") else tr("Name der Playlist")
@@ -176,9 +217,13 @@ fun PlaylistPicker(state: AppState, server: MusicServer, tracks: List<Track>, mi
             MenuRow("Anlegen", Symbol.Plus, last = true, color = ink.tint) {
                 val n = name.trim().ifEmpty { if (mixtapes) tr("Neues Mixtape") else tr("Neue Playlist") }
                 scope.launch {
-                    val ok = withContext(Dispatchers.IO) { runCatching { server.createPlaylist(n, tracks).also { if (mixtapes) server.markMixtape(it.id) } }.isSuccess }
-                    done(if (mixtapes) { if (ok) tr("Mixtape „{name}“ angelegt.", "name" to n) else tr("Das Mixtape ließ sich nicht anlegen.") }
-                         else if (ok) tr("Playlist „{n}“ angelegt.", "n" to n) else tr("Die Playlist ließ sich nicht anlegen."))
+                    val loading = withContext(Dispatchers.IO) { runCatching {
+                        if (target === server) { server.createPlaylist(n, tracks).also { if (mixtapes) server.markMixtape(it.id) }; 0 }
+                        else target.createPlaylist(n, emptyList()).let { p -> if (mixtapes) target.markMixtape(p.id); state.addAnywhere(server, target, p.id, tracks) }
+                    }.getOrNull() }
+                    val ok = loading != null
+                    done(if (mixtapes) { if (ok) tr("Mixtape „{name}“ angelegt.", "name" to n) + later(loading!!) else tr("Das Mixtape ließ sich nicht anlegen.") }
+                         else if (ok) tr("Playlist „{n}“ angelegt.", "n" to n) + later(loading!!) else tr("Die Playlist ließ sich nicht anlegen."))
                 }
             }
             return@MenuSheet
@@ -188,10 +233,10 @@ fun PlaylistPicker(state: AppState, server: MusicServer, tracks: List<Track>, mi
             items(lists.value.orEmpty(), key = { it.id }) { p ->
                 ListRow(p.name, onClick = {
                     scope.launch {
-                        val ok = withContext(Dispatchers.IO) { runCatching { server.addToPlaylist(p.id, tracks) }.getOrDefault(false) }
-                        done(if (ok) tr("Zu „{name}“ hinzugefügt.", "name" to p.name) else tr("„{name}“ lässt sich hier nicht ändern.", "name" to p.name))
+                        val loading = withContext(Dispatchers.IO) { runCatching { state.addAnywhere(server, target, p.id, tracks) }.getOrNull() }
+                        done(if (loading != null) tr("Zu „{name}“ hinzugefügt.", "name" to p.name) + later(loading) else tr("„{name}“ lässt sich hier nicht ändern.", "name" to p.name))
                     }
-                }, leading = { Cover(server.cover(p.coverId, 120), Modifier.size(40.dp), 5.dp) }, height = 56.dp)
+                }, leading = { Cover(target.cover(p.coverId, 120), Modifier.size(40.dp), 5.dp) }, height = 56.dp)
             }
         }
     }

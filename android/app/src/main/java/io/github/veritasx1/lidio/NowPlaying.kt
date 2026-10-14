@@ -142,10 +142,11 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                     Box(Modifier.size(32.dp).clip(CircleShape).background(white.copy(alpha = 0.15f))
                         .clickable(role = Role.Button, onClickLabel = tr("Mehr")) { more = true }
                         .semantics { contentDescription = tr("Mehr") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Ellipsis, white, 18.dp) }
-                    var mixing by remember { mutableStateOf(false) }
-                    if (more) NowPlayingMenu(state, server, track, onVideo = { video = true }, onClose = onClose, onShare = { sharing = true }, onMixtape = { mixing = true }) { more = false }
+                    // Card 0aaed7d3: "Zur Playlist …" (false) or "Zum Mixtape …" (true).
+                    var adding by remember { mutableStateOf<Boolean?>(null) }
+                    if (more) NowPlayingMenu(state, server, track, onVideo = { video = true }, onClose = onClose, onShare = { sharing = true }, onAdd = { adding = it }) { more = false }
                     if (sharing) ShareChoice(state, server, track) { sharing = false }
-                    if (mixing) PlaylistPicker(state, server, listOf(track), mixtapes = true) { mixing = false }
+                    adding?.let { mixtapes -> PlaylistPicker(state, server, listOf(track), mixtapes = mixtapes) { adding = null } }
                 }
             }
         }
@@ -217,7 +218,7 @@ private fun Big(symbol: Symbol, label: String, size: Dp, onClick: () -> Unit) {
 
 /** The "•••" menu of Now Playing, shaped like an iOS menu: rounded, rows with a symbol on the right, a thin line between. */
 @Composable
-private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, onVideo: () -> Unit, onClose: () -> Unit, onShare: () -> Unit = {}, onMixtape: () -> Unit = {}, onDismiss: () -> Unit) {
+private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, onVideo: () -> Unit, onClose: () -> Unit, onShare: () -> Unit = {}, onAdd: (Boolean) -> Unit = {}, onDismiss: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val ink = Ink
@@ -229,7 +230,7 @@ private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, o
         Column(Modifier.padding(ShadowRoom).width(250.dp).shadow(24.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
             .background(if (ink.dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7))) {
             @Composable fun row(label: String, symbol: Symbol, last: Boolean = false, action: () -> Unit) {
-                ListRow(label, onClick = { onDismiss(); action() }, separator = !last, trailing = { SymbolIcon(symbol, ink.label, 20.dp) })
+                ListRow(label, onClick = { onDismiss(); action() }, separator = !last, trailing = { SymbolIcon(symbol, ink.label, 20.dp) }, titleLines = 2)
             }
             // Titles from "Aus dem Netz" have no album on the server – there the entry would lead nowhere.
             val album = track.albumId?.takeIf { track.path?.contains("/Aus dem Netz/") != true }
@@ -261,8 +262,10 @@ private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, o
                 // From the own server: onto this phone for good (plays from there, also without the network) – also when it
                 // is only kept as "heard", which may be cleared again.
                 row(tr("Aufs Telefon laden"), Symbol.Downloaded) { Offline.download(context, account.id, server, listOf(track)); state.notice = tr("Wird aufs Telefon geladen …") }
-            // Card b83d7561 (Olaf 13.10.2026): what is playing straight onto a Mixtape (titles from the own server only).
-            if (!fromNet && server.hasMixtapes()) row(tr("Zum Mixtape hinzufügen …"), Symbol.CassetteAdd) { onMixtape() }
+            // Card b83d7561 (Olaf 13.10.2026): what is playing straight onto a Mixtape. Card 0aaed7d3 (Olaf 13.10. with photos): onto a
+            // playlist, too, like every title's menu – and from the internet as well (onto the own server, LiDio-Lader).
+            row(tr("Zur Playlist hinzufügen …"), Symbol.Playlists) { onAdd(false) }
+            if (androidx.compose.runtime.remember(server) { state.addTarget(server) }.hasMixtapes()) row(tr("Zum Mixtape hinzufügen …"), Symbol.CassetteAdd) { onAdd(true) }
             if (track.artist.isNotBlank()) row(tr("Zum Interpreten"), Symbol.Artists) { onClose(); state.openArtist(track) }
             // iOS: AirPlay. Android: its output picker (phone speaker, Bluetooth, cast devices).
             row(tr("Ausgabegerät …"), Symbol.SpeakerHigh) { showOutputSwitcher(context) }

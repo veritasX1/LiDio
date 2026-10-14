@@ -32,6 +32,17 @@ suspend fun shareTrack(context: Context, state: AppState, server: MusicServer, t
     context.startActivity(Intent.createChooser(send, tr("Lied teilen")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
+/** Card 0aaed7d3: an album or an artist's top titles as a list link (like a Mixtape, but without touching the server) – the
+ *  receiver's LiDio rebuilds it from the own library. Only where the user sends it. */
+suspend fun shareList(context: Context, state: AppState, server: MusicServer, name: String, by: String?, tracks: List<Track>) {
+    val account = state.account ?: return
+    val id = withContext(Dispatchers.IO) { state.shareId(account, server) }
+    val shared = SharedList(id, "", name, tracks.map { Wanted(it.title, it.artist) })
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shared.text(by))
+        .putExtra(Intent.EXTRA_SUBJECT, tr("„{title}“ in LiDio", "title" to name))
+    context.startActivity(Intent.createChooser(send, tr("Teilen")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
 /** "Als Datei teilen" (Olaf 05.10.2026): the song itself as "Interpret - Titel.mp3" with its details inside. Card da219e16:
  *  it failed now and then, because only the server's MP3 conversion was tried (slow or refused for some files) and a title on
  *  the phone was fetched again. Now in this order, the first that works: the file on the phone (download, completely heard,
@@ -106,11 +117,22 @@ fun TrackMenu(state: AppState, server: MusicServer, track: Track, remove: Pair<S
             var mixing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             if (picking) { PlaylistPicker(state, server, listOf(track), mixing) { picking = false; onClose() } }
             ListRow(tr("Zur Playlist hinzufügen …"), onClick = { mixing = false; picking = true }, trailing = { SymbolIcon(Symbol.Playlists, ink.label, 20.dp) })
-            // Card b83d7561 (Olaf 13.10.2026): a single title onto a Mixtape, too.
-            if (server.hasMixtapes()) ListRow(tr("Zum Mixtape hinzufügen …"), onClick = { mixing = true; picking = true }, trailing = { SymbolIcon(Symbol.CassetteAdd, ink.label, 20.dp) })
+            // Card b83d7561 (Olaf 13.10.2026): a single title onto a Mixtape, too. Card 0aaed7d3: a title from the internet as well –
+            // onto a Mixtape of the own server (LiDio-Lader), e.g. the "Weitere Titel im Netz" on an artist's page.
+            if (androidx.compose.runtime.remember(server) { state.addTarget(server) }.hasMixtapes()) ListRow(tr("Zum Mixtape hinzufügen …"), onClick = { mixing = true; picking = true }, trailing = { SymbolIcon(Symbol.CassetteAdd, ink.label, 20.dp) })
             if (server.kind != ServerKind.Local && server.kind != ServerKind.Web && state.account?.let { Offline.stored(context, it.id, track) } == null)
                 ListRow(tr("Aufs Telefon laden"), onClick = { state.account?.let { Offline.download(context, it.id, server, listOf(track)) }; onClose() },
                     trailing = { SymbolIcon(Symbol.Downloaded, ink.label, 20.dp) })
+            // Card 0aaed7d3 / 95e28659: a title from the internet loads from its menu, too – onto this phone, and onto the own server.
+            if (server.kind == ServerKind.Web && track.path?.startsWith("https://") == true && WebDownloads.fileFor(track) == null) {
+                val hit = track.asHit(server)
+                if (WebDownloads.jobFor(hit.key).let { it == null || it.state == WebJob.State.Failed })
+                    ListRow(tr("Laden"), onClick = {
+                        WebDownloads.add(context, listOf(hit))
+                        state.account?.let { a -> shareScope.launch(Dispatchers.IO) { runCatching { if (Lader.available(a, state.address)) Lader.load(a, state.address, hit) } } }
+                        onClose()
+                    }, trailing = { SymbolIcon(Symbol.Downloaded, ink.label, 20.dp) })
+            }
             val fav = state.playback.isFavorite(track)
             ListRow(if (fav) tr("Aus Favoriten entfernen") else "Favorit", onClick = { state.playback.toggleFavorite(track, server); onClose() },
                 trailing = { SymbolIcon(Symbol.Star, ink.label, 20.dp, filled = fav) })

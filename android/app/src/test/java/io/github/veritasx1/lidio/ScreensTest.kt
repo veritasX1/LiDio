@@ -176,8 +176,8 @@ class ScreensTest {
     @Test
     fun noMixtapeRowWithoutMixtapes() {
         compose.setContent { LiDioTheme(dark = false) { TrackMenu(state(), server, server.tracks.first()) { } } }
-        compose.onNodeWithText("Zur Playlist hinzufügen …").assertExists()
-        compose.onAllNodesWithText("Zum Mixtape hinzufügen …").assertCountEquals(0)
+        compose.onNodeWithText("Zur Playlist hinzufügen", substring = true).assertExists()
+        compose.onAllNodesWithText("Zum Mixtape hinzufügen", substring = true).assertCountEquals(0)
     }
 
     /** Card 4521aad4 (Olaf 13.10.2026): in "Musik hinzufügen" a tap on the row hears the title, a tap on another switches,
@@ -367,7 +367,10 @@ class ScreensTest {
         shot("06-wiedergabe")
         // Card ac276900: the "•••" menu – its shadow fades out softly (picture of the whole screen, the menu is a window of its own).
         compose.onNodeWithContentDescription("Mehr").performClick()
-        compose.onNodeWithText("Ausgabegerät …").assertExists()
+        compose.onNodeWithText("Ausgabegerät", substring = true).assertExists()
+        // Card 0aaed7d3: like every title's menu, "Zur Playlist hinzufügen …" (no Mixtapes on Navidrome).
+        compose.onNodeWithText("Zur Playlist hinzufügen", substring = true).assertExists()
+        compose.onAllNodesWithText("Zum Mixtape hinzufügen", substring = true).assertCountEquals(0)
         compose.waitForIdle()
         if (out != null) com.github.takahirom.roborazzi.captureScreenRoboImage("$out/06b-mehr-menue.png")
         androidx.test.espresso.Espresso.pressBack()

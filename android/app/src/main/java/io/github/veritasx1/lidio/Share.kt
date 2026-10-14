@@ -48,6 +48,12 @@ data class SharedList(val server: String, val id: String, val name: String, val 
     fun text(): String = io.github.veritasx1.lidio.i18n.tr("Ein Mixtape für dich: „{name}“ – {n} Titel, in LiDio anhören:\n{link}",
         "name" to name, "n" to items.size, "link" to link())
 
+    /** Card 0aaed7d3: an album or an artist's titles travel the same way – only the words above the link differ. */
+    fun text(by: String?): String = if (by.isNullOrEmpty()) io.github.veritasx1.lidio.i18n.tr("„{name}“ – {n} Titel, in LiDio anhören:\n{link}",
+        "name" to name, "n" to items.size, "link" to link())
+        else io.github.veritasx1.lidio.i18n.tr("„{name}“ von {artist} – {n} Titel, in LiDio anhören:\n{link}",
+        "name" to name, "artist" to by, "n" to items.size, "link" to link())
+
     companion object {
         fun pack(items: List<Wanted>): String {
             val json = org.json.JSONArray(items.map { org.json.JSONArray(listOf(it.artist, it.title)) }).toString().toByteArray()
