@@ -81,7 +81,7 @@ object Guide {
             tr("Neben dem Titel: ★ macht ihn zum Lieblingstitel (auf deinem Server gespeichert), ••• öffnet Teilen, Zum Album und Ausgabegerät (Bluetooth, Lautsprecher)."),
             tr("Unten links die Sprechblase: der Liedtext, falls es einen gibt. Ist der Winamp-Modus eingeschaltet, steht in der Mitte der Blitz für die Winamp-Ansicht. Rechts: die Warteschlange mit Zufall, ") +
                 tr("Wiederholen und Autoplay (∞ – danach geht es mit ähnlicher Musik weiter). Titel ziehst du am Griff ≡ um, nach links wischen entfernt sie."),
-            tr("Leise über Bluetooth? Einstellungen → Wiedergabe → Lautstärke-Boost: Der Lautstärkeregler reicht dann bis 200 %. Ab der Marke bei 100 % wird er rot, beim Ziehen steht der Wert in %, und glüht der rote Teil auf, verzerrt es gerade. Darunter schaltest du die Pegelanzeige ein und wählst die Bassverstärkung (Aus · 1 · 2 · 3)."))))
+            tr("Leise über Bluetooth? Einstellungen → Wiedergabe → Lautstärke-Boost: Der Lautstärkeregler reicht dann bis 300 %. Ab der Marke bei 100 % wird er rot, beim Ziehen steht der Wert in %, und glüht der rote Teil auf, ist es gerade zu laut und LiDio begrenzt die Spitzen. Darunter schaltest du die Pegelanzeige ein und wählst die Bassverstärkung (Aus · 1 · 2 · 3)."))))
         add(Chapter(tr("Playlists"), listOf(
             tr("Playlists legst du über „Zur Playlist hinzufügen“ an, oder du importierst eine Liste (Mediathek → Playlists → +). LiDio gleicht sie mit deinem Server ab."),
             tr("Titel, die dem Server fehlen, stehen grau an ihrer Stelle."),

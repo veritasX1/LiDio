@@ -48,9 +48,9 @@ class BoostTest {
     }
 
     @Before
-    fun clean() { context.getSharedPreferences("einstellungen", 0).edit().clear().commit(); Dsp.boost(1f, false); Dsp.bass(0) }
+    fun clean() { context.getSharedPreferences("einstellungen", 0).edit().clear().commit(); Dsp.boost(1f, false); Dsp.bass(0); Dsp.bassTame(false) }
 
-    /** The Now Playing slider: without the boost as before; with it to 200 %, mark, red, glow; a tap at ¾ is 150 %. */
+    /** The Now Playing slider: without the boost as before; with it to 300 %, mark at a third, red, glow; a tap at ¾ is 225 %. */
     @Test
     fun sliderPast100() {
         var value by mutableFloatStateOf(0.8f)
@@ -61,9 +61,9 @@ class BoostTest {
                     Label("Boost aus", 13f, color = white)
                     IosSlider(0.7f, {}, "aus", fill = white.copy(alpha = 0.9f), track = white.copy(alpha = 0.25f), thumb = false)
                     Label("Boost an", 13f, color = white, modifier = Modifier.padding(top = 24.dp))
-                    IosSlider(value, { value = it }, "an", fill = white.copy(alpha = 0.9f), track = white.copy(alpha = 0.25f), thumb = false, top = 2f)
+                    IosSlider(value, { value = it }, "an", fill = white.copy(alpha = 0.9f), track = white.copy(alpha = 0.25f), thumb = false, top = 3f)
                     Label("Boost an, übersteuert", 13f, color = white, modifier = Modifier.padding(top = 24.dp))
-                    IosSlider(1.7f, {}, "glüht", fill = white.copy(alpha = 0.9f), track = white.copy(alpha = 0.25f), thumb = false, top = 2f, clipping = true)
+                    IosSlider(2.6f, {}, "glüht", fill = white.copy(alpha = 0.9f), track = white.copy(alpha = 0.25f), thumb = false, top = 3f, clipping = true)
                     LevelMeter(-1f, white.copy(alpha = 0.55f), white, Modifier.padding(start = 26.dp, end = 28.dp, top = 10.dp))
                     Label("Pegel normal", 13f, color = white, modifier = Modifier.padding(top = 24.dp))
                     LevelMeter(0.6f, white.copy(alpha = 0.55f), white, Modifier.padding(start = 26.dp, end = 28.dp, top = 10.dp))
@@ -74,12 +74,12 @@ class BoostTest {
         compose.mainClock.advanceTimeBy(500)
         shot("boost-regler-dunkel")
         compose.onNodeWithContentDescription("an").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.75f, height / 2f)) }
-        assertEquals(1.5f, value, 0.01f)
+        assertEquals(2.25f, value, 0.01f)
         // Dragged over the mark: it holds at 100 % for a moment and shows the value.
         compose.mainClock.autoAdvance = false
         compose.onNodeWithContentDescription("an").performTouchInput {
-            down(androidx.compose.ui.geometry.Offset(width * 0.40f, height / 2f)); moveTo(androidx.compose.ui.geometry.Offset(width * 0.45f, height / 2f))
-            moveTo(androidx.compose.ui.geometry.Offset(width * 0.52f, height / 2f))
+            down(androidx.compose.ui.geometry.Offset(width * 0.22f, height / 2f)); moveTo(androidx.compose.ui.geometry.Offset(width * 0.30f, height / 2f))
+            moveTo(androidx.compose.ui.geometry.Offset(width * 0.35f, height / 2f))
         }
         assertEquals("holds at 100 %", 1f, value, 0.001f)
         compose.mainClock.advanceTimeBy(200)
@@ -104,11 +104,14 @@ class BoostTest {
             compose.onNodeWithText("Lautstärke-Boost einschalten?").assertExists()
             shot(if (dark) "boost-hinweis-dunkel" else "boost-hinweis-hell")
             compose.onNodeWithText("Einschalten").performClick()
-            assertTrue(playback.boost); assertTrue(Dsp.boostOn); assertEquals(2f, playback.maxVolume)
+            assertTrue(playback.boost); assertTrue(Dsp.boostOn); assertEquals(3f, playback.maxVolume)
             compose.onNodeWithText("2").performClick()
             assertEquals(2, Dsp.bass); assertEquals(2, Settings(context).bass)
             compose.onNodeWithContentDescription("Pegelanzeige").performClick()
             assertTrue(Settings(context).meter)
+            assertFalse(Dsp.bassTame)                                       // the bass taming: off from the start
+            compose.onNodeWithContentDescription("Bass bei hohem Boost anpassen").performClick()
+            assertTrue(Dsp.bassTame); assertTrue(Settings(context).bassTame)
             shot(if (dark) "boost-einstellungen-dunkel" else "boost-einstellungen-hell")
             // Off again: back to at most 100 %, LiDio adds nothing.
             compose.onNodeWithContentDescription("Lautstärke-Boost").performClick()

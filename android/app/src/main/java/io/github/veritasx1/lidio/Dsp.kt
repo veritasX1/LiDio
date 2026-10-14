@@ -28,7 +28,7 @@ object Dsp {
     @Volatile var preamp = 0f
     @Volatile var bands = FloatArray(10)
     @Volatile var balance = 0f
-    /** Card 437eb092: LiDio's own gain past the phone's 100 % (1…2 = 100…200 %), for every title and without the Winamp-Modus. */
+    /** Card 437eb092: LiDio's own gain past the phone's 100 % (1…3 = 100…300 %), for every title and without the Winamp-Modus. */
     @Volatile var boost = 1f
         private set
     /** With the boost on, overdriving is allowed; off, the bass makes room for itself (below). */
@@ -44,6 +44,20 @@ object Dsp {
 
     fun boost(factor: Float, on: Boolean = boostOn) { boost = factor.coerceIn(1f, Settings.BOOST_MAX); boostOn = on; version++ }
     fun bass(level: Int) { bass = level.coerceIn(0, 3); version++ }
+    /** Card 437eb092 (Olaf 14.10.: „ab 200% ein bisschen automatisch den bass herunter regeln“, switchable, off from the start):
+     *  with the boost past 200 % the bass shrinks evenly in dB to a third at 300 %, and a low shelf of [RUMBLE_DB] at [RUMBLE_HZ] takes away the
+     *  rumble below the speakers' reach, which only eats headroom (the same on Ubuntu). */
+    @Volatile var bassTame = false
+        private set
+    const val RUMBLE_HZ = 38f
+    const val RUMBLE_DB = -12f
+    fun bassTame(on: Boolean) { bassTame = on; version++ }
+    /** The bass in dB now – full up to 200 %, a third at 300 % when [bassTame] is on and the boost too. */
+    fun bassDb(): Float {
+        val full = BASS_DB[bass]
+        if (!bassTame || !boostOn || boost <= 2f) return full
+        return full * (1f - (boost - 2f).coerceAtMost(1f) * 2f / 3f)
+    }
 
     fun set(eqOn: Boolean, preamp: Float, bands: List<Float>, balance: Float) {
         this.eqOn = eqOn; this.preamp = preamp; this.bands = bands.toFloatArray(); this.balance = balance; version++
@@ -55,7 +69,7 @@ object Dsp {
         // Winamp-Modus off (card f9a9581e): its equalizer and balance must not colour the sound unseen.
         val mode = WinampSettings.modeAtStart(p)
         set(mode && p.getBoolean("eqAn", false), p.getFloat("pre", 0f), (0 until 10).map { p.getFloat("b$it", 0f) }, if (mode) p.getFloat("balance", 0f) else 0f)
-        Settings(context).let { boost(it.boostNow(), it.boost); bass(it.bass) }
+        Settings(context).let { boost(it.boostNow(), it.boost); bass(it.bass); bassTame(it.bassTame) }
     }
 
     // --- what was heard: a mono ring, written by the audio thread, read by the screen ---
@@ -99,27 +113,33 @@ object Dsp {
 }
 
 /** RBJ peaking filters (one per band and channel), preamp, boost, balance – on 16-bit PCM, as Media3 hands it to processors.
- *  What goes past full scale is clipped: with the boost, overdriving is allowed (card 437eb092). */
+ *  What would go past full scale is caught by a soft limiter (card 437eb092, Olaf 14.10.: „gefühlt ist der boost nicht 200%“):
+ *  the hard clip only cut the peaks, so loud masters grew rougher, not louder. The limiter turns the whole frame down at once
+ *  and comes back up over [RELEASE_S] – louder instead of scratchier. The level still counts what it caught, so the glow shows it. */
 class WinampProcessor : BaseAudioProcessor() {
-    private companion object { const val BANDS = 11 }
+    private companion object { const val BANDS = 12; const val CEILING = 0.98f; const val RELEASE_S = 0.2 }
     private var channels = 2
     private var rate = 44100
     private var version = -1
     private var gain = 1f
     private var left = 1f; private var right = 1f
     private var active = 0
-    // Coefficients per band: b0 b1 b2 a1 a2 (normalised); state per band and channel: x1 x2 y1 y2. Band 10 is the bass shelf.
+    private var samples = FloatArray(2)   // one frame, before the limiter
+    private var limit = 1f                 // the limiter's gain now (1 = not catching)
+    private var release = 0f              // how much of the way back to 1 it goes per frame
+    // Coefficients per band: b0 b1 b2 a1 a2 (normalised); state per band and channel: x1 x2 y1 y2. Band 10 is the bass shelf, 11 the rumble cut of the bass taming.
     private val coef = Array(BANDS) { FloatArray(5) }
     private var state = Array(BANDS) { Array(2) { FloatArray(4) } }
 
     override fun onConfigure(format: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (format.encoding != C.ENCODING_PCM_16BIT) throw AudioProcessor.UnhandledAudioFormatException(format)
         channels = format.channelCount; rate = format.sampleRate; version = -1
+        samples = FloatArray(max(2, channels)); release = (1 - kotlin.math.exp(-1.0 / (RELEASE_S * rate))).toFloat()
         Dsp.rate(rate)
         return format
     }
 
-    override fun onFlush() { state = Array(BANDS) { Array(max(2, channels)) { FloatArray(4) } } }
+    override fun onFlush() { state = Array(BANDS) { Array(max(2, channels)) { FloatArray(4) } }; limit = 1f }
 
     private fun prepare() {
         version = Dsp.version
@@ -137,20 +157,25 @@ class WinampProcessor : BaseAudioProcessor() {
         } else for (i in 0 until 10) coef[i][0] = Float.NaN
         // Bass (card 88a28fb0): RBJ low shelf, slope 1 – no bump, at most +G dB. Without the boost everything goes down by G,
         // so it never overdrives; with it, overdriving is allowed and the level meter counts the bass.
-        val g = Dsp.BASS_DB[Dsp.bass]
-        if (g > 0f) {
-            val a = 10.0.pow(g / 40.0); val w = 2 * PI * Dsp.BASS_HZ / rate; val c = cos(w); val alpha = sin(w) / 2 * kotlin.math.sqrt(2.0)
-            val r = 2 * kotlin.math.sqrt(a) * alpha
-            val a0 = (a + 1) + (a - 1) * c + r
-            coef[10][0] = (a * ((a + 1) - (a - 1) * c + r) / a0).toFloat(); coef[10][1] = (2 * a * ((a - 1) - (a + 1) * c) / a0).toFloat()
-            coef[10][2] = (a * ((a + 1) - (a - 1) * c - r) / a0).toFloat()
-            coef[10][3] = (-2 * ((a - 1) + (a + 1) * c) / a0).toFloat(); coef[10][4] = (((a + 1) + (a - 1) * c - r) / a0).toFloat()
-            active++
-        } else coef[10][0] = Float.NaN
+        val g = Dsp.bassDb()
+        shelf(10, g, Dsp.BASS_HZ)
+        shelf(11, if (Dsp.bassTame && Dsp.boostOn) Dsp.RUMBLE_DB else 0f, Dsp.RUMBLE_HZ)
         gain = (if (Dsp.eqOn) 10f.pow(Dsp.preamp / 20f) else 1f) * Dsp.boost * (if (Dsp.boostOn) 1f else 10f.pow(-g / 20f))
         val b = Dsp.balance
         left = min(1f, 1f - b); right = min(1f, 1f + b)
         if (state[0].size < channels) state = Array(BANDS) { Array(max(2, channels)) { FloatArray(4) } }
+    }
+
+    /** RBJ low shelf, slope 1 – no bump, `db` below `hz` (0 dB: the band is skipped). */
+    private fun shelf(i: Int, db: Float, hz: Float) {
+        if (db == 0f) { coef[i][0] = Float.NaN; return }
+        val a = 10.0.pow(db / 40.0); val w = 2 * PI * hz / rate; val c = cos(w); val alpha = sin(w) / 2 * kotlin.math.sqrt(2.0)
+        val r = 2 * kotlin.math.sqrt(a) * alpha
+        val a0 = (a + 1) + (a - 1) * c + r
+        coef[i][0] = (a * ((a + 1) - (a - 1) * c + r) / a0).toFloat(); coef[i][1] = (2 * a * ((a - 1) - (a + 1) * c) / a0).toFloat()
+        coef[i][2] = (a * ((a + 1) - (a - 1) * c - r) / a0).toFloat()
+        coef[i][3] = (-2 * ((a - 1) + (a + 1) * c) / a0).toFloat(); coef[i][4] = (((a + 1) + (a - 1) * c - r) / a0).toFloat()
+        active++
     }
 
     override fun queueInput(input: ByteBuffer) {
@@ -175,8 +200,15 @@ class WinampProcessor : BaseAudioProcessor() {
                     }
                     x *= gain * (if (channels >= 2 && ch == 0) left else if (channels >= 2 && ch == 1) right else 1f)
                 }
-                mono += x
+                samples[ch] = x
                 peak = max(peak, kotlin.math.abs(x))
+            }
+            // The limiter: down at once to what fits, back up slowly.
+            val fits = if (peak > CEILING) CEILING / peak else 1f
+            limit = if (fits < limit) fits else min(fits, limit + (1f - limit) * release)
+            for (ch in 0 until channels) {
+                val x = samples[ch] * limit
+                mono += x
                 out.putShort((x.coerceIn(-1f, 0.99997f) * 32768f).toInt().toShort())
             }
             Dsp.hear(mono / channels, peak)

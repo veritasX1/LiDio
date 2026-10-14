@@ -17,6 +17,16 @@ EQ_BANDS = [60, 170, 310, 600, 1000, 3000, 6000, 12000, 14000, 16000]
 # Bass, Aus · 1 · 2 · 3 (card 88a28fb0): a low shelf, gains in dB – the same in the Android app (Dsp.kt)
 BASS_HZ = 100.0
 BASS_DB = (0.0, 4.0, 7.0, 10.0)
+RUMBLE_HZ, RUMBLE_DB = 38.0, -12.0      # the bass taming's rumble cut (card 437eb092): a low shelf – the same in Dsp.kt
+
+
+def bass_db(level, boost_on, volume, tame):
+    """The bass in dB now: full up to 200 %, and with the taming on (card 437eb092, Olaf 14.10.: „ab 200% ein bisschen
+    automatisch den bass herunter regeln“) evenly down to a third at 300 %. The same as Dsp.bassDb()."""
+    full = BASS_DB[level]
+    if not tame or not boost_on or volume <= 2.0:
+        return full
+    return full * (1.0 - min(1.0, volume - 2.0) * 2.0 / 3.0)
 
 # Winamp's equalizer bands (Hz) and a width per band from its neighbours, so the bands meet without gaps
 EQ_FREQS = (60, 170, 310, 600, 1000, 3000, 6000, 12000, 14000, 16000)
@@ -31,6 +41,7 @@ class Player:
         self.boost = False
         self.bass = 0                                 # 0 = Aus, 1–3 (card 88a28fb0)
         self.meter = False                            # the level under the volume slider – a setting, off from the start
+        self.bass_tame = False                        # past 200 % the bass goes down by itself (card 437eb092) – off from the start
         self.peak, self.clipped_at = 0.0, 0.0        # what is heard (after the volume, 1.0 = full scale); when it last went over
         self.listeners = []
         self.spectrum = [0.0] * 75
@@ -56,10 +67,18 @@ class Player:
         # Bass (card 88a28fb0, like the old Sony car radios: Aus · 1 · 2 · 3): a low shelf at 100 Hz, and without the boost
         # the level goes down by as much, so it never overdrives.
         self.bass_eq = Gst.ElementFactory.make("equalizer-nbands", "bass")
-        self.bass_eq.set_property("num-bands", 1)
+        self.bass_eq.set_property("num-bands", 2)
         shelf = self.bass_eq.get_child_by_index(0)
         shelf.set_property("type", 1); shelf.set_property("freq", BASS_HZ); shelf.set_property("bandwidth", 150.0); shelf.set_property("gain", 0.0)
+        # The taming's rumble cut (card 437eb092): below the speakers' reach the deep rumble only eats headroom. 0 dB = untouched.
+        rumble = self.bass_eq.get_child_by_index(1)
+        rumble.set_property("type", 1); rumble.set_property("freq", RUMBLE_HZ); rumble.set_property("bandwidth", 50.0); rumble.set_property("gain", 0.0)
         self.bass_room = Gst.ElementFactory.make("volume", "bassraum")
+        # The boost past 100 % (card 437eb092) sits here, not in playbin's volume (which comes after the filters), so that the
+        # soft limiter after it can catch what would go over full scale – louder instead of scratchier, like the Android app.
+        self.boost_gain = Gst.ElementFactory.make("volume", "boost")
+        self.limiter = Gst.ElementFactory.make("rglimiter", "begrenzer")
+        self.limiter.set_property("enabled", False)
         # The peak (card 437eb092): for the level meter under the volume slider and the glow when the sound really overdrives.
         meter = Gst.ElementFactory.make("level", "pegel")
         meter.set_property("interval", 33_333_333); meter.set_property("post-messages", True)
@@ -67,10 +86,10 @@ class Player:
         spec.set_property("bands", 75); spec.set_property("interval", 16_666_667)   # 60 values a second, for a smooth analyzer
         spec.set_property("threshold", -80)
         spec.set_property("post-messages", True); spec.set_property("message-magnitude", True)
-        for e in (self.eq, conv, caps, self.bass_eq, self.bass_room, self.pan, meter, spec):
+        for e in (self.eq, conv, caps, self.bass_eq, self.bass_room, self.pan, self.boost_gain, meter, self.limiter, spec):
             bin_.add(e)
-        self.eq.link(conv); conv.link(caps); caps.link(self.bass_eq); self.bass_eq.link(self.bass_room); self.bass_room.link(self.pan)
-        self.pan.link(meter); meter.link(spec)
+        self.eq.link(conv); conv.link(caps); caps.link(self.bass_eq); self.bass_eq.link(self.bass_room)
+        self.bass_room.link(self.pan); self.pan.link(self.boost_gain); self.boost_gain.link(meter); meter.link(self.limiter); self.limiter.link(spec)
         self.pcm_listeners = []          # f(bytes of interleaved float32, channels) – only while Milkdrop is open
         self.wave = [0.0] * 76           # the last samples (mono), for Winamp's oscilloscope – filled while wanted
         self.want_wave = False
@@ -178,9 +197,9 @@ class Player:
         self.playbin.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.KEY_UNIT, int(seconds * Gst.SECOND))
         self._changed("position")
 
-    # Card 437eb092 (Olaf 14.10.): the boost lets the volume go past 100 % – up to 200 % (+6 dB), off from the start. What goes
-    # over full scale is clipped by the sink: overdriving is allowed, the slider shows where it begins (red from 100 %).
-    BOOST_MAX = 2.0
+    # Card 437eb092 (Olaf 14.10.): the boost lets the volume go past 100 % – up to 300 % (≈ +9.5 dB; 200 % felt like less), off
+    # from the start. What would go over full scale is caught by the soft limiter; the slider shows where it begins (red from 100 %).
+    BOOST_MAX = 3.0
 
     @property
     def max_volume(self):
@@ -189,27 +208,38 @@ class Player:
     def set_boost(self, on):
         self.boost = bool(on)
         if not self.boost and self.volume() > 1.0:
-            self.playbin.set_property("volume", 1.0); self._changed("volume")
+            self.boost_gain.set_property("volume", 1.0); self._changed("volume")
         self._bass_room()
         self._changed("boost")
 
     def set_bass(self, level):
         self.bass = max(0, min(3, int(level)))
-        self.bass_eq.get_child_by_index(0).set_property("gain", BASS_DB[self.bass])
+        self._bass_room(); self._changed("bass")
+
+    def set_bass_tame(self, on):
+        self.bass_tame = bool(on)
         self._bass_room(); self._changed("bass")
 
     def _bass_room(self):
-        # Without the boost the bass must not overdrive: everything goes down by the shelf's gain. With it, overdriving is allowed.
-        self.bass_room.set_property("volume", 1.0 if self.boost else 10 ** (-BASS_DB[self.bass] / 20))
+        # Without the boost the bass must not overdrive: everything goes down by the shelf's gain. With it, the limiter catches it.
+        v = self.volume()
+        db = bass_db(self.bass, self.boost, v, self.bass_tame)
+        self.bass_eq.get_child_by_index(0).set_property("gain", db)
+        self.bass_room.set_property("volume", 1.0 if self.boost else 10 ** (-db / 20))
+        self.bass_eq.get_child_by_index(1).set_property("gain", RUMBLE_DB if self.boost and self.bass_tame else 0.0)
+        # The limiter only where something can go over: past 100 % or with bass. At 100 % without bass the sound stays untouched.
+        self.limiter.set_property("enabled", self.boost and (v > 1.0 or db > 0.0))
 
     def set_meter(self, on):
         self.meter = bool(on); self._changed("meter")
 
     def set_volume(self, v):
-        self.playbin.set_property("volume", max(0.0, min(self.max_volume, v))); self._changed("volume")
+        v = max(0.0, min(self.max_volume, v))
+        self.playbin.set_property("volume", min(1.0, v)); self.boost_gain.set_property("volume", max(1.0, v))
+        self._bass_room(); self._changed("volume")
 
     def volume(self):
-        return self.playbin.get_property("volume")
+        return self.playbin.get_property("volume") * self.boost_gain.get_property("volume")
 
     def toggle_shuffle(self):
         cur = self.order[self.index] if self.current else 0
@@ -351,8 +381,8 @@ class Player:
             part = text[text.find("peak"):]
             part = part[part.find("{") + 1:part.find("}")]
             dbs = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?(?:e[-+]?\d+)?", part)]
-            # The filters run before playbin's volume: what is heard is their peak times the volume.
-            self.peak = (10 ** (max(dbs) / 20) if dbs else 0.0) * self.volume()
+            # Measured after the boost and before the limiter, but before playbin's volume: times that, it is what would be heard.
+            self.peak = (10 ** (max(dbs) / 20) if dbs else 0.0) * self.playbin.get_property("volume")
             if self.peak > 1.0:
                 self.clipped_at = GLib.get_monotonic_time() / 1e6
         elif msg.type == Gst.MessageType.ELEMENT and msg.get_structure() and msg.get_structure().get_name() == "spectrum":

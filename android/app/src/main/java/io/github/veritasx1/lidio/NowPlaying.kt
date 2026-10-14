@@ -168,7 +168,7 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
             Big(Symbol.Forward, tr("Weiter"), 40.dp) { playback.next() }
         }
 
-        // Card 437eb092: with the boost the slider goes to 200 %; the red part glows while the sound really overdrives
+        // Card 437eb092: with the boost the slider goes to 300 %; the red part glows while the sound really overdrives
         // (heard in Dsp, 0.7 s afterglow), and the level shows under it when switched on.
         var clipping by remember { mutableStateOf(false) }
         var level by remember { mutableFloatStateOf(0f) }

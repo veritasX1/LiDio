@@ -121,7 +121,7 @@ class Application(Adw.Application):
         self.mpris = Mpris(self, self.player)
         self.player.listeners.append(self._playing_changed)
         self.player.set_boost(self._setting("boost", False)); self.player.set_meter(self._setting("pegel", False))
-        self.player.set_bass(self._setting("bass", 0))
+        self.player.set_bass(self._setting("bass", 0)); self.player.set_bass_tame(self._setting("bassAnpassen", False))
 
     def do_activate(self):
         self.present_window()
@@ -397,7 +397,7 @@ class Application(Adw.Application):
         page.add(look)
         # Card 437eb092 (Olaf 14.10.): volume past 100 % – off from the start, a word of caution when it is switched on.
         play = Adw.PreferencesGroup(title=_("WIEDERGABE").capitalize())     # "Wiedergabe" alone is the play button (en: "Play")
-        boost = Adw.SwitchRow(title=_("Lautstärke-Boost"), subtitle=_("Lautstärke bis 200 %"),
+        boost = Adw.SwitchRow(title=_("Lautstärke-Boost"), subtitle=_("Lautstärke bis 300 %"),
                               active=self.player.boost)
 
         def boost_changed(row, _p):
@@ -422,6 +422,11 @@ class Application(Adw.Application):
         meter = Adw.SwitchRow(title=_("Pegelanzeige"), subtitle=_("Balken unter dem Lautstärkeregler"), active=self.player.meter)
         meter.connect("notify::active", lambda r, _p: (self.player.set_meter(r.get_active()), self._set("pegel", r.get_active())))
         play.add(meter)
+        # Card 437eb092 (Olaf 14.10.): past 200 % the bass goes down by itself, so the boost has room – off from the start.
+        tame = Adw.SwitchRow(title=_("Bass bei hohem Boost anpassen"), subtitle=_("Ab 200 % weniger Bass, dafür lauter"),
+                             active=self.player.bass_tame)
+        tame.connect("notify::active", lambda r, _p: (self.player.set_bass_tame(r.get_active()), self._set("bassAnpassen", r.get_active())))
+        play.add(tame)
         # Card 88a28fb0: bass like the old Sony car radios' knob – Aus · 1 · 2 · 3.
         bass = Adw.ActionRow(title=_("Bassverstärkung"), subtitle=_("Mehr Tiefen – ohne Boost wird es dafür etwas leiser, damit nichts verzerrt"))
         steps = Gtk.Box(css_classes=["linked"], valign=Gtk.Align.CENTER)

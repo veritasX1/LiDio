@@ -74,6 +74,10 @@ class Settings(private val context: Context) {
     var meter: Boolean
         get() = prefs.getBoolean("pegel", false)
         set(value) { prefs.edit().putBoolean("pegel", value).apply() }
+    /** Card 437eb092: past 200 % boost the bass goes down by itself – off from the start. */
+    var bassTame: Boolean
+        get() = prefs.getBoolean("bassAnpassen", false)
+        set(value) { prefs.edit().putBoolean("bassAnpassen", value).apply() }
     /** Card 88a28fb0: bass Aus · 1 · 2 · 3 (0–3), off from the start. */
     var bass: Int
         get() = prefs.getInt("bass", 0).coerceIn(0, 3)
@@ -92,8 +96,8 @@ class Settings(private val context: Context) {
     fun bitrate(): Int = if (unmetered()) wifiBitrate else mobileBitrate
 
     companion object {
-        /** 200 % = +6 dB. */
-        const val BOOST_MAX = 2f
+        /** 300 % ≈ +9.5 dB (Olaf 14.10.: 200 % felt like less – +6 dB sounds only about 1.5 times as loud). */
+        const val BOOST_MAX = 3f
         val BITRATES = listOf(0, 320, 256, 192, 128)
         fun label(kbit: Int) = if (kbit == 0) "Original" else "$kbit"
         val LIMITS = listOf(1024, 2048, 5120, 10240)

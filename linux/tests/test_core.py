@@ -291,17 +291,18 @@ class MilkPresetsTest(unittest.TestCase):
             self.assertFalse(os.path.exists(self.milk.PRESETS))
 
 class BoostTest(unittest.TestCase):
-    """Card 437eb092: the volume goes past 100 % only with the boost on – and then really louder, up to overdriving."""
+    """Card 437eb092: the volume goes past 100 % only with the boost on – and then really louder, up to 300 %; what would go
+    over full scale is caught by the soft limiter (Olaf 14.10.: louder instead of scratchier), and the glow still knows it."""
 
     def test_limits(self):
         from lidio.player import Player
         p = Player()
         p.set_volume(1.7); self.assertAlmostEqual(p.volume(), 1.0)         # off from the start: ends at 100 %
         p.set_boost(True); p.set_volume(1.7); self.assertAlmostEqual(p.volume(), 1.7)
-        p.set_volume(9); self.assertAlmostEqual(p.volume(), 2.0)
+        p.set_volume(9); self.assertAlmostEqual(p.volume(), 3.0)
         p.set_boost(False); self.assertAlmostEqual(p.volume(), 1.0)       # switched off: back to 100 %
 
-    def peak(self, volume, amplitude=16384, hz=440, bass=0, boost=True):
+    def peak(self, volume, amplitude=16384, hz=440, bass=0, boost=True, tame=False):
         """A sine (half scale unless told) through LiDio's playbin (with its filters) at this volume; the loudest 16-bit sample heard."""
         import math, struct, tempfile, wave
         from gi.repository import Gst
@@ -310,7 +311,7 @@ class BoostTest(unittest.TestCase):
         with wave.open(path, "wb") as w:
             w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
             w.writeframes(b"".join(struct.pack("<h", int(amplitude * math.sin(2 * math.pi * hz * i / 44100))) * 2 for i in range(44100)))
-        p = Player(); p.set_boost(boost); p.set_bass(bass); p.set_volume(volume)
+        p = Player(); p.set_boost(boost); p.set_bass(bass); p.set_bass_tame(tame); p.set_volume(volume)
         sink = Gst.parse_bin_from_description("audioconvert ! audio/x-raw,format=S16LE ! appsink name=out sync=false emit-signals=true", True)
         top = [0]
 
@@ -337,12 +338,14 @@ class BoostTest(unittest.TestCase):
 
     def test_louder_and_overdriven(self):
         self.assertAlmostEqual(self.peak(1.0), 16384, delta=200)
-        self.assertAlmostEqual(self.peak(1.5), 24576, delta=300)
-        p, heard = self.last                                                # the level meter: what is heard, no glow yet
+        self.assertAlmostEqual(self.peak(1.5, 8192), 12288, delta=200)     # quiet title: the limiter leaves it alone
+        self.assertAlmostEqual(self.peak(3.0, 4096), 12288, delta=200)     # 300 %
+        self.assertTrue(22000 < self.peak(1.5) < 24576)                     # past −6 dB it starts to hold back, softly
+        p, heard = self.last                                                # the level meter: what would be heard, no glow yet
         self.assertAlmostEqual(heard, 0.75, delta=0.02); self.assertEqual(p.clipped_at, 0.0)
-        self.assertGreaterEqual(self.peak(2.0, 20000), 32767)               # louder title, over full scale: clipped, as wanted …
+        self.assertTrue(29000 < self.peak(3.0, 20000) < 32767)              # far over full scale: held back, never cut off …
         p, heard = self.last
-        self.assertGreater(heard, 1.0); self.assertGreater(p.clipped_at, 0.0)   # … and the slider knows it
+        self.assertGreater(heard, 1.7); self.assertGreater(p.clipped_at, 0.0)   # … and the slider knows it
 
 
 class BassTest(BoostTest):
@@ -356,9 +359,18 @@ class BassTest(BoostTest):
         for b in range(1, 4):                                              # the lows against the mids: +4 / +7 / +10 dB, roughly
             self.assertAlmostEqual(20 * __import__("math").log10(ratio[b] / ratio[0]), (0, 4, 7, 10)[b], delta=1.0)
         self.assertTrue(all(lo <= 16384 * 1.03 for lo in lows), lows)      # without the boost: never louder than the title
-        self.assertGreaterEqual(self.peak(2.0, hz=50, bass=3), 32767)       # with it: the bass overdrives …
+        self.assertLess(self.peak(2.0, hz=50, bass=3), 32767)               # with it: the bass goes over, the limiter catches it …
         p, heard = self.last
         self.assertGreater(heard, 1.0); self.assertGreater(p.clipped_at, 0.0)   # … and glow and meter know it
+
+    def test_tame(self):
+        """Card 437eb092 (Olaf 14.10.): the bass taming – up to 200 % nothing changes, at 300 % bass 3 is about a third (+3.3 dB),
+        and below the speakers the high-pass takes the rumble away. Quiet sines, so the limiter stays out of it."""
+        import math
+        db = lambda v, **k: 20 * math.log10(self.peak(v, 1500, hz=80, bass=3, **k) / self.peak(v, 1500, hz=1000, bass=3, **k))
+        self.assertAlmostEqual(db(2.0, tame=True), db(2.0), delta=0.5)     # up to 200 %: the full bass
+        self.assertTrue(4.0 < db(3.0) - db(3.0, tame=True) < 8.0)           # at 300 %: about 6.7 dB less
+        self.assertLess(self.peak(2.0, 3000, hz=25, tame=True), self.peak(2.0, 3000, hz=25) * 0.55)   # the rumble
 
 
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)

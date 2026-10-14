@@ -133,7 +133,7 @@ def _rgba(text, alpha=1.0):
 
 
 class VolumeScale(Gtk.Scale):
-    """The volume slider (card 437eb092). With the boost on it reaches 200 %: a mark at 100 % and red from there on show where
+    """The volume slider (card 437eb092). With the boost on it reaches 300 %: a mark at 100 % and red from there on show where
     overdriving can begin (Olaf: „man soll wissen, ab wann man übersteuert“, like VLC); when the sound really goes over full
     scale, the red part glows for a moment. While it is moved, the value shows in %, and it holds briefly at 100 %."""
 

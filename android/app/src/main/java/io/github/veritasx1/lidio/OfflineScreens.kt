@@ -179,12 +179,15 @@ fun OfflineSettings(state: AppState) {
             trailing = { IosSwitch(autoplay, tr("Autoplay")) { autoplay = it; if (it != state.playback.autoplay) state.playback.toggleAutoplay() } })
         // Card 437eb092 (Olaf 14.10.): the volume past 100 % – off from the start, a word of caution before it goes on.
         var askBoost by remember { mutableStateOf(false) }
-        ListRow(tr("Lautstärke-Boost"), tr("Lautstärke bis 200 %"), height = 60.dp,
+        ListRow(tr("Lautstärke-Boost"), tr("Lautstärke bis 300 %"), height = 60.dp,
             trailing = { IosSwitch(state.playback.boost, tr("Lautstärke-Boost")) { if (it) askBoost = true else state.playback.changeBoost(false) } })
         if (askBoost) Ask(tr("Lautstärke-Boost einschalten?"), tr("Über 100 % verstärkt LiDio selbst. Laute Stellen können dann verzerren (übersteuern) – ab wo, zeigt der Regler: Ab der Marke bei 100 % wird er rot. Schone deine Ohren und deine Lautsprecher."),
             tr("Einschalten"), onYes = { askBoost = false; state.playback.changeBoost(true) }, onNo = { askBoost = false })
         ListRow(tr("Pegelanzeige"), tr("Balken unter dem Lautstärkeregler"), height = 60.dp,
             trailing = { IosSwitch(state.playback.meter, tr("Pegelanzeige")) { state.playback.meter = it; settings.meter = it } })
+        // Card 437eb092 (Olaf 14.10.): past 200 % the bass goes down by itself, so the boost has room – switchable, off from the start.
+        ListRow(tr("Bass bei hohem Boost anpassen"), tr("Ab 200 % weniger Bass, dafür lauter"), height = 60.dp,
+            trailing = { IosSwitch(state.playback.bassTame, tr("Bass bei hohem Boost anpassen")) { state.playback.changeBassTame(it) } })
         // Card 88a28fb0: bass like the old Sony car radios' knob (Off · 1 · 2 · 3) – in iOS a segmented control.
         Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)) {
             Label(tr("Bassverstärkung"), 17f, modifier = Modifier.padding(bottom = 6.dp))

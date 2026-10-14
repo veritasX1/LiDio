@@ -339,6 +339,8 @@ class Playback(private val context: Context) {
     var bass by mutableStateOf(settings.bass)
         private set
     fun changeBass(level: Int) { bass = level; settings.bass = level; Dsp.bass(level) }
+    var bassTame by mutableStateOf(settings.bassTame)
+    fun changeBassTame(on: Boolean) { bassTame = on; settings.bassTame = on; Dsp.bassTame(on) }
     fun playNext(server: MusicServer, track: Track) { tracks[track.id] = track; controller?.run { addMediaItem((currentMediaItemIndex + 1).coerceAtMost(mediaItemCount), item(server, track, settings.bitrate())) }; refresh() }
     fun playNextAll(server: MusicServer, list: List<Track>) {
         list.forEach { tracks[it.id] = it }

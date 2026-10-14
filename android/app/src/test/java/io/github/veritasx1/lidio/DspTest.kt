@@ -63,7 +63,8 @@ class DspTest {
         assertTrue("$l / $r", abs(l - 8000) < 10 && abs(r - 16000) <= 2)
     }
 
-    /** Card 437eb092: the boost is louder for every title – without the Winamp-Modus and on top of its preamp – and overdrives. */
+    /** Card 437eb092: the boost is louder for every title – without the Winamp-Modus and on top of its preamp – up to 300 %; what
+     *  would go over full scale the limiter holds back instead of cutting it off, and the level still knows it. */
     @Test
     fun boostIsLouderAndMayOverdrive() {
         try {
@@ -75,15 +76,19 @@ class DspTest {
             val (both, _) = run(1000f)
             assertTrue("150 % und −6 dB: $both", abs(both - 12028) < 60)
             Dsp.set(false, 0f, List(10) { 0f }, 0f)
-            Dsp.boost(2.5f)                                                // never past 200 %
-            assertEquals(2f, Dsp.boost)
+            Dsp.boost(2f)
             val (loud, _) = run(1000f)
-            assertTrue("200 %: $loud", abs(loud - 32000) < 10)
+            assertTrue("200 %: $loud", abs(loud - 32000) < 10)              // just under the limiter: untouched
+            Dsp.boost(3.5f)                                                // never past 300 %
+            assertEquals(3f, Dsp.boost)
+            val (held, _) = run(1000f)
+            assertTrue("300 % gehalten: $held", held in 31900..32112)       // 48000 would be too much: held at −0.2 dB
+            Dsp.boost(2f)
             run(1000f, 1f)
             assertTrue("Pegel: ${Dsp.level()}", Dsp.level() in 0.97f..1.0f)
             Dsp.set(true, 6f, List(10) { 0f }, 0f)                     // and the preamp +6 dB on top: over full scale
             val (over, _) = run(1000f, 1f)
-            assertTrue("übersteuert: $over", over >= 32767)               // clipped, as wanted
+            assertTrue("gehalten statt abgeschnitten: $over", over in 31900..32112)
             assertTrue("Pegel übersteuert: ${Dsp.level()}", Dsp.level() > 1.9f)
         } finally { Dsp.boost(1f); Dsp.set(false, 0f, List(10) { 0f }, 0f) }
         run(1000f, 1f)
@@ -102,11 +107,31 @@ class DspTest {
                 assertTrue("Stufe $level: $db dB", abs(db - Dsp.BASS_DB[level]) < 1.0)
                 assertTrue("ohne Boost nicht lauter: $low", low <= 16000 + 2)
             }
-            Dsp.boost(1f, true)                                            // boost on (at 100 %): no room made, the bass may overdrive
+            Dsp.boost(1f, true)                                            // boost on (at 100 %): no room made, the bass goes over …
             val (over, _) = run(30f, 1f)
-            assertTrue("mit Boost: $over", over >= 32767)
-            assertTrue("Pegel zählt den Bass: ${Dsp.level()}", Dsp.level() > 1.5f)
+            assertTrue("mit Boost: $over", over in 31900..32112)             // … the limiter holds it …
+            assertTrue("Pegel zählt den Bass: ${Dsp.level()}", Dsp.level() > 1.5f)   // … and the level knows
         } finally { Dsp.bass(0); Dsp.boost(1f, false) }
+    }
+
+    /** Card 437eb092 (Olaf 14.10.): the bass taming – up to 200 % the full bass, at 300 % a third; and the rumble cut. */
+    @Test
+    fun bassTamedPastTwoHundred() {
+        try {
+            Dsp.set(false, 0f, List(10) { 0f }, 0f)
+            Dsp.bass(3); Dsp.boost(2f, true)
+            assertEquals(10f, Dsp.bassDb()); Dsp.bassTame(true); assertEquals(10f, Dsp.bassDb())
+            Dsp.boost(2.5f); assertEquals(10f * 2 / 3, Dsp.bassDb(), 0.01f)
+            Dsp.boost(3f); assertEquals(10f / 3, Dsp.bassDb(), 0.01f)
+            Dsp.boost(3f, false); assertEquals(10f, Dsp.bassDb())          // only with the boost on
+            Dsp.bass(0); Dsp.bassTame(false); Dsp.boost(1f, true)
+            val (plain, _) = run(25f, 1f)
+            Dsp.bassTame(true)
+            val (cut, _) = run(25f, 1f)
+            assertTrue("Rumpeln: $plain → $cut", cut < plain * 0.55)
+            val (mid, _) = run(1000f)
+            assertTrue("Mitten bleiben: $mid", abs(mid - 16000) < 100)
+        } finally { Dsp.bass(0); Dsp.bassTame(false); Dsp.boost(1f, false) }
     }
 
     @Test
