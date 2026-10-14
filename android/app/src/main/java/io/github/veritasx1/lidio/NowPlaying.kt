@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -208,6 +209,7 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                 .semantics { contentDescription = tr("Reihenfolge: {mode}", "mode" to order.label()) }, contentAlignment = Alignment.Center) {
                 SymbolIcon(order.symbol, if (order != Order.InOrder) white else soft, 22.dp)
             }
+            BassButton(state, white, soft)
             // The Winamp view – a gimmick, one tap away; LiDio remembers which view was last. Only with the Winamp-Modus on
             // (card f9a9581e): without it the row is iOS's own – lyrics · order · queue.
             if (state.winamp.mode) Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
@@ -224,6 +226,39 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
     LaunchedEffect(hint) { if (hint != null) { kotlinx.coroutines.delay(4000); hint = null } }
     hint?.let { HintPill(it, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 24.dp)) }
     if (video && track != null) VideoScreen(state, track) { video = false }
+    }
+}
+
+/** Card 88a28fb0 (Olaf 14.10.: „den bassboost sollte man irgendwie noch im player drinnen haben“): the car radio's bass knob in
+ *  the bottom row. A tap turns it on – Aus → 1 → 2 → 3 → Aus – and shows the step for a moment; a long press opens Aus · 1 · 2 · 3
+ *  with a tick. Lit like its neighbours while on, the step small at the knob. The same value as in the settings. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun BassButton(state: AppState, white: Color, soft: Color) {
+    val playback = state.playback
+    val level = playback.bass
+    fun name(l: Int) = if (l == 0) tr("Aus") else "$l"
+    fun said(l: Int) = if (l == 0) tr("Bassverstärkung aus") else tr("Bassverstärkung, Stufe {n}", "n" to "$l")
+    var menu by remember { mutableStateOf(false) }
+    Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(if (level > 0) white.copy(alpha = 0.25f) else Color.Transparent)
+        .combinedClickable(role = Role.Button, onClickLabel = tr("Bassverstärkung ändern"), onLongClickLabel = tr("Stufe wählen"),
+            onLongClick = { menu = true }) { val next = (level + 1) % 4; playback.changeBass(next); state.notice = said(next) }
+        .semantics { contentDescription = said(level) }, contentAlignment = Alignment.Center) {
+        SymbolIcon(Symbol.Bass, if (level > 0) white else soft, 22.dp)
+        if (level > 0) Label("$level", 10f, 700, white, tabular = true, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 3.dp, bottom = 1.dp))
+    }
+    if (menu) {
+        val ink = Ink
+        val room = with(androidx.compose.ui.platform.LocalDensity.current) { ShadowRoom.roundToPx() }
+        androidx.compose.ui.window.Popup(alignment = Alignment.BottomCenter, offset = androidx.compose.ui.unit.IntOffset(0, -56 + room),
+            onDismissRequest = { menu = false }, properties = androidx.compose.ui.window.PopupProperties(focusable = true, clippingEnabled = false)) {
+            Column(Modifier.padding(ShadowRoom).width(200.dp).shadow(24.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
+                .background(if (ink.dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7))) {
+                Label(tr("Bassverstärkung"), 13f, color = ink.secondary, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 6.dp))
+                for (l in 0..3) ListRow(name(l), onClick = { menu = false; playback.changeBass(l) }, separator = l < 3,
+                    trailing = { if (l == level) SymbolIcon(Symbol.Check, ink.label, 18.dp) })
+            }
+        }
     }
 }
 

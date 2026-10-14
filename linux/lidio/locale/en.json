@@ -838,5 +838,9 @@
  "Lautstärke bis 300 %": "Volume up to 300 %",
  "Balken unter dem Lautstärkeregler": "Bar under the volume slider",
  "Bass bei hohem Boost anpassen": "Tame bass at high boost",
- "Ab 200 % weniger Bass, dafür lauter": "Less bass above 200 %, louder instead"
+ "Ab 200 % weniger Bass, dafür lauter": "Less bass above 200 %, louder instead",
+ "Bassverstärkung aus": "Bass boost off",
+ "Bassverstärkung, Stufe {n}": "Bass boost, level {n}",
+ "Bassverstärkung ändern": "Change bass boost",
+ "Stufe wählen": "Choose level"
 }

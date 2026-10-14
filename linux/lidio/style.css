@@ -157,3 +157,8 @@ popover.boost-pct.over > contents { background: #ff6b6b; }
 popover.boost-pct.over label { color: #2a0b0b; }
 .np-meter label { opacity: 0.55; }
 .np-meter { color: white; }
+/* Card 88a28fb0: the bass knob in Now Playing – the step small at its corner, and the step shown for a moment. */
+.np-bass-step { font-size: 10px; font-weight: 700; color: white; margin-right: -6px; margin-bottom: -4px; }
+.np-bass.np-on { background: alpha(white, 0.25); }
+.np-bass { color: white; }
+.np-notice { padding: 8px 16px; border-radius: 999px; font-weight: 600; }

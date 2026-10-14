@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.unit.dp
@@ -377,6 +378,31 @@ class ScreensTest {
         compose.onNodeWithContentDescription("Als Nächstes").performClick()
         compose.onNodeWithText("Oktave").assertExists()
         shot("07-als-naechstes")
+    }
+
+    /** Card 88a28fb0 (Olaf 14.10.): the bass knob in Now Playing – a tap turns it on step by step, a long press offers all four. */
+    @Test
+    fun nowPlayingBass() {
+        try {
+            val state = state()
+            state.playback.changeBass(0)
+            state.playback.preview(server.tracks[2], server.tracks.take(6))
+            state.nowPlaying = true
+            compose.setContent { LiDioTheme(dark = true) { LiDioApp(state) } }
+            compose.onNodeWithContentDescription("Bassverstärkung aus").performClick()
+            assertEquals(1, Dsp.bass); assertEquals(1, Settings(context).bass)
+            compose.onNodeWithContentDescription("Bassverstärkung, Stufe 1").performClick()
+            assertEquals(2, Dsp.bass)
+            shot("06c-bass-stufe-2")
+            compose.onNodeWithContentDescription("Bassverstärkung, Stufe 2").performTouchInput { longClick() }
+            compose.onNodeWithText("3").assertExists()
+            compose.waitForIdle()
+            if (out != null) com.github.takahirom.roborazzi.captureScreenRoboImage("$out/06d-bass-menue.png")
+            compose.onNodeWithText("3").performClick()
+            assertEquals(3, Dsp.bass)
+            compose.onNodeWithContentDescription("Bassverstärkung, Stufe 3").performClick()   // 3 → Aus
+            assertEquals(0, Dsp.bass)
+        } finally { Dsp.bass(0) }
     }
 
     @Test

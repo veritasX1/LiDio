@@ -838,5 +838,9 @@
  "Lautstärke bis 300 %": "Volume jusqu’à 300 %",
  "Balken unter dem Lautstärkeregler": "Barre sous le curseur de volume",
  "Bass bei hohem Boost anpassen": "Adapter les basses en forte amplification",
- "Ab 200 % weniger Bass, dafür lauter": "Moins de basses au-delà de 200 %, plus de volume"
+ "Ab 200 % weniger Bass, dafür lauter": "Moins de basses au-delà de 200 %, plus de volume",
+ "Bassverstärkung aus": "Renforcement des basses désactivé",
+ "Bassverstärkung, Stufe {n}": "Renforcement des basses, niveau {n}",
+ "Bassverstärkung ändern": "Modifier le renforcement des basses",
+ "Stufe wählen": "Choisir le niveau"
 }

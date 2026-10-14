@@ -10,6 +10,69 @@ from .i18n import _
 from .widgets import LevelMeter, VolumeScale
 
 
+def bass_said(level):
+    return _("Bassverstärkung aus") if level == 0 else _("Bassverstärkung, Stufe {n}").format(n=level)
+
+
+class BassKnob(Gtk.DrawingArea):
+    """Card 88a28fb0: the car radio's bass knob – a round knob with its pointer and four detents (the same as Symbol.Bass)."""
+
+    def __init__(self):
+        super().__init__(content_width=24, content_height=24)
+        self.set_draw_func(self._draw)
+
+    def _draw(self, _area, cr, w, _h):
+        import cairo, math
+        c = self.get_color(); cr.set_source_rgba(c.red, c.green, c.blue, c.alpha)
+        u = w / 24
+        cr.set_line_width(1.8 * u); cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        cr.arc(12 * u, 13.5 * u, 6.6 * u, 0, 2 * math.pi); cr.stroke()
+        for x0, y0, x1, y1 in ((12, 13.5, 15.2, 10.3), (4.2, 8.3, 3.2, 7.6), (8.6, 4.6, 8.1, 3.4), (15.4, 4.6, 15.9, 3.4), (19.8, 8.3, 20.8, 7.6)):
+            cr.move_to(x0 * u, y0 * u); cr.line_to(x1 * u, y1 * u)
+        cr.stroke()
+
+
+class BassButton(Gtk.Button):
+    """Card 88a28fb0 (Olaf 14.10.: „den bassboost sollte man irgendwie noch im player drinnen haben“): a click turns it on –
+    Aus → 1 → 2 → 3 → Aus –, a right click or long press opens Aus · 1 · 2 · 3. The step small at the knob, lit while on.
+    The same value as in the settings."""
+
+    def __init__(self, player, save, flash):
+        super().__init__(css_classes=["flat", "circular", "np-button", "np-bass"], tooltip_text=_("Bassverstärkung"))
+        self.player, self.save, self.flash = player, save, flash
+        over = Gtk.Overlay(); self.knob = BassKnob(); over.set_child(self.knob)
+        self.step = Gtk.Label(css_classes=["np-bass-step"], halign=Gtk.Align.END, valign=Gtk.Align.END)
+        over.add_overlay(self.step); self.set_child(over)
+        self.connect("clicked", lambda *_: self.choose((self.player.bass + 1) % 4, True))
+        right = Gtk.GestureClick(button=3); right.connect("pressed", lambda *_: self.menu())
+        hold = Gtk.GestureLongPress(); hold.connect("pressed", lambda *_: self.menu())
+        self.add_controller(right); self.add_controller(hold)
+        self.show_level()
+
+    def choose(self, level, flash=False):
+        self.player.set_bass(level); self.save(level)
+        if flash:
+            self.flash(bass_said(level))
+
+    def menu(self):
+        pop = Gtk.Popover(); box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
+        box.append(Gtk.Label(label=_("Bassverstärkung"), css_classes=["caption", "dim-label"], xalign=0, margin_start=6, margin_bottom=4))
+        first = None
+        for i, text in enumerate((_("Aus"), "1", "2", "3")):
+            b = Gtk.CheckButton(label=text, active=self.player.bass == i, group=first)
+            first = first or b
+            b.connect("toggled", lambda b, i=i: b.get_active() and (self.choose(i), pop.popdown()))
+            box.append(b)
+        pop.set_child(box); pop.set_parent(self); pop.connect("closed", lambda p: GLib.idle_add(p.unparent)); pop.popup()
+
+    def show_level(self):
+        level = self.player.bass
+        self.step.set_label(str(level) if level else "")
+        (self.add_css_class if level else self.remove_css_class)("np-on")
+        self.knob.set_opacity(1.0 if level else 0.85); self.knob.queue_draw()
+        self.update_property([Gtk.AccessibleProperty.LABEL], [bass_said(level)])
+
+
 class NowPlaying(Gtk.Overlay):
     def __init__(self, window):
         super().__init__(css_classes=["now-playing"])
@@ -43,6 +106,8 @@ class NowPlaying(Gtk.Overlay):
         self.play = button("media-playback-start-symbolic", _("Wiedergabe"), self.player.toggle, "np-play")
         button("media-skip-forward-symbolic", _("Weiter"), self.player.next)
         self.repeat = button("media-playlist-repeat-symbolic", _("Wiederholen"), self.player.cycle_repeat)
+        self.bass = BassButton(self.player, lambda level: window.app._set("bass", level), self._flash)
+        controls.append(self.bass)
         left.append(controls)
         vol = Gtk.Box(spacing=8, margin_top=10)
         vol.append(Gtk.Image.new_from_icon_name("audio-volume-low-symbolic"))
@@ -71,6 +136,9 @@ class NowPlaying(Gtk.Overlay):
             from .window import PRIVAT_UI
             vid.connect("clicked", lambda *_: self.player.current and PRIVAT_UI.VideoWindow(window, self.player.current).present())
             self.add_overlay(vid)
+        # The bass step, shown for a moment when it changes (the window's toasts sit under this view).
+        self.notice = Gtk.Label(css_classes=["osd", "np-notice"], halign=Gtk.Align.CENTER, valign=Gtk.Align.START, margin_top=24, visible=False)
+        self.add_overlay(self.notice); self._notice_off = 0
         close = Gtk.Button(icon_name="go-down-symbolic", tooltip_text=_("Schließen (Esc)"), css_classes=["circular", "np-close"],
                            halign=Gtk.Align.START, valign=Gtk.Align.START, margin_start=18, margin_top=18)
         close.connect("clicked", lambda *_: window.close_now_playing())
@@ -80,9 +148,21 @@ class NowPlaying(Gtk.Overlay):
         self.player.listeners.append(self._changed)
         self._changed("track")
 
+    def _flash(self, text):
+        self.notice.set_label(text); self.notice.set_visible(True)
+        if self._notice_off:
+            GLib.source_remove(self._notice_off)
+        self._notice_off = GLib.timeout_add(1500, self._unflash)
+
+    def _unflash(self):
+        self.notice.set_visible(False); self._notice_off = 0
+        return False
+
     def _changed(self, what):
         if what == "spectrum":
             return
+        if what == "bass":
+            self.bass.show_level(); return
         if what == "meter":
             self.meter.set_visible(self.player.meter); return
         p, t = self.player, self.player.current
