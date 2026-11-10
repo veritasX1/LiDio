@@ -558,7 +558,8 @@ class ScreensTest {
         compose.onNodeWithContentDescription("Mehr").performClick()
         compose.waitForIdle()
         val share = compose.onNodeWithText("Teilen", substring = true).fetchSemanticsNode().boundsInWindow
-        assertTrue("Teilen liegt bei $share", share.top >= 0f)
+        val roots = compose.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().map { it.boundsInWindow }
+        assertTrue("Teilen liegt bei $share, Wurzeln $roots", share.top >= 0f)
         if (out != null) com.github.takahirom.roborazzi.captureScreenRoboImage("$out/06c-mehr-menue-200.png")
         androidx.test.espresso.Espresso.pressBack()
     }
