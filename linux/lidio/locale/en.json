@@ -856,5 +856,12 @@
  "„{name}“ wird gelöscht. Die Titel bleiben in deiner Mediathek.": "“{name}” will be deleted. The songs stay in your library.",
  "Aus Mediathek löschen": "Delete from Library",
  "„{name}“ gelöscht.": "“{name}” deleted.",
- "„{name}“ ließ sich nicht löschen.": "“{name}” couldn’t be deleted."
+ "„{name}“ ließ sich nicht löschen.": "“{name}” couldn’t be deleted.",
+ "Bereits vorhanden": "Already Added",
+ "„{title}“ ist bereits in diesem Mixtape.": "“{title}” is already in this mixtape.",
+ "„{title}“ ist bereits in dieser Playlist.": "“{title}” is already in this playlist.",
+ "{n} der Titel sind bereits in „{name}“.": "{n} of the songs are already in “{name}”.",
+ "Trotzdem hinzufügen": "Add Anyway",
+ "Nicht hinzufügen": "Don’t Add",
+ "„{name}“ nimmt diesen Titel nur einmal auf – es kam nichts hinzu.": "“{name}” keeps this song only once – nothing was added."
 }

@@ -244,6 +244,29 @@ class ScreensTest {
         assertFalse(Pins.has(context, "test", "p1"))
     }
 
+    /** Card 5e74e833 (iOS Music): a title already in the playlist – asked first; "Nicht hinzufügen" adds nothing. */
+    @Test
+    fun aTitleTwiceIsAskedFirst() {
+        val added = mutableListOf<String>()
+        val emby = object : MusicServer by server {
+            override val kind = ServerKind.Emby
+            override fun playlists() = listOf(Playlist("p1", "Testplaylist", 4))
+            override fun addToPlaylist(playlistId: String, tracks: List<Track>): Boolean { added += tracks.map { it.id }; return true }
+        }
+        val state = AppState(Accounts(context), Playback(context)) { emby }.apply { probe = { _, _ -> true }; modern = false }
+        val already = server.playlist("p1").second.first()
+        var open by mutableStateOf(true)
+        compose.setContent { LiDioTheme(dark = false) { if (open) PlaylistPicker(state, emby, listOf(already)) { open = false } } }
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Testplaylist").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Testplaylist").performClick()
+        compose.waitUntil(3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); compose.onAllNodesWithText("Bereits vorhanden").fetchSemanticsNodes().isNotEmpty() }
+        shot("28-bereits-vorhanden")
+        compose.onNodeWithText("Nicht hinzufügen").performClick()
+        compose.waitForIdle()
+        assertTrue(added.isEmpty())
+        assertFalse(open)
+    }
+
     /** Card 6088ff17: Mixtapes have their own "Zum Mixtape hinzufügen" – "Zur Playlist hinzufügen" lists only the playlists. */
     @Test
     fun noMixtapesAmongThePlaylists() {

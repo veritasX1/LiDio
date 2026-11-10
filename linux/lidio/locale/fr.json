@@ -856,5 +856,12 @@
  "„{name}“ wird gelöscht. Die Titel bleiben in deiner Mediathek.": "« {name} » sera supprimée. Les titres restent dans ta bibliothèque.",
  "Aus Mediathek löschen": "Supprimer de la bibliothèque",
  "„{name}“ gelöscht.": "« {name} » supprimée.",
- "„{name}“ ließ sich nicht löschen.": "Impossible de supprimer « {name} »."
+ "„{name}“ ließ sich nicht löschen.": "Impossible de supprimer « {name} ».",
+ "Bereits vorhanden": "Déjà ajouté",
+ "„{title}“ ist bereits in diesem Mixtape.": "« {title} » est déjà dans cette mixtape.",
+ "„{title}“ ist bereits in dieser Playlist.": "« {title} » est déjà dans cette playlist.",
+ "{n} der Titel sind bereits in „{name}“.": "{n} des titres sont déjà dans « {name} ».",
+ "Trotzdem hinzufügen": "Ajouter quand même",
+ "Nicht hinzufügen": "Ne pas ajouter",
+ "„{name}“ nimmt diesen Titel nur einmal auf – es kam nichts hinzu.": "« {name} » ne garde ce titre qu’une fois – rien n’a été ajouté."
 }

@@ -31,6 +31,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.setValue
 
 /**
@@ -130,7 +132,7 @@ fun PageFrame(state: AppState, modern: Boolean, ground: Color?, trailing: (@Comp
         val alpha by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, tween(180), label = "Leiste")
         Box(Modifier.fillMaxSize().nestedScroll(scrolled)) { content() }
         if (alpha > 0f) Box(Modifier.fillMaxWidth().graphicsLayer { this.alpha = alpha }.background(Ink.background.copy(alpha = 0.96f))
-            .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars).height(56.dp)) {
+            .windowInsetsPadding(WindowInsets.statusBars).height(56.dp)) {
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(0.5.dp).background(Ink.separator))
         }
         NavBar(state, title = if (shown) title else "", clear = true, trailing = trailing)

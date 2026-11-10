@@ -222,6 +222,28 @@ fun PlaylistPicker(state: AppState, server: MusicServer, tracks: List<Track>, mi
     /** What the notice adds when titles still come through the Lader. */
     fun later(loading: Int) = if (loading == 0) "" else " " + if (loading == 1) tr("Der Titel wird erst auf den Server geladen.")
         else tr("{n} Titel werden erst auf den Server geladen.", "n" to loading)
+    /** Card 5e74e833: the notice says what really happened – a server may keep a title only once, then nothing came. */
+    fun add(p: Playlist, these: List<Track>, before: Int?) {
+        scope.launch {
+            val loading = withContext(Dispatchers.IO) { runCatching { state.addAnywhere(server, target, p.id, these) }.getOrNull() }
+            if (loading == null) { done(tr("„{name}“ lässt sich hier nicht ändern.", "name" to p.name)); return@launch }
+            val after = if (before == null) null else withContext(Dispatchers.IO) { runCatching { target.playlist(p.id).second.size }.getOrNull() }
+            done(if (before != null && after != null && after <= before && loading == 0) tr("„{name}“ nimmt diesen Titel nur einmal auf – es kam nichts hinzu.", "name" to p.name)
+                 else tr("Zu „{name}“ hinzugefügt.", "name" to p.name) + later(loading))
+        }
+    }
+    // Card 5e74e833 (iOS Music): a title already in the list – asked first, "Trotzdem hinzufügen" / "Nicht hinzufügen".
+    var twice by remember { mutableStateOf<Triple<Playlist, List<Track>, Int>?>(null) }
+    twice?.let { (p, dup, count) ->
+        val single = dup.size == 1
+        Ask(tr("Bereits vorhanden"),
+            if (single) (if (mixtapes) tr("„{title}“ ist bereits in diesem Mixtape.", "title" to dup[0].title) else tr("„{title}“ ist bereits in dieser Playlist.", "title" to dup[0].title))
+            else tr("{n} der Titel sind bereits in „{name}“.", "n" to dup.size, "name" to p.name),
+            tr("Trotzdem hinzufügen"), destructive = false, no = tr("Nicht hinzufügen"),
+            onYes = { twice = null; add(p, tracks, count) },
+            onNo = { twice = null; val rest = tracks.filter { t -> dup.none { it.id == t.id } }; if (rest.isEmpty()) onClose() else add(p, rest, null) })
+        return
+    }
     MenuSheet(if (mixtapes) tr("Zum Mixtape hinzufügen") else tr("Zur Playlist hinzufügen"), if (tracks.size == 1) tracks[0].title else tr("{size} Titel", "size" to tracks.size), onClose) {
         if (naming) {
             val hint = if (mixtapes) tr("Name des Mixtapes") else tr("Name der Playlist")
@@ -251,8 +273,9 @@ fun PlaylistPicker(state: AppState, server: MusicServer, tracks: List<Track>, mi
             items(lists.value.orEmpty(), key = { it.id }) { p ->
                 ListRow(p.name, onClick = {
                     scope.launch {
-                        val loading = withContext(Dispatchers.IO) { runCatching { state.addAnywhere(server, target, p.id, tracks) }.getOrNull() }
-                        done(if (loading != null) tr("Zu „{name}“ hinzugefügt.", "name" to p.name) + later(loading) else tr("„{name}“ lässt sich hier nicht ändern.", "name" to p.name))
+                        val have = withContext(Dispatchers.IO) { runCatching { target.playlist(p.id).second }.getOrNull() }
+                        val dup = tracks.filter { t -> have.orEmpty().any { it.id == t.id || (it.title.equals(t.title, true) && it.artist.equals(t.artist, true)) } }
+                        if (dup.isNotEmpty() && have != null) twice = Triple(p, dup, have.size) else add(p, tracks, null)
                     }
                 }, leading = { Cover(target.cover(p.coverId, 120), Modifier.size(40.dp), 5.dp) }, height = 56.dp)
             }
