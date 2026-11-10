@@ -105,8 +105,13 @@ class BoostTest {
             shot(if (dark) "boost-hinweis-dunkel" else "boost-hinweis-hell")
             compose.onNodeWithText("Einschalten").performClick()
             assertTrue(playback.boost); assertTrue(Dsp.boostOn); assertEquals(3f, playback.maxVolume)
-            compose.onNodeWithText("2").performClick()
+            // Card 109573d2: under the bass now stands the treble cut with the same steps – the first "2" is the bass.
+            compose.onAllNodesWithText("2")[0].performClick()
             assertEquals(2, Dsp.bass); assertEquals(2, Settings(context).bass)
+            compose.onAllNodesWithText("1")[1].performClick()
+            assertEquals(1, Dsp.treble); assertEquals(1, Settings(context).treble)
+            compose.onNodeWithText("Höhen absenken").assertExists()
+            state.playback.changeTreble(0)
             compose.onNodeWithContentDescription("Pegelanzeige").performClick()
             assertTrue(Settings(context).meter)
             assertFalse(Dsp.bassTame)                                       // the bass taming: off from the start
