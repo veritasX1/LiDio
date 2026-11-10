@@ -863,5 +863,10 @@
  "{n} der Titel sind bereits in „{name}“.": "{n} des titres sont déjà dans « {name} ».",
  "Trotzdem hinzufügen": "Ajouter quand même",
  "Nicht hinzufügen": "Ne pas ajouter",
- "„{name}“ nimmt diesen Titel nur einmal auf – es kam nichts hinzu.": "« {name} » ne garde ce titre qu’une fois – rien n’a été ajouté."
+ "„{name}“ nimmt diesen Titel nur einmal auf – es kam nichts hinzu.": "« {name} » ne garde ce titre qu’une fois – rien n’a été ajouté.",
+ "Höhen absenken": "Atténuer les aigus",
+ "Höhen absenken ändern": "Modifier l’atténuation des aigus",
+ "Höhen absenken aus": "Atténuation des aigus désactivée",
+ "Höhen absenken, Stufe {n}": "Atténuation des aigus, niveau {n}",
+ "Weniger Schärfe in den Höhen – für helle Aufnahmen oder Kopfhörer": "Moins d’agressivité dans les aigus – pour les enregistrements brillants ou les casques"
 }

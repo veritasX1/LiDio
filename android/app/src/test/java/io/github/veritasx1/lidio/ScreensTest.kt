@@ -512,6 +512,22 @@ class ScreensTest {
         } finally { Dsp.bass(0) }
     }
 
+    /** Card 109573d2: the treble cut beside the bass knob – a tap steps Aus → 1 …, the same value as Dsp's. */
+    @Test
+    fun nowPlayingTreble() {
+        try {
+            val state = state()
+            state.playback.changeTreble(0)
+            state.playback.preview(server.tracks[0])
+            state.nowPlaying = true
+            compose.setContent { LiDioTheme(dark = false) { LiDioApp(state) } }
+            compose.onNodeWithContentDescription("Höhen absenken aus").performClick()
+            assertEquals(1, Dsp.treble)
+            compose.onNodeWithContentDescription("Höhen absenken, Stufe 1").assertExists()
+            shot("06e-hoehen")
+        } finally { Dsp.treble(0); Settings(context).treble = 0 }
+    }
+
     @Test
     fun search() {
         val state = state()
