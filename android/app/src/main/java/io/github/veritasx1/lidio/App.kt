@@ -83,9 +83,11 @@ sealed interface Route {
     data class PlaylistPage(val id: String, val name: String, val web: Boolean = false) : Route
 }
 
-enum class Tab(val label: String, val symbol: Symbol, val root: Route?) {
-    Start(tr("Start"), Symbol.Home, null), New(tr("Neu"), Symbol.Sparkle, null), Library(tr("Mediathek"), Symbol.Library, Route.Library),
-    Search(tr("Suchen"), Symbol.Search, null)
+enum class Tab(val symbol: Symbol, val root: Route?) {
+    Start(Symbol.Home, null), New(Symbol.Sparkle, null), Library(Symbol.Library, Route.Library), Search(Symbol.Search, null);
+
+    /** Card 0ab5d7de: translated when shown – an enum's arguments are made once, before the app has chosen its language. */
+    val label: String get() = when (this) { Start -> tr("Start"); New -> tr("Neu"); Library -> tr("Mediathek"); Search -> tr("Suchen") }
 }
 
 /** The app's state: accounts, the server in use, the player and the way through each tab. */

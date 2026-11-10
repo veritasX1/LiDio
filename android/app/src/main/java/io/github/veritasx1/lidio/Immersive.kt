@@ -27,6 +27,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.setValue
 
 /**
  * Album and playlist pages like Apple Music in iOS 26.4 (Olaf 05.10.2026, "den modernen Apple Music Modus"): the cover fills
@@ -100,14 +105,35 @@ fun ImmersiveHeader(cover: String?, title: String, subtitle: String?, meta: Stri
 
 /** A page with a back bar: classic – the bar above the page; modern – the page in the cover's colour, the glass bar floating on it. */
 @Composable
-fun PageFrame(state: AppState, modern: Boolean, ground: Color?, trailing: (@Composable () -> Unit)?, content: @Composable () -> Unit) {
+fun PageFrame(state: AppState, modern: Boolean, ground: Color?, trailing: (@Composable () -> Unit)?, title: String = "",
+              content: @Composable () -> Unit) {
     if (!modern) {
         Column(Modifier.fillMaxSize()) { NavBar(state, trailing = trailing); content() }
         return
     }
     ImmersivePage(ground) {
-        content()
-        NavBar(state, clear = true, trailing = trailing)
+        // Card 59ffe2fe (iOS Music): once the header has scrolled away, a bar of the page's colour lies behind the status bar and
+        // the buttons, with the small title – nothing readable runs under them any more. At rest the page looks as before.
+        var offset by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        val scrolled = androidx.compose.runtime.remember {
+            object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+                override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset,
+                                          source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                    offset = (offset - consumed.y).coerceAtLeast(0f)
+                    if (available.y > 0f) offset = 0f      // pulled at the top
+                    return androidx.compose.ui.geometry.Offset.Zero
+                }
+            }
+        }
+        val limit = with(androidx.compose.ui.platform.LocalDensity.current) { 220.dp.toPx() }
+        val shown = offset > limit
+        val alpha by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, tween(180), label = "Leiste")
+        Box(Modifier.fillMaxSize().nestedScroll(scrolled)) { content() }
+        if (alpha > 0f) Box(Modifier.fillMaxWidth().graphicsLayer { this.alpha = alpha }.background(Ink.background.copy(alpha = 0.96f))
+            .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars).height(56.dp)) {
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(0.5.dp).background(Ink.separator))
+        }
+        NavBar(state, title = if (shown) title else "", clear = true, trailing = trailing)
     }
 }
 

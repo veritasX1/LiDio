@@ -83,6 +83,7 @@ class ScreensTest {
 
         // A new Mixtape from the same menu: created with the title, then marked as Mixtape on the server.
         compose.runOnUiThread { open.value = true }
+        compose.waitForIdle()
         compose.onNodeWithText("Zum Mixtape hinzufügen …").performClick()
         compose.onNodeWithText("Neues Mixtape …").performClick()
         compose.onNodeWithContentDescription("Name des Mixtapes").performTextInput("Zweite Kassette")
@@ -233,9 +234,11 @@ class ScreensTest {
         compose.waitForIdle()
         assertTrue(deleted.isEmpty())
         compose.runOnUiThread { open = true }
+        compose.waitForIdle()
         compose.onNodeWithText("Aus Mediathek löschen").performClick()
         compose.onNodeWithText("Löschen").performClick()
-        compose.waitUntil(3000) { deleted.isNotEmpty() }
+        // The deleting runs on the main dispatcher (menuScope outlives the menu) – Robolectric's main looper must turn.
+        compose.waitUntil(3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); deleted.isNotEmpty() }
         compose.waitUntil(3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); state.notice == "„Testplaylist“ gelöscht." }
         assertEquals(listOf("p1"), deleted)
         assertFalse(Pins.has(context, "test", "p1"))

@@ -207,7 +207,16 @@ object NetStream {
         val allowed = if (Variant.lightFinder) pages.distinct() else pages.distinct().take(1)
         // A title whose address is already kept still gets its first 64 KB (the test found it skipped).
         allowed.filter { (cached(app, it) == null || !hasHead(it)) && !running.containsKey(it) }.forEach { page ->
-            ahead.execute { runCatching { fetchHead(page, resolve(app, page, early = true)) } }
+            ahead.execute {
+                try { fetchHead(page, resolve(app, page, early = true)) }
+                catch (e: Throwable) {
+                    // Michelle 10.11.: right after the WLAN came back three of them failed as "offline" – once more, a little later.
+                    val why = NetReason.of(e)
+                    if (why == NetReason.Offline || why == NetReason.Timeout) runCatching {
+                        Thread.sleep(3_000); fetchHead(page, resolve(app, page, early = true))
+                    }
+                }
+            }
         }
     }
 }

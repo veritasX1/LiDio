@@ -538,7 +538,7 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
     val trailing: (@Composable () -> Unit)? = load.value?.takeIf { server.kind != ServerKind.Local }?.let { {
         if (server.kind == ServerKind.Web) WebListButton(it.second.filter { t -> !t.unavailable }.map { t -> t.asHit(server) })
         else DownloadButton(state, server, it.second, it.first.title) } }
-    PageFrame(state, modern, ground, trailing) {
+    PageFrame(state, modern, ground, trailing, title = load.value?.first?.title ?: "") {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             loading(load, retry) { (album, all) ->
                 val discs = all.mapNotNull { it.disc }.toSet().size > 1
@@ -638,7 +638,7 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
             artistShareScope.launch { shareList(context, state, server, name, null, shareable) }
         }.semantics { contentDescription = tr("Teilen") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Share, Ink.tint, 22.dp) }
     } }
-    PageFrame(state, modern, ground, trailing) {
+    PageFrame(state, modern, ground, trailing, title = route.name) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             if (!modern) largeTitle(route.name, topInset = false)
             loading(Load(shown, load.error.takeIf { shown == null }, load.loading), retry) { own ->
@@ -814,7 +814,7 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
         if (sharing) load.value?.first?.let { ShareSheet(state, server, it) { sharing = false } }
         val modern = LocalModern.current
         var ground by remember(route.id) { mutableStateOf<Color?>(null) }
-        PageFrame(state, modern, ground, trailing = load.value?.takeIf { server.kind != ServerKind.Local }?.let { {
+        PageFrame(state, modern, ground, title = route.name, trailing = load.value?.takeIf { server.kind != ServerKind.Local }?.let { {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (editable) Label(if (editing) tr("Fertig") else tr("Bearbeiten"), 17f, if (editing) 600 else 400, Ink.tint,
                     Modifier.padding(horizontal = 8.dp).clickable(role = Role.Button) {
@@ -1019,7 +1019,20 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     }
     val genreServer = if (web) webServer ?: server else server
     val (genres, _) = rememberCachedLoad("${state.account?.id}:${genreServer.kind}:genres", genreServer) { genreServer.genres() }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
+    // Card 7956c03d: like iOS the keyboard goes when a hit is tapped (it covered the mini player) and when the list is scrolled.
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val playingId = state.playback.current?.id
+    val loadingId = state.playback.loading
+    // Only a change while the page is open (not what already played when it opened).
+    val before = remember { arrayOf(playingId, loadingId) }
+    LaunchedEffect(playingId, loadingId) {
+        if (playingId != before[0] || loadingId != before[1]) { keyboard?.hide(); focus.clearFocus() }
+        before[0] = playingId; before[1] = loadingId
+    }
+    LaunchedEffect(list.isScrollInProgress) { if (list.isScrollInProgress) { keyboard?.hide(); focus.clearFocus() } }
+    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = chromePadding()) {
         largeTitle(tr("Suchen"))
         item {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(ink.fill.copy(alpha = if (ink.dark) 0.5f else 0.25f))
