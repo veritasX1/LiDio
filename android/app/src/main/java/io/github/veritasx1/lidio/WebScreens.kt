@@ -500,6 +500,8 @@ object MissingHits {
         val server = Variant.webServer(context) ?: return null
         val w = MissingNote.wanted(line)
         val t = runCatching { server.search(listOf(w.artist, w.title).filter { it.isNotEmpty() }.joinToString(" ")).tracks.firstOrNull() }.getOrNull()
+            // Card 2957450e (Olaf: „nicht das echte Cover“): the album's own cover where Deezer knows it, YouTube's picture only else.
+            ?.let { found -> RealCover.find(w.artist.ifEmpty { found.artist }, found.title, found.album)?.let { found.copy(artUrl = it) } ?: found }
         if (t == null) none += MissingNote.label(line) else { memory[MissingNote.label(line)] = t; save(context) }
         return t
     }

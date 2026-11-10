@@ -128,4 +128,22 @@ class ImportTest {
         val r = Matcher.run(server, listOf(Wanted("Yellow", "Coldplay", "Parachutes", 269))).single()
         assertEquals(Match.Found, r.match); assertEquals("c5", r.track?.id)
     }
+
+    /** Card 2957450e (Olaf: „immer das echte Albumcover – YouTube nur als rückfallebene“): Deezer's album cover of the fitting title,
+     *  the own album before a compilation; nothing that fits → null (YouTube's picture stays). */
+    @Test fun theRealAlbumCover() {
+        val http = TinyHttp { path -> if (path.endsWith("/search")) """{"data":[
+            {"title":"Yellow","artist":{"name":"Ganz Andere"},"album":{"title":"Gelb","cover_xl":"https://x/andere"}},
+            {"title":"Yellow","artist":{"name":"Coldplay"},"album":{"title":"Hits 2008","cover_xl":"https://x/sampler"}},
+            {"title":"Yellow","artist":{"name":"Coldplay"},"album":{"title":"Parachutes","cover_xl":"https://x/parachutes"}}]}""" else null }
+        try {
+            val base = "http://127.0.0.1:${http.port}"
+            assertEquals("https://x/parachutes", RealCover.find("Coldplay", "Yellow", "Parachutes", base))
+            assertEquals("https://x/sampler", RealCover.find("Coldplay", "Yellow", null, base))
+            assertEquals(null, RealCover.find("Niemand Bekanntes", "Yellow", null, base))
+            assertTrue(http.seen.first().first.contains("artist"))
+        } finally { http.close() }
+        assertEquals("https://e-cdns-images.dzcdn.net/images/cover/abc/1000x1000-000000-80-0-0.jpg",
+            RealCover.largest("https://e-cdns-images.dzcdn.net/images/cover/abc/250x250-000000-80-0-0.jpg"))
+    }
 }

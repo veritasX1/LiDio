@@ -18,6 +18,26 @@ interface PublicPlaylists {
 }
 
 /** Deezer's public API – no account, no key. */
+/** Card 2957450e (Olaf: „es soll immer das echte Albumcover gezogen werden – YouTube nur als rückfallebene“): the album's cover at
+ *  Deezer (public search, no account) for a title from the internet – only when artist and title fit; else null (YouTube's picture). */
+object RealCover {
+    fun find(artist: String, title: String, album: String?, base: String = "https://api.deezer.com"): String? = runCatching {
+        if (artist.isBlank() || title.isBlank()) return null
+        val q = "artist:\"${artist.replace("\"", "")}\" track:\"${Matcher.normal(title).ifEmpty { title }.replace("\"", "")}\""
+        val found = JSONObject(Http.get("$base/search?q=${Http.encode(q)}&limit=10")).optJSONArray("data").objects()
+        val fitting = found.filter { t ->
+            Matcher.similar(t.optJSONObject("artist")?.optString("name") ?: "", artist) >= 0.85 && Matcher.similar(t.optString("title"), title) >= 0.85
+        }
+        // The same album first (Parachutes, not a compilation), else the first fitting one (Deezer's order: the best known first).
+        val pick = album?.takeIf { it.isNotBlank() }?.let { a -> fitting.firstOrNull { Matcher.similar(it.optJSONObject("album")?.optString("title") ?: "", a) >= 0.85 } }
+            ?: fitting.firstOrNull()
+        pick?.optJSONObject("album")?.let { it.str("cover_xl") ?: it.str("cover_big") }
+    }.getOrNull()
+
+    /** A known cover address of Deezer's (250×250 from an imported list) at its largest. */
+    fun largest(url: String): String = url.replace(Regex("/\\d+x\\d+-"), "/1000x1000-")
+}
+
 class DeezerPlaylists(private val base: String = "https://api.deezer.com") : PublicPlaylists {
     override val source = Source.Deezer
 
