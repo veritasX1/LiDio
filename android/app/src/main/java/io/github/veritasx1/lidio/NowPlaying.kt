@@ -295,14 +295,25 @@ private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, o
     // Card ac276900: the popup window cuts the shadow off with straight edges – a clear margin around the menu lets it fade
     // out softly; the offset makes up for the margin, so the menu stays exactly where it was.
     val room = with(androidx.compose.ui.platform.LocalDensity.current) { ShadowRoom.roundToPx() }
-    androidx.compose.ui.window.Popup(alignment = Alignment.BottomEnd, offset = androidx.compose.ui.unit.IntOffset(room, -120 + room),
+    // Michelle 6a4d3294 (200 % Schrift): bottom-right at the "•••" as before, but pushed back inside the window when it is too tall
+    // or too wide – it may then cover the button, never leave the screen.
+    val place = androidx.compose.runtime.remember(room) {
+        object : androidx.compose.ui.window.PopupPositionProvider {
+            override fun calculatePosition(anchorBounds: androidx.compose.ui.unit.IntRect, windowSize: androidx.compose.ui.unit.IntSize,
+                                           layoutDirection: androidx.compose.ui.unit.LayoutDirection, popupContentSize: androidx.compose.ui.unit.IntSize) =
+                androidx.compose.ui.unit.IntOffset(
+                    (anchorBounds.right - popupContentSize.width + room).coerceIn(0, maxOf(0, windowSize.width - popupContentSize.width)),
+                    (anchorBounds.bottom - popupContentSize.height - 120 + room).coerceIn(0, maxOf(0, windowSize.height - popupContentSize.height)))
+        }
+    }
+    androidx.compose.ui.window.Popup(popupPositionProvider = place,
         onDismissRequest = onDismiss, properties = androidx.compose.ui.window.PopupProperties(focusable = true, clippingEnabled = false)) {
         // Michelle 6a4d3294 (200 % Schrift): the menu grew past the top of the screen ("Teilen …" above it) – wider with big text,
         // as iOS's menus, and never taller than the room above its place; the rest scrolls.
         val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
         val screen = androidx.compose.ui.platform.LocalConfiguration.current
         val width = (250.dp * scale.coerceIn(1f, 1.3f)).coerceAtMost((screen.screenWidthDp - 32).dp)
-        val tallest = (screen.screenHeightDp - 200).dp.coerceAtLeast(160.dp)
+        val tallest = (screen.screenHeightDp - 48).dp.coerceAtLeast(160.dp)
         Column(Modifier.padding(ShadowRoom).width(width).heightIn(max = tallest).shadow(24.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
             .background(if (ink.dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             @Composable fun row(label: String, symbol: Symbol, last: Boolean = false, action: () -> Unit) {
