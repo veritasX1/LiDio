@@ -190,6 +190,14 @@ object NetStream {
         } finally { c.disconnect() }
     }
 
+    /** The tapped title: its address is asked for in the same moment, not only when the player gets round to opening it
+     *  (Michelle 10.11.: after the app's start that came ~0.9 s after the tap). The player then joins this fetch. */
+    fun startNow(context: Context, page: String) {
+        val app = context.applicationContext
+        if (cached(app, page) != null || running.containsKey(page)) return
+        Thread({ runCatching { resolve(app, page) } }, "LiDioNetz-jetzt").apply { isDaemon = true }.start()
+    }
+
     /** Finds these addresses ahead, quietly, two at a time. Michelle's measurement (10.11.): with the loader (yt-dlp) every
      *  address costs the phone ~10 s of a full core – battery and warmth. So ahead in number only with a light finder;
      *  with the loader alone at most one title. The same on WLAN and mobile data (Olaf 10.11.: unlimited data, every function

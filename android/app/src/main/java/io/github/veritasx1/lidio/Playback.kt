@@ -141,6 +141,7 @@ class Playback(private val context: Context) {
         loading = id; loadFailed = null
         val since = android.os.SystemClock.elapsedRealtime().also { loadSince = it }
         NetLog.tap(page)
+        NetStream.startNow(context, page)
         // No endless spinning: after 10 s on WLAN, 15 s on mobile data the reason shows (the player keeps trying behind it).
         main.postDelayed({ if (loading == id && loadSince == since && loadFailed == null) loadFailed = NetReason.Timeout },
             if (settings.unmetered()) 10_000L else 15_000L)
