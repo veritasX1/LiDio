@@ -263,7 +263,9 @@ class ScreensTest {
         compose.onNodeWithText("Testplaylist").performClick()
         compose.waitUntil(3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); compose.onAllNodesWithText("Bereits vorhanden").fetchSemanticsNodes().isNotEmpty() }
         shot("28-bereits-vorhanden")
-        compose.onNodeWithText("Nicht hinzufügen").performClick()
+        // Emby keeps a title once (Michelle 0.4.3u): no "Trotzdem", only the honest "OK".
+        compose.onAllNodesWithText("Trotzdem hinzufügen").assertCountEquals(0)
+        compose.onNodeWithText("OK").performClick()
         compose.waitForIdle()
         assertTrue(added.isEmpty())
         assertFalse(open)

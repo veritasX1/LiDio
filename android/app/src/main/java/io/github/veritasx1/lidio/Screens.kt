@@ -458,9 +458,10 @@ private val mixtapeScope = kotlinx.coroutines.MainScope()
 /** A sheet asking for a name (new Mixtape …). */
 @Composable
 fun NameSheet(title: String, hint: String, onClose: () -> Unit, onDone: (String) -> Unit) {
-    val ink = Ink
     var name by remember { mutableStateOf("") }
     MenuSheet(title, null, onClose) {
+        // Card 6a4d3294: the sheet's own colours (read inside it) – the field was dark in a light sheet on a dark page.
+        val ink = Ink
         Row(Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(ink.grouped).padding(10.dp)) {
             Box(Modifier.weight(1f)) {
                 if (name.isEmpty()) Label(hint, 17f, color = ink.tertiary)
@@ -468,6 +469,7 @@ fun NameSheet(title: String, hint: String, onClose: () -> Unit, onDone: (String)
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(ink.tint), modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint })
             }
         }
+        MenuRow(tr("Abbrechen"), Symbol.Close) { onClose() }
         MenuRow(tr("Anlegen"), Symbol.Plus, last = true, color = if (name.isBlank()) ink.tertiary else ink.tint) { if (name.isNotBlank()) onDone(name.trim()) }
     }
 }

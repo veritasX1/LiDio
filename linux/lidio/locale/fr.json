@@ -886,5 +886,6 @@
  "„{name}“ übernommen.": "« {name} » ajoutée.",
  "„{name}“ übernommen – {n} von {total} fehlenden Titeln kommen über den Lader an ihren Platz.": "« {name} » ajoutée – {n} des {total} titres manquants arrivent à leur place via le Lader.",
  "Playlist übernehmen ({value} Titel)": "Reprendre la playlist ({value} titres)",
- "Was der Server nicht hat, sucht LiDio im Netz und lädt es über den Lader an seinen Platz in der Playlist.": "Ce qui manque au serveur, LiDio le cherche en ligne et le charge à sa place dans la playlist via le Lader."
+ "Was der Server nicht hat, sucht LiDio im Netz und lädt es über den Lader an seinen Platz in der Playlist.": "Ce qui manque au serveur, LiDio le cherche en ligne et le charge à sa place dans la playlist via le Lader.",
+ "Dein Server nimmt jeden Titel nur einmal auf.": "Ton serveur ne garde chaque titre qu’une fois."
 }

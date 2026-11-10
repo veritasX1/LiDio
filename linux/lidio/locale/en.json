@@ -886,5 +886,6 @@
  "„{name}“ übernommen.": "“{name}” added.",
  "„{name}“ übernommen – {n} von {total} fehlenden Titeln kommen über den Lader an ihren Platz.": "“{name}” added – {n} of {total} missing songs come into their place via the Lader.",
  "Playlist übernehmen ({value} Titel)": "Take Over Playlist ({value} Songs)",
- "Was der Server nicht hat, sucht LiDio im Netz und lädt es über den Lader an seinen Platz in der Playlist.": "What the server lacks, LiDio looks for online and loads into its place in the playlist via the Lader."
+ "Was der Server nicht hat, sucht LiDio im Netz und lädt es über den Lader an seinen Platz in der Playlist.": "What the server lacks, LiDio looks for online and loads into its place in the playlist via the Lader.",
+ "Dein Server nimmt jeden Titel nur einmal auf.": "Your server keeps each song only once."
 }

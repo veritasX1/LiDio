@@ -234,7 +234,7 @@ fun mb(bytes: Long) = if (bytes >= 1024L * 1024 * 1024) "%.1f GB".format(bytes /
 
 /** An iOS alert with two choices. */
 @Composable
-fun Ask(title: String, body: String, yes: String, onYes: () -> Unit, onNo: () -> Unit, no: String = tr("Abbrechen"), destructive: Boolean = true) {
+fun Ask(title: String, body: String, yes: String, onYes: () -> Unit, onNo: () -> Unit, no: String? = tr("Abbrechen"), destructive: Boolean = true) {
     val ink = Ink
     androidx.compose.ui.window.Dialog(onDismissRequest = onNo) {
         Column(Modifier.clip(RoundedCornerShape(14.dp)).background(ink.elevated), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -242,7 +242,7 @@ fun Ask(title: String, body: String, yes: String, onYes: () -> Unit, onNo: () ->
             Label(body, 13f, modifier = Modifier.padding(16.dp), lines = 6, align = androidx.compose.ui.text.style.TextAlign.Center)
             Box(Modifier.fillMaxWidth().height(0.5.dp).background(ink.separator))
             Row(Modifier.fillMaxWidth()) {
-                Label(no, 17f, 400, ink.tint, Modifier.weight(1f).clickable(role = Role.Button, onClick = onNo).padding(vertical = 12.dp),
+                if (no != null) Label(no, 17f, 400, ink.tint, Modifier.weight(1f).clickable(role = Role.Button, onClick = onNo).padding(vertical = 12.dp),
                     align = androidx.compose.ui.text.style.TextAlign.Center)
                 Label(yes, 17f, 600, if (destructive) Color(0xFFFF3B30) else ink.tint, Modifier.weight(1f).clickable(role = Role.Button, onClick = onYes).padding(vertical = 12.dp),
                     align = androidx.compose.ui.text.style.TextAlign.Center)

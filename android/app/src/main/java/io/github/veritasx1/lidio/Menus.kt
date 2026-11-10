@@ -240,6 +240,18 @@ fun PlaylistPicker(state: AppState, server: MusicServer, tracks: List<Track>, mi
     var twice by remember { mutableStateOf<Triple<Playlist, List<Track>, Int>?>(null) }
     twice?.let { (p, dup, count) ->
         val single = dup.size == 1
+        // Michelle 0.4.3u: Emby (and Jellyfin) keep a title only once in a playlist – "Trotzdem" said "hinzugefügt" and nothing came.
+        // There the alert only tells it, with "OK"; what was not in the list yet still goes in.
+        val once = target.kind == ServerKind.Emby || target.kind == ServerKind.Jellyfin
+        val rest = tracks.filter { t -> dup.none { it.id == t.id } }
+        if (once) {
+            Ask(tr("Bereits vorhanden"),
+                (if (single) (if (mixtapes) tr("„{title}“ ist bereits in diesem Mixtape.", "title" to dup[0].title) else tr("„{title}“ ist bereits in dieser Playlist.", "title" to dup[0].title))
+                 else tr("{n} der Titel sind bereits in „{name}“.", "n" to dup.size, "name" to p.name)) + " " + tr("Dein Server nimmt jeden Titel nur einmal auf."),
+                tr("OK"), destructive = false, no = null,
+                onYes = { twice = null; if (rest.isEmpty()) onClose() else add(p, rest, null) }, onNo = { twice = null; onClose() })
+            return
+        }
         Ask(tr("Bereits vorhanden"),
             if (single) (if (mixtapes) tr("„{title}“ ist bereits in diesem Mixtape.", "title" to dup[0].title) else tr("„{title}“ ist bereits in dieser Playlist.", "title" to dup[0].title))
             else tr("{n} der Titel sind bereits in „{name}“.", "n" to dup.size, "name" to p.name),
@@ -249,6 +261,7 @@ fun PlaylistPicker(state: AppState, server: MusicServer, tracks: List<Track>, mi
         return
     }
     MenuSheet(if (mixtapes) tr("Zum Mixtape hinzufügen") else tr("Zur Playlist hinzufügen"), if (tracks.size == 1) tracks[0].title else tr("{size} Titel", "size" to tracks.size), onClose) {
+        @Suppress("NAME_SHADOWING") val ink = Ink    // the sheet's colours, not the page's (card 6a4d3294: „Neues Mixtape …“ red / white)
         if (naming) {
             val hint = if (mixtapes) tr("Name des Mixtapes") else tr("Name der Playlist")
             Row(Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(ink.grouped).padding(10.dp)) {
