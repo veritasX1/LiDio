@@ -141,7 +141,9 @@ fun WebLoadButton(hit: WebHit, state: AppState? = null, playlistId: String? = nu
             WebJob.State.Done -> SymbolIcon(Symbol.Check, ink.secondary, 18.dp, weight = 2.4f)
             WebJob.State.Failed -> Label("!", 20f, 700, Red)
             WebJob.State.Waiting -> WaitingRing()
-            else -> ProgressRing(if (job.state == WebJob.State.Loading) WebDownloads.progress[job.id] else null, ink.tint)
+            // Card f09acde5: three phases – the address (spinning), the file (filling), saving (full).
+            WebJob.State.Converting -> ProgressRing(1f, ink.tint)
+            else -> ProgressRing(WebDownloads.progress[job.id], ink.tint)
         }
     }
 }
