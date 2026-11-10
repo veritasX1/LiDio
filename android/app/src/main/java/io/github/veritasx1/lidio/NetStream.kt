@@ -232,8 +232,8 @@ class NetDataSource(private val context: Context) : DataSource {
 
     /** Card 567ef35c: only an address that has run out or belongs to another network (403/410 – after WLAN ↔ mobile data) is
      *  asked for once more, at the same position; any other error is the title's or the network's. */
-    private fun open(page: String, spec: DataSpec): Pair<DataSource, Long> =
-        try { connect(NetStream.resolve(context, page), spec) }
+    private fun open(page: String, spec: DataSpec, known: StreamPart? = null): Pair<DataSource, Long> =
+        try { connect(known ?: NetStream.resolve(context, page), spec) }
         catch (e: HttpDataSource.InvalidResponseCodeException) {
             if (e.responseCode != 403 && e.responseCode != 410) throw e
             NetLog.reopen(page, spec.position, "netz")
@@ -251,10 +251,10 @@ class NetDataSource(private val context: Context) : DataSource {
             // A title found ahead: its first 64 KB are here – the sound starts from them, the rest connects meanwhile.
             head = found; headAt = 0
             val restSpec = dataSpec.buildUpon().setPosition(found.bytes.size.toLong()).build()
-            rest = opener.submit<DataSource> { open(page, restSpec).first }
+            rest = opener.submit<DataSource> { open(page, restSpec, part).first }
             return found.total
         }
-        val (http, length) = open(page, dataSpec)
+        val (http, length) = open(page, dataSpec, part)
         inner = http
         return length
     }
