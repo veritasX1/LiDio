@@ -150,7 +150,7 @@ class ScreensTest {
         accounts.save(Account("test", ServerKind.Emby, "http://test", "test", "geheim", "Emby (Test)"))
         val state = AppState(accounts, Playback(context)) { emby }.apply { probe = { _, _ -> true }; modern = true }
         compose.setContent { LiDioTheme(dark = true) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalModern provides true, LocalHaze provides dev.chrisbanes.haze.HazeState()) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalModern provides true) {
                 PlaylistScreen(state, emby, Route.PlaylistPage("p6", "60er – Alle Hits")) } } }
         compose.waitUntil(3000) { compose.onAllNodesWithText("Bearbeiten").fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithTag("Seitenleiste").assertCountEquals(0)
