@@ -139,6 +139,28 @@ class ScreensTest {
         compose.waitUntil(3000) { compose.onAllNodesWithText("Bearbeiten").fetchSemanticsNodes().isNotEmpty() }
     }
 
+    /** Card baed7aed (Olaf 10.11.: „eigenen knopf“): the ↓ of a playlist from the internet offers "onto the phone" and, as its own
+     *  button, "Auf den Server übernehmen" – no switch; onto the phone makes nothing on the server. */
+    @Test
+    fun aNetPlaylistGoesOntoThePhoneOnly() {
+        val fake = FakeServer()
+        val accounts = Accounts(context)
+        accounts.save(Account("test", ServerKind.Emby, "http://test", "test", "geheim", "Emby (Test)"))
+        val emby = object : MusicServer by fake { override val kind = ServerKind.Emby }
+        val state = AppState(accounts, Playback(context)) { emby }.apply { probe = { _, _ -> true }; modern = false }
+        val hits = fake.tracks.take(2).map { WebHit("https://example.invalid/${it.id}", it.title, it.artist, it.album, it.duration, null) }
+        compose.setContent { LiDioTheme(dark = false) { WebListButton(hits, state, "Testliste aus dem Netz") } }
+        compose.onNodeWithContentDescription("Alle 2 laden").performClick()
+        compose.onNodeWithText("Alle 2 aufs Telefon laden").assertExists()
+        compose.onNodeWithText("Auf den Server übernehmen").assertExists()
+        compose.onAllNodesWithText("Als Playlist auf den Server").assertCountEquals(0)
+        shot("27-netzliste-laden")
+        compose.onNodeWithText("Alle 2 aufs Telefon laden").performClick()
+        compose.waitUntil(5000) { ShadowLooper.idleMainLooper(); state.notice?.contains("vom Server") == true }
+        assertTrue(fake.created.isEmpty())
+        assertFalse(state.notice!!.contains("angelegt"))
+    }
+
     /** Card 59ffe2fe (Michelle 0.4.3z, „60er – Alle Hits“): once the head has scrolled away a bar lies under back and the buttons,
      *  and the small title keeps clear of "Bearbeiten". */
     @Test

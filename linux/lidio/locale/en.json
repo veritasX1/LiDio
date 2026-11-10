@@ -775,8 +775,6 @@
  "Wird auf den Server übertragen …": "Transferring to the server…",
  "Wird aufs Telefon geladen …": "Downloading to the phone…",
  "Was schon geladen ist, bleibt auf dem Telefon.": "What is already downloaded stays on the phone.",
- "Als Playlist auf den Server": "As Playlist to the Server",
- "In dieser Reihenfolge, mit Bild": "In this order, with image",
  "Wird geladen, {done} von {size} – antippen bricht ab": "Downloading, {done} of {size} – tap to cancel",
  "„{name}“ auf dem Server angelegt": "“{name}” created on the server",
  "{found} vom Server, {missing} aus dem Netz": "{found} from the server, {missing} from the web",
@@ -888,12 +886,12 @@
  "Playlist übernehmen ({value} Titel)": "Take Over Playlist ({value} Songs)",
  "Was der Server nicht hat, sucht LiDio im Netz und lädt es über den Lader an seinen Platz in der Playlist.": "What the server lacks, LiDio looks for online and loads into its place in the playlist via the Lader.",
  "Dein Server nimmt jeden Titel nur einmal auf.": "Your server keeps each song only once.",
- "Lädt aufs Telefon und über den LiDio-Lader in deine Mediathek auf dem Server, dort auch als Playlist.": "Loads onto the phone and, via the LiDio-Lader, into your library on the server – there also as a playlist.",
- "Lädt aufs Telefon und über den LiDio-Lader in deine Mediathek auf dem Server.": "Loads onto the phone and, via the LiDio-Lader, into your library on the server.",
- "Alle {size} laden – auch auf den Server": "Load all {size} – also onto the server",
  "Anmeldung beim Server abgelaufen – bitte neu anmelden.": "Sign-in to the server expired – please sign in again.",
  "Neu anmelden": "Sign In Again",
  "Anmeldung abgelaufen": "Sign-In Expired",
  "Dein Server hat die Anmeldung abgelehnt. Melde dich in den Einstellungen neu an.": "Your server refused the sign-in. Sign in again in Settings.",
- "Anmeldung abgelaufen – melde dich in den Einstellungen neu an.": "Sign-in expired – sign in again in Settings."
+ "Anmeldung abgelaufen – melde dich in den Einstellungen neu an.": "Sign-in expired – sign in again in Settings.",
+ "Alle {size} aufs Telefon laden": "Load All {size} onto the Phone",
+ "Auf den Server übernehmen": "Add to Server",
+ "„Auf den Server übernehmen“ legt die Playlist in dieser Reihenfolge und mit Bild auf deinem Server an und lädt fehlende Titel über den LiDio-Lader in deine Mediathek – und aufs Telefon.": "“Add to Server” creates the playlist on your server in this order and with its picture, and loads missing songs into your library via the LiDio-Lader – and onto the phone."
 }

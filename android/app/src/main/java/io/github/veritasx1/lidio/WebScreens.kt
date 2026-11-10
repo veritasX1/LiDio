@@ -363,28 +363,30 @@ fun WebListButton(hits: List<WebHit>, state: AppState? = null, playlist: String?
     val account = state?.account
     val canServer = playlist != null && Variant.PRIVATE && account != null && (account.kind == ServerKind.Emby || account.kind == ServerKind.Jellyfin)
     var choosing by remember { mutableStateOf(false) }
-    var asPlaylist by remember { mutableStateOf(true) }
     // Card 492deb31: "Nur über WLAN laden" is on from the start – on mobile data the server's titles waited silently. Off WLAN the
     // sheet says so and lets them come over mobile data now (the same switch as in the settings).
     val settings = remember { Settings(context) }
     val waitsForWifi = choosing && settings.wifiOnly && !settings.unmetered()
     var mobile by remember { mutableStateOf(false) }
+    // Card baed7aed (Olaf 10.11.: „eigenen knopf“): Michelle tapped „Alle 5 laden“ believing it loads onto the phone only, and the
+    // playlist and its titles landed on the server. Now two buttons: onto the phone only (what the server has comes from there, the
+    // rest from the internet – nothing changes on the server), and the server's own one: playlist in this order with picture, the
+    // missing titles into the library through the LiDio-Lader.
     if (choosing && state != null && playlist != null) MenuSheet(tr("Laden"), playlist, { choosing = false }) {
-        ListRow(tr("Als Playlist auf den Server"), tr("In dieser Reihenfolge, mit Bild"), height = 60.dp,
-            trailing = { IosSwitch(asPlaylist, tr("Als Playlist auf den Server")) { asPlaylist = it } })
         if (waitsForWifi) ListRow(tr("Auch über Mobilfunk laden"), tr("Sonst wartet es auf WLAN"), height = 60.dp,
             trailing = { IosSwitch(mobile, tr("Auch über Mobilfunk laden")) { mobile = it } })
-        // Michelle 10.11. (tapped „Alle 5 laden“ believing it loads onto the phone only): the line says where it goes – with the
-        // LiDio-Lader also into the server's library, as Olaf wants it (05.10./55744d14); the behaviour itself is unchanged.
-        Label(if (asPlaylist) tr("Lädt aufs Telefon und über den LiDio-Lader in deine Mediathek auf dem Server, dort auch als Playlist.")
-              else tr("Lädt aufs Telefon und über den LiDio-Lader in deine Mediathek auf dem Server."),
-            13f, color = Ink.secondary, lines = 3, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-        MenuRow(tr("Alle {size} laden – auch auf den Server", "size" to hits.size),
-            Symbol.Downloaded, last = true) {
+        MenuRow(tr("Alle {size} aufs Telefon laden", "size" to hits.size), Symbol.Downloaded) {
             choosing = false
             if (waitsForWifi && mobile) Offline.allowMobile(context)
-            ListToServer.start(context, state, playlist, cover, hits, asPlaylist)
+            ListToServer.start(context, state, playlist, cover, hits, toServer = false)
         }
+        MenuRow(tr("Auf den Server übernehmen"), Symbol.Plus, last = true) {
+            choosing = false
+            if (waitsForWifi && mobile) Offline.allowMobile(context)
+            ListToServer.start(context, state, playlist, cover, hits, toServer = true)
+        }
+        Label(tr("„Auf den Server übernehmen“ legt die Playlist in dieser Reihenfolge und mit Bild auf deinem Server an und lädt fehlende Titel über den LiDio-Lader in deine Mediathek – und aufs Telefon."),
+            13f, color = Ink.secondary, lines = 4, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
     }
     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, enabled = search == null && (busy || done < hits.size)) {
         if (busy) asking = true else if (canServer) choosing = true else WebDownloads.add(context, hits) }
@@ -407,7 +409,9 @@ object ListToServer {
     /** Card 492deb31: the playlists whose titles are being looked up on the server – titles checked, of all – for the ↓ ring. */
     val searching = androidx.compose.runtime.mutableStateMapOf<String, Pair<Int, Int>>()
 
-    fun start(context: android.content.Context, state: AppState, name: String, cover: String?, hits: List<WebHit>, asPlaylist: Boolean) {
+    /** [toServer] false: only onto the phone – the server is only asked what it has, nothing is made or loaded there (card baed7aed). */
+    fun start(context: android.content.Context, state: AppState, name: String, cover: String?, hits: List<WebHit>, toServer: Boolean) {
+        val asPlaylist = toServer
         val account = state.account ?: return
         if (name in searching) return
         state.notice = tr("Sucht die Titel auf deinem Server …")
@@ -427,7 +431,7 @@ object ListToServer {
                     }
                     val found = results.mapIndexedNotNull { i, r -> r.track?.takeIf { r.match == Match.Found }?.let { i to it } }
                     val missing = hits.indices.filter { i -> found.none { it.first == i } }
-                    val lader = Lader.available(account, address)
+                    val lader = toServer && Lader.available(account, address)
                     var made: Playlist? = null
                     // Card 492deb31: started again (Olaf tapped more than once) – the playlist that is there already stays the only one.
                     val there = asPlaylist && runCatching { own.playlists().any { Matcher.normal(it.name) == Matcher.normal(name) } }.getOrDefault(false)
@@ -448,7 +452,7 @@ object ListToServer {
                         state.notice = (if (made != null) tr("„{name}“ auf dem Server angelegt", "name" to name) + " – "
                             else if (there) tr("„{name}“ gibt es auf dem Server schon", "name" to name) + " – " else "") +
                             tr("{found} vom Server, {missing} aus dem Netz", "found" to found.size, "missing" to missing.size) +
-                            (if (missing.isNotEmpty() && !lader) tr(" (der Server lädt nichts nach – kein LiDio-Lader)") else "") +
+                            (if (toServer && missing.isNotEmpty() && !lader) tr(" (der Server lädt nichts nach – kein LiDio-Lader)") else "") +
                             if (waiting) tr(" – wartet auf WLAN") else ""
                         state.generation++
                     }
