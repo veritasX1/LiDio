@@ -23,8 +23,9 @@ interface PublicPlaylists {
 object RealCover {
     fun find(artist: String, title: String, album: String?, base: String = "https://api.deezer.com"): String? = runCatching {
         if (artist.isBlank() || title.isBlank()) return null
-        val q = "artist:\"${artist.replace("\"", "")}\" track:\"${Matcher.normal(title).ifEmpty { title }.replace("\"", "")}\""
-        val found = JSONObject(Http.get("$base/search?q=${Http.encode(q)}&limit=10")).optJSONArray("data").objects()
+        // Deezer's advanced form (artist:"…" track:"…") answers nothing (checked 10.11.2026) – the plain search, judged here.
+        val q = "${artist.replace("\"", "")} ${Matcher.normal(title).ifEmpty { title }.replace("\"", "")}"
+        val found = JSONObject(Http.get("$base/search?q=${Http.encode(q)}&limit=25")).optJSONArray("data").objects()
         val fitting = found.filter { t ->
             Matcher.similar(t.optJSONObject("artist")?.optString("name") ?: "", artist) >= 0.85 && Matcher.similar(t.optString("title"), title) >= 0.85
         }

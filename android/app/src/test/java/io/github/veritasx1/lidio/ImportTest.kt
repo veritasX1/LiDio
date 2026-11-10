@@ -141,7 +141,7 @@ class ImportTest {
             assertEquals("https://x/parachutes", RealCover.find("Coldplay", "Yellow", "Parachutes", base))
             assertEquals("https://x/sampler", RealCover.find("Coldplay", "Yellow", null, base))
             assertEquals(null, RealCover.find("Niemand Bekanntes", "Yellow", null, base))
-            assertTrue(http.seen.first().first.contains("artist"))
+            assertTrue(http.seen.first().first.let { "Coldplay" in it && "artist" !in it })
         } finally { http.close() }
         assertEquals("https://e-cdns-images.dzcdn.net/images/cover/abc/1000x1000-000000-80-0-0.jpg",
             RealCover.largest("https://e-cdns-images.dzcdn.net/images/cover/abc/250x250-000000-80-0-0.jpg"))
