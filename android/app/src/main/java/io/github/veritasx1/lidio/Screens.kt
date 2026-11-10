@@ -1,5 +1,7 @@
 package io.github.veritasx1.lidio
 
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+
 import io.github.veritasx1.lidio.i18n.tr
 
 import androidx.compose.foundation.background
@@ -275,10 +277,22 @@ fun StartScreen(state: AppState, server: MusicServer) {
     }
 }
 
+/** Card aa4e2bc5 (Apple Music): a row starts with its first tile on the left – what comes in at the front later (before anyone
+ *  swiped) stands there fully, instead of the row holding on to the tile it showed first. */
+@Composable
+fun rememberRowAtStart(first: Any?): androidx.compose.foundation.lazy.LazyListState {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val dragged by list.interactionSource.collectIsDraggedAsState()
+    var touched by remember { mutableStateOf(false) }
+    LaunchedEffect(dragged) { if (dragged) touched = true }
+    LaunchedEffect(first) { if (!touched && first != null) list.scrollToItem(0) }
+    return list
+}
+
 @Composable
 private fun AlbumRow(state: AppState, server: MusicServer, all: List<Album>) {
     val albums = if (state.playback.settings.hideDuplicates) Duplicates.albums(all) else all
-    LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyRow(state = rememberRowAtStart(albums.firstOrNull()?.id), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(albums, key = { it.id }) { album -> AlbumTile(server, album, 160.dp, state) { state.open(Route.AlbumPage(album.id, web = server.kind == ServerKind.Web)) } }
     }
 }
@@ -306,7 +320,7 @@ fun LazyListScope.playlistGrid(state: AppState, server: MusicServer, lists: List
 /** Playlists as large tiles in a row. */
 @Composable
 fun PlaylistRow(state: AppState, server: MusicServer, lists: List<Playlist>) {
-    LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyRow(state = rememberRowAtStart(lists.firstOrNull()?.id), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(lists, key = { it.id }) { p ->
             Column(Modifier.width(160.dp).clickable(role = Role.Button) { state.open(Route.PlaylistPage(p.id, p.name, web = server.kind == ServerKind.Web)) }) {
                 Cover(server.playlistCover(p, 320), Modifier.size(160.dp), 8.dp)
@@ -708,7 +722,7 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
                 if (similar.isNotEmpty() && complete && netDone) {
                     item { SectionHeader(tr("Ähnliche Künstler:innen")) }
                     item {
-                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        LazyRow(state = rememberRowAtStart(similar.firstOrNull()?.id), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             items(similar, key = { "aehnlich" + it.id }) { a ->
                                 Column(Modifier.width(112.dp).clickable(role = Role.Button) { state.open(Route.ArtistPage(a.id, a.name, similarFrom.kind == ServerKind.Web)) },
                                     horizontalAlignment = Alignment.CenterHorizontally) {

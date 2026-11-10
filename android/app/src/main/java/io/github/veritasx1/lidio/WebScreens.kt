@@ -250,7 +250,10 @@ fun WebScreen(state: AppState) {
     LaunchedEffect(Unit) { WebDownloads.load(context); WebDownloads.start(context) }
     val library = remember { WebLibrary.get(context) }
     val generation = WebLibrary.generation
-    val (load, _) = rememberLoad(generation) { library.scan(); library.tracks(10000).sortedByDescending { java.io.File(android.net.Uri.parse(it.path).path ?: "").lastModified() } }
+    // Card bbf4542d: the old list stays while the folder is read again (it was empty for a moment – the page jumped up), and a
+    // removed title goes at once, the rows below moving up in place.
+    val (load, _) = rememberCachedLoad("aus-dem-netz", generation) { library.scan(); library.tracks(10000).sortedByDescending { java.io.File(android.net.Uri.parse(it.path).path ?: "").lastModified() } }
+    val gone = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     var version by remember { mutableStateOf<String?>(null) }
     var updating by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { version = withContext(Dispatchers.IO) { runCatching { engine.version() }.getOrNull() } }
@@ -270,7 +273,7 @@ fun WebScreen(state: AppState) {
             if (open.isEmpty() && done > 0) item {
                 Label(tr("Alles geladen."), 15f, color = ink.secondary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             }
-            val tracks = load.value.orEmpty()
+            val tracks = load.value.orEmpty().filter { it.id !in gone }
             // Card ebe507ed: like iOS, what is loaded can go again – each title (menu, swipe left) or all at once, after asking.
             item { SectionHeader(tr("Geladen"), if (tracks.isNotEmpty()) tr("Alle entfernen") else null) { askAll = true } }
             if (tracks.isEmpty() && !load.loading) item {
@@ -281,6 +284,7 @@ fun WebScreen(state: AppState) {
                 val file = WebDownloads.fileOf(track)
                 TrackRow(state, library, track, subtitle = listOf(track.artist, track.album).filter { it.isNotEmpty() }.joinToString(" · "),
                     remove = file?.let { f -> tr("Download entfernen") to {
+                        gone += track.id
                         WebDownloads.delete(context, listOf(f)); state.notice = tr("„{title}“ ist nicht mehr auf diesem Telefon.", "title" to track.title) } }) {
                     state.playback.play(library, tracks, i) }
             }
