@@ -264,7 +264,9 @@ private fun ToneButton(state: AppState, white: Color, soft: Color, level: Int, s
     if (menu) {
         val ink = Ink
         val room = with(androidx.compose.ui.platform.LocalDensity.current) { ShadowRoom.roundToPx() }
-        androidx.compose.ui.window.Popup(alignment = Alignment.BottomCenter, offset = androidx.compose.ui.unit.IntOffset(0, -56 + room),
+        // The menu stands clear of the knob – it covered the top of the treble symbol (Michelle 0.4.3u: only "↓" left of it).
+        val lift = with(androidx.compose.ui.platform.LocalDensity.current) { 52.dp.roundToPx() }
+        androidx.compose.ui.window.Popup(alignment = Alignment.BottomCenter, offset = androidx.compose.ui.unit.IntOffset(0, -lift + room),
             onDismissRequest = { menu = false }, properties = androidx.compose.ui.window.PopupProperties(focusable = true, clippingEnabled = false)) {
             Column(Modifier.padding(ShadowRoom).width(200.dp).shadow(24.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
                 .background(if (ink.dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7))) {

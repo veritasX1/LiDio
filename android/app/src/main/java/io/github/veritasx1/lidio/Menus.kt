@@ -92,8 +92,7 @@ private fun MenuSheetIn(title: String, subtitle: String?, onClose: () -> Unit, c
 
 @Composable
 fun MenuRow(label: String, symbol: Symbol, last: Boolean = false, color: androidx.compose.ui.graphics.Color = Ink.label, filled: Boolean = false, action: () -> Unit) =
-    // Card 6a4d3294 (HIG): a menu line is never cut off – a long one wraps onto a second line.
-    ListRow(label, onClick = action, separator = !last, titleColor = color, titleLines = 2, trailing = { SymbolIcon(symbol, color, 20.dp, filled = filled) })
+    ListRow(label, onClick = action, separator = !last, titleColor = color, trailing = { SymbolIcon(symbol, color, 20.dp, filled = filled) })
 
 /** Long press on an album or a playlist: play, shuffle, next, last, add to a playlist, pin. The titles come when needed. */
 @Composable
