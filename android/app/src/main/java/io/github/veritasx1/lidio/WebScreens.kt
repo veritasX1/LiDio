@@ -374,7 +374,13 @@ fun WebListButton(hits: List<WebHit>, state: AppState? = null, playlist: String?
             trailing = { IosSwitch(asPlaylist, tr("Als Playlist auf den Server")) { asPlaylist = it } })
         if (waitsForWifi) ListRow(tr("Auch über Mobilfunk laden"), tr("Sonst wartet es auf WLAN"), height = 60.dp,
             trailing = { IosSwitch(mobile, tr("Auch über Mobilfunk laden")) { mobile = it } })
-        MenuRow(tr("Alle {size} laden", "size" to hits.size), Symbol.Downloaded, last = true) {
+        // Michelle 10.11. (tapped „Alle 5 laden“ believing it loads onto the phone only): the line says where it goes – with the
+        // LiDio-Lader also into the server's library, as Olaf wants it (05.10./55744d14); the behaviour itself is unchanged.
+        Label(if (asPlaylist) tr("Lädt aufs Telefon und über den LiDio-Lader in deine Mediathek auf dem Server, dort auch als Playlist.")
+              else tr("Lädt aufs Telefon und über den LiDio-Lader in deine Mediathek auf dem Server."),
+            13f, color = Ink.secondary, lines = 3, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        MenuRow(tr("Alle {size} laden – auch auf den Server", "size" to hits.size),
+            Symbol.Downloaded, last = true) {
             choosing = false
             if (waitsForWifi && mobile) Offline.allowMobile(context)
             ListToServer.start(context, state, playlist, cover, hits, asPlaylist)

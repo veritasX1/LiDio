@@ -887,5 +887,8 @@
  "„{name}“ übernommen – {n} von {total} fehlenden Titeln kommen über den Lader an ihren Platz.": "« {name} » ajoutée – {n} des {total} titres manquants arrivent à leur place via le Lader.",
  "Playlist übernehmen ({value} Titel)": "Reprendre la playlist ({value} titres)",
  "Was der Server nicht hat, sucht LiDio im Netz und lädt es über den Lader an seinen Platz in der Playlist.": "Ce qui manque au serveur, LiDio le cherche en ligne et le charge à sa place dans la playlist via le Lader.",
- "Dein Server nimmt jeden Titel nur einmal auf.": "Ton serveur ne garde chaque titre qu’une fois."
+ "Dein Server nimmt jeden Titel nur einmal auf.": "Ton serveur ne garde chaque titre qu’une fois.",
+ "Lädt aufs Telefon und über den LiDio-Lader in deine Mediathek auf dem Server, dort auch als Playlist.": "Charge sur le téléphone et, via le LiDio-Lader, dans ta bibliothèque sur le serveur – là aussi comme playlist.",
+ "Lädt aufs Telefon und über den LiDio-Lader in deine Mediathek auf dem Server.": "Charge sur le téléphone et, via le LiDio-Lader, dans ta bibliothèque sur le serveur.",
+ "Alle {size} laden – auch auf den Server": "Tout charger ({size}) – aussi sur le serveur"
 }
