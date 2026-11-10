@@ -151,9 +151,9 @@ class Playback(private val context: Context) {
         c.prepare(); c.play(); refresh()
     }
 
-    /** The next titles of the queue are found ahead once the current one sounds – 3 on WLAN, 2 on mobile data. */
+    /** The next titles of the queue are found ahead once the current one sounds – 3, on WLAN and mobile data alike. */
     private fun prefetchNext(c: MediaController) {
-        val n = if (settings.unmetered()) 3 else 2
+        val n = 3
         val ci = c.currentMediaItemIndex
         val next = if (c.shuffleModeEnabled) listOf(c.nextMediaItemIndex) else (1..n).map { ci + it }
         NetStream.prefetch(context, next.mapNotNull { netPage(c, it) })

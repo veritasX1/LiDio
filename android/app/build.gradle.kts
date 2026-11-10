@@ -133,3 +133,7 @@ dependencies {
 }
 
 if (hasExtension) apply(from = "privat.gradle.kts")
+
+// Kotlin builds for the same Java as above, whatever JDK Gradle runs on (the M1 has only JDK 21 – without this the build stops
+// with "Inconsistent JVM-target compatibility").
+kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }

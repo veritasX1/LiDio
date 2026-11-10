@@ -164,10 +164,11 @@ object NetStream {
 
     /** Finds these addresses ahead, quietly, two at a time. Michelle's measurement (10.11.): with the loader (yt-dlp) every
      *  address costs the phone ~10 s of a full core – battery and warmth. So ahead in number only with a light finder;
-     *  with the loader alone at most one title, and none on mobile data. */
+     *  with the loader alone at most one title. The same on WLAN and mobile data (Olaf 10.11.: unlimited data, every function
+     *  fully in both networks). */
     fun prefetch(context: Context, pages: List<String>) {
         val app = context.applicationContext
-        val allowed = if (Variant.lightFinder) pages.distinct() else if (Settings(app).unmetered()) pages.distinct().take(1) else emptyList()
+        val allowed = if (Variant.lightFinder) pages.distinct() else pages.distinct().take(1)
         allowed.filter { cached(app, it) == null && !running.containsKey(it) }.forEach { page ->
             ahead.execute { runCatching { resolve(app, page, early = true) } }
         }

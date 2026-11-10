@@ -979,11 +979,11 @@ fun SearchScreen(state: AppState, server: MusicServer) {
         // Without the internet the own library still answers.
         else runCatching { searchServer.search(asked) }.getOrElse { if (unified) SearchResult() else throw it }
     }
-    // Card 567ef35c: the first two internet hits are found ahead while one reads the list (on WLAN only – no data spent on
-    // mobile for titles nobody tapped), so a tap on one of them plays at once.
+    // Card 567ef35c: the first two internet hits are found ahead while one reads the list (WLAN and mobile data alike,
+    // Olaf 10.11.), so a tap on one of them plays at once.
     val firstHits = result.value?.tracks.orEmpty().take(2)
     LaunchedEffect(firstHits.map { it.id }) {
-        if (searchServer.kind == ServerKind.Web && firstHits.isNotEmpty() && state.playback.settings.unmetered())
+        if (searchServer.kind == ServerKind.Web && firstHits.isNotEmpty())
             runCatching { state.playback.warm(searchServer, firstHits.filterNot { state.playback.isUnavailable(it) }) }
     }
     val ownAsked = unified && asked.isNotEmpty() && !isLink(asked)
