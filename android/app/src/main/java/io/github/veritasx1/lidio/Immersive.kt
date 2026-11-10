@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.hazeEffect
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.height
@@ -131,7 +132,14 @@ fun PageFrame(state: AppState, modern: Boolean, ground: Color?, trailing: (@Comp
         val shown = offset > limit
         val alpha by androidx.compose.animation.core.animateFloatAsState(if (shown) 1f else 0f, tween(180), label = "Leiste")
         Box(Modifier.fillMaxSize().nestedScroll(scrolled)) { content() }
-        if (alpha > 0f) Box(Modifier.fillMaxWidth().graphicsLayer { this.alpha = alpha }.background(Ink.background.copy(alpha = 0.96f))
+        // Michelle 0.4.3x: iOS's material is blur plus tint – the bar blurs what runs under it (Haze, as the glass buttons) and tints it
+        // in the page's colour, so nothing under it stays readable; without Haze (tests) a nearly solid bar.
+        val haze = LocalHaze.current
+        val ground = Ink.background
+        if (alpha > 0f) Box(Modifier.fillMaxWidth().graphicsLayer { this.alpha = alpha }
+            .then(if (haze != null) Modifier.hazeEffect(haze, dev.chrisbanes.haze.HazeStyle(backgroundColor = ground,
+                tint = dev.chrisbanes.haze.HazeTint(ground.copy(alpha = 0.72f)), blurRadius = 24.dp, noiseFactor = 0f))
+                else Modifier.background(ground.copy(alpha = 0.96f)))
             .windowInsetsPadding(WindowInsets.statusBars).height(56.dp)) {
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(0.5.dp).background(Ink.separator))
         }
