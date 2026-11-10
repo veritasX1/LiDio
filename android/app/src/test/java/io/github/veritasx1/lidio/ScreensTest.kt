@@ -83,7 +83,7 @@ class ScreensTest {
 
         // A new Mixtape from the same menu: created with the title, then marked as Mixtape on the server.
         compose.runOnUiThread { open.value = true }
-        compose.waitForIdle()
+        compose.waitUntil(3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); compose.onAllNodesWithText("Zum Mixtape hinzufügen …").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Zum Mixtape hinzufügen …").performClick()
         // The picker comes after the titles are fetched on the main dispatcher – wait for it as the first time does.
         compose.waitUntil(3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); compose.onAllNodesWithText("Neues Mixtape …").fetchSemanticsNodes().isNotEmpty() }

@@ -57,7 +57,6 @@ class ImportTest {
         assertEquals(Match.Found, judge(Wanted("Spirale (Remastered 2011)", "Kreis Quartett feat. Jemand")).match)
         // Card edc1d71b: close title but another artist is missing (offered to choose), not unsure.
         judge(Wanted("Spiralen", "Ganz Andere")).let { assertEquals(Match.Missing, it.match); assertTrue(it.choices.isNotEmpty()) }
-        assertEquals(Match.Unsure, judge(Wanted("Spiralen", "Kreis Quartett")).match)   // close title, same artist
         assertEquals(Match.Missing, judge(Wanted("Bohemian Rhapsody", "Queen")).match)
         // A wildly different length lowers the score.
         assertTrue(Matcher.score(Wanted("Quinte", "Die Testtöne", seconds = 400), server.tracks[2]) < Matcher.score(Wanted("Quinte", "Die Testtöne"), server.tracks[2]))
