@@ -195,6 +195,13 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
 
     override fun searchTracks(query: String): List<Track> = items("IncludeItemTypes" to "Audio", "SearchTerm" to query, "Limit" to 50).map(::track)
 
+    override fun artistTitles(artist: String, title: String): List<Track> {
+        val ids = get("/Artists", "UserId" to userId, "SearchTerm" to artist, "Limit" to 3, "EnableImages" to false, "EnableUserData" to false)
+            .arr("Items").objects().mapNotNull { it.id() }
+        return ids.flatMap { id -> runCatching { items("IncludeItemTypes" to "Audio", "ArtistIds" to id, "SearchTerm" to title, "Limit" to 20).map(::track) }
+            .getOrDefault(emptyList()) }
+    }
+
     /** Card a6ffa818: Emby's SearchTerm on titles looks at their names only ("Stranglers" found nothing, "Golden" did). So the
      *  titles of the artists (also those only on single titles) and albums the search finds come after the own hits, all at once. */
     override fun addMusicSearch(query: String): List<Track> {
@@ -214,7 +221,12 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         val artists = get("/Artists/AlbumArtists", "UserId" to userId, "SearchTerm" to query, "Limit" to 10, "Fields" to "ProviderIds").arr("Items").objects().map(::artist)
         val albums = items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "SearchTerm" to query, "Limit" to 20).let(::albums)
         val tracks = items("IncludeItemTypes" to "Audio", "SearchTerm" to query, "Limit" to 50).map(::track)
-        return SearchResult(artists, albums, tracks)
+        // Card 2957450e: "Coldplay Yellow" – Emby looks at names only, so the artist's own title may be missing among 50 "Yellow"s;
+        // the first word(s) as the artist and the rest as the title ask for it directly (the order comes from SearchRank).
+        val words = query.trim().split(Regex("\\s+"))
+        val split = (1..minOf(2, words.size - 1)).flatMap { k ->
+            runCatching { artistTitles(words.take(k).joinToString(" "), words.drop(k).joinToString(" ")) }.getOrDefault(emptyList()) }
+        return SearchResult(artists, albums, (split + tracks).distinctBy { it.id })
     }
 
     /** The "universal" stream: the original file when the phone plays it, else the server converts (e.g. WMA → MP3). */

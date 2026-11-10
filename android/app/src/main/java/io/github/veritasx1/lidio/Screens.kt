@@ -1013,6 +1013,7 @@ fun SearchScreen(state: AppState, server: MusicServer) {
         if (asked.isEmpty() || (web && !musicSearch)) SearchResult()
         // Without the internet the own library still answers.
         else runCatching { searchServer.search(asked) }.getOrElse { if (unified) SearchResult() else throw it }
+            .let { if (searchServer.kind == ServerKind.Web) it else it.copy(tracks = SearchRank.tracks(asked, it.tracks)) }
     }
     // Card 567ef35c: the first two internet hits are found ahead while one reads the list (WLAN and mobile data alike,
     // Olaf 10.11.), so a tap on one of them plays at once.
@@ -1025,6 +1026,7 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     val hideTwice = state.playback.settings.hideDuplicates
     val (own, _) = rememberCachedLoad("suche:${state.account?.id}:4:${server.kind}:${asked}:${ownAsked}:${hideTwice}", server, asked, ownAsked, hideTwice) {
         if (!ownAsked) SearchResult() else runCatching { server.search(asked) }.getOrDefault(SearchResult())
+            .let { it.copy(tracks = SearchRank.tracks(asked, it.tracks)) }
             .let { if (hideTwice) it.copy(tracks = Duplicates.tracks(it.tracks)) else it }
     }
     val (ownLists, _) = rememberCachedLoad("suche:${state.account?.id}:5:${server.kind}:${asked}:${ownAsked}", server, asked, ownAsked) { if (!ownAsked) emptyList() else runCatching { server.searchPlaylists(asked) }.getOrDefault(emptyList()) }

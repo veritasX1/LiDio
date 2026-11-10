@@ -106,4 +106,26 @@ class ImportTest {
             Album("z", "Rundgang", "Kreis Quartett", trackCount = 7))
         assertEquals(listOf("y", "z"), Duplicates.albums(albums).map { it.id })
     }
+
+    /** Card 2957450e (Michelle 0.4.4): „Coldplay Yellow“ – the title by that artist comes first, not 6th. */
+    @Test fun artistAndTitleComeFirst() {
+        fun t(id: String, title: String, artist: String, album: String = "") = Track(id, title, artist, album)
+        val list = listOf(t("1", "Yellow", "Joongle"), t("2", "Yellowblue", "Ein Testband"), t("3", "Yellow Hearts", "Testsängerin"),
+            t("4", "Coldplay auf der Autobahn", "Testkapelle"), t("5", "Yellow Submarine", "Testquartett"), t("6", "Yellow", "Coldplay", "Parachutes"))
+        val ranked = SearchRank.tracks("Coldplay Yellow", list)
+        assertEquals("6", ranked.first().id)
+        assertEquals("1", ranked[1].id)                     // the plain "Yellow" next, then the rest in the server's order
+        assertEquals(listOf("6", "1", "3", "4", "5", "2"), ranked.map { it.id })
+    }
+
+    /** Card 2957450e: the artist's own title is found even when the title search alone doesn't bring it. */
+    @Test fun theArtistsOwnTitleIsFound() {
+        val yellow = Track("c5", "Yellow", "Coldplay", "Parachutes", duration = 269)
+        val server = object : MusicServer by FakeServer() {
+            override fun searchTracks(query: String) = List(50) { Track("y$it", "Yellow $it", "Andere Band $it", "") }
+            override fun artistTitles(artist: String, title: String) = if (artist == "Coldplay") listOf(yellow) else emptyList()
+        }
+        val r = Matcher.run(server, listOf(Wanted("Yellow", "Coldplay", "Parachutes", 269))).single()
+        assertEquals(Match.Found, r.match); assertEquals("c5", r.track?.id)
+    }
 }

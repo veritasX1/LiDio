@@ -179,6 +179,9 @@ interface MusicServer {
     }
     /** Card 492deb31: only the titles of a search, for matching lists – a server may answer them with one question instead of three. */
     fun searchTracks(query: String): List<Track> = search(query).tracks
+    /** Card 2957450e: the titles of an artist whose name fits [artist] and whose title fits [title] – for servers that search
+     *  names only (Emby: "Coldplay Yellow" finds the title among many other "Yellow"s); empty where the server can't. */
+    fun artistTitles(artist: String, title: String): List<Track> = emptyList()
     /** Card a6ffa818: titles for "Musik hinzufügen" – like iOS, found by their title, artist or album. A server whose search
      *  already looks at all three (Navidrome, the phone's own files) answers with its search. */
     fun addMusicSearch(query: String): List<Track> = search(query).tracks

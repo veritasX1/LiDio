@@ -204,6 +204,12 @@ object Matcher {
     private fun one(server: MusicServer, w: Wanted): Result {
         val hits = runCatching { server.searchTracks(normal(w.title).ifEmpty { w.title }) }.getOrDefault(emptyList())
         var result = judge(w, hits)
+        // Card 2957450e (Michelle: Coldplay „Yellow“ on the server, the list took it from the internet): among the many "Yellow"s
+        // the artist's own may be past the first 50 – so the artist's titles of that name are asked for directly.
+        if (result.match != Match.Found && w.artist.isNotEmpty()) {
+            val own = runCatching { server.artistTitles(w.artist.split(",").first().trim(), normal(w.title).ifEmpty { w.title }) }.getOrDefault(emptyList())
+            if (own.isNotEmpty()) result = judge(w, hits + own)
+        }
         if (result.match != Match.Found && w.artist.isNotEmpty()) {
             // Servers search by parts of words – "Spiralen" doesn't find "Spirale". So also everything by the artist.
             val more = listOf("${w.artist} ${w.title}", w.artist.split(",").first().trim())
@@ -215,6 +221,29 @@ object Matcher {
 
     /** The missing ones as text – one "Artist – Title" per line (e.g. for filling the gaps privately on the server). */
     fun missingText(results: List<Result>) = results.filter { it.match == Match.Missing }.joinToString("\n") { it.wanted.toString() }
+}
+
+/** Card 2957450e (Michelle: „Coldplay Yellow“ brought Coldplay's Yellow 6th, after "Yellow Submarine" and "Coldplay auf der
+ *  Autobahn"): the own library's titles in the order of how well they fit the search – every word in title or artist first, an
+ *  exact title before one that only contains it; otherwise the server's order stays. */
+object SearchRank {
+    fun tracks(query: String, list: List<Track>): List<Track> {
+        val words = Matcher.normal(query).split(' ').filter { it.isNotEmpty() }
+        if (words.isEmpty() || list.size < 2) return list
+        val whole = words.joinToString(" ")
+        fun score(t: Track): Int {
+            val title = Matcher.normal(t.title); val artist = Matcher.normal(t.artist); val album = Matcher.normal(t.album)
+            val tw = title.split(' ').toSet(); val aw = artist.split(' ').toSet(); val lw = album.split(' ').toSet()
+            val inTitle = words.count { it in tw }; val inArtist = words.count { it in aw }
+            var s = inTitle * 10 + inArtist * 8 + words.count { it in lw } * 2
+            if (words.all { it in tw || it in aw }) s += 100
+            if (inTitle > 0 && inArtist > 0) s += 40
+            val rest = words.filterNot { it in aw }.joinToString(" ")
+            if (title == whole || (rest.isNotEmpty() && inArtist > 0 && title == rest)) s += 60
+            return s
+        }
+        return list.withIndex().sortedWith(compareByDescending<IndexedValue<Track>> { score(it.value) }.thenBy { it.index }).map { it.value }
+    }
 }
 
 /** Hides duplicates (setting): the same title by the same artist with about the same length, and albums of the same name
