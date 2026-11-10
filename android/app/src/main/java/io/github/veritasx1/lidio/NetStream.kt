@@ -171,6 +171,7 @@ object NetStream {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Head>?) = size > 6
     }
     @Synchronized fun head(page: String, url: String): Head? = heads[page]?.takeIf { it.url == url }
+    @Synchronized private fun hasHead(page: String) = heads.containsKey(page)
     @Synchronized private fun keepHead(page: String, head: Head) { heads[page] = head }
 
     private fun fetchHead(page: String, part: StreamPart) {
@@ -194,7 +195,8 @@ object NetStream {
     fun prefetch(context: Context, pages: List<String>) {
         val app = context.applicationContext
         val allowed = if (Variant.lightFinder) pages.distinct() else pages.distinct().take(1)
-        allowed.filter { cached(app, it) == null && !running.containsKey(it) }.forEach { page ->
+        // A title whose address is already kept still gets its first 64 KB (the test found it skipped).
+        allowed.filter { (cached(app, it) == null || !hasHead(it)) && !running.containsKey(it) }.forEach { page ->
             ahead.execute { runCatching { fetchHead(page, resolve(app, page, early = true)) } }
         }
     }
