@@ -557,9 +557,15 @@ class ScreensTest {
         }
         compose.onNodeWithContentDescription("Mehr").performClick()
         compose.waitForIdle()
-        val share = compose.onNodeWithText("Teilen", substring = true).fetchSemanticsNode().boundsInWindow
-        val roots = compose.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().map { it.boundsInWindow }
-        assertTrue("Teilen liegt bei $share, Wurzeln $roots", share.top >= 0f)
+        compose.onNodeWithText("Teilen", substring = true).assertExists()
+        // Robolectric doesn't place popup windows as the phone does – the placing itself is checked as a calculation:
+        val window = androidx.compose.ui.unit.IntSize(1080, 2400)
+        val tall = menuPlace(androidx.compose.ui.unit.IntRect(800, 1900, 1000, 2000), window, androidx.compose.ui.unit.IntSize(900, 2600), 30)
+        assertEquals(androidx.compose.ui.unit.IntOffset(130, 0), tall)                 // taller than the window: from its top
+        val small = menuPlace(androidx.compose.ui.unit.IntRect(800, 1900, 1000, 2000), window, androidx.compose.ui.unit.IntSize(700, 900), 30)
+        assertEquals(androidx.compose.ui.unit.IntOffset(330, 1010), small)             // as before: bottom-right at the button
+        val wide = menuPlace(androidx.compose.ui.unit.IntRect(100, 1900, 300, 2000), window, androidx.compose.ui.unit.IntSize(900, 900), 30)
+        assertEquals(0, wide.x)
         if (out != null) com.github.takahirom.roborazzi.captureScreenRoboImage("$out/06c-mehr-menue-200.png")
         androidx.test.espresso.Espresso.pressBack()
     }

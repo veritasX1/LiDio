@@ -286,6 +286,12 @@ private fun Big(symbol: Symbol, label: String, size: Dp, onClick: () -> Unit) {
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) { SymbolIcon(symbol, Color.White, size) }
 }
 
+/** Card 6a4d3294: where the "•••" menu goes – its bottom-right at the button (as before), pushed back inside the window. */
+internal fun menuPlace(anchor: androidx.compose.ui.unit.IntRect, window: androidx.compose.ui.unit.IntSize, size: androidx.compose.ui.unit.IntSize, room: Int) =
+    androidx.compose.ui.unit.IntOffset(
+        (anchor.right - size.width + room).coerceIn(0, maxOf(0, window.width - size.width)),
+        (anchor.bottom - size.height - 120 + room).coerceIn(0, maxOf(0, window.height - size.height)))
+
 /** The "•••" menu of Now Playing, shaped like an iOS menu: rounded, rows with a symbol on the right, a thin line between. */
 @Composable
 private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, onVideo: () -> Unit, onClose: () -> Unit, onShare: () -> Unit = {}, onAdd: (Boolean) -> Unit = {}, onDismiss: () -> Unit) {
@@ -301,9 +307,7 @@ private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, o
         object : androidx.compose.ui.window.PopupPositionProvider {
             override fun calculatePosition(anchorBounds: androidx.compose.ui.unit.IntRect, windowSize: androidx.compose.ui.unit.IntSize,
                                            layoutDirection: androidx.compose.ui.unit.LayoutDirection, popupContentSize: androidx.compose.ui.unit.IntSize) =
-                androidx.compose.ui.unit.IntOffset(
-                    (anchorBounds.right - popupContentSize.width + room).coerceIn(0, maxOf(0, windowSize.width - popupContentSize.width)),
-                    (anchorBounds.bottom - popupContentSize.height - 120 + room).coerceIn(0, maxOf(0, windowSize.height - popupContentSize.height)))
+                menuPlace(anchorBounds, windowSize, popupContentSize, room)
         }
     }
     androidx.compose.ui.window.Popup(popupPositionProvider = place,
