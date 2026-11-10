@@ -74,12 +74,36 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         val item = get("/Users/$userId/Items/$id", "Fields" to "Overview,BackdropImageTags")
         val artist = artist(item)
         val mistaken = mistaken(item)
+        // Card ff2a0e0d: FiNCH showed the US band Finch – Emby's own picture and text belong to another MusicBrainz artist than the
+        // albums do. Then the entry Emby got right speaks for it (or nothing does); the server itself stays as it is.
+        val right = if (mistaken) null else rightBrainz(id, item)
+        if (right != null) {
+            val other = namesakeByBrainz(artist.name, id, right)
+            val pic = other?.takeIf { it.obj("ImageTags")?.has("Primary") == true }?.id()
+            return ArtistInfo(artist.copy(coverId = pic), top.get(), about = other?.let { plainText(it.str("Overview")) },
+                picture = pic?.let { coverUrl(it, 1200) })
+        }
         val backdrop = if (!mistaken && (item.arr("BackdropImageTags")?.length() ?: 0) > 0)
             "$base/Items/$id/Images/Backdrop/0?maxWidth=1200&quality=90&$keyParam=${Http.encode(token)}" else null
         val namesake = if (mistaken) namesakePicture(artist) else null
         return ArtistInfo(artist, top.get(), about = if (mistaken) null else plainText(item.str("Overview")),
             picture = artist.coverId?.let { coverUrl(it, 1200) } ?: namesake?.let { coverUrl(it, 1200) } ?: backdrop)
     }
+
+    /** Card ff2a0e0d: the MusicBrainz id the artist's albums carry when Emby gave the artist itself another one; else null. */
+    private fun rightBrainz(id: String, item: JSONObject): String? = runCatching {
+        val own = item.obj("ProviderIds")?.optString("MusicBrainzArtist")?.takeIf { it.isNotEmpty() } ?: return null
+        val theirs = items("IncludeItemTypes" to "MusicAlbum", "ArtistIds" to id, "Fields" to "ProviderIds", "Limit" to 60)
+            .flatMap { (it.obj("ProviderIds")?.optString("MusicBrainzAlbumArtist") ?: "").split('/', ';', ',').map(String::trim).filter(String::isNotEmpty) }
+        if (theirs.isEmpty() || own in theirs) null else theirs.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+    }.getOrNull()
+
+    /** The entry with that MusicBrainz id (the same name first, else e.g. "FiNCH ASOZiAL" – the same person). */
+    private fun namesakeByBrainz(name: String, id: String, brainz: String): JSONObject? = runCatching {
+        get("/Artists", "UserId" to userId, "SearchTerm" to name, "Fields" to "ProviderIds,Overview", "Limit" to 30).arr("Items").objects()
+            .filter { it.id() != id && it.obj("ProviderIds")?.optString("MusicBrainzArtist") == brainz }
+            .sortedByDescending { it.str("Name").equals(name, true) }.firstOrNull()
+    }.getOrNull()
 
     /** Card e05d2e1f: a mistaken artist's picture from a namesake Emby got right (Janet Jackson twice, the second one right). */
     private fun namesakePicture(artist: Artist): String? = runCatching {
@@ -88,9 +112,11 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     }.getOrNull()
 
     /** Card e05d2e1f: not "Various Artists" (Emby's own similar artists name it, Michael Jackson's twice). */
-    override fun similarArtists(id: String): List<Artist> =
-        runCatching { get("/Artists/$id/Similar", "UserId" to userId, "Limit" to 14, "Fields" to "ProviderIds").arr("Items").objects()
-            .filterNot(::various).map(::artist).take(12) }.getOrDefault(emptyList())
+    override fun similarArtists(id: String): List<Artist> = runCatching {
+        // Card ff2a0e0d: not the artist itself under its second Emby entry (FiNCH was "similar" to FiNCH).
+        val name = runCatching { get("/Users/$userId/Items/$id").str("Name") }.getOrNull()
+        get("/Artists/$id/Similar", "UserId" to userId, "Limit" to 14, "Fields" to "ProviderIds").arr("Items").objects()
+            .filterNot(::various).filterNot { name != null && it.str("Name").equals(name, true) }.map(::artist).take(12) }.getOrDefault(emptyList())
 
     override fun albums(order: AlbumOrder, size: Int, offset: Int): List<Album> {
         val (sort, direction) = when (order) {

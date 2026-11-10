@@ -237,6 +237,28 @@ class ServerApiTest {
         assertEquals(listOf("Kreis Quartett", "Die Testtöne"), server.similarArtists("ar2").map { it.name })
     }
     @Test
+    fun embyArtistWithANamesakesText() {
+        // Card ff2a0e0d: Emby gave the rapper FiNCH the US band's MusicBrainz id, picture and text; his albums carry the right id,
+        // and Emby's second entry with that id has the right text – that one shows (made-up names and ids here).
+        answers["/emby/Users/u1/Items/ar1"] = """{"Id":"ar1","Name":"Testfink","Overview":"Eine Band aus Kalifornien …","ImageTags":{"Primary":"x"},
+            "BackdropImageTags":["b"],"ProviderIds":{"MusicBrainzArtist":"band"}}"""
+        answers["/emby/Users/u1/Items"] = """{"Items":[{"Id":"al1","Name":"Erstes","Type":"MusicAlbum","ProviderIds":{"MusicBrainzAlbumArtist":"rapper"}},
+            {"Id":"al2","Name":"Zweites","Type":"MusicAlbum","ProviderIds":{}}]}"""
+        answers["/emby/Artists"] = """{"Items":[{"Id":"ar1","Name":"Testfink","ProviderIds":{"MusicBrainzArtist":"band"}},
+            {"Id":"ar5","Name":"Testfink Asozial","ImageTags":{"Primary":"q"},"Overview":"Ein Rapper.","ProviderIds":{"MusicBrainzArtist":"rapper"}},
+            {"Id":"ar2","Name":"Testfink","ImageTags":{"Primary":"y"},"Overview":"Ein Rapper aus Frankfurt (Oder).","ProviderIds":{"MusicBrainzArtist":"rapper"}}]}"""
+        answers["/emby/Artists/ar1/Similar"] = """{"Items":[{"Id":"ar2","Name":"testfink"},{"Id":"ar4","Name":"Kreis Quartett"}]}"""
+        val server = MediaBrowserServer(ServerKind.Emby, base, "u1", "tok-1", "geraet-1")
+        val head = server.artistHead("ar1")
+        assertEquals("Ein Rapper aus Frankfurt (Oder).", head.about)
+        assertTrue(head.picture!!.contains("/Items/ar2/Images/Primary"))
+        assertEquals("Testfink", head.artist.name)
+        assertEquals(listOf("Kreis Quartett"), server.similarArtists("ar1").map { it.name })
+        // The same albums under the artist's own id: all fits, Emby's text stays.
+        answers["/emby/Users/u1/Items/ar1"] = """{"Id":"ar1","Name":"Testfink","Overview":"Ein Rapper.","ProviderIds":{"MusicBrainzArtist":"rapper"}}"""
+        assertEquals("Ein Rapper.", server.artistHead("ar1").about)
+    }
+    @Test
     fun embyAddMusicFindsByArtistAndAlbum() {
         // Card a6ffa818: "Stranglers" found nothing in "Musik hinzufügen" – Emby's title search looks at the names only.
         answers["/emby/Artists"] = """{"Items":[{"Id":"ar9","Name":"The Stranglers"}]}"""
