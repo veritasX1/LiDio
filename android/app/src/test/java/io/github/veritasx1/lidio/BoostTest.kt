@@ -121,7 +121,7 @@ class BoostTest {
             // Off again: back to at most 100 %, LiDio adds nothing.
             compose.onNodeWithContentDescription("Lautstärke-Boost").performClick()
             assertFalse(playback.boost); assertFalse(Dsp.boostOn); assertEquals(1f, Dsp.boost)
-            compose.onNodeWithText("3").performClick(); compose.onNodeWithText("Aus").performClick()
+            compose.onAllNodesWithText("3")[0].performClick(); compose.onAllNodesWithText("Aus")[0].performClick()
             assertEquals(0, Dsp.bass)
         }
     }
