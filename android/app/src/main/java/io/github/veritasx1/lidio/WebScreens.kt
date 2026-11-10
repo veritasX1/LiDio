@@ -386,7 +386,7 @@ fun WebListButton(hits: List<WebHit>, state: AppState? = null, playlist: String?
             ListToServer.start(context, state, playlist, cover, hits, toServer = true)
         }
         Label(tr("„Auf den Server übernehmen“ legt die Playlist in dieser Reihenfolge und mit Bild auf deinem Server an und lädt fehlende Titel über den LiDio-Lader in deine Mediathek – und aufs Telefon."),
-            13f, color = Ink.secondary, lines = 4, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+            13f, color = Ink.secondary, lines = 10, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
     }
     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, enabled = search == null && (busy || done < hits.size)) {
         if (busy) asking = true else if (canServer) choosing = true else WebDownloads.add(context, hits) }

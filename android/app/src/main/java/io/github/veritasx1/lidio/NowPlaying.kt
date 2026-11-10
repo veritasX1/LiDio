@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -295,8 +297,14 @@ private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, o
     val room = with(androidx.compose.ui.platform.LocalDensity.current) { ShadowRoom.roundToPx() }
     androidx.compose.ui.window.Popup(alignment = Alignment.BottomEnd, offset = androidx.compose.ui.unit.IntOffset(room, -120 + room),
         onDismissRequest = onDismiss, properties = androidx.compose.ui.window.PopupProperties(focusable = true, clippingEnabled = false)) {
-        Column(Modifier.padding(ShadowRoom).width(250.dp).shadow(24.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
-            .background(if (ink.dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7))) {
+        // Michelle 6a4d3294 (200 % Schrift): the menu grew past the top of the screen ("Teilen …" above it) – wider with big text,
+        // as iOS's menus, and never taller than the room above its place; the rest scrolls.
+        val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+        val screen = androidx.compose.ui.platform.LocalConfiguration.current
+        val width = (250.dp * scale.coerceIn(1f, 1.3f)).coerceAtMost((screen.screenWidthDp - 32).dp)
+        val tallest = (screen.screenHeightDp - 200).dp.coerceAtLeast(160.dp)
+        Column(Modifier.padding(ShadowRoom).width(width).heightIn(max = tallest).shadow(24.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
+            .background(if (ink.dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             @Composable fun row(label: String, symbol: Symbol, last: Boolean = false, action: () -> Unit) {
                 ListRow(label, onClick = { onDismiss(); action() }, separator = !last, trailing = { SymbolIcon(symbol, ink.label, 20.dp) }, titleLines = 2)
             }

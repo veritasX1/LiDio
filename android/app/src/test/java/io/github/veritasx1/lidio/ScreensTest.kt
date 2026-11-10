@@ -544,6 +544,25 @@ class ScreensTest {
         shot("07-als-naechstes")
     }
 
+    /** Card 6a4d3294 (Michelle, 200 % Schrift): the "•••" menu stays on the screen – "Teilen …" is not pushed above its top. */
+    @Test
+    fun nowPlayingMenuWithBigText() {
+        val state = state()
+        state.playback.preview(server.tracks[2], server.tracks.take(6))
+        state.nowPlaying = true
+        compose.setContent {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, 2f)) {
+                LiDioTheme(dark = true) { LiDioApp(state) } }
+        }
+        compose.onNodeWithContentDescription("Mehr").performClick()
+        compose.waitForIdle()
+        val share = compose.onNodeWithText("Teilen", substring = true).fetchSemanticsNode().boundsInWindow
+        assertTrue("Teilen liegt bei $share", share.top >= 0f)
+        if (out != null) com.github.takahirom.roborazzi.captureScreenRoboImage("$out/06c-mehr-menue-200.png")
+        androidx.test.espresso.Espresso.pressBack()
+    }
+
     /** Card 88a28fb0 (Olaf 14.10.): the bass knob in Now Playing – a tap turns it on step by step, a long press offers all four. */
     @Test
     fun nowPlayingBass() {
