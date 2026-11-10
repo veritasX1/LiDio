@@ -425,6 +425,19 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
     def _loading(self):
         return Adw.StatusPage(title=_("Wird geladen …"))
 
+    def problem_status(self, text, retry=None):
+        """Michelle 10.11.: a page that cannot load says so itself (like Android's „Der Server antwortet nicht“) – a refused
+        sign-in with „Neu anmelden“, anything else with its reason and „Erneut versuchen“. Reliable also without the toast layer."""
+        auth = str(text).startswith(_("Anmeldung abgelehnt"))
+        page = Adw.StatusPage(icon_name="dialog-password-symbolic" if auth else "network-error-symbolic",
+                              title=_("Anmeldung abgelaufen") if auth else _("Der Server antwortet nicht."),
+                              description=_("Dein Server hat die Anmeldung abgelehnt. Melde dich in den Einstellungen neu an.") if auth else str(text))
+        if auth or retry:
+            b = Gtk.Button(label=_("Neu anmelden") if auth else _("Erneut versuchen"), css_classes=["pill", "suggested-action"], halign=Gtk.Align.CENTER)
+            b.connect("clicked", lambda *_: self.app.settings_dialog() if auth else retry())
+            page.set_child(b)
+        return page
+
     def albums_page(self, title, order, sortable=False):
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         top = Gtk.Box(margin_start=28, margin_end=28, margin_top=20, margin_bottom=8)
@@ -437,9 +450,18 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             if state["busy"] or state["done"]:
                 return
             state["busy"] = True
-            run(lambda: self.server.albums(state["order"], 120, state["offset"]), added)
+            run(lambda: self.server.albums(state["order"], 120, state["offset"]), added, failed)
+
+        def failed(text):
+            state["busy"] = False
+            if state["offset"] == 0 and not getattr(outer, "problem", None):
+                outer.problem = self.problem_status(text, lambda: (outer.remove(outer.problem), setattr(outer, "problem", None), more()))
+                outer.insert_child_after(outer.problem, top)
+            self.toast(text)
 
         def added(albums):
+            if getattr(outer, "problem", None):
+                outer.remove(outer.problem); outer.problem = None
             state["busy"] = False; state["offset"] += len(albums); state["done"] = len(albums) < 120
             for a in albums:
                 grid.append(self.album_tile(a))

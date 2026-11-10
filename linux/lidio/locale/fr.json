@@ -892,5 +892,7 @@
  "Lädt aufs Telefon und über den LiDio-Lader in deine Mediathek auf dem Server.": "Charge sur le téléphone et, via le LiDio-Lader, dans ta bibliothèque sur le serveur.",
  "Alle {size} laden – auch auf den Server": "Tout charger ({size}) – aussi sur le serveur",
  "Anmeldung beim Server abgelaufen – bitte neu anmelden.": "Connexion au serveur expirée – reconnecte-toi.",
- "Neu anmelden": "Se reconnecter"
+ "Neu anmelden": "Se reconnecter",
+ "Anmeldung abgelaufen": "Connexion expirée",
+ "Dein Server hat die Anmeldung abgelehnt. Melde dich in den Einstellungen neu an.": "Ton serveur a refusé la connexion. Reconnecte-toi dans les réglages."
 }

@@ -563,7 +563,13 @@ class MoreMixin:
                 if items:
                     heading(slots[key], title)
                     slots[key].append(shelf([self.album_tile(a) for a in items]))
-            run(lambda: self.server.albums(key, 20), show)
+
+            def failed(text):
+                # Michelle 10.11.: Start stayed empty with a refused sign-in – the first shelf says why instead.
+                if key == "recent":
+                    slots[key].append(self.problem_status(text))
+                self.toast(text)
+            run(lambda: self.server.albums(key, 20), show, failed)
         albums("recent", _("Zuletzt gespielt"))
         heading(slots["mixes"], _("Mixe für dich"))
         slots["mixes"].append(shelf([self._mix_tile(_("Lieblings-Mix"), _("Deine Favoriten und Ähnliches"), "favoriten", "mix-pink"),

@@ -892,5 +892,7 @@
  "Lädt aufs Telefon und über den LiDio-Lader in deine Mediathek auf dem Server.": "Loads onto the phone and, via the LiDio-Lader, into your library on the server.",
  "Alle {size} laden – auch auf den Server": "Load all {size} – also onto the server",
  "Anmeldung beim Server abgelaufen – bitte neu anmelden.": "Sign-in to the server expired – please sign in again.",
- "Neu anmelden": "Sign In Again"
+ "Neu anmelden": "Sign In Again",
+ "Anmeldung abgelaufen": "Sign-In Expired",
+ "Dein Server hat die Anmeldung abgelehnt. Melde dich in den Einstellungen neu an.": "Your server refused the sign-in. Sign in again in Settings."
 }
