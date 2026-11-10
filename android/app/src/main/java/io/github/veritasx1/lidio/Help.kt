@@ -371,6 +371,29 @@ fun LicensesScreen(state: AppState) {
                 }
                 Spacer(Modifier.height(20.dp))
             }
+            // Card 567ef35c: what only LiDio privat ships (the loader, NewPipeExtractor …) – the public app has none of it.
+            val own = Variant.licenses()
+            if (own.isNotEmpty()) {
+                item { Label(tr("NUR IN LIDIO PRIVAT"), 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp)) }
+                item {
+                    Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
+                        own.forEachIndexed { i, lib ->
+                            androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                                showing = lib.name to (if (lib.license.startsWith("GPL-3.0")) texts.optString(app.getString("text")) else lib.notice) }
+                                .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Label(lib.name, 17f, lines = 2)
+                                    Label(listOf(lib.version, lib.license).filter { it.isNotEmpty() }.joinToString(" · "), 13f, color = ink.secondary)
+                                    Label(lib.use, 13f, color = ink.secondary, lines = 2)
+                                }
+                                Chevron()
+                            }
+                            if (i < own.size - 1) Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(0.5.dp).background(ink.separator))
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                }
+            }
         }
     }
 }

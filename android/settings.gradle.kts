@@ -10,6 +10,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Only for the private build (its own build file is not published).
+        if (file("app/privat.gradle.kts").exists()) maven("https://jitpack.io")
     }
 }
 rootProject.name = "LiDio"

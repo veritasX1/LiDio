@@ -46,6 +46,8 @@ object NetLog {
     fun tap(key: String) { taps[key] = SystemClock.elapsedRealtime(); write("tippen", key, "t" to 0) }
     fun resolved(key: String, source: String, ms: Long, ahead: Boolean) =
         if (ahead) write("aufloesen", key, "quelle" to source, "ms" to ms, "vorab" to 1) else write("aufloesen", key, "quelle" to source, "ms" to ms)
+    /** The fast way failed for this title; the loader tries next (its own "aufloesen" line follows). */
+    fun fallback(key: String, reason: NetReason) = write("rueckfall", key, "grund" to reason.name.lowercase())
     fun failed(key: String, reason: NetReason, ms: Long) = write("fehler", key, "grund" to reason.name.lowercase(), "ms" to ms)
     fun firstSound(key: String) {
         val since = taps.remove(key) ?: return

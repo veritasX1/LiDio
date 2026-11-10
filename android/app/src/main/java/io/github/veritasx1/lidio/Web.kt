@@ -76,6 +76,9 @@ interface WebEngine {
 
 data class StreamPart(val url: String, val headers: Map<String, String>)
 
+/** A library only one variant ships, for the licence page (card 567ef35c). `notice`: shown when the licence is not the GPL. */
+data class OwnLicense(val name: String, val version: String, val license: String, val use: String, val notice: String)
+
 /** One title in the queue, with everything the list shows: where from, how far, what went wrong. */
 data class WebJob(val id: String, val hit: WebHit, val state: State = State.Waiting, val progress: Float = 0f, val note: String = "",
                   val file: String? = null, val at: Long = System.currentTimeMillis()) {
