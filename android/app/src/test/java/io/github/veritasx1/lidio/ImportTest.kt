@@ -40,6 +40,16 @@ class ImportTest {
     }
 
     @Test
+    fun anotherArtistIsMissingNotUnsure() {
+        // Card edc1d71b: „Stand by Me“ wanted from Seal, the server has Otis Redding's – no maybe, missing (still offered to choose).
+        val otis = Track("o1", "Stand by Me", "Otis Redding", "Otis Blue", duration = 180)
+        val r = Matcher.judge(Wanted("Stand by Me", "Seal"), listOf(otis))
+        assertEquals(Match.Missing, r.match)
+        assertEquals(listOf("o1"), r.choices.map { it.id })
+        assertEquals(Match.Found, Matcher.judge(Wanted("Stand by Me", "Otis Redding"), listOf(otis)).match)
+    }
+
+    @Test
     fun judgeFoundUnsureMissing() {
         val server = FakeServer()
         fun judge(w: Wanted) = Matcher.judge(w, server.tracks)

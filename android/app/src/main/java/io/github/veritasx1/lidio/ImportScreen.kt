@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -84,6 +85,40 @@ fun ImportScreen(state: AppState, server: MusicServer, initial: List<Wanted> = e
             results.addAll(found); progress = -1
         }
     }
+    /** Card edc1d71b (Olaf: „die playlist einfach in meine sammlung übernehmen“): one step – the playlist with what the server has,
+     *  in the list's order; each missing title is found in the internet and loaded by the LiDio-Lader into its place. */
+    var takingOver by remember { mutableStateOf<String?>(null) }
+    fun takeOver() {
+        val account = state.account ?: return
+        val engine = Variant.engine(context) ?: return
+        scope.launch {
+            takingOver = tr("Wird übernommen …")
+            val missing = results.withIndex().filter { it.value.match == Match.Missing }
+            val made = withContext(Dispatchers.IO) { runCatching {
+                val tracks = results.mapNotNull { if (it.match != Match.Missing) it.track else null }
+                server.createPlaylist(name.trim().ifEmpty { "Importiert" }, tracks).also { made ->
+                    if (missing.isNotEmpty()) server.noteMissing(made.id, missing.map { it.value.wanted.toString() })
+                    if (mixtape) server.markMixtape(made.id)
+                    cover?.let { url -> runCatching { java.net.URL(url).openStream().use { it.readBytes() } }.getOrNull()?.let { server.setPlaylistCover(made.id, it) } }
+                } } }
+            val playlist = made.getOrElse { takingOver = null; message = (it as? ServerError)?.message ?: tr("Die Playlist ließ sich nicht anlegen."); return@launch }
+            var asked = 0
+            withContext(Dispatchers.IO) {
+                missing.forEach { (index, r) ->
+                    val hit = runCatching { engine.search(WebSource.Music, listOf(r.wanted.artist, r.wanted.title).filter { it.isNotEmpty() }.joinToString(" "), 1).firstOrNull() }.getOrNull()
+                    if (hit != null && runCatching { Lader.load(account, state.address, hit, playlist.id, r.wanted.toString(), index) }.isSuccess) asked++
+                    withContext(Dispatchers.Main) { takingOver = tr("Sucht fehlende Titel … {done} von {total}", "done" to asked, "total" to missing.size) }
+                }
+            }
+            takingOver = null
+            state.notice = if (missing.isEmpty()) tr("„{name}“ übernommen.", "name" to playlist.name)
+                else tr("„{name}“ übernommen – {n} von {total} fehlenden Titeln kommen über den Lader an ihren Platz.", "name" to playlist.name, "n" to asked, "total" to missing.size)
+            state.back(); state.open(Route.PlaylistPage(playlist.id, playlist.name))
+        }
+    }
+    var laderThere by remember { mutableStateOf(false) }
+    LaunchedEffect(state.account?.id) { laderThere = Variant.PRIVATE && withContext(Dispatchers.IO) { runCatching { Lader.available(state.account, state.address) }.getOrDefault(false) } }
+
     fun create() {
         val tracks = results.mapNotNull { if (it.match != Match.Missing) it.track else null }
         if (tracks.isEmpty()) return
@@ -150,6 +185,12 @@ fun ImportScreen(state: AppState, server: MusicServer, initial: List<Wanted> = e
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                         Count(found, "gefunden", Green); Count(unsure, "unsicher", Orange); Count(missing, "fehlen", Red)
                     }
+                }
+                // Card edc1d71b: with the LiDio-Lader the whole list comes over in one step, the missing ones follow into their places.
+                if (laderThere && missing > 0) item {
+                    Wide(takingOver ?: tr("Playlist übernehmen ({value} Titel)", "value" to results.size), takingOver == null) { takeOver() }
+                    Label(tr("Was der Server nicht hat, sucht LiDio im Netz und lädt es über den Lader an seinen Platz in der Playlist."), 13f,
+                        color = ink.secondary, lines = 3, modifier = Modifier.padding(horizontal = 32.dp, vertical = 4.dp))
                 }
                 item { Wide(tr("Als Playlist anlegen ({value} Titel)", "value" to (found + unsure)), found + unsure > 0) { create() } }
                 // LiDio privat: what the server lacks can come from the internet – the best match for each (card 1843f577).

@@ -173,9 +173,13 @@ object Matcher {
     fun judge(w: Wanted, candidates: List<Track>): Result {
         val ranked = candidates.distinctBy { it.id }.map { it to score(w, it) }.sortedByDescending { it.second }
         val best = ranked.firstOrNull() ?: return Result(w, Match.Missing, null)
+        // Card edc1d71b (Michelle: „Best of Seal“ got Otis Redding, Simply Red … as „unsure“): another artist is no maybe – it is
+        // missing; the user can still pick it from the choices.
+        val sameArtist = artistScore(w.artist, best.first.artist) >= 0.8
         return when {
             best.second >= 0.9 -> Result(w, Match.Found, best.first)
-            best.second >= 0.6 -> Result(w, Match.Unsure, best.first, ranked.take(5).map { it.first })
+            best.second >= 0.6 && sameArtist -> Result(w, Match.Unsure, best.first, ranked.take(5).map { it.first })
+            best.second >= 0.6 -> Result(w, Match.Missing, null, ranked.take(5).map { it.first })
             else -> Result(w, Match.Missing, null, ranked.take(5).filter { it.second >= 0.5 }.map { it.first })
         }
     }

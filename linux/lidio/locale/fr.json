@@ -880,5 +880,11 @@
  "{n} schlechtere Fassung(en) ersetzt": "{n} version(s) de moindre qualité remplacée(s)",
  "{n} schon in gleicher oder besserer Qualität da (behalten)": "{n} déjà présent(s) en qualité égale ou meilleure (conservé(s))",
  "Playlist „{name}“": "Playlist « {name} »",
- "{n} Playlists": "{n} playlists"
+ "{n} Playlists": "{n} playlists",
+ "Wird übernommen …": "Reprise en cours …",
+ "Sucht fehlende Titel … {done} von {total}": "Recherche des titres manquants … {done} sur {total}",
+ "„{name}“ übernommen.": "« {name} » ajoutée.",
+ "„{name}“ übernommen – {n} von {total} fehlenden Titeln kommen über den Lader an ihren Platz.": "« {name} » ajoutée – {n} des {total} titres manquants arrivent à leur place via le Lader.",
+ "Playlist übernehmen ({value} Titel)": "Reprendre la playlist ({value} titres)",
+ "Was der Server nicht hat, sucht LiDio im Netz und lädt es über den Lader an seinen Platz in der Playlist.": "Ce qui manque au serveur, LiDio le cherche en ligne et le charge à sa place dans la playlist via le Lader."
 }
