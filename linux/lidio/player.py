@@ -79,7 +79,9 @@ class Player:
         rumble.set_property("type", 1); rumble.set_property("freq", RUMBLE_HZ); rumble.set_property("bandwidth", 50.0); rumble.set_property("gain", 0.0)
         # The treble cut (card 109573d2): a high shelf at 7 kHz, −3 / −6 / −9 dB – only down, so it needs no headroom.
         high = self.bass_eq.get_child_by_index(2)
-        high.set_property("type", 2); high.set_property("freq", TREBLE_HZ); high.set_property("bandwidth", 3000.0); high.set_property("gain", 0.0)
+        # GStreamer's shelf is not RBJ's: measured with pink noise (Michelle's hoehen_messen.py, 10.11.), 6.5 kHz / 7 kHz bandwidth
+        # gives what Android's RBJ shelf at 7 kHz does – about half the cut at 7 kHz, the full cut from 12 kHz, nothing below 3 kHz.
+        high.set_property("type", 2); high.set_property("freq", 6500.0); high.set_property("bandwidth", 7000.0); high.set_property("gain", 0.0)
         self.bass_room = Gst.ElementFactory.make("volume", "bassraum")
         # The boost past 100 % (card 437eb092) sits here, not in playbin's volume (which comes after the filters), so that the
         # soft limiter after it can catch what would go over full scale – louder instead of scratchier, like the Android app.
