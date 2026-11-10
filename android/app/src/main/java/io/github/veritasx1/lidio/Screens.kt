@@ -550,7 +550,7 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
     }
     var ground by remember(route.id) { mutableStateOf<Color?>(null) }
     val trailing: (@Composable () -> Unit)? = load.value?.takeIf { server.kind != ServerKind.Local }?.let { {
-        if (server.kind == ServerKind.Web) WebListButton(it.second.filter { t -> !t.unavailable }.map { t -> t.asHit(server) })
+        if (server.kind == ServerKind.Web) WebListButton(it.second.filter { t -> !state.playback.isUnavailable(t) }.map { t -> t.asHit(server) })
         else DownloadButton(state, server, it.second, it.first.title) } }
     PageFrame(state, modern, ground, trailing, title = load.value?.first?.title ?: "") {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
@@ -840,7 +840,7 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { sharing = true }.semantics { contentDescription = tr("Freigeben") },
                         contentAlignment = Alignment.Center) { SymbolIcon(Symbol.People, Ink.tint, 24.dp) }
                 // Card 492deb31: "Alle 8 laden" counted the 3 titles that aren't available – only what can come is offered.
-                if (server.kind == ServerKind.Web) WebListButton(it.second.filter { t -> !t.unavailable }.map { t -> t.asHit(server) }, state, it.first.name,
+                if (server.kind == ServerKind.Web) WebListButton(it.second.filter { t -> !state.playback.isUnavailable(t) }.map { t -> t.asHit(server) }, state, it.first.name,
                     server.cover(it.first.coverId ?: it.second.firstOrNull()?.coverId, 900)) else DownloadButton(state, server, it.second, it.first.name)
             } } }) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {

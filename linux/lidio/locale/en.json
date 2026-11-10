@@ -868,5 +868,7 @@
  "Höhen absenken ändern": "Change treble reduction",
  "Höhen absenken aus": "Treble reduction off",
  "Höhen absenken, Stufe {n}": "Treble reduction, level {n}",
- "Weniger Schärfe in den Höhen – für helle Aufnahmen oder Kopfhörer": "Less harshness in the highs – for bright recordings or headphones"
+ "Weniger Schärfe in den Höhen – für helle Aufnahmen oder Kopfhörer": "Less harshness in the highs – for bright recordings or headphones",
+ "{why} – wird erneut versucht.": "{why} – trying again.",
+ "Fehlgeschlagen: {why} – erneut versuchen": "Failed: {why} – try again"
 }

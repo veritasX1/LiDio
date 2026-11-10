@@ -868,5 +868,7 @@
  "Höhen absenken ändern": "Modifier l’atténuation des aigus",
  "Höhen absenken aus": "Atténuation des aigus désactivée",
  "Höhen absenken, Stufe {n}": "Atténuation des aigus, niveau {n}",
- "Weniger Schärfe in den Höhen – für helle Aufnahmen oder Kopfhörer": "Moins d’agressivité dans les aigus – pour les enregistrements brillants ou les casques"
+ "Weniger Schärfe in den Höhen – für helle Aufnahmen oder Kopfhörer": "Moins d’agressivité dans les aigus – pour les enregistrements brillants ou les casques",
+ "{why} – wird erneut versucht.": "{why} – nouvel essai.",
+ "Fehlgeschlagen: {why} – erneut versuchen": "Échec : {why} – réessayer"
 }

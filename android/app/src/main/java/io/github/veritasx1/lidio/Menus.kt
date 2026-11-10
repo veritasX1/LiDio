@@ -72,7 +72,11 @@ val ShadowRoom = 40.dp
 
 /** An iOS menu as a dialog: a heading, then rows with their symbol on the right. */
 @Composable
-fun MenuSheet(title: String, subtitle: String?, onClose: () -> Unit, content: @Composable () -> Unit) {
+fun MenuSheet(title: String, subtitle: String?, onClose: () -> Unit, content: @Composable () -> Unit) =
+    androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides LocalBasePalette.current) { MenuSheetIn(title, subtitle, onClose, content) }
+
+@Composable
+private fun MenuSheetIn(title: String, subtitle: String?, onClose: () -> Unit, content: @Composable () -> Unit) {
     val ink = Ink
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
         Column(Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(14.dp)).background(ink.elevated)) {
@@ -88,7 +92,8 @@ fun MenuSheet(title: String, subtitle: String?, onClose: () -> Unit, content: @C
 
 @Composable
 fun MenuRow(label: String, symbol: Symbol, last: Boolean = false, color: androidx.compose.ui.graphics.Color = Ink.label, filled: Boolean = false, action: () -> Unit) =
-    ListRow(label, onClick = action, separator = !last, titleColor = color, trailing = { SymbolIcon(symbol, color, 20.dp, filled = filled) })
+    // Card 6a4d3294 (HIG): a menu line is never cut off – a long one wraps onto a second line.
+    ListRow(label, onClick = action, separator = !last, titleColor = color, titleLines = 2, trailing = { SymbolIcon(symbol, color, 20.dp, filled = filled) })
 
 /** Long press on an album or a playlist: play, shuffle, next, last, add to a playlist, pin. The titles come when needed. */
 @Composable
@@ -254,7 +259,9 @@ fun PlaylistPicker(state: AppState, server: MusicServer, tracks: List<Track>, mi
                         modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint })
                 }
             }
-            MenuRow("Anlegen", Symbol.Plus, last = true, color = ink.tint) {
+            // Card 6a4d3294 (HIG): naming has its own way back.
+            MenuRow(tr("Abbrechen"), Symbol.Close) { naming = false; name = "" }
+            MenuRow(tr("Anlegen"), Symbol.Plus, last = true, color = ink.tint) {
                 val n = name.trim().ifEmpty { if (mixtapes) tr("Neues Mixtape") else tr("Neue Playlist") }
                 scope.launch {
                     val loading = withContext(Dispatchers.IO) { runCatching {

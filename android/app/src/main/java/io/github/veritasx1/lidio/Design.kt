@@ -73,6 +73,9 @@ val DarkPalette = Palette(true, Color.Black, Color.Black, Color(0xFF1C1C1E), Col
     Color(0xFFFF375F), Color(0xF2161616))
 
 val LocalPalette = staticCompositionLocalOf { LightPalette }
+/** The app's own light/dark palette, also on a cover-coloured page – menus and sheets use it (card 6a4d3294, HIG: the same action
+ *  the same colour everywhere; in Jetzt läuft „Neues Mixtape …“ was red, on a dark playlist page white). */
+val LocalBasePalette = staticCompositionLocalOf { LightPalette }
 val Ink: Palette @Composable get() = LocalPalette.current
 
 @Composable
@@ -87,7 +90,8 @@ fun LiDioTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () ->
             isAppearanceLightNavigationBars = !dark
         }
     }
-    CompositionLocalProvider(LocalPalette provides if (dark) DarkPalette else LightPalette, content = content)
+    val base = if (dark) DarkPalette else LightPalette
+    CompositionLocalProvider(LocalPalette provides base, LocalBasePalette provides base, content = content)
 }
 
 /** How many cover-coloured pages are open – while one is, the status bar writes white. */

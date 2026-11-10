@@ -118,7 +118,8 @@ fun WebLoadButton(hit: WebHit, state: AppState? = null, playlistId: String? = nu
     }
     val description = when (job?.state) {
         null -> tr("Laden"); WebJob.State.Waiting -> if (WebDownloads.waitsForWifi) tr("Wartet auf WLAN – antippen bricht ab") else tr("Wartet – antippen bricht ab"); WebJob.State.Loading -> tr("Wird geladen – antippen bricht ab")
-        WebJob.State.Converting -> tr("Wird umgewandelt"); WebJob.State.Done -> tr("Geladen"); WebJob.State.Failed -> tr("Fehlgeschlagen – erneut versuchen")
+        WebJob.State.Converting -> tr("Wird umgewandelt"); WebJob.State.Done -> tr("Geladen")
+        WebJob.State.Failed -> tr("Fehlgeschlagen: {why} – erneut versuchen", "why" to job.note.substringBefore("\n").ifBlank { tr("Unbekannter Fehler") })
     }
     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) {
         when (job?.state) {
@@ -131,7 +132,12 @@ fun WebLoadButton(hit: WebHit, state: AppState? = null, playlistId: String? = nu
                     runCatching { if (Lader.available(a, state.address)) Lader.load(a, state.address, hit, playlistId, line, position) }
                 }
             }
-            WebJob.State.Failed -> WebDownloads.retry(context, job.id)
+            // Card f4b437b7: the "!" says why before it tries again.
+            WebJob.State.Failed -> {
+                val why = job.note.substringBefore("\n").ifBlank { tr("Unbekannter Fehler") }
+                state?.notice = tr("{why} – wird erneut versucht.", "why" to why)
+                WebDownloads.retry(context, job.id)
+            }
             WebJob.State.Waiting, WebJob.State.Loading -> WebDownloads.remove(context, job.id, deleteFile = true)
             else -> {}
         }
