@@ -85,6 +85,8 @@ class ScreensTest {
         compose.runOnUiThread { open.value = true }
         compose.waitForIdle()
         compose.onNodeWithText("Zum Mixtape hinzufügen …").performClick()
+        // The picker comes after the titles are fetched on the main dispatcher – wait for it as the first time does.
+        compose.waitUntil(3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); compose.onAllNodesWithText("Neues Mixtape …").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Neues Mixtape …").performClick()
         compose.onNodeWithContentDescription("Name des Mixtapes").performTextInput("Zweite Kassette")
         compose.onNodeWithText("Anlegen").performClick()

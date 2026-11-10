@@ -12,6 +12,27 @@ import java.net.URL
  *  straight into the music library and, from a playlist, to put it in its place there. The Lader checks the Emby key itself.
  *  Address: the Emby address with port 8097 at home, "/lidio-lader" behind the outside address. */
 object Lader {
+    /** Card f5344b63: the Lader on the Pi writes its progress in German; the app says it in its own language. The Pi stays as it is –
+     *  its seven sentences are read back into their parts. Anything unknown is shown as it came. */
+    fun localize(note: String): String {
+        val t = note.trim()
+        when (t) {
+            "Lädt …" -> return tr("Lädt …")
+            "Emby liest ein …" -> return tr("Emby liest ein …")
+            "Vergleicht mit der Mediathek …" -> return tr("Vergleicht mit der Mediathek …")
+        }
+        Regex("^Emby liest (\\d+) Titel ein …$").find(t)?.let { return tr("Emby liest {n} Titel ein …", "n" to it.groupValues[1]) }
+        Regex("^Emby liest ein … (\\d+)/(\\d+)$").find(t)?.let { return tr("Emby liest ein … {a}/{b}", "a" to it.groupValues[1], "b" to it.groupValues[2]) }
+        val m = Regex("^(\\d+) von (\\d+) Titeln in der Mediathek(.*)$").find(t) ?: return note
+        val parts = mutableListOf(tr("{a} von {b} Titeln in der Mediathek", "a" to m.groupValues[1], "b" to m.groupValues[2]))
+        var rest = m.groupValues[3]
+        Regex("^, (\\d+) schlechtere Fassung\\(en\\) ersetzt").find(rest)?.let { parts += tr("{n} schlechtere Fassung(en) ersetzt", "n" to it.groupValues[1]); rest = rest.substring(it.range.last + 1) }
+        Regex("^, (\\d+) schon in gleicher oder besserer Qualität da \\(behalten\\)").find(rest)?.let { parts += tr("{n} schon in gleicher oder besserer Qualität da (behalten)", "n" to it.groupValues[1]); rest = rest.substring(it.range.last + 1) }
+        Regex("^, Playlist „(.*)“$").find(rest)?.let { parts += tr("Playlist „{name}“", "name" to it.groupValues[1]); rest = "" }
+        Regex("^, (\\d+) Playlists$").find(rest)?.let { parts += tr("{n} Playlists", "n" to it.groupValues[1]); rest = "" }
+        return if (rest.isEmpty()) parts.joinToString(", ") else note
+    }
+
     /** Per page address: the job id and its state ("wartet", "laden", "einlesen", "fertig", "fehler") with a note. */
     val jobs = mutableStateMapOf<String, Pair<String, String>>()
     private val ids = mutableMapOf<String, String>()

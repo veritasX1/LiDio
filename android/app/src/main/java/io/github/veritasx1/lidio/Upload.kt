@@ -159,7 +159,7 @@ object Uploads {
                     repeat(120) {
                         delay(3000)
                         val (st, note) = Lader.status(account, state.address, job) ?: return@repeat
-                        withContext(Dispatchers.Main) { message = note.ifEmpty { st } }
+                        withContext(Dispatchers.Main) { message = Lader.localize(note.ifEmpty { st }) }
                         if (st == "fertig") return@runCatching
                         if (st == "fehler") throw ServerError(note)
                     }

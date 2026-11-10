@@ -870,5 +870,15 @@
  "Höhen absenken, Stufe {n}": "Atténuation des aigus, niveau {n}",
  "Weniger Schärfe in den Höhen – für helle Aufnahmen oder Kopfhörer": "Moins d’agressivité dans les aigus – pour les enregistrements brillants ou les casques",
  "{why} – wird erneut versucht.": "{why} – nouvel essai.",
- "Fehlgeschlagen: {why} – erneut versuchen": "Échec : {why} – réessayer"
+ "Fehlgeschlagen: {why} – erneut versuchen": "Échec : {why} – réessayer",
+ "Lädt …": "Chargement …",
+ "Emby liest ein …": "Emby lit …",
+ "Vergleicht mit der Mediathek …": "Comparaison avec la bibliothèque …",
+ "Emby liest {n} Titel ein …": "Emby lit {n} titres …",
+ "Emby liest ein … {a}/{b}": "Emby lit … {a}/{b}",
+ "{a} von {b} Titeln in der Mediathek": "{a} titres sur {b} dans la bibliothèque",
+ "{n} schlechtere Fassung(en) ersetzt": "{n} version(s) de moindre qualité remplacée(s)",
+ "{n} schon in gleicher oder besserer Qualität da (behalten)": "{n} déjà présent(s) en qualité égale ou meilleure (conservé(s))",
+ "Playlist „{name}“": "Playlist « {name} »",
+ "{n} Playlists": "{n} playlists"
 }

@@ -870,5 +870,15 @@
  "Höhen absenken, Stufe {n}": "Treble reduction, level {n}",
  "Weniger Schärfe in den Höhen – für helle Aufnahmen oder Kopfhörer": "Less harshness in the highs – for bright recordings or headphones",
  "{why} – wird erneut versucht.": "{why} – trying again.",
- "Fehlgeschlagen: {why} – erneut versuchen": "Failed: {why} – try again"
+ "Fehlgeschlagen: {why} – erneut versuchen": "Failed: {why} – try again",
+ "Lädt …": "Loading …",
+ "Emby liest ein …": "Emby is reading …",
+ "Vergleicht mit der Mediathek …": "Comparing with the library …",
+ "Emby liest {n} Titel ein …": "Emby is reading {n} songs …",
+ "Emby liest ein … {a}/{b}": "Emby is reading … {a}/{b}",
+ "{a} von {b} Titeln in der Mediathek": "{a} of {b} songs in the library",
+ "{n} schlechtere Fassung(en) ersetzt": "{n} lower-quality version(s) replaced",
+ "{n} schon in gleicher oder besserer Qualität da (behalten)": "{n} already there in the same or better quality (kept)",
+ "Playlist „{name}“": "Playlist “{name}”",
+ "{n} Playlists": "{n} playlists"
 }

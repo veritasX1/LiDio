@@ -26,4 +26,12 @@ class WebTest {
         // Runs for both variants; the public one must never offer loading from the internet.
         if (!Variant.PRIVATE) assertEquals(null, Variant.engine(androidx.test.core.app.ApplicationProvider.getApplicationContext()))
     }
+
+    /** Card f5344b63: the Lader's German sentences (Pi, lader.py) come back in parts – German in, the same German out; unknown as it is. */
+    @Test fun laderSentences() {
+        for (t in listOf("Lädt …", "Emby liest 12 Titel ein …", "Emby liest ein … 3/12", "Vergleicht mit der Mediathek …",
+                "11 von 12 Titeln in der Mediathek, 1 schlechtere Fassung(en) ersetzt, 2 schon in gleicher oder besserer Qualität da (behalten), Playlist „Sommer, Sonne“",
+                "12 von 12 Titeln in der Mediathek, 3 Playlists", "Etwas ganz anderes"))
+            assertEquals(t, Lader.localize(t))
+    }
 }
