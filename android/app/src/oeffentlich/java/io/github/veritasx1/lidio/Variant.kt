@@ -12,6 +12,7 @@ object Variant {
     fun webServer(context: Context): MusicServer? = null
     fun find(context: Context, page: String): Pair<StreamPart, String> = throw java.io.IOException("Keine Quelle im Netz")
     const val lightFinder = false
+    fun prewarm() {}
     fun licenses(): List<OwnLicense> = emptyList()
 
     fun source(s: WebSource): SourceInfo = when (s) {

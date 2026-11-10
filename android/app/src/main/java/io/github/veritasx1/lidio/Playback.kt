@@ -53,7 +53,8 @@ class PlaybackService : MediaSessionService() {
             // Olaf 05.10.2026 "blitzschnell": start after half a second of sound instead of ExoPlayer's 2.5 s – the rest
             // keeps coming while it plays; after a stall 1.5 s, so it does not stutter on.
             .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
-                .setBufferDurationsMs(15_000, 60_000, 500, 1_500).build())
+                // Card 567ef35c: 250 ms (Michelle: from the address to the sound always ~0.9 s, half a second of it this buffer).
+                .setBufferDurationsMs(15_000, 60_000, 250, 1_500).build())
             .build()
             // The next title's first seconds are fetched ahead, so "Weiter" and the change of title sound at once.
             .apply { preloadConfiguration = ExoPlayer.PreloadConfiguration(10_000_000L) }
@@ -122,7 +123,7 @@ class Playback(private val context: Context) {
         private set
     private var loadSince = 0L
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
-    init { NetLog.init(context) }
+    init { NetLog.init(context); Variant.prewarm() }
 
     private fun netPage(c: MediaController, i: Int): String? =
         if (i !in 0 until c.mediaItemCount) null

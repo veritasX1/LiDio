@@ -134,7 +134,7 @@ object NetStream {
         return null
     }
 
-    @Synchronized private fun keep(context: Context, page: String, part: StreamPart) {
+    @Synchronized internal fun keep(context: Context, page: String, part: StreamPart) {
         val until = until(part.url)
         known[page] = Kept(part, until)
         prefs(context).edit().putString(page, JSONObject().put("url", part.url).put("headers", JSONObject(part.headers)).put("until", until).toString()).apply()
@@ -164,6 +164,29 @@ object NetStream {
         } finally { running.remove(page, mine) }
     }
 
+    /** The first 64 KB of a title found ahead (Michelle 10.11.: from the address to the sound ~0.9 s, mostly the TLS to googlevideo):
+     *  the player starts from these at once while the rest is opened behind them. Kept for at most 6 titles, in memory only. */
+    class Head(val url: String, val bytes: ByteArray, val total: Long)
+    private val heads = object : LinkedHashMap<String, Head>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Head>?) = size > 6
+    }
+    @Synchronized fun head(page: String, url: String): Head? = heads[page]?.takeIf { it.url == url }
+    @Synchronized private fun keepHead(page: String, head: Head) { heads[page] = head }
+
+    private fun fetchHead(page: String, part: StreamPart) {
+        if (head(page, part.url) != null) return
+        val c = java.net.URL(part.url).openConnection() as java.net.HttpURLConnection
+        try {
+            c.connectTimeout = 8_000; c.readTimeout = 8_000
+            part.headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
+            c.setRequestProperty("Range", "bytes=0-65535")
+            if (c.responseCode != 206) return
+            val total = c.getHeaderField("Content-Range")?.substringAfterLast('/')?.toLongOrNull() ?: return
+            val bytes = c.inputStream.use { it.readBytes() }
+            if (bytes.isNotEmpty() && bytes.size < total) keepHead(page, Head(part.url, bytes, total))
+        } finally { c.disconnect() }
+    }
+
     /** Finds these addresses ahead, quietly, two at a time. Michelle's measurement (10.11.): with the loader (yt-dlp) every
      *  address costs the phone ~10 s of a full core – battery and warmth. So ahead in number only with a light finder;
      *  with the loader alone at most one title. The same on WLAN and mobile data (Olaf 10.11.: unlimited data, every function
@@ -172,7 +195,7 @@ object NetStream {
         val app = context.applicationContext
         val allowed = if (Variant.lightFinder) pages.distinct() else pages.distinct().take(1)
         allowed.filter { cached(app, it) == null && !running.containsKey(it) }.forEach { page ->
-            ahead.execute { runCatching { resolve(app, page, early = true) } }
+            ahead.execute { runCatching { fetchHead(page, resolve(app, page, early = true)) } }
         }
     }
 }
@@ -182,28 +205,67 @@ class NetDataSource(private val context: Context) : DataSource {
     private var inner: DataSource? = null
     private val listeners = mutableListOf<TransferListener>()
     override fun addTransferListener(transferListener: TransferListener) { listeners += transferListener }
+    private var head: NetStream.Head? = null
+    private var headAt = 0
+    private var rest: java.util.concurrent.Future<DataSource>? = null
+    private var uri: Uri? = null
+
+    private fun connect(part: StreamPart, spec: DataSpec): Pair<DataSource, Long> {
+        val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setDefaultRequestProperties(part.headers)
+            .setConnectTimeoutMs(8_000).setReadTimeoutMs(8_000)
+            .apply { part.headers["User-Agent"]?.let { setUserAgent(it) } }.createDataSource()
+        listeners.forEach(http::addTransferListener)
+        return http to http.open(spec.buildUpon().setUri(Uri.parse(part.url)).build())
+    }
+
+    /** Card 567ef35c: only an address that has run out or belongs to another network (403/410 – after WLAN ↔ mobile data) is
+     *  asked for once more, at the same position; any other error is the title's or the network's. */
+    private fun open(page: String, spec: DataSpec): Pair<DataSource, Long> =
+        try { connect(NetStream.resolve(context, page), spec) }
+        catch (e: HttpDataSource.InvalidResponseCodeException) {
+            if (e.responseCode != 403 && e.responseCode != 410) throw e
+            NetStream.forget(context, page)
+            connect(NetStream.resolve(context, page), spec)
+        }
 
     override fun open(dataSpec: DataSpec): Long {
         val page = NetStream.page(dataSpec.uri)
-        fun attempt(part: StreamPart): Long {
-            val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setDefaultRequestProperties(part.headers)
-                .setConnectTimeoutMs(8_000).setReadTimeoutMs(8_000)
-                .apply { part.headers["User-Agent"]?.let { setUserAgent(it) } }.createDataSource()
-            listeners.forEach(http::addTransferListener)
-            inner = http
-            return http.open(dataSpec.buildUpon().setUri(Uri.parse(part.url)).build())
+        uri = dataSpec.uri
+        val part = NetStream.resolve(context, page)
+        val found = if (dataSpec.position == 0L && dataSpec.length == androidx.media3.common.C.LENGTH_UNSET.toLong()) NetStream.head(page, part.url) else null
+        if (found != null) {
+            // A title found ahead: its first 64 KB are here – the sound starts from them, the rest connects meanwhile.
+            head = found; headAt = 0
+            val restSpec = dataSpec.buildUpon().setPosition(found.bytes.size.toLong()).build()
+            rest = opener.submit<DataSource> { open(page, restSpec).first }
+            return found.total
         }
-        return try { attempt(NetStream.resolve(context, page)) }
-        catch (e: HttpDataSource.InvalidResponseCodeException) {
-            // Card 567ef35c: only an address that has run out or belongs to another network (403/410) is asked for once more –
-            // any other error is the title's or the network's, and a second slow fetch would only hide it.
-            if (e.responseCode != 403 && e.responseCode != 410) throw e
-            NetStream.forget(context, page)
-            attempt(NetStream.resolve(context, page))
-        }
+        val (http, length) = open(page, dataSpec)
+        inner = http
+        return length
     }
-    override fun read(buffer: ByteArray, offset: Int, length: Int) = inner?.read(buffer, offset, length) ?: -1
-    override fun getUri(): Uri? = inner?.uri
-    override fun close() { inner?.close(); inner = null }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        val h = head
+        if (h != null && headAt < h.bytes.size) {
+            val n = minOf(length, h.bytes.size - headAt)
+            System.arraycopy(h.bytes, headAt, buffer, offset, n); headAt += n
+            return n
+        }
+        if (inner == null) rest?.let { f ->
+            inner = try { f.get() } catch (e: java.util.concurrent.ExecutionException) { throw (e.cause as? java.io.IOException) ?: java.io.IOException(e.cause) }
+        }
+        return inner?.read(buffer, offset, length) ?: androidx.media3.common.C.RESULT_END_OF_INPUT
+    }
+    override fun getUri(): Uri? = inner?.uri ?: uri
+    override fun close() {
+        rest?.let { f -> if (!f.cancel(true) && inner == null) runCatching { f.get().close() } }
+        rest = null; head = null
+        inner?.close(); inner = null
+    }
+
+    private companion object {
+        val opener: java.util.concurrent.ExecutorService = Executors.newCachedThreadPool { r -> Thread(r, "LiDioNetz-rest").apply { isDaemon = true } }
+    }
     override fun getResponseHeaders(): Map<String, List<String>> = inner?.responseHeaders ?: emptyMap()
 }

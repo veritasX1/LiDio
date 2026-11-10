@@ -54,4 +54,59 @@ class NetStreamTest {
         assertEquals(NetReason.Timeout, NetReason.of(java.net.SocketTimeoutException()))
         assertEquals(NetReason.Unavailable, NetReason.of(Exception("Video unavailable")))
     }
+
+    /** A server that answers byte ranges (googlevideo does), and counts its requests. */
+    private class RangeServer(val body: ByteArray) {
+        val socket = java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))
+        val ranges = java.util.Collections.synchronizedList(mutableListOf<String>())
+        init {
+            kotlin.concurrent.thread(isDaemon = true) {
+                while (!socket.isClosed) {
+                    val c = runCatching { socket.accept() }.getOrNull() ?: break
+                    kotlin.concurrent.thread(isDaemon = true) { runCatching { c.use { serve(it) } } }
+                }
+            }
+        }
+        private fun serve(c: java.net.Socket) {
+            val input = c.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+            input.readLine() ?: return
+            var range: String? = null
+            while (true) { val l = input.readLine() ?: break; if (l.isEmpty()) break; if (l.startsWith("Range:", true)) range = l.substringAfter(':').trim() }
+            ranges += range ?: "-"
+            val out = c.getOutputStream()
+            val m = range?.let { Regex("bytes=(\\d+)-(\\d*)").find(it) }
+            if (m == null) {
+                out.write("HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray()); out.write(body)
+            } else {
+                val from = m.groupValues[1].toInt(); val to = m.groupValues[2].toIntOrNull()?.coerceAtMost(body.size - 1) ?: (body.size - 1)
+                out.write("HTTP/1.1 206 Partial Content\r\nContent-Range: bytes $from-$to/${body.size}\r\nContent-Length: ${to - from + 1}\r\nConnection: close\r\n\r\n".toByteArray())
+                out.write(body, from, to - from + 1)
+            }
+            out.flush()
+        }
+    }
+
+    /** Card 567ef35c: a title found ahead starts from its first 64 KB, the rest joins without a seam – the whole file, byte for byte. */
+    @Test fun headAndRestMakeTheWholeFile() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val body = ByteArray(300_000) { (it * 31 % 251).toByte() }
+        val server = RangeServer(body)
+        val page = "https://music.youtube.com/watch?v=kopfundrest"
+        val url = "http://127.0.0.1:${server.socket.localPort}/videoplayback?expire=${System.currentTimeMillis() / 1000 + 3600}"
+        NetStream.keep(context, page, StreamPart(url, emptyMap()))
+        NetStream.prefetch(context, listOf(page))
+        val deadline = System.currentTimeMillis() + 5_000
+        while (NetStream.head(page, url) == null && System.currentTimeMillis() < deadline) Thread.sleep(20)
+        assertEquals(65_536, NetStream.head(page, url)?.bytes?.size)
+
+        val source = NetDataSource(context)
+        val length = source.open(androidx.media3.datasource.DataSpec(android.net.Uri.parse(NetStream.wrap(page))))
+        assertEquals(body.size.toLong(), length)
+        val read = java.io.ByteArrayOutputStream(); val buf = ByteArray(10_000)
+        while (true) { val n = source.read(buf, 0, buf.size); if (n < 0) break; read.write(buf, 0, n) }
+        source.close()
+        assertTrue(body.contentEquals(read.toByteArray()))
+        assertTrue(server.ranges.toString(), "bytes=65536-" in server.ranges)
+        server.socket.close()
+    }
 }
