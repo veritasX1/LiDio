@@ -23,6 +23,8 @@ def line(step, key, debug, **fields):
 
 def _write(step, key, **fields):
     try:
+        # Michelle 10.11.: every line with its monotonic time in ms (stderr has no time of its own, unlike logcat).
+        fields = {**fields, "t": int(time.monotonic() * 1000)} if step != "tippen" else {"t": int(time.monotonic() * 1000)}
         print("LiDioNetz " + line(step, key, os.environ.get("LIDIO_DEBUG") == "1", **fields), file=sys.stderr, flush=True)
     except OSError:
         pass

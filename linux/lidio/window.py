@@ -34,7 +34,9 @@ def run(work, done, fail=None):
         try:
             r = work()
         except Exception as e:      # noqa: BLE001 – every failure ends up as a German message
-            GLib.idle_add(lambda: ((fail or (lambda m: None))(str(e) if isinstance(e, ServerError) else _("Unerwartete Antwort vom Server.")), False)[1])
+            # Michelle 10.11.: the message is made here – Python clears `e` when the except ends, the lambda saw a NameError.
+            msg = str(e) if isinstance(e, ServerError) else _("Unerwartete Antwort vom Server.")
+            GLib.idle_add(lambda m=msg: ((fail or (lambda _m: None))(m), False)[1])
             return
         GLib.idle_add(lambda: (done(r), False)[1])
     threading.Thread(target=go, daemon=True).start()
