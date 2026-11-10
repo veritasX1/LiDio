@@ -28,6 +28,10 @@ except ImportError:
     PRIVAT = None
 
 
+# Michelle 10.11.: pages that pass no fail (albums, Start …) stayed empty when the server refused – the window hears it instead.
+FALLBACK = [None]
+
+
 def run(work, done, fail=None):
     """work() in a thread, done(result) on the main loop; a ServerError goes to fail (or is shown)."""
     def go():
@@ -36,7 +40,7 @@ def run(work, done, fail=None):
         except Exception as e:      # noqa: BLE001 – every failure ends up as a German message
             # Michelle 10.11.: the message is made here – Python clears `e` when the except ends, the lambda saw a NameError.
             msg = str(e) if isinstance(e, ServerError) else _("Unerwartete Antwort vom Server.")
-            GLib.idle_add(lambda m=msg: ((fail or (lambda _m: None))(m), False)[1])
+            GLib.idle_add(lambda m=msg: ((fail or FALLBACK[0] or (lambda _m: None))(m), False)[1])
             return
         GLib.idle_add(lambda: (done(r), False)[1])
     threading.Thread(target=go, daemon=True).start()
@@ -152,6 +156,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                                           min_sidebar_width=280, max_sidebar_width=380)
         self.inner.set_content(self.nav); self.inner.set_sidebar(self.queue_panel)
         self.toasts = Adw.ToastOverlay(child=self.inner)
+        FALLBACK[0] = self.toast
         split = Adw.OverlaySplitView(min_sidebar_width=220, max_sidebar_width=260, sidebar_width_fraction=0.2)
         # Card bb728258 (Olaf: "Apple Music wirkt anders auf dem Desktop"): in Music on macOS 26 the player floats as a glass capsule
         # at the bottom of the content – the Modern look puts transport, display and buttons there (apply_look moves them).
@@ -214,6 +219,16 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         return b
 
     def toast(self, text):
+        # A refused sign-in (expired token, changed password) stays on screen with a way to sign in again, once.
+        if str(text).startswith(_("Anmeldung abgelehnt")):
+            if getattr(self, "_login_toast", None):
+                return
+            t = Adw.Toast(title=_("Anmeldung beim Server abgelaufen – bitte neu anmelden."), timeout=0, button_label=_("Neu anmelden"))
+            t.connect("button-clicked", lambda *_: self.app.settings_dialog())
+            t.connect("dismissed", lambda *_: setattr(self, "_login_toast", None))
+            self._login_toast = t
+            self.toasts.add_toast(t)
+            return
         self.toasts.add_toast(Adw.Toast(title=text, timeout=3))
 
     def open_now_playing(self):

@@ -890,5 +890,7 @@
  "Dein Server nimmt jeden Titel nur einmal auf.": "Ton serveur ne garde chaque titre qu’une fois.",
  "Lädt aufs Telefon und über den LiDio-Lader in deine Mediathek auf dem Server, dort auch als Playlist.": "Charge sur le téléphone et, via le LiDio-Lader, dans ta bibliothèque sur le serveur – là aussi comme playlist.",
  "Lädt aufs Telefon und über den LiDio-Lader in deine Mediathek auf dem Server.": "Charge sur le téléphone et, via le LiDio-Lader, dans ta bibliothèque sur le serveur.",
- "Alle {size} laden – auch auf den Server": "Tout charger ({size}) – aussi sur le serveur"
+ "Alle {size} laden – auch auf den Server": "Tout charger ({size}) – aussi sur le serveur",
+ "Anmeldung beim Server abgelaufen – bitte neu anmelden.": "Connexion au serveur expirée – reconnecte-toi.",
+ "Neu anmelden": "Se reconnecter"
 }
