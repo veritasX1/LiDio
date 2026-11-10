@@ -248,6 +248,9 @@ class SubsonicServer(base: String, private val user: String, private val passwor
         call("updatePlaylist", "playlistId" to playlistId, "songIndexToRemove" to index)
     }.isSuccess
 
+    /** Card 6088ff17. */
+    override fun deletePlaylist(playlistId: String): Boolean = runCatching { call("deletePlaylist", "id" to playlistId) }.isSuccess
+
     override fun noteMissing(playlistId: String, missing: List<String>): Boolean = runCatching {
         val old = call("getPlaylist", "id" to playlistId).getJSONObject("playlist").str("comment")
         call("updatePlaylist", "playlistId" to playlistId, "comment" to MissingNote.write(old, missing))

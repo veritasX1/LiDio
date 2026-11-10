@@ -274,6 +274,14 @@ class LocalLibrary(private val context: Context, private val accountId: String, 
         file.writeText(json.toString()); return true
     }
 
+    /** Card 6088ff17. */
+    override fun deletePlaylist(playlistId: String): Boolean {
+        val file = File(dir, "$accountId-playlists.json")
+        val json = runCatching { JSONObject(file.readText()) }.getOrDefault(JSONObject())
+        if (json.remove(playlistId) == null) return false
+        file.writeText(json.toString()); return true
+    }
+
     override fun search(query: String): SearchResult {
         val q = Matcher.normal(query)
         if (q.isEmpty()) return SearchResult()

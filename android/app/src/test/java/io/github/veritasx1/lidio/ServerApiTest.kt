@@ -158,6 +158,22 @@ class ServerApiTest {
         assertFalse(navidrome.removeFromPlaylist("pl1", 1, "s3"))
     }
 
+    /** Card 6088ff17: a playlist itself goes – Emby/Jellyfin as an item (DELETE /Items/{id}), Navidrome with deletePlaylist. */
+    @Test
+    fun playlistsGo() {
+        answers["/emby/Items/epl"] = "{}"
+        assertTrue(MediaBrowserServer(ServerKind.Emby, base, "u1", "tok").deletePlaylist("epl"))
+        val delete = seen.last()
+        assertEquals("/emby/Items/epl", delete.first.substringBefore('?'))
+        assertEquals("DELETE", delete.second[":method"])
+
+        answers["/rest/deletePlaylist"] = """{"subsonic-response":{"status":"ok"}}"""
+        assertTrue(SubsonicServer(base, "test", "pw").deletePlaylist("pl1"))
+        assertTrue(seen.last().first.let { it.startsWith("/rest/deletePlaylist") && it.contains("id=pl1") })
+        answers["/rest/deletePlaylist"] = """{"subsonic-response":{"status":"failed","error":{"code":50,"message":"not allowed"}}}"""
+        assertFalse(SubsonicServer(base, "test", "pw").deletePlaylist("pl1"))
+    }
+
     @Test
     fun formatsThePhoneCantOpenComeConverted() {
         val server = SubsonicServer("http://x", "u", "p")

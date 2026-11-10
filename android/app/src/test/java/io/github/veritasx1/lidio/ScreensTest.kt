@@ -16,7 +16,11 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -204,6 +208,50 @@ class ScreensTest {
         compose.setContent { LiDioTheme(dark = false) { TrackMenu(state(), server, server.tracks.first(), "Aus Playlist entfernen" to { gone = true }) { } } }
         compose.onNodeWithText("Aus Playlist entfernen").performClick()
         assertTrue(gone)
+    }
+
+    /** Card 6088ff17 (Michelle: a playlist made by mistake stayed for ever): long press → red "Aus Mediathek löschen" last →
+     *  the question → "Löschen" deletes it on the server and takes its pin away; "Abbrechen" leaves everything as it is. */
+    @Test
+    fun playlistsCanGo() {
+        val deleted = mutableListOf<String>()
+        val emby = object : MusicServer by server {
+            override val kind = ServerKind.Emby
+            override fun deletePlaylist(playlistId: String) = deleted.add(playlistId)
+        }
+        val accounts = Accounts(context)
+        accounts.save(Account("test", ServerKind.Emby, "http://test", "test", "geheim", "Emby (Test)"))
+        val state = AppState(accounts, Playback(context)) { emby }.apply { probe = { _, _ -> true }; modern = false }
+        val pin = Pin("playlist", "p1", "Testplaylist", null)
+        Pins.toggle(context, "test", pin)
+        var open by mutableStateOf(true)
+        compose.setContent { LiDioTheme(dark = false) { if (open) CollectionMenu(state, emby, pin, null, mixtape = false) { open = false } } }
+        compose.onNodeWithText("Aus Mediathek löschen").performClick()
+        compose.onNodeWithText("Playlist löschen?").assertExists()
+        shot("27-playlist-loeschen")
+        compose.onNodeWithText("Abbrechen").performClick()
+        compose.waitForIdle()
+        assertTrue(deleted.isEmpty())
+        compose.runOnUiThread { open = true }
+        compose.onNodeWithText("Aus Mediathek löschen").performClick()
+        compose.onNodeWithText("Löschen").performClick()
+        compose.waitUntil(3000) { deleted.isNotEmpty() }
+        compose.waitUntil(3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); state.notice == "„Testplaylist“ gelöscht." }
+        assertEquals(listOf("p1"), deleted)
+        assertFalse(Pins.has(context, "test", "p1"))
+    }
+
+    /** Card 6088ff17: Mixtapes have their own "Zum Mixtape hinzufügen" – "Zur Playlist hinzufügen" lists only the playlists. */
+    @Test
+    fun noMixtapesAmongThePlaylists() {
+        val emby = object : MusicServer by server {
+            override val kind = ServerKind.Emby
+            override fun playlists() = listOf(Playlist("p1", "Testplaylist", 3), Playlist("m1", "Testkassette", 2, mixtape = true))
+        }
+        val state = AppState(Accounts(context), Playback(context)) { emby }.apply { probe = { _, _ -> true }; modern = false }
+        compose.setContent { LiDioTheme(dark = false) { PlaylistPicker(state, emby, server.tracks.take(1)) { } } }
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Testplaylist").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText("Testkassette").assertCountEquals(0)
     }
 
     /** Card b83d7561: Navidrome cannot mark Mixtapes – there the title's menu stays as it was. */

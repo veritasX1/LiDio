@@ -104,6 +104,23 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
         if (tracks.isNullOrEmpty()) state.notice = tr("„{name}“ ließ sich nicht laden.", "name" to pin.name) else then(tracks)
     }
     picking?.let { PlaylistPicker(state, server, it, mixing) { picking = null; onClose() }; return }
+    // Card 6088ff17: own playlists and Mixtapes can go again (iOS: "Aus Mediathek löschen", red, last, with a question first).
+    val deletable = pin.kind == "playlist" && (!pin.web || pin.id.startsWith("eigene-"))
+    var asking by remember { mutableStateOf(false) }
+    if (asking) {
+        Ask(if (mixtape == true) tr("Mixtape löschen?") else tr("Playlist löschen?"),
+            tr("„{name}“ wird gelöscht. Die Titel bleiben in deiner Mediathek.", "name" to pin.name), tr("Löschen"),
+            onYes = {
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) { server.deletePlaylist(pin.id) }
+                    if (ok && Pins.has(context, account, pin.id)) Pins.toggle(context, account, pin)
+                    state.generation++
+                    state.notice = if (ok) tr("„{name}“ gelöscht.", "name" to pin.name) else tr("„{name}“ ließ sich nicht löschen.", "name" to pin.name)
+                }
+                onClose()
+            }, onNo = onClose)
+        return
+    }
     MenuSheet(pin.name, subtitle, onClose) {
         MenuRow(tr("Wiedergabe"), Symbol.Play) { withTracks { state.playback.play(server, it) }; onClose() }
         MenuRow(tr("Zufall"), Symbol.Shuffle) { withTracks { state.playback.play(server, it, shuffled = true) }; onClose() }
@@ -148,10 +165,11 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
                 MenuRow(tr("Cover aus Fotos …"), Symbol.Albums) { onClose(); state.open(Route.CoverCrop(pin.id, pin.name)) }
         }
         val pinned = Pins.has(context, account, pin.id)
-        MenuRow(if (pinned) "Lösen" else tr("Anheften"), Symbol.Pin, last = true, filled = pinned) {
+        MenuRow(if (pinned) "Lösen" else tr("Anheften"), Symbol.Pin, last = !deletable, filled = pinned) {
             val on = Pins.toggle(context, account, pin); state.generation++
             state.notice = if (on) tr("„{name}“ angeheftet – oben in der Mediathek.", "name" to pin.name) else tr("„{name}“ gelöst.", "name" to pin.name); onClose()
         }
+        if (deletable) MenuRow(tr("Aus Mediathek löschen"), Symbol.Trash, last = true, color = Red) { asking = true }
     }
 }
 
@@ -197,7 +215,7 @@ fun PlaylistPicker(state: AppState, server: MusicServer, tracks: List<Track>, mi
     // Card 0aaed7d3: titles from the internet into the own server's playlists (LiDio-Lader) where there is one.
     val target = remember(server, state.account?.id) { state.addTarget(server) }
     val (lists, _) = rememberLoad(target, if (mixtapes) "picker-mixtapes" else "picker") {
-        target.playlists().filter { (target.kind != ServerKind.Web || it.id.startsWith("eigene-")) && (!mixtapes || it.mixtape) } }
+        target.playlists().filter { (target.kind != ServerKind.Web || it.id.startsWith("eigene-")) && it.mixtape == mixtapes } }
     var naming by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     fun done(text: String) { state.notice = text; state.generation++; onClose() }

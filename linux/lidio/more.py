@@ -53,7 +53,8 @@ class MoreMixin:
         add = Gio.Menu()
         new = Gio.Menu(); new.append(_("Neue Playlist …"), "win.t-add::"); add.append_section(None, new)
         mine = Gio.Menu()
-        for p in getattr(self, "_playlists", [])[:60]:
+        # Card 6088ff17: Mixtapes have their own entry below.
+        for p in [p for p in getattr(self, "_playlists", []) if not getattr(p, "mixtape", False)][:60]:
             if not playlist or p.id != playlist.id:
                 mine.append(p.name, f"win.t-add::{p.id}")
         add.append_section(None, mine)

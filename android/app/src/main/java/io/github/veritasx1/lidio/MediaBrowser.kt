@@ -357,6 +357,11 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         Http.send("DELETE", "$base/Playlists/$playlistId/Items?EntryIds=${Http.encode(entry)}", null, "application/json", headers)
     }.isSuccess
 
+    /** Card 6088ff17: a playlist is an item – DELETE /Items/{id} (Jellyfin, Emby 4.8+); older Emby only knows POST …/Delete. */
+    override fun deletePlaylist(playlistId: String): Boolean =
+        runCatching { Http.send("DELETE", "$base/Items/$playlistId", null, "application/json", headers) }.isSuccess ||
+            runCatching { Http.post("$base/Items/$playlistId/Delete", "{}", headers) }.isSuccess
+
     /** Emby 4.9: per-item access (None/Read/Write/Manage…); Jellyfin 10.9: the playlist's Shares + OpenAccess. */
     override fun sharing(playlistId: String): Sharing? = runCatching {
         if (kind == ServerKind.Emby) {

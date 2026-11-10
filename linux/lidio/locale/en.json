@@ -850,5 +850,11 @@
  "YouTube verlangt Anmeldung": "YouTube requires sign-in",
  "Zeitüberschreitung": "Timed out",
  "„{title}“ übersprungen: {why}": "“{title}” skipped: {why}",
- "NUR IN LIDIO PRIVAT": "ONLY IN LIDIO PRIVAT"
+ "NUR IN LIDIO PRIVAT": "ONLY IN LIDIO PRIVAT",
+ "Mixtape löschen?": "Delete Mixtape?",
+ "Playlist löschen?": "Delete Playlist?",
+ "„{name}“ wird gelöscht. Die Titel bleiben in deiner Mediathek.": "“{name}” will be deleted. The songs stay in your library.",
+ "Aus Mediathek löschen": "Delete from Library",
+ "„{name}“ gelöscht.": "“{name}” deleted.",
+ "„{name}“ ließ sich nicht löschen.": "“{name}” couldn’t be deleted."
 }

@@ -850,5 +850,11 @@
  "YouTube verlangt Anmeldung": "YouTube demande une connexion",
  "Zeitüberschreitung": "Délai dépassé",
  "„{title}“ übersprungen: {why}": "« {title} » ignoré : {why}",
- "NUR IN LIDIO PRIVAT": "UNIQUEMENT DANS LIDIO PRIVÉ"
+ "NUR IN LIDIO PRIVAT": "UNIQUEMENT DANS LIDIO PRIVÉ",
+ "Mixtape löschen?": "Supprimer la mixtape ?",
+ "Playlist löschen?": "Supprimer la playlist ?",
+ "„{name}“ wird gelöscht. Die Titel bleiben in deiner Mediathek.": "« {name} » sera supprimée. Les titres restent dans ta bibliothèque.",
+ "Aus Mediathek löschen": "Supprimer de la bibliothèque",
+ "„{name}“ gelöscht.": "« {name} » supprimée.",
+ "„{name}“ ließ sich nicht löschen.": "Impossible de supprimer « {name} »."
 }
