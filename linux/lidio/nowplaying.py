@@ -7,7 +7,7 @@ from gi.repository import GLib, Gtk, Gdk, Pango
 from .covers import Cover, load
 from .player import REPEAT_OFF, REPEAT_ONE
 from .i18n import _
-from .widgets import LevelMeter, VolumeScale
+from .widgets import LevelMeter, VolumeScale, reason_text, show_play_state
 
 
 def bass_said(level):
@@ -167,11 +167,14 @@ class NowPlaying(Gtk.Overlay):
             self.meter.set_visible(self.player.meter); return
         p, t = self.player, self.player.current
         self._sync = True
-        self.play.set_icon_name("media-playback-pause-symbolic" if p.playing else "media-playback-start-symbolic")
+        show_play_state(self.play, p)
         for b, on in ((self.shuffle, p.shuffle), (self.repeat, p.repeat != REPEAT_OFF)):
             (b.add_css_class if on else b.remove_css_class)("np-on")
         self.repeat.set_icon_name("media-playlist-repeat-song-symbolic" if p.repeat == REPEAT_ONE else "media-playlist-repeat-symbolic")
         self._sync = False
+        if what == "loading" and t:
+            failed = p.load_failed if p.loading else None
+            self.artist.set_text(reason_text(failed) if failed else " — ".join(x for x in (t.artist, t.album) if x))
         if what in ("track", "state") and t:
             self.title.set_text(t.title); self.artist.set_text(" — ".join(x for x in (t.artist, t.album) if x))
             url = p.server.cover_url(t.cover_id, 900) if t.cover_id and p.server else None

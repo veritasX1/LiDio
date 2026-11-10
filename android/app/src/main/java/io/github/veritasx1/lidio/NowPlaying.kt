@@ -129,6 +129,8 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                     Label(track.title, 22f, 700, white)
                     Label(track.artist, 20f, 400, soft, Modifier.clickable(enabled = track.artist.isNotBlank(), onClickLabel = tr("Zum Interpreten")) {
                         onClose(); state.openArtist(track) })
+                    // Card 567ef35c: why the internet title did not come (the round arrow under it tries again).
+                    loadingReason(playback, track)?.let { Label(it, 15f, 600, Color(0xFFFF6961)) }
                 }
                 // Like Music on iOS: "•••" opens the title's menu (share, go to the album, the music video).
                 var more by remember { mutableStateOf(false) }
@@ -165,7 +167,9 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
 
         Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             Big(Symbol.Backward, tr("Zurück"), 40.dp) { playback.previous() }
-            Big(if (playback.playing) Symbol.Pause else Symbol.Play, if (playback.playing) tr("Pause") else tr("Wiedergabe"), 52.dp) { playback.toggle() }
+            PlayOrLoading(playback, white, 72.dp, 40.dp) {
+                Big(if (playback.playing) Symbol.Pause else Symbol.Play, if (playback.playing) tr("Pause") else tr("Wiedergabe"), 52.dp) { playback.toggle() }
+            }
             Big(Symbol.Forward, tr("Weiter"), 40.dp) { playback.next() }
         }
 

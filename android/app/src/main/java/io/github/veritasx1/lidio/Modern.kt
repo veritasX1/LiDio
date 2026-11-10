@@ -160,11 +160,14 @@ private fun MiniCapsule(state: AppState, server: MusicServer, track: Track, p: F
         Cover(server.cover(track, 120), Modifier.size(40.dp), 20.dp)
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             Label(track.title, 15f, 600)
-            Label(track.artist, 13f, color = ink.secondary)
+            val why = loadingReason(playback, track)
+            Label(why ?: track.artist, 13f, color = if (why != null) Red else ink.secondary)
         }
+        PlayOrLoading(playback, ink.label, 44.dp, 20.dp) {
         Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { playback.toggle() }
             .semantics { contentDescription = if (playback.playing) tr("Pause") else tr("Wiedergabe") }, contentAlignment = Alignment.Center) {
             SymbolIcon(if (playback.playing) Symbol.Pause else Symbol.Play, ink.label, 22.dp, filled = true)
+        }
         }
         // "Next" makes room as the bar shrinks: it narrows and fades with the same progress.
         if (p < 1f) Box(Modifier.width(lerp(44.dp, 0.dp, p)).height(44.dp).graphicsLayer { alpha = 1f - p }.clip(CircleShape)

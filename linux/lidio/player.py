@@ -6,6 +6,7 @@ import gi
 gi.require_version("Gst", "1.0")
 from gi.repository import GLib, Gst
 from .i18n import _
+from . import netlog
 
 Gst.init(None)
 
@@ -104,6 +105,9 @@ class Player:
         self.playing = False
         self.error = None
         self.offline = None          # set by the application: a title on this computer plays from its file
+        self.loading = None          # card 567ef35c: the internet title being fetched (until its first sound)
+        self.load_failed = None      # … and why it did not come: offline, unavailable, signin, timeout
+        self._token = 0
 
     def uri(self, t):
         path = self.offline.path(t) if self.offline else None
@@ -150,16 +154,64 @@ class Player:
         if not t:
             return
         self.playbin.set_state(Gst.State.NULL)
-        self.playbin.set_property("uri", self.uri(t))
-        self.playbin.set_state(Gst.State.PLAYING if play else Gst.State.PAUSED)
         self.playing, self.error = play, None
+        self._token += 1
+        token = self._token
+        self.loading, self.load_failed = None, None
+        local = self.offline.path(t) if self.offline else None
+        resolve = getattr(self.server, "resolve", None)
+        if getattr(self.server, "kind", "") == "web" and not local and resolve:
+            # Card 567ef35c: an internet title is fetched off the window's thread (it took the window 3 s before), and the
+            # play button spins ("Wird geladen") from the click until the first sound – or shows why it did not come.
+            self.loading = t.id
+            netlog.tap(t.id)
+
+            def work():
+                try:
+                    uri, err = resolve(t), None
+                except Exception as e:          # noqa: BLE001 – any failure becomes a reason on screen
+                    uri, err = "", e
+                GLib.idle_add(self._start, token, uri, play, err)
+            threading.Thread(target=work, daemon=True).start()
+            GLib.timeout_add(self.LOAD_LIMIT_MS, self._too_long, token)
+        else:
+            self._start(token, GLib.filename_to_uri(local) if local else self.server.stream_url(t), play, None)
         threading.Thread(target=self.server.played, args=(t,), daemon=True).start()
         self._changed("track")
         self._maybe_autoplay()
 
+    LOAD_LIMIT_MS = 10_000
+
+    def _start(self, token, uri, play, err):
+        if token != self._token:
+            return False            # another title was chosen meanwhile
+        if not uri:
+            if self.loading:
+                self.load_failed = netlog.reason(err)
+                self._changed("loading")
+            return False
+        self.playbin.set_property("uri", uri)
+        self.playbin.set_state(Gst.State.PLAYING if play else Gst.State.PAUSED)
+        return False
+
+    def _too_long(self, token):
+        if token == self._token and self.loading and not self.load_failed:
+            self.load_failed = "timeout"
+            self._changed("loading")
+        return False
+
+    def retry(self):
+        """ "Erneut versuchen" on a failed internet title. """
+        t = self.current
+        if t and getattr(self.server, "_urls", None) is not None:
+            self.server._urls.pop(t.id, None)
+        self._load(True)
+
     def toggle(self):
         if not self.current:
             return
+        if self.loading and self.load_failed:
+            return self.retry()
         self.playing = not self.playing
         self.playbin.set_state(Gst.State.PLAYING if self.playing else Gst.State.PAUSED)
         self._changed()
@@ -372,8 +424,20 @@ class Player:
     def _message(self, bus, msg):
         if msg.type == Gst.MessageType.EOS:
             self.playing = False; self.playbin.set_state(Gst.State.NULL); self._changed()
+        elif msg.type == Gst.MessageType.STATE_CHANGED and msg.src == self.playbin:
+            _old, new, _pending = msg.parse_state_changed()
+            if new == Gst.State.PLAYING and self.loading:
+                # Card 567ef35c: the indicator ends with the first sound; then the next ones are found ahead.
+                netlog.first_sound(self.loading)
+                self.loading, self.load_failed = None, None
+                ahead = getattr(self.server, "ahead", None)
+                if ahead:
+                    ahead([t for _, t in self.upcoming()])
+                self._changed("loading")
         elif msg.type == Gst.MessageType.ERROR:
             err, _dbg = msg.parse_error()
+            if self.loading:
+                self.load_failed = "offline" if "Could not" in err.message or "resolve" in err.message else "unavailable"
             self.error = _("Wiedergabe nicht möglich – ") + (_("keine Verbindung zum Server") if "Could not" in err.message or "resolve" in err.message else err.message)
             self.playing = False; self._changed("error")
         elif msg.type == Gst.MessageType.ELEMENT and msg.get_structure() and msg.get_structure().get_name() == "level":

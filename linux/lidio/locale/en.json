@@ -842,5 +842,12 @@
  "Bassverstärkung aus": "Bass boost off",
  "Bassverstärkung, Stufe {n}": "Bass boost, level {n}",
  "Bassverstärkung ändern": "Change bass boost",
- "Stufe wählen": "Choose level"
+ "Stufe wählen": "Choose level",
+ "Wird geladen": "Loading",
+ "{why} – Erneut versuchen": "{why} – Try again",
+ "Kein Netz": "No network",
+ "Titel nicht verfügbar": "Song not available",
+ "YouTube verlangt Anmeldung": "YouTube requires sign-in",
+ "Zeitüberschreitung": "Timed out",
+ "„{title}“ übersprungen: {why}": "“{title}” skipped: {why}"
 }

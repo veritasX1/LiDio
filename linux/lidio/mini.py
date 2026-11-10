@@ -14,6 +14,7 @@ from .covers import Cover
 from .player import REPEAT_OFF, REPEAT_ALL
 from .sprites import SPRITES, FONT
 from .i18n import _
+from .widgets import reason_text, show_play_state
 
 DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "skins")
 SKINS = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "lidio", "skins")
@@ -74,10 +75,11 @@ class MiniPlayer(Gtk.Window):
         if what == "spectrum":
             return
         t = self.player.current
-        self.play.set_icon_name("media-playback-pause-symbolic" if self.player.playing else "media-playback-start-symbolic")
-        if what in ("track", "state"):
+        show_play_state(self.play, self.player)
+        if what in ("track", "state", "loading"):
             self.title.set_text(t.title if t else "LiDio")
-            self.artist.set_text(t.artist if t else _("Nichts läuft"))
+            failed = self.player.load_failed if self.player.loading else None
+            self.artist.set_text(reason_text(failed) if failed else t.artist if t else _("Nichts läuft"))
             s = self.player.server
             self.cover.show(s.cover_url(t.cover_id, 600) if t and t.cover_id and s else None)
 

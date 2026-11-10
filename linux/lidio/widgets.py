@@ -269,3 +269,34 @@ def _round(cr, x, y, w, h):
     cr.arc(x + w - r, y + r, r, -math.pi / 2, 0); cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
     cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi); cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
     cr.close_path()
+
+
+_REASON_TEXT = {"offline": "Kein Netz", "unavailable": "Titel nicht verfügbar", "signin": "YouTube verlangt Anmeldung",
+                "timeout": "Zeitüberschreitung"}
+
+
+def reason_text(code):
+    return _(_REASON_TEXT.get(code, "Titel nicht verfügbar"))
+
+
+def show_play_state(button, player):
+    """Card 567ef35c: the play button while an internet title is fetched – Apple's activity indicator ("Wird geladen"), or,
+    when it failed or took too long, a round arrow with the reason ("… – Erneut versuchen"; a click tries again)."""
+    if player.loading and not player.load_failed:
+        child = button.get_child()
+        if not isinstance(child, Gtk.Spinner):
+            child = Gtk.Spinner(spinning=True)
+            child.update_property([Gtk.AccessibleProperty.LABEL], [_("Wird geladen")])
+            button.set_child(child)
+        button.set_tooltip_text(_("Wird geladen"))
+        button.update_property([Gtk.AccessibleProperty.LABEL], [_("Wird geladen")])
+        return
+    if player.loading and player.load_failed:
+        icon, tip = "view-refresh-symbolic", _("{why} – Erneut versuchen", why=reason_text(player.load_failed))
+    elif player.playing:
+        icon, tip = "media-playback-pause-symbolic", _("Pause")
+    else:
+        icon, tip = "media-playback-start-symbolic", _("Wiedergabe")
+    button.set_icon_name(icon)
+    button.set_tooltip_text(tip)
+    button.update_property([Gtk.AccessibleProperty.LABEL], [tip])

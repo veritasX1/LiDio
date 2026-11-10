@@ -842,5 +842,12 @@
  "Bassverstärkung aus": "Renforcement des basses désactivé",
  "Bassverstärkung, Stufe {n}": "Renforcement des basses, niveau {n}",
  "Bassverstärkung ändern": "Modifier le renforcement des basses",
- "Stufe wählen": "Choisir le niveau"
+ "Stufe wählen": "Choisir le niveau",
+ "Wird geladen": "Chargement",
+ "{why} – Erneut versuchen": "{why} – Réessayer",
+ "Kein Netz": "Pas de réseau",
+ "Titel nicht verfügbar": "Titre indisponible",
+ "YouTube verlangt Anmeldung": "YouTube demande une connexion",
+ "Zeitüberschreitung": "Délai dépassé",
+ "„{title}“ übersprungen: {why}": "« {title} » ignoré : {why}"
 }

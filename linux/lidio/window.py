@@ -12,7 +12,7 @@ from . import accounts
 from .covers import Cover
 from .servers import ServerError
 from .player import REPEAT_OFF, REPEAT_ONE
-from .widgets import Where, DownloadButton, LevelMeter, VolumeScale
+from .widgets import Where, DownloadButton, LevelMeter, VolumeScale, show_play_state
 from .more import MoreMixin
 from .importui import ImportMixin
 from .i18n import _
@@ -860,8 +860,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self.meter.set_visible(self.player.meter); return
         t = self.player.current
         self._syncing = True
-        self.play_btn.set_icon_name("media-playback-pause-symbolic" if self.player.playing else "media-playback-start-symbolic")
-        self.play_btn.set_tooltip_text(_("Pause") if self.player.playing else _("Wiedergabe"))
+        show_play_state(self.play_btn, self.player)
         self.shuffle_btn.set_active(self.player.shuffle)
         self.repeat_btn.set_active(self.player.repeat != REPEAT_OFF)
         self.repeat_btn.set_icon_name("media-playlist-repeat-song-symbolic" if self.player.repeat == REPEAT_ONE else "media-playlist-repeat-symbolic")

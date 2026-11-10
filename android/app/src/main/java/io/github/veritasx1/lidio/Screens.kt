@@ -214,6 +214,8 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
             Offline.revision.intValue   // card 8df487e8: redraw when a download is removed
             when {
                 unavailable -> {}
+                // Card 567ef35c: this title is being fetched – spinning until its first sound, "!" with the reason if that failed.
+                RowLoading(state.playback, track, ink.secondary, 16.dp) -> Box(Modifier.padding(end = 4.dp))
                 // From the internet but loaded onto this phone: the phone, not the cloud (card 66bd0f1b).
                 server.kind == ServerKind.Web && WebDownloads.fileFor(track) != null ->
                     SymbolIcon(Symbol.Phone, ink.secondary, 14.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = tr("Auf diesem Telefon") })
@@ -505,12 +507,10 @@ fun PlayButtons(state: AppState, server: MusicServer, tracks: List<Track>) {
     if (server.kind == ServerKind.Web) LaunchedEffect(tracks.map { it.id }) {
         val bad = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { server.unplayable(tracks) }.getOrDefault(emptySet()) }
         bad.forEach { state.playback.unplayable[it] = true }
-        // "Wiedergabe" starts with the first title: its sound address is found now, so the tap plays at once.
-        // Only this one – the player fetches the next ones itself while a title plays.
+        // "Wiedergabe" starts with the first title: its sound address is found now, so the tap plays at once – card 567ef35c:
+        // also while something else plays. The player finds the next ones ahead itself once a title sounds.
         val first = tracks.firstOrNull { !state.playback.isUnavailable(it) }
-        if (first != null && state.playback.current == null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { state.playback.warm(server, first) }
-        }
+        if (first != null) runCatching { state.playback.warm(server, first) }
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Capsule(Symbol.Play, tr("Wiedergabe"), Modifier.weight(1f)) { if (tracks.isNotEmpty()) state.playback.play(server, tracks) }
@@ -978,6 +978,13 @@ fun SearchScreen(state: AppState, server: MusicServer) {
         if (asked.isEmpty() || (web && !musicSearch)) SearchResult()
         // Without the internet the own library still answers.
         else runCatching { searchServer.search(asked) }.getOrElse { if (unified) SearchResult() else throw it }
+    }
+    // Card 567ef35c: the first two internet hits are found ahead while one reads the list (on WLAN only – no data spent on
+    // mobile for titles nobody tapped), so a tap on one of them plays at once.
+    val firstHits = result.value?.tracks.orEmpty().take(2)
+    LaunchedEffect(firstHits.map { it.id }) {
+        if (searchServer.kind == ServerKind.Web && firstHits.isNotEmpty() && state.playback.settings.unmetered())
+            runCatching { state.playback.warm(searchServer, firstHits.filterNot { state.playback.isUnavailable(it) }) }
     }
     val ownAsked = unified && asked.isNotEmpty() && !isLink(asked)
     val hideTwice = state.playback.settings.hideDuplicates

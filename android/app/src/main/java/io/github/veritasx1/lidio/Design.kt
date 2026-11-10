@@ -2,6 +2,7 @@ package io.github.veritasx1.lidio
 
 import io.github.veritasx1.lidio.i18n.tr
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.toggleable
@@ -38,6 +39,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -291,5 +293,27 @@ fun SectionHeader(text: String, action: String? = null, onAction: (() -> Unit)? 
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Label(text, 22f, 700, modifier = Modifier.weight(1f))
         if (action != null && onAction != null) Label(action, 17f, 400, Ink.tint, Modifier.clickable(role = Role.Button, onClick = onAction))
+    }
+}
+
+/** Card 567ef35c: Apple's activity indicator (UIActivityIndicatorView) – eight spokes, the bright one going round in steps.
+ *  Shown from the tap on an internet title until its first sound; read out as "Wird geladen". */
+@Composable
+fun ActivityIndicator(color: Color, size: androidx.compose.ui.unit.Dp = 20.dp, modifier: Modifier = Modifier) {
+    val step = androidx.compose.animation.core.rememberInfiniteTransition(label = "Aktivität").animateFloat(0f, 8f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(800, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "Schritt")
+    val label = tr("Wird geladen")
+    Canvas(modifier.size(size).semantics { contentDescription = label; progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate }) {
+        val r = this.size.minDimension / 2
+        val w = r * 0.2f
+        val head = step.value.toInt() % 8
+        for (i in 0 until 8) {
+            val age = (head - i + 8) % 8
+            rotate(i * 45f, center) {
+                drawLine(color.copy(alpha = (1f - age * 0.11f).coerceAtLeast(0.25f)), Offset(center.x, center.y - r * 0.48f),
+                    Offset(center.x, center.y - r + w / 2), w, androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+        }
     }
 }

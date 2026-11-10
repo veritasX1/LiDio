@@ -114,6 +114,50 @@ class Playback(private val context: Context) {
         private set
     var buffering by mutableStateOf(false)
         private set
+    /** Card 567ef35c: the internet title (its id) being fetched – from the tap until its first sound – and, when it went wrong
+     *  or took too long, why (shown instead of spinning on, with "Erneut versuchen"). */
+    var loading by mutableStateOf<String?>(null)
+        private set
+    var loadFailed by mutableStateOf<NetReason?>(null)
+        private set
+    private var loadSince = 0L
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    init { NetLog.init(context) }
+
+    private fun netPage(c: MediaController, i: Int): String? =
+        if (i !in 0 until c.mediaItemCount) null
+        else c.getMediaItemAt(i).localConfiguration?.uri?.takeIf { it.scheme == NetStream.scheme }?.let(NetStream::page)
+
+    /** The title now in turn is from the internet: the indicator shows at once (in the same frame as the tap). */
+    private fun expectSound(c: MediaController) {
+        val i = c.currentMediaItemIndex
+        val page = netPage(c, i) ?: run { loading = null; loadFailed = null; return }
+        val id = c.getMediaItemAt(i).mediaId
+        if (loading == id && loadFailed == null) return
+        loading = id; loadFailed = null
+        val since = android.os.SystemClock.elapsedRealtime().also { loadSince = it }
+        NetLog.tap(page)
+        // No endless spinning: after 10 s on WLAN, 15 s on mobile data the reason shows (the player keeps trying behind it).
+        main.postDelayed({ if (loading == id && loadSince == since && loadFailed == null) loadFailed = NetReason.Timeout },
+            if (settings.unmetered()) 10_000L else 15_000L)
+    }
+
+    /** "Erneut versuchen" under a failed internet title. */
+    fun retry() {
+        val c = controller ?: return
+        loading = null; loadFailed = null
+        netPage(c, c.currentMediaItemIndex)?.let { NetStream.forget(context, it) }
+        expectSound(c)
+        c.prepare(); c.play(); refresh()
+    }
+
+    /** The next titles of the queue are found ahead once the current one sounds – 3 on WLAN, 2 on mobile data. */
+    private fun prefetchNext(c: MediaController) {
+        val n = if (settings.unmetered()) 3 else 2
+        val ci = c.currentMediaItemIndex
+        val next = if (c.shuffleModeEnabled) listOf(c.nextMediaItemIndex) else (1..n).map { ci + it }
+        NetStream.prefetch(context, next.mapNotNull { netPage(c, it) })
+    }
     var position by mutableLongStateOf(0L)
     var length by mutableLongStateOf(0L)
         private set
@@ -149,9 +193,10 @@ class Playback(private val context: Context) {
     fun isUnavailable(track: Track) = track.unavailable || unplayable[track.id] == true
 
     /** Finds a title's sound address ahead of time (internet titles; blocking – call off the main thread). */
-    fun warm(server: MusicServer, track: Track) {
-        val uri = Uri.parse(server.streamUrl(track, 0))
-        if (uri.scheme == NetStream.scheme) NetStream.resolve(context, NetStream.page(uri))
+    fun warm(server: MusicServer, track: Track) = warm(server, listOf(track))
+    /** Card 567ef35c: several at once (the first hits of a search, the top of a list) – quietly, two at a time. */
+    fun warm(server: MusicServer, tracks: List<Track>) {
+        NetStream.prefetch(context, tracks.map { Uri.parse(server.streamUrl(it, 0)) }.filter { it.scheme == NetStream.scheme }.map(NetStream::page))
     }
 
     fun connect() {
@@ -168,12 +213,19 @@ class Playback(private val context: Context) {
                     val now = current
                     val network = e.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
                         e.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+                    // Card 567ef35c: the indicator ends with a reason, not an endless spin.
+                    val reason = if (network) NetReason.Offline else NetReason.of(e)
+                    if (now != null && loading == now.id) loadFailed = reason
                     if (now != null && !network && now.path?.startsWith("https://") == true) {
                         // Grey only when the source itself confirms it (a refused download can be passing) – asked quietly.
                         val server = Played.server
                         if (server != null) Thread { if (now.id in runCatching { server.unplayable(listOf(now)) }.getOrDefault(emptySet()))
                             context.mainExecutor.execute { unplayable[now.id] = true } }.start()
-                        if (c.hasNextMediaItem()) { c.seekToNextMediaItem(); c.prepare(); c.play(); return }
+                        if (c.hasNextMediaItem()) {
+                            if (loading == now.id) error = tr("„{title}“ übersprungen: {why}", "title" to now.title, "why" to reason.text())
+                            c.seekToNextMediaItem(); c.prepare(); c.play(); expectSound(c); return
+                        }
+                        if (loading == now.id) { error = null; return }
                     }
                     error = tr("Wiedergabe nicht möglich – {if}.", "if" to (if (e.errorCode in 2000..2999) "keine Verbindung zum Server" else "Format nicht unterstützt"))
                 }
@@ -206,6 +258,14 @@ class Playback(private val context: Context) {
         // The whole title travels in the item's extras – a second screen (the lock screen) gets it complete, length too.
         queue = items.map { tracks.getOrPut(it.mediaId) { trackOf(it) ?: fromMetadata(it) } }
         current = c.currentMediaItem?.let { tracks.getOrPut(it.mediaId) { trackOf(it) ?: fromMetadata(it) } }
+        // Card 567ef35c: the indicator ends with the first sound; a title that came on by itself (the one before ended)
+        // shows it too while it is fetched.
+        val page = netPage(c, c.currentMediaItemIndex)
+        val now = current
+        if (page == null || now == null) { loading = null; loadFailed = null }
+        else if (c.isPlaying && c.playbackState == Player.STATE_READY) {
+            if (loading != null) { NetLog.firstSound(page); loading = null; loadFailed = null; prefetchNext(c) }
+        } else if (loading != now.id && c.playWhenReady && c.playbackState == Player.STATE_BUFFERING) expectSound(c)
         autoplayIfNeeded()
     }
 
@@ -266,6 +326,7 @@ class Playback(private val context: Context) {
         c.prepare()
         c.play()
         error = null
+        expectSound(c)
         refresh()
     }
 
@@ -287,11 +348,11 @@ class Playback(private val context: Context) {
     }
 
     fun toggle() { controller?.run { if (isPlaying) pause() else { if (playbackState == Player.STATE_IDLE) prepare(); play() } }; refresh() }
-    fun next() { controller?.seekToNextMediaItem(); refresh() }
+    fun next() { controller?.run { seekToNextMediaItem(); expectSound(this) }; refresh() }
     /** Back: to the start of the title, or – within the first 3 seconds – to the one before (iPhone behaviour). */
-    fun previous() { controller?.run { if (currentPosition > 3000) seekTo(0) else seekToPreviousMediaItem() }; refresh() }
+    fun previous() { controller?.run { if (currentPosition > 3000) seekTo(0) else { seekToPreviousMediaItem(); expectSound(this) } }; refresh() }
     fun seek(ms: Long) { controller?.seekTo(ms); position = ms }
-    fun jump(i: Int) { controller?.seekTo(i, 0); refresh() }
+    fun jump(i: Int) { controller?.run { seekTo(i, 0); expectSound(this) }; refresh() }
     fun remove(i: Int) { controller?.run { if (i in 0 until mediaItemCount) removeMediaItem(i) }; refresh() }
     /** Card 208e755b: the play order as one setting – shuffle and repeat together, one button cycles through them. */
     val order: Order get() = when {

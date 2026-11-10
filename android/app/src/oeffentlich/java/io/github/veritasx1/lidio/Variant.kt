@@ -10,6 +10,8 @@ object Variant {
     const val MUSIC = ""
     fun engine(context: Context): WebEngine? = null
     fun webServer(context: Context): MusicServer? = null
+    fun find(context: Context, page: String): Pair<StreamPart, String> = throw java.io.IOException("Keine Quelle im Netz")
+    const val lightFinder = false
 
     fun source(s: WebSource): SourceInfo = when (s) {
         WebSource.All -> SourceInfo("Alle Quellen", Color(0xFF8E8E93))

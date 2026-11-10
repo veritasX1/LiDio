@@ -550,11 +550,14 @@ private fun MiniPlayer(state: AppState, server: MusicServer) {
         Cover(server.cover(track, 120), Modifier.size(40.dp), 6.dp)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Label(track.title, 15f, 500)
-            Label(track.artist, 13f, color = ink.secondary)
+            val why = loadingReason(playback, track)
+            Label(why ?: track.artist, 13f, color = if (why != null) Red else ink.secondary)
         }
+        PlayOrLoading(playback, ink.label, 40.dp, 20.dp) {
         Box(Modifier.size(40.dp).clickable(role = Role.Button, onClickLabel = if (playback.playing) tr("Pause") else tr("Wiedergabe")) { playback.toggle() }
             .semantics { contentDescription = if (playback.playing) tr("Pause") else tr("Wiedergabe") }, contentAlignment = Alignment.Center) {
             SymbolIcon(if (playback.playing) Symbol.Pause else Symbol.Play, ink.label, 22.dp)
+        }
         }
         Box(Modifier.size(40.dp).clickable(role = Role.Button, onClickLabel = tr("Nächster Titel")) { playback.next() }
             .semantics { contentDescription = tr("Nächster Titel") }, contentAlignment = Alignment.Center) {
