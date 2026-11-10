@@ -425,6 +425,15 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
     def _loading(self):
         return Adw.StatusPage(title=_("Wird geladen …"))
 
+    def problem_banner(self, text):
+        """The compact form of problem_status for a page with shelves: one line with its button."""
+        auth = str(text).startswith(_("Anmeldung abgelehnt"))
+        b = Adw.Banner(title=_("Anmeldung abgelaufen – melde dich in den Einstellungen neu an.") if auth else str(text), revealed=True)
+        if auth:
+            b.set_button_label(_("Neu anmelden"))
+            b.connect("button-clicked", lambda *_: self.app.settings_dialog())
+        return b
+
     def problem_status(self, text, retry=None):
         """Michelle 10.11.: a page that cannot load says so itself (like Android's „Der Server antwortet nicht“) – a refused
         sign-in with „Neu anmelden“, anything else with its reason and „Erneut versuchen“. Reliable also without the toast layer."""

@@ -565,9 +565,10 @@ class MoreMixin:
                     slots[key].append(shelf([self.album_tile(a) for a in items]))
 
             def failed(text):
-                # Michelle 10.11.: Start stayed empty with a refused sign-in – the first shelf says why instead.
+                # Michelle 10.11.: Start stayed empty with a refused sign-in – a banner at the top says why (a status page did not
+                # fit the shelf's height).
                 if key == "recent":
-                    slots[key].append(self.problem_status(text))
+                    slots[key].append(self.problem_banner(text))
                 self.toast(text)
             run(lambda: self.server.albums(key, 20), show, failed)
         albums("recent", _("Zuletzt gespielt"))

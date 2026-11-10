@@ -894,5 +894,6 @@
  "Anmeldung beim Server abgelaufen – bitte neu anmelden.": "Sign-in to the server expired – please sign in again.",
  "Neu anmelden": "Sign In Again",
  "Anmeldung abgelaufen": "Sign-In Expired",
- "Dein Server hat die Anmeldung abgelehnt. Melde dich in den Einstellungen neu an.": "Your server refused the sign-in. Sign in again in Settings."
+ "Dein Server hat die Anmeldung abgelehnt. Melde dich in den Einstellungen neu an.": "Your server refused the sign-in. Sign in again in Settings.",
+ "Anmeldung abgelaufen – melde dich in den Einstellungen neu an.": "Sign-in expired – sign in again in Settings."
 }
