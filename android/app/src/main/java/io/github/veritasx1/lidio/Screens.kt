@@ -84,11 +84,30 @@ fun NavBar(state: AppState, title: String = "", clear: Boolean = false, trailing
     val previous = stack.getOrNull(stack.size - 2)?.let(::titleOf) ?: state.tab.label
     // iOS 26: back is a round glass button (no text), toolbar buttons sit in glass too.
     if (LocalModern.current) {
-        Box(Modifier.fillMaxWidth().background(if (clear) Color.Transparent else ink.background).windowInsetsPadding(WindowInsets.statusBars).height(56.dp)) {
-            Box(Modifier.align(Alignment.CenterStart).padding(start = 16.dp)) { GlassCircle(Symbol.ChevronLeft, tr("Zurück zu {previous}", "previous" to previous)) { state.back() } }
-            Label(title, 17f, 600, modifier = Modifier.align(Alignment.Center).width(180.dp), align = TextAlign.Center)
-            trailing?.let { Box(Modifier.align(Alignment.CenterEnd).padding(end = 16.dp).height(44.dp).glass(RoundedCornerShape(22.dp), 6.dp)
-                .padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { it() } }
+        // Michelle 0.4.3z (59ffe2fe): a fixed 180-dp title lay on "Bearbeiten" – it gets the room between back and the buttons on the
+        // right: centred while that fits (iOS), otherwise moved beside back, shortened with "…".
+        androidx.compose.ui.layout.Layout(content = {
+            Box(Modifier.padding(start = 16.dp)) { GlassCircle(Symbol.ChevronLeft, tr("Zurück zu {previous}", "previous" to previous)) { state.back() } }
+            Label(title, 17f, 600, align = TextAlign.Center)
+            trailing?.let { Box(Modifier.padding(end = 16.dp).height(44.dp).glass(RoundedCornerShape(22.dp), 6.dp)
+                .padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { it() } } ?: Box(Modifier)
+        }, modifier = Modifier.fillMaxWidth().background(if (clear) Color.Transparent else ink.background)
+            .windowInsetsPadding(WindowInsets.statusBars).height(56.dp)) { parts, limits ->
+            val loose = limits.copy(minWidth = 0, minHeight = 0)
+            val back = parts[0].measure(loose)
+            val tail = parts[2].measure(loose)
+            val gap = 8.dp.roundToPx()
+            val full = limits.maxWidth
+            val side = maxOf(back.width, tail.width) + gap
+            val (room, from) = if (full - 2 * side >= 96.dp.roundToPx()) (full - 2 * side) to side
+                else (full - back.width - tail.width - 2 * gap).coerceAtLeast(0) to (back.width + gap)
+            val text = parts[1].measure(androidx.compose.ui.unit.Constraints(maxWidth = room))
+            val height = limits.maxHeight
+            layout(full, height) {
+                back.place(0, (height - back.height) / 2)
+                text.place(from + (room - text.width) / 2, (height - text.height) / 2)
+                tail.place(full - tail.width, (height - tail.height) / 2)
+            }
         }
         return
     }

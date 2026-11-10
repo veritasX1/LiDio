@@ -22,6 +22,9 @@ import androidx.compose.runtime.setValue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.swipeUp
+import org.robolectric.shadows.ShadowLooper
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -132,6 +135,32 @@ class ScreensTest {
         assertEquals(listOf("m1", 3, 0, five[4].id), moves[1])
         compose.onNodeWithText("Fertig").performClick()
         compose.waitUntil(3000) { compose.onAllNodesWithText("Bearbeiten").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** Card 59ffe2fe (Michelle 0.4.3z, „60er – Alle Hits“): once the head has scrolled away a bar lies under back and the buttons,
+     *  and the small title keeps clear of "Bearbeiten". */
+    @Test
+    fun playlistBarAfterScrolling() {
+        val many = List(40) { i -> server.tracks[i % server.tracks.size] }
+        val emby = object : MusicServer by server {
+            override val kind = ServerKind.Emby
+            override fun playlist(id: String) = Playlist("p6", "60er – Alle Hits", many.size) to many
+        }
+        val accounts = Accounts(context)
+        accounts.save(Account("test", ServerKind.Emby, "http://test", "test", "geheim", "Emby (Test)"))
+        val state = AppState(accounts, Playback(context)) { emby }.apply { probe = { _, _ -> true }; modern = true }
+        compose.setContent { LiDioTheme(dark = true) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalModern provides true, LocalHaze provides dev.chrisbanes.haze.HazeState()) {
+                PlaylistScreen(state, emby, Route.PlaylistPage("p6", "60er – Alle Hits")) } } }
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Bearbeiten").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithTag("Seitenleiste").assertCountEquals(0)
+        repeat(3) { compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst().performTouchInput { swipeUp(bottom * 0.9f, top + 20f, 300) } }
+        ShadowLooper.idleMainLooper(); compose.waitForIdle()
+        compose.onAllNodesWithTag("Seitenleiste").assertCountEquals(1)
+        shot("26-playlist-leiste")
+        val title = compose.onAllNodesWithText("60er – Alle Hits").fetchSemanticsNodes().minBy { it.boundsInRoot.top }.boundsInRoot
+        val edit = compose.onNodeWithText("Bearbeiten").fetchSemanticsNode().boundsInRoot
+        assertTrue("Titel $title liegt auf Bearbeiten $edit", title.right <= edit.left)
     }
 
     /** Card d1799111 (Michelle: a title added by mistake could not go again): "Bearbeiten" → red minus → "Entfernen" takes it
