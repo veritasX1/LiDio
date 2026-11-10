@@ -85,6 +85,8 @@ class ScreensTest {
         assertEquals("m1" to listOf(track), added.single())
 
         // A new Mixtape from the same menu: created with the title, then marked as Mixtape on the server.
+        // The menu closes itself after adding (off the main thread) – reopened before that, the late close shut it again (flaky on Mike).
+        compose.waitUntil(3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); !open.value }
         compose.runOnUiThread { open.value = true }
         compose.waitUntil(3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); compose.onAllNodesWithText("Zum Mixtape hinzufügen …").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Zum Mixtape hinzufügen …").performClick()
