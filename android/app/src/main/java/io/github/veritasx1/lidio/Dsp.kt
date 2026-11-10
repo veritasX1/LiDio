@@ -44,6 +44,13 @@ object Dsp {
 
     fun boost(factor: Float, on: Boolean = boostOn) { boost = factor.coerceIn(1f, Settings.BOOST_MAX); boostOn = on; version++ }
     fun bass(level: Int) { bass = level.coerceIn(0, 3); version++ }
+    /** Card 109573d2 (Olaf: „einen treble knopf … in die andere richtung … den treble entsprechend absenken“): the counterpart of the
+     *  bass – only down, a high shelf at [TREBLE_HZ]. A cut takes no headroom, so no level correction. */
+    @Volatile var treble = 0
+        private set
+    val TREBLE_DB = floatArrayOf(0f, -3f, -6f, -9f)
+    const val TREBLE_HZ = 7000f
+    fun treble(level: Int) { treble = level.coerceIn(0, 3); version++ }
     /** Card 437eb092 (Olaf 14.10.: „ab 200% ein bisschen automatisch den bass herunter regeln“, switchable, off from the start):
      *  with the boost past 200 % the bass shrinks evenly in dB to a third at 300 %, and a low shelf of [RUMBLE_DB] at [RUMBLE_HZ] takes away the
      *  rumble below the speakers' reach, which only eats headroom (the same on Ubuntu). */
@@ -69,7 +76,7 @@ object Dsp {
         // Winamp-Modus off (card f9a9581e): its equalizer and balance must not colour the sound unseen.
         val mode = WinampSettings.modeAtStart(p)
         set(mode && p.getBoolean("eqAn", false), p.getFloat("pre", 0f), (0 until 10).map { p.getFloat("b$it", 0f) }, if (mode) p.getFloat("balance", 0f) else 0f)
-        Settings(context).let { boost(it.boostNow(), it.boost); bass(it.bass); bassTame(it.bassTame) }
+        Settings(context).let { boost(it.boostNow(), it.boost); bass(it.bass); bassTame(it.bassTame); treble(it.treble) }
     }
 
     // --- what was heard: a mono ring, written by the audio thread, read by the screen ---
@@ -117,7 +124,7 @@ object Dsp {
  *  the hard clip only cut the peaks, so loud masters grew rougher, not louder. The limiter turns the whole frame down at once
  *  and comes back up over [RELEASE_S] – louder instead of scratchier. The level still counts what it caught, so the glow shows it. */
 class WinampProcessor : BaseAudioProcessor() {
-    private companion object { const val BANDS = 12; const val CEILING = 0.98f; const val RELEASE_S = 0.2 }
+    private companion object { const val BANDS = 13; const val CEILING = 0.98f; const val RELEASE_S = 0.2 }
     private var channels = 2
     private var rate = 44100
     private var version = -1
@@ -160,10 +167,23 @@ class WinampProcessor : BaseAudioProcessor() {
         val g = Dsp.bassDb()
         shelf(10, g, Dsp.BASS_HZ)
         shelf(11, if (Dsp.bassTame && Dsp.boostOn) Dsp.RUMBLE_DB else 0f, Dsp.RUMBLE_HZ)
+        highShelf(12, Dsp.TREBLE_DB[Dsp.treble], Dsp.TREBLE_HZ)
         gain = (if (Dsp.eqOn) 10f.pow(Dsp.preamp / 20f) else 1f) * Dsp.boost * (if (Dsp.boostOn) 1f else 10f.pow(-g / 20f))
         val b = Dsp.balance
         left = min(1f, 1f - b); right = min(1f, 1f + b)
         if (state[0].size < channels) state = Array(BANDS) { Array(max(2, channels)) { FloatArray(4) } }
+    }
+
+    /** RBJ high shelf, slope 1 – `db` above `hz` (card 109573d2, the treble cut; 0 dB: the band is skipped). */
+    private fun highShelf(i: Int, db: Float, hz: Float) {
+        if (db == 0f || hz >= rate * 0.45f) { coef[i][0] = Float.NaN; return }
+        val a = 10.0.pow(db / 40.0); val w = 2 * PI * hz / rate; val c = cos(w); val alpha = sin(w) / 2 * kotlin.math.sqrt(2.0)
+        val r = 2 * kotlin.math.sqrt(a) * alpha
+        val a0 = (a + 1) - (a - 1) * c + r
+        coef[i][0] = (a * ((a + 1) + (a - 1) * c + r) / a0).toFloat(); coef[i][1] = (-2 * a * ((a - 1) + (a + 1) * c) / a0).toFloat()
+        coef[i][2] = (a * ((a + 1) + (a - 1) * c - r) / a0).toFloat()
+        coef[i][3] = (2 * ((a - 1) - (a + 1) * c) / a0).toFloat(); coef[i][4] = (((a + 1) - (a - 1) * c - r) / a0).toFloat()
+        active++
     }
 
     /** RBJ low shelf, slope 1 – no bump, `db` below `hz` (0 dB: the band is skipped). */

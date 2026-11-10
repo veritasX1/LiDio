@@ -78,6 +78,10 @@ class Settings(private val context: Context) {
     var bassTame: Boolean
         get() = prefs.getBoolean("bassAnpassen", false)
         set(value) { prefs.edit().putBoolean("bassAnpassen", value).apply() }
+    /** Card 109573d2: treble cut Aus · 1 · 2 · 3 (0–3), off from the start. */
+    var treble: Int
+        get() = prefs.getInt("hoehen", 0).coerceIn(0, 3)
+        set(value) { prefs.edit().putInt("hoehen", value.coerceIn(0, 3)).apply() }
     /** Card 88a28fb0: bass Aus · 1 · 2 · 3 (0–3), off from the start. */
     var bass: Int
         get() = prefs.getInt("bass", 0).coerceIn(0, 3)

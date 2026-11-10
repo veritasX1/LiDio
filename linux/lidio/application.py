@@ -122,6 +122,7 @@ class Application(Adw.Application):
         self.player.listeners.append(self._playing_changed)
         self.player.set_boost(self._setting("boost", False)); self.player.set_meter(self._setting("pegel", False))
         self.player.set_bass(self._setting("bass", 0)); self.player.set_bass_tame(self._setting("bassAnpassen", False))
+        self.player.set_treble(self._setting("hoehen", 0))
 
     def do_activate(self):
         self.present_window()
@@ -437,6 +438,16 @@ class Application(Adw.Application):
             b.connect("toggled", lambda b, i=i: b.get_active() and (self.player.set_bass(i), self._set("bass", i)))
             steps.append(b)
         bass.add_suffix(steps); play.add(bass)
+        # Card 109573d2: the treble cut under the bass, the same control.
+        treble = Adw.ActionRow(title=_("Höhen absenken"), subtitle=_("Weniger Schärfe in den Höhen – für helle Aufnahmen oder Kopfhörer"))
+        steps = Gtk.Box(css_classes=["linked"], valign=Gtk.Align.CENTER)
+        first = None
+        for i, text in enumerate((_("Aus"), "1", "2", "3")):
+            b = Gtk.ToggleButton(label=text, active=self.player.treble == i, group=first)
+            first = first or b
+            b.connect("toggled", lambda b, i=i: b.get_active() and (self.player.set_treble(i), self._set("hoehen", i)))
+            steps.append(b)
+        treble.add_suffix(steps); play.add(treble)
         page.add(play)
         lyr = Adw.PreferencesGroup(title="Liedtexte")
         net = Adw.SwitchRow(title=_("Liedtexte aus dem Netz"), subtitle=_("Fehlt einer auf dem Server, fragt LiDio lrclib.net (nur Titel und Interpret)."),

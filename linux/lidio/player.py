@@ -18,6 +18,8 @@ EQ_BANDS = [60, 170, 310, 600, 1000, 3000, 6000, 12000, 14000, 16000]
 # Bass, Aus · 1 · 2 · 3 (card 88a28fb0): a low shelf, gains in dB – the same in the Android app (Dsp.kt)
 BASS_HZ = 100.0
 BASS_DB = (0.0, 4.0, 7.0, 10.0)
+TREBLE_HZ = 7000.0
+TREBLE_DB = (0.0, -3.0, -6.0, -9.0)
 RUMBLE_HZ, RUMBLE_DB = 38.0, -12.0      # the bass taming's rumble cut (card 437eb092): a low shelf – the same in Dsp.kt
 
 
@@ -41,6 +43,7 @@ class Player:
         self.autoplayed = set()
         self.boost = False
         self.bass = 0                                 # 0 = Aus, 1–3 (card 88a28fb0)
+        self.treble = 0                               # 0 = Aus, 1–3 (card 109573d2), the treble cut
         self.meter = False                            # the level under the volume slider – a setting, off from the start
         self.bass_tame = False                        # past 200 % the bass goes down by itself (card 437eb092) – off from the start
         self.peak, self.clipped_at = 0.0, 0.0        # what is heard (after the volume, 1.0 = full scale); when it last went over
@@ -68,12 +71,15 @@ class Player:
         # Bass (card 88a28fb0, like the old Sony car radios: Aus · 1 · 2 · 3): a low shelf at 100 Hz, and without the boost
         # the level goes down by as much, so it never overdrives.
         self.bass_eq = Gst.ElementFactory.make("equalizer-nbands", "bass")
-        self.bass_eq.set_property("num-bands", 2)
+        self.bass_eq.set_property("num-bands", 3)
         shelf = self.bass_eq.get_child_by_index(0)
         shelf.set_property("type", 1); shelf.set_property("freq", BASS_HZ); shelf.set_property("bandwidth", 150.0); shelf.set_property("gain", 0.0)
         # The taming's rumble cut (card 437eb092): below the speakers' reach the deep rumble only eats headroom. 0 dB = untouched.
         rumble = self.bass_eq.get_child_by_index(1)
         rumble.set_property("type", 1); rumble.set_property("freq", RUMBLE_HZ); rumble.set_property("bandwidth", 50.0); rumble.set_property("gain", 0.0)
+        # The treble cut (card 109573d2): a high shelf at 7 kHz, −3 / −6 / −9 dB – only down, so it needs no headroom.
+        high = self.bass_eq.get_child_by_index(2)
+        high.set_property("type", 2); high.set_property("freq", TREBLE_HZ); high.set_property("bandwidth", 3000.0); high.set_property("gain", 0.0)
         self.bass_room = Gst.ElementFactory.make("volume", "bassraum")
         # The boost past 100 % (card 437eb092) sits here, not in playbin's volume (which comes after the filters), so that the
         # soft limiter after it can catch what would go over full scale – louder instead of scratchier, like the Android app.
@@ -267,6 +273,10 @@ class Player:
     def set_bass(self, level):
         self.bass = max(0, min(3, int(level)))
         self._bass_room(); self._changed("bass")
+
+    def set_treble(self, level):
+        self.treble = max(0, min(3, int(level)))
+        self.bass_eq.get_child_by_index(2).set_property("gain", TREBLE_DB[self.treble]); self._changed("bass")
 
     def set_bass_tame(self, on):
         self.bass_tame = bool(on)

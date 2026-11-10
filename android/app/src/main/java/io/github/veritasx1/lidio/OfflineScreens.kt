@@ -195,6 +195,13 @@ fun OfflineSettings(state: AppState) {
             Label(tr("Mehr Tiefen – ohne Boost wird es dafür etwas leiser, damit nichts verzerrt"), 13f, color = ink.secondary, lines = 3,
                 modifier = Modifier.padding(top = 6.dp))
         }
+        // Card 109573d2: the treble cut under the bass, the same control.
+        Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 4.dp, bottom = 10.dp)) {
+            Label(tr("Höhen absenken"), 17f, modifier = Modifier.padding(bottom = 6.dp))
+            Segmented(listOf(tr("Aus"), "1", "2", "3"), state.playback.treble) { state.playback.changeTreble(it) }
+            Label(tr("Weniger Schärfe in den Höhen – für helle Aufnahmen oder Kopfhörer"), 13f, color = ink.secondary, lines = 3,
+                modifier = Modifier.padding(top = 6.dp))
+        }
     }
     Spacer(Modifier.height(24.dp))
     Label(tr("OFFLINE"), 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))

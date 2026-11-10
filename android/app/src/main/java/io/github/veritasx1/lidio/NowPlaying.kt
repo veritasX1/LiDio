@@ -214,6 +214,7 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                 SymbolIcon(order.symbol, if (order != Order.InOrder) white else soft, 22.dp)
             }
             BassButton(state, white, soft)
+            TrebleButton(state, white, soft)
             // The Winamp view – a gimmick, one tap away; LiDio remembers which view was last. Only with the Winamp-Modus on
             // (card f9a9581e): without it the row is iOS's own – lyrics · order · queue.
             if (state.winamp.mode) Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
@@ -236,19 +237,28 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
 /** Card 88a28fb0 (Olaf 14.10.: „den bassboost sollte man irgendwie noch im player drinnen haben“): the car radio's bass knob in
  *  the bottom row. A tap turns it on – Aus → 1 → 2 → 3 → Aus – and shows the step for a moment; a long press opens Aus · 1 · 2 · 3
  *  with a tick. Lit like its neighbours while on, the step small at the knob. The same value as in the settings. */
+@Composable
+private fun BassButton(state: AppState, white: Color, soft: Color) =
+    ToneButton(state, white, soft, state.playback.bass, Symbol.Bass, tr("Bassverstärkung"), tr("Bassverstärkung ändern"),
+        { l -> if (l == 0) tr("Bassverstärkung aus") else tr("Bassverstärkung, Stufe {n}", "n" to "$l") }) { state.playback.changeBass(it) }
+
+/** Card 109573d2: the treble cut beside the bass knob – the same behaviour, read out as „Höhen absenken, Stufe 2“. */
+@Composable
+private fun TrebleButton(state: AppState, white: Color, soft: Color) =
+    ToneButton(state, white, soft, state.playback.treble, Symbol.Treble, tr("Höhen absenken"), tr("Höhen absenken ändern"),
+        { l -> if (l == 0) tr("Höhen absenken aus") else tr("Höhen absenken, Stufe {n}", "n" to "$l") }) { state.playback.changeTreble(it) }
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun BassButton(state: AppState, white: Color, soft: Color) {
-    val playback = state.playback
-    val level = playback.bass
+private fun ToneButton(state: AppState, white: Color, soft: Color, level: Int, symbol: Symbol, title: String, action: String,
+                       said: (Int) -> String, change: (Int) -> Unit) {
     fun name(l: Int) = if (l == 0) tr("Aus") else "$l"
-    fun said(l: Int) = if (l == 0) tr("Bassverstärkung aus") else tr("Bassverstärkung, Stufe {n}", "n" to "$l")
     var menu by remember { mutableStateOf(false) }
     Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(if (level > 0) white.copy(alpha = 0.25f) else Color.Transparent)
-        .combinedClickable(role = Role.Button, onClickLabel = tr("Bassverstärkung ändern"), onLongClickLabel = tr("Stufe wählen"),
-            onLongClick = { menu = true }) { val next = (level + 1) % 4; playback.changeBass(next); state.notice = said(next) }
+        .combinedClickable(role = Role.Button, onClickLabel = action, onLongClickLabel = tr("Stufe wählen"),
+            onLongClick = { menu = true }) { val next = (level + 1) % 4; change(next); state.notice = said(next) }
         .semantics { contentDescription = said(level) }, contentAlignment = Alignment.Center) {
-        SymbolIcon(Symbol.Bass, if (level > 0) white else soft, 22.dp)
+        SymbolIcon(symbol, if (level > 0) white else soft, 22.dp)
         if (level > 0) Label("$level", 10f, 700, white, tabular = true, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 3.dp, bottom = 1.dp))
     }
     if (menu) {
@@ -258,8 +268,8 @@ private fun BassButton(state: AppState, white: Color, soft: Color) {
             onDismissRequest = { menu = false }, properties = androidx.compose.ui.window.PopupProperties(focusable = true, clippingEnabled = false)) {
             Column(Modifier.padding(ShadowRoom).width(200.dp).shadow(24.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp))
                 .background(if (ink.dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7))) {
-                Label(tr("Bassverstärkung"), 13f, color = ink.secondary, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 6.dp))
-                for (l in 0..3) ListRow(name(l), onClick = { menu = false; playback.changeBass(l) }, separator = l < 3,
+                Label(title, 13f, color = ink.secondary, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 6.dp))
+                for (l in 0..3) ListRow(name(l), onClick = { menu = false; change(l) }, separator = l < 3,
                     trailing = { if (l == level) SymbolIcon(Symbol.Check, ink.label, 18.dp) })
             }
         }

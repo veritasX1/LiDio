@@ -32,45 +32,76 @@ class BassKnob(Gtk.DrawingArea):
         cr.stroke()
 
 
+def treble_said(level):
+    return _("Höhen absenken aus") if level == 0 else _("Höhen absenken, Stufe {n}").format(n=level)
+
+
+class TrebleKnob(BassKnob):
+    """Card 109573d2: the treble cut – a fast wave at the top, an arrow pointing down under it (the same as Symbol.Treble)."""
+
+    def _draw(self, _area, cr, w, _h):
+        import cairo
+        c = self.get_color(); cr.set_source_rgba(c.red, c.green, c.blue, c.alpha)
+        u = w / 24
+        cr.set_line_width(1.8 * u); cr.set_line_cap(cairo.LINE_CAP_ROUND); cr.set_line_join(cairo.LINE_JOIN_ROUND)
+        pts = [(3, 7), (5, 4.5), (7, 7), (9, 4.5), (11, 7), (13, 4.5), (15, 7), (17, 4.5), (19, 7), (21, 4.5)]
+        cr.move_to(pts[0][0] * u, pts[0][1] * u)
+        for x, y in pts[1:]:
+            cr.line_to(x * u, y * u)
+        cr.stroke()
+        cr.move_to(12 * u, 10 * u); cr.line_to(12 * u, 20 * u); cr.move_to(8 * u, 16 * u); cr.line_to(12 * u, 20 * u); cr.line_to(16 * u, 16 * u)
+        cr.stroke()
+
+
 class BassButton(Gtk.Button):
     """Card 88a28fb0 (Olaf 14.10.: „den bassboost sollte man irgendwie noch im player drinnen haben“): a click turns it on –
     Aus → 1 → 2 → 3 → Aus –, a right click or long press opens Aus · 1 · 2 · 3. The step small at the knob, lit while on.
     The same value as in the settings."""
 
+    KIND, TITLE, SAID, KNOB = "bass", "Bassverstärkung", staticmethod(bass_said), BassKnob
+
     def __init__(self, player, save, flash):
-        super().__init__(css_classes=["flat", "circular", "np-button", "np-bass"], tooltip_text=_("Bassverstärkung"))
+        super().__init__(css_classes=["flat", "circular", "np-button", "np-bass"], tooltip_text=_(self.TITLE))
         self.player, self.save, self.flash = player, save, flash
-        over = Gtk.Overlay(); self.knob = BassKnob(); over.set_child(self.knob)
+        over = Gtk.Overlay(); self.knob = self.KNOB(); over.set_child(self.knob)
         self.step = Gtk.Label(css_classes=["np-bass-step"], halign=Gtk.Align.END, valign=Gtk.Align.END)
         over.add_overlay(self.step); self.set_child(over)
-        self.connect("clicked", lambda *_: self.choose((self.player.bass + 1) % 4, True))
+        self.connect("clicked", lambda *_: self.choose((self.level() + 1) % 4, True))
         right = Gtk.GestureClick(button=3); right.connect("pressed", lambda *_: self.menu())
         hold = Gtk.GestureLongPress(); hold.connect("pressed", lambda *_: self.menu())
         self.add_controller(right); self.add_controller(hold)
         self.show_level()
 
+    def level(self):
+        return getattr(self.player, self.KIND)
+
     def choose(self, level, flash=False):
-        self.player.set_bass(level); self.save(level)
+        getattr(self.player, "set_" + self.KIND)(level); self.save(level)
         if flash:
-            self.flash(bass_said(level))
+            self.flash(self.SAID(level))
 
     def menu(self):
         pop = Gtk.Popover(); box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
-        box.append(Gtk.Label(label=_("Bassverstärkung"), css_classes=["caption", "dim-label"], xalign=0, margin_start=6, margin_bottom=4))
+        box.append(Gtk.Label(label=_(self.TITLE), css_classes=["caption", "dim-label"], xalign=0, margin_start=6, margin_bottom=4))
         first = None
         for i, text in enumerate((_("Aus"), "1", "2", "3")):
-            b = Gtk.CheckButton(label=text, active=self.player.bass == i, group=first)
+            b = Gtk.CheckButton(label=text, active=self.level() == i, group=first)
             first = first or b
             b.connect("toggled", lambda b, i=i: b.get_active() and (self.choose(i), pop.popdown()))
             box.append(b)
         pop.set_child(box); pop.set_parent(self); pop.connect("closed", lambda p: GLib.idle_add(p.unparent)); pop.popup()
 
     def show_level(self):
-        level = self.player.bass
+        level = self.level()
         self.step.set_label(str(level) if level else "")
         (self.add_css_class if level else self.remove_css_class)("np-on")
         self.knob.set_opacity(1.0 if level else 0.85); self.knob.queue_draw()
-        self.update_property([Gtk.AccessibleProperty.LABEL], [bass_said(level)])
+        self.update_property([Gtk.AccessibleProperty.LABEL], [self.SAID(level)])
+
+
+class TrebleButton(BassButton):
+    """Card 109573d2: the treble cut beside the bass knob, the same behaviour."""
+    KIND, TITLE, SAID, KNOB = "treble", "Höhen absenken", staticmethod(treble_said), TrebleKnob
 
 
 class NowPlaying(Gtk.Overlay):
@@ -108,6 +139,8 @@ class NowPlaying(Gtk.Overlay):
         self.repeat = button("media-playlist-repeat-symbolic", _("Wiederholen"), self.player.cycle_repeat)
         self.bass = BassButton(self.player, lambda level: window.app._set("bass", level), self._flash)
         controls.append(self.bass)
+        self.treble = TrebleButton(self.player, lambda level: window.app._set("hoehen", level), self._flash)
+        controls.append(self.treble)
         left.append(controls)
         vol = Gtk.Box(spacing=8, margin_top=10)
         vol.append(Gtk.Image.new_from_icon_name("audio-volume-low-symbolic"))
@@ -162,7 +195,7 @@ class NowPlaying(Gtk.Overlay):
         if what == "spectrum":
             return
         if what == "bass":
-            self.bass.show_level(); return
+            self.bass.show_level(); self.treble.show_level(); return
         if what == "meter":
             self.meter.set_visible(self.player.meter); return
         p, t = self.player, self.player.current

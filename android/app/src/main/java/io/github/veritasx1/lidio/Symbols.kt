@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 enum class Symbol {
     Play, Pause, Forward, Backward, Shuffle, Repeat, RepeatOne, Queue, Search, Note, Playlists, Artists, Albums,
     Home, Sparkle, Library, Downloaded, Ellipsis, ChevronLeft, ChevronRight, ChevronDown, Gear, SpeakerLow, SpeakerHigh, Plus,
-    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote, Infinity, Grip, Star, Pin, People, Sparkles, Phone, Cloud, CloudOff, ServerDown, PhoneUpload, Cassette, CassetteAdd, Bass,
+    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote, Infinity, Grip, Star, Pin, People, Sparkles, Phone, Cloud, CloudOff, ServerDown, PhoneUpload, Cassette, CassetteAdd, Bass, Treble,
 }
 
 @Composable
@@ -170,6 +170,9 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
         // knob with its pointer and the four detents around the top.
         Symbol.Bass -> { drawCircle(color, 6.6f * u, p(12f, 13.5f), style = stroke); shape { m(12f, 13.5f); l(15.2f, 10.3f) }
             shape { m(4.2f, 8.3f); l(3.2f, 7.6f); m(8.6f, 4.6f); l(8.1f, 3.4f); m(15.4f, 4.6f); l(15.9f, 3.4f); m(19.8f, 8.3f); l(20.8f, 7.6f) } }
+        // Card 109573d2: the treble cut – a fast wave at the top, an arrow pointing down under it (the bass knob turns, this one lowers).
+        Symbol.Treble -> { shape { m(3f, 7f); l(5f, 4.5f); l(7f, 7f); l(9f, 4.5f); l(11f, 7f); l(13f, 4.5f); l(15f, 7f); l(17f, 4.5f); l(19f, 7f); l(21f, 4.5f) }
+            shape { m(12f, 10f); l(12f, 20f); m(8f, 16f); l(12f, 20f); l(16f, 16f) } }
         Symbol.Cassette -> { box(2.5f, 5.5f, 19f, 13f, 2f); drawCircle(color, 1.9f * u, p(8.5f, 11f), style = stroke); drawCircle(color, 1.9f * u, p(15.5f, 11f), style = stroke)
             shape { m(10.4f, 11f); l(13.6f, 11f); m(7f, 18.5f); l(8.5f, 15.5f); l(15.5f, 15.5f); l(17f, 18.5f) } }
         // Olaf 06.10.2026: putting a title onto a Mixtape – the cassette with an arrow into it.

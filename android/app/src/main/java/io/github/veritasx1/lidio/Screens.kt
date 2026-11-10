@@ -1045,7 +1045,9 @@ fun SearchScreen(state: AppState, server: MusicServer) {
         if (playingId != before[0] || loadingId != before[1]) { keyboard?.hide(); focus.clearFocus() }
         before[0] = playingId; before[1] = loadingId
     }
-    LaunchedEffect(list.isScrollInProgress) { if (list.isScrollInProgress) { keyboard?.hide(); focus.clearFocus() } }
+    // Only a finger dragging the list – focusing the field scrolls it into view by itself, and that must not take the focus away.
+    val dragged by list.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(dragged) { if (dragged) { keyboard?.hide(); focus.clearFocus() } }
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = chromePadding()) {
         largeTitle(tr("Suchen"))
         item {
