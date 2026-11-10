@@ -122,6 +122,8 @@ class Playback(private val context: Context) {
     var loadFailed by mutableStateOf<NetReason?>(null)
         private set
     private var loadSince = 0L
+    /** The title that has sounded – a later stall of it (the network changed) is no tap and shows no indicator. */
+    private var sounded: String? = null
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     init { NetLog.init(context); Variant.prewarm() }
 
@@ -131,6 +133,7 @@ class Playback(private val context: Context) {
 
     /** The title now in turn is from the internet: the indicator shows at once (in the same frame as the tap). */
     private fun expectSound(c: MediaController) {
+        sounded = null
         val i = c.currentMediaItemIndex
         val page = netPage(c, i) ?: run { loading = null; loadFailed = null; return }
         val id = c.getMediaItemAt(i).mediaId
@@ -266,7 +269,8 @@ class Playback(private val context: Context) {
         if (page == null || now == null) { loading = null; loadFailed = null }
         else if (c.isPlaying && c.playbackState == Player.STATE_READY) {
             if (loading != null) { NetLog.firstSound(page); loading = null; loadFailed = null; prefetchNext(c) }
-        } else if (loading != now.id && c.playWhenReady && c.playbackState == Player.STATE_BUFFERING) expectSound(c)
+            sounded = now.id
+        } else if (loading != now.id && sounded != now.id && c.playWhenReady && c.playbackState == Player.STATE_BUFFERING) expectSound(c)
         autoplayIfNeeded()
     }
 

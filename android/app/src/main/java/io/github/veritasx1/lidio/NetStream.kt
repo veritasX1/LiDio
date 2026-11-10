@@ -46,6 +46,8 @@ object NetLog {
     fun tap(key: String) { taps[key] = SystemClock.elapsedRealtime(); write("tippen", key, "t" to 0) }
     fun resolved(key: String, source: String, ms: Long, ahead: Boolean) =
         if (ahead) write("aufloesen", key, "quelle" to source, "ms" to ms, "vorab" to 1) else write("aufloesen", key, "quelle" to source, "ms" to ms)
+    /** The player opened a title again in the middle (a stall, the network changed) – no tap. */
+    fun reopen(key: String, position: Long, reason: String) = write("neuoeffnen", key, "grund" to reason, "pos" to position)
     /** The fast way failed for this title; the loader tries next (its own "aufloesen" line follows). */
     fun fallback(key: String, reason: NetReason) = write("rueckfall", key, "grund" to reason.name.lowercase())
     fun failed(key: String, reason: NetReason, ms: Long) = write("fehler", key, "grund" to reason.name.lowercase(), "ms" to ms)
@@ -226,6 +228,7 @@ class NetDataSource(private val context: Context) : DataSource {
         try { connect(NetStream.resolve(context, page), spec) }
         catch (e: HttpDataSource.InvalidResponseCodeException) {
             if (e.responseCode != 403 && e.responseCode != 410) throw e
+            NetLog.reopen(page, spec.position, "netz")
             NetStream.forget(context, page)
             connect(NetStream.resolve(context, page), spec)
         }
@@ -233,6 +236,7 @@ class NetDataSource(private val context: Context) : DataSource {
     override fun open(dataSpec: DataSpec): Long {
         val page = NetStream.page(dataSpec.uri)
         uri = dataSpec.uri
+        if (dataSpec.position > 0) NetLog.reopen(page, dataSpec.position, "position")
         val part = NetStream.resolve(context, page)
         val found = if (dataSpec.position == 0L && dataSpec.length == androidx.media3.common.C.LENGTH_UNSET.toLong()) NetStream.head(page, part.url) else null
         if (found != null) {
