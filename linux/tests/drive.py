@@ -263,6 +263,8 @@ def step(i=0):
             print("Regal: keins", flush=True)
         else:
             sh.get_hadjustment().set_value(float(arg))
+            # Michelle 11.11.: a timer here crossed a shot taken right after it (no picture) – measured at once instead; the tiles'
+            # x follow the scrolling only after the next frame, the step "tree" afterwards shows the glass's state.
             def report():
                 inner = sh.get_child().get_child()
                 xs = []
@@ -272,7 +274,12 @@ def step(i=0):
                 side = w.side.compute_bounds(w)[1]
                 print("Regal x", round(sh.compute_bounds(w)[1].get_x()), "Kacheln", xs[:5], "Leiste bis", round(side.get_x() + side.get_width()), flush=True)
                 return False
-            GLib.timeout_add(300, report)
+            report()
+    elif s == "tree":
+        # Michelle 11.11.: does the sidebar's glass take a source that contains the glass itself? And did its real drawing fail?
+        side, src = w.side, w.side.source
+        print("Glasquelle", type(src).__name__, "enthält Leiste:", side.is_ancestor(src), "Leiste enthält Quelle:", src.is_ancestor(side),
+              "failed:", side.failed, "busy:", side.busy, "tint:", side.tint_alpha, flush=True)
     elif s == "quit":
         app.player.stop(); app.quit(); return False
     print("Schritt:", s, flush=True)
