@@ -647,6 +647,9 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
     val (all, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:playlists", server, state.generation) { server.playlists() }
     val lists = if (!mixtapes) all else Load(all.value?.filter { it.mixtape }, all.error, all.loading)
     val deezerUser = remember { state.playback.settings.deezerUser }
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val spotifyIn = remember(state.generation) { SpotifyLogin.signedIn(appContext) }
+    val (spotifyLists, retrySpotify) = rememberLoad(spotifyIn, state.generation) { if (!spotifyIn) emptyList() else SpotifyLogin.myPlaylists(appContext) }
     val (deezerLists, retryDeezer) = rememberLoad(deezerUser) { if (deezerUser.isEmpty()) emptyList() else DeezerPlaylists().userPlaylists(deezerUser) }
     var naming by remember { mutableStateOf(false) }
     if (naming) NameSheet(tr("Neues Mixtape"), tr("Name des Mixtapes"), { naming = false }) { name ->
@@ -677,6 +680,17 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
                         onClick = { state.open(Route.PlaylistPage(playlist.id, playlist.name, web = server.kind == ServerKind.Web)) },
                         onLongClick = { menu = true }, height = 68.dp,
                         leading = { Cover(server.playlistCover(playlist, 160), Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
+                }
+            }
+            // Card ad6de1a3: signed in at Spotify – the own playlists, private ones too.
+            if (!mixtapes && spotifyIn) {
+                item { SectionHeader(tr("Deine Spotify-Playlists")) }
+                loading(spotifyLists, retrySpotify) { list ->
+                    items(list, key = { "sp-" + it.id }) { rl ->
+                        ListRow(rl.name, listOfNotNull("Spotify", rl.count.takeIf { it > 0 }?.let { tr("{it} Titel", "it" to it) }).joinToString(" · "),
+                            onClick = { state.open(Route.RemotePage(rl)) }, height = 68.dp,
+                            leading = { Cover(rl.cover, Modifier.size(56.dp), 6.dp) })
+                    }
                 }
             }
             // Card ad6de1a3: the own Deezer profile's public playlists below the server's.

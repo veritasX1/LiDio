@@ -154,6 +154,9 @@ object RemoteTracks {
     fun load(settings: Settings, list: RemoteList): Pair<RemoteList, List<Wanted>> {
         // A received Mixtape (card c9b15c67): its titles travel in the link itself – the id is the packed list.
         if (list.source == Source.Mixtape) return list to SharedList.unpack(list.id)
+        // Card ad6de1a3: signed in at Spotify – the own token reads private playlists too.
+        if (list.source == Source.Spotify && SpotifyLogin.signedIn(settings.appContext))
+            runCatching { SpotifyLogin.tracks(settings.appContext, list.id) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return list to it }
         val source = settings.publicSources().firstOrNull { it.source == list.source }
         // Michelle 11.11.: a link opened with Deezer switched on showed no name and a grey picture – the link knows only the id,
         // and this way never asked for the rest. Deezer tells it without an account.

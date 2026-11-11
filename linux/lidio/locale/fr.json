@@ -921,5 +921,16 @@
  "Link oder Nummer": "Lien ou numéro",
  "Was du hier mit Deezer oder Spotify verbindest, geht an diese Dienste – das liegt außerhalb von LiDio und in deiner Verantwortung. Dein Deezer-Profil: in Deezer unter Profil › Teilen den Link kopieren, nur öffentliche Playlists erscheinen.": "Ce que tu relies ici à Deezer ou Spotify part vers ces services – cela sort du cadre de LiDio et relève de ta responsabilité. Ton profil Deezer : dans Deezer, Profil › Partager, copie le lien ; seules les playlists publiques apparaissent.",
  "Deine Deezer-Playlists": "Tes playlists Deezer",
- "Dein Deezer-Profil hat keine öffentlichen Playlists.": "Ton profil Deezer n’a pas de playlists publiques."
+ "Dein Deezer-Profil hat keine öffentlichen Playlists.": "Ton profil Deezer n’a pas de playlists publiques.",
+ "Bei Spotify anmelden": "Se connecter à Spotify",
+ "Bei Spotify abmelden": "Se déconnecter de Spotify",
+ "Deine Spotify-Playlists stehen unter Playlists": "Tes playlists Spotify sont sous Playlists",
+ "Öffnet Spotify im Browser": "Ouvre Spotify dans le navigateur",
+ "In deiner Spotify-App (developer.spotify.com) muss als Redirect URI {uri} eingetragen sein.": "Ton app Spotify (developer.spotify.com) doit avoir {uri} comme Redirect URI.",
+ "Deine Spotify-Playlists": "Tes playlists Spotify",
+ "Bei Spotify angemeldet – deine Playlists stehen unter Mediathek › Playlists.": "Connecté à Spotify – tes playlists sont sous Bibliothèque › Playlists.",
+ "Spotify: Anmeldung abgebrochen ({why}).": "Spotify : connexion annulée ({why}).",
+ "Spotify hat keinen Code geschickt.": "Spotify n’a pas envoyé de code.",
+ "Die Anmeldung bei Spotify ist abgelaufen – bitte neu starten.": "La connexion Spotify a expiré – recommence.",
+ "Spotify hat die Anmeldung abgelehnt.": "Spotify a refusé la connexion."
 }

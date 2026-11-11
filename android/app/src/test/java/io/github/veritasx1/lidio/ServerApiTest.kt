@@ -184,6 +184,27 @@ class ServerApiTest {
         assertTrue(Formats.playable("Opus") && Formats.playable(null) && !Formats.playable("dsf"))
     }
 
+    /** Card ad6de1a3 (Olaf: also sign in at Spotify): PKCE as RFC 7636 says, the code exchanged for tokens, the own playlists. */
+    @Test
+    fun spotifySignInWithPkce() {
+        // RFC 7636, Appendix B.
+        assertEquals("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", SpotifyLogin.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"))
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        SpotifyLogin.signOut(context)
+        val page = SpotifyLogin.start(context, "test-client", base)
+        assertEquals("S256", page.getQueryParameter("code_challenge_method")); assertEquals(SpotifyLogin.REDIRECT, page.getQueryParameter("redirect_uri"))
+        answers["/api/token"] = """{"access_token":"zugang-1","refresh_token":"erneuern-1","expires_in":3600}"""
+        SpotifyLogin.finish(context, android.net.Uri.parse("lidio://spotify?code=abc"), base)
+        assertTrue(SpotifyLogin.signedIn(context))
+        val sent = seen.last { it.first.contains("/api/token") }
+        assertTrue(sent.first.contains("/api/token"))
+        answers["/v1/me/playlists"] = """{"items":[{"id":"p1","name":"Meine Testliste","owner":{"display_name":"Tester"},"tracks":{"total":7},"images":[{"url":"https://example.invalid/c.jpg"}]}],"next":null}"""
+        val mine = SpotifyLogin.myPlaylists(context, base)
+        assertEquals(listOf("Meine Testliste"), mine.map { it.name }); assertEquals(7, mine.single().count)
+        assertEquals("Bearer zugang-1", seen.last { it.first.contains("/v1/me/playlists") }.second["Authorization"])
+        SpotifyLogin.signOut(context); assertFalse(SpotifyLogin.signedIn(context))
+    }
+
     /** Card ad6de1a3 (Olaf: also sign in at Deezer): the own profile from its link or number; its public playlists. */
     @Test
     fun deezerProfilePlaylists() {

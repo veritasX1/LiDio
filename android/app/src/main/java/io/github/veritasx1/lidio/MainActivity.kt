@@ -1,5 +1,7 @@
 package io.github.veritasx1.lidio
 
+import io.github.veritasx1.lidio.i18n.tr
+
 import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -41,6 +43,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handle(intent: android.content.Intent?) {
+        // Card ad6de1a3: back from signing in at Spotify – the code is exchanged in the background.
+        intent?.data?.takeIf { SpotifyLogin.isAnswer(it) }?.let { uri ->
+            Thread {
+                val err = runCatching { SpotifyLogin.finish(applicationContext, uri) }.exceptionOrNull()
+                runOnUiThread { state.notice = err?.message ?: tr("Bei Spotify angemeldet – deine Playlists stehen unter Mediathek › Playlists."); state.generation++ }
+            }.start()
+            return
+        }
         intent?.data?.let(Shared::parse)?.let { state.pendingShare = it }
         intent?.data?.let(SharedList::parse)?.let { state.pendingList = it }
         // Card c9b15c67: LiDio's own link handed over through "In LiDio laden" opens like a tap on it, not in the Lader.

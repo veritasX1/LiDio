@@ -921,5 +921,16 @@
  "Link oder Nummer": "Link or number",
  "Was du hier mit Deezer oder Spotify verbindest, geht an diese Dienste – das liegt außerhalb von LiDio und in deiner Verantwortung. Dein Deezer-Profil: in Deezer unter Profil › Teilen den Link kopieren, nur öffentliche Playlists erscheinen.": "What you connect here with Deezer or Spotify goes to those services – that is outside LiDio and your own responsibility. Your Deezer profile: in Deezer, Profile › Share, copy the link; only public playlists appear.",
  "Deine Deezer-Playlists": "Your Deezer Playlists",
- "Dein Deezer-Profil hat keine öffentlichen Playlists.": "Your Deezer profile has no public playlists."
+ "Dein Deezer-Profil hat keine öffentlichen Playlists.": "Your Deezer profile has no public playlists.",
+ "Bei Spotify anmelden": "Sign In to Spotify",
+ "Bei Spotify abmelden": "Sign Out of Spotify",
+ "Deine Spotify-Playlists stehen unter Playlists": "Your Spotify playlists are under Playlists",
+ "Öffnet Spotify im Browser": "Opens Spotify in the browser",
+ "In deiner Spotify-App (developer.spotify.com) muss als Redirect URI {uri} eingetragen sein.": "Your Spotify app (developer.spotify.com) needs {uri} as Redirect URI.",
+ "Deine Spotify-Playlists": "Your Spotify Playlists",
+ "Bei Spotify angemeldet – deine Playlists stehen unter Mediathek › Playlists.": "Signed in to Spotify – your playlists are under Library › Playlists.",
+ "Spotify: Anmeldung abgebrochen ({why}).": "Spotify: sign-in cancelled ({why}).",
+ "Spotify hat keinen Code geschickt.": "Spotify sent no code.",
+ "Die Anmeldung bei Spotify ist abgelaufen – bitte neu starten.": "The Spotify sign-in expired – please start again.",
+ "Spotify hat die Anmeldung abgelehnt.": "Spotify refused the sign-in."
 }

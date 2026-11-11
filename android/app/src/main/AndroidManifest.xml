@@ -67,6 +67,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="lidio" android:host="t" />
+                <!-- Card ad6de1a3: Spotify's answer after signing in (PKCE, redirect lidio://spotify). -->
+                <data android:scheme="lidio" android:host="spotify" />
             </intent-filter>
         </activity>
         <service

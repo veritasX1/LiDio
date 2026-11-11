@@ -6,6 +6,8 @@ import android.net.NetworkCapabilities
 
 /** LiDio's own settings (not the server's): streaming quality on WLAN and mobile data, like Apple Music's "Audioqualität". */
 class Settings(private val context: Context) {
+    /** For what needs the app (card ad6de1a3: the Spotify sign-in lives beside the settings). */
+    val appContext: Context get() = context.applicationContext
     private val prefs = context.getSharedPreferences("einstellungen", Context.MODE_PRIVATE)
 
     /** kbit/s, 0 = the original file. Default: original on WLAN, 192 on mobile data (spares the data plan). */

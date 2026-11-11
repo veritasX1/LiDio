@@ -221,6 +221,19 @@ fun PublicSettings(state: AppState) {
             }
         }
     }
+    // Card ad6de1a3: signing in at Spotify with the own app (PKCE) – the own playlists, private ones too.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var signedIn by remember { mutableStateOf(SpotifyLogin.signedIn(context)) }
+    if (id.isNotBlank()) Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
+        ListRow(if (signedIn) tr("Bei Spotify abmelden") else tr("Bei Spotify anmelden"),
+            if (signedIn) tr("Deine Spotify-Playlists stehen unter Playlists") else tr("Öffnet Spotify im Browser"), height = 60.dp, titleColor = ink.tint,
+            onClick = {
+                if (signedIn) { SpotifyLogin.signOut(context); signedIn = false }
+                else context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, SpotifyLogin.start(context, id.trim())))
+            })
+    }
+    if (id.isNotBlank()) Label(tr("In deiner Spotify-App (developer.spotify.com) muss als Redirect URI {uri} eingetragen sein.", "uri" to SpotifyLogin.REDIRECT),
+        13f, color = ink.secondary, lines = 3, modifier = Modifier.padding(start = 32.dp, end = 32.dp, bottom = 6.dp))
     // Olaf 08.10.2026: „mit dem Hinweis, dass der Datenfluss an Deezer oder Spotify außerhalb des scopes der app liegt und in der
     // Verantwortung des Nutzers ist“.
     Label(tr("Was du hier mit Deezer oder Spotify verbindest, geht an diese Dienste – das liegt außerhalb von LiDio und in deiner Verantwortung. Dein Deezer-Profil: in Deezer unter Profil › Teilen den Link kopieren, nur öffentliche Playlists erscheinen."),
