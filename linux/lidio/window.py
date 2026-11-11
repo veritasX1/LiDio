@@ -4,7 +4,7 @@ import os, re, threading
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, GLib, Gtk, Gdk, Graphene, Pango
+from gi.repository import GObject, Adw, GLib, Gtk, Gdk, Graphene, Pango
 
 from gi.repository import Gio
 
@@ -163,7 +163,11 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         # Card bb728258 (Olaf: "Apple Music wirkt anders auf dem Desktop"): in Music on macOS 26 the player floats as a glass capsule
         # at the bottom of the content – the Modern look puts transport, display and buttons there (apply_look moves them).
         # Olaf 11.11.: Liquid Glass like the home screen – the capsule shows the content behind it (GlassBox).
-        self.capsule = GlassBox(self.toasts, spacing=14, css_classes=["player-capsule", "glass"], halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin_bottom=14)
+        # Michelle 11.11. (card e10b7a49, list item 14): text behind the capsule ran through nearly sharp – like iOS's scroll edge
+        # effect the content fades out towards the bottom edge where the capsule floats. The fade is part of what the glass shows.
+        self.edge = Gtk.Box(css_classes=["scroll-edge"], valign=Gtk.Align.END, height_request=96, can_target=False, visible=False)
+        self.faded = Gtk.Overlay(child=self.toasts); self.faded.add_overlay(self.edge)
+        self.capsule = GlassBox(self.faded, spacing=14, css_classes=["player-capsule", "glass"], halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin_bottom=14)
         # Its own solid colour per theme – the named colours come out transparent in this stylesheet, and the content must not
         # show through the controls.
         sm = Adw.StyleManager.get_default()
@@ -171,7 +175,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                             self.capsule.add_css_class("dark" if sm.get_dark() else "light"),
                             setattr(self.capsule, "dark", sm.get_dark()), self.capsule.queue_draw())
         sm.connect("notify::dark", tone); tone()
-        self.content_over = Gtk.Overlay(child=self.toasts); self.content_over.add_overlay(self.capsule)
+        self.content_over = Gtk.Overlay(child=self.faded); self.content_over.add_overlay(self.capsule)
+        self.capsule.bind_property("visible", self.edge, "visible", GObject.BindingFlags.SYNC_CREATE)
         split.set_sidebar(side); split.set_content(self.content_over)
         side.add_css_class("side-panel")
         tv = Adw.ToolbarView(); tv.add_top_bar(header); tv.set_content(split)

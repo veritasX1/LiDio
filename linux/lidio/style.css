@@ -153,6 +153,8 @@ window .player-capsule { padding: 6px 10px 6px 14px; border-radius: 999px;
 /* Olaf 11.11.: Liquid Glass – GlassBox paints the content behind the capsule; the solid colour only when that fails. */
 .player-capsule.glass.light:not(.no-glass), .player-capsule.glass.dark:not(.no-glass) { background-color: transparent;
   border-color: transparent; }   /* Michelle 11.11.: the old rim showed as a second, wider line behind the glass's own edge */
+/* Michelle 11.11.: the scroll edge under the floating capsule – the content fades towards the window's colour, like iOS. */
+.scroll-edge { background: linear-gradient(to bottom, alpha(@window_bg_color, 0), alpha(@window_bg_color, 0.55) 45%, alpha(@window_bg_color, 0.85)); }
 window.modern .player-capsule .lcd { background: none; border: none; min-height: 44px; padding: 0; }
 .player-capsule .transport { margin: 0; }
 .eyebrow { font-size: 11px; font-weight: 700; opacity: 0.55; letter-spacing: 0.04em; }
