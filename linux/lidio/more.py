@@ -783,7 +783,12 @@ class MoreMixin:
                 if kept is None:
                     show(genres)
             server = self.server
-            run(lambda: genre_names.shown(server.genres()), got, (lambda m: None) if kept is not None else self.toast)
+            def failed(m):
+                if kept is not None:
+                    return          # the kept ones stay; asked again next time
+                # Michelle 11.11.: no kept genres and no server – a status page says why, not an empty page.
+                box.append(Adw.StatusPage(icon_name="network-offline-symbolic", title=_("Genres gerade nicht erreichbar"), description=m))
+            run(lambda: genre_names.shown(server.genres()), got, failed)
         return self._page(_("Genres"), self._scroll(box))
 
     def genre_name(self, name):
