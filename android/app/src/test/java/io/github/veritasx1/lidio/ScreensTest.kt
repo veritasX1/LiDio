@@ -399,6 +399,12 @@ class ScreensTest {
         assertTrue(tint > 0.35f || dark)
         // All dark under dark glass stays dark (no flicker).
         assertEquals(true, GlassTone.decide(darkCover, current = true).first)
+        // Olaf 11.11.: the bars keep the theme's kind of glass – over a dark fifth the light glass only gets more tint, enough for 4.5:1.
+        val t = GlassTone.tintFor(white + darkCover, dark = false)
+        val mixedLight = FloatArray(3) { t * 1f + (1 - t) * floatArrayOf(0.08f, 0.05f, 0.12f)[it] }
+        val greyLine = FloatArray(3) { GreyOnGlass * floatArrayOf(0x3C / 255f, 0x3C / 255f, 0x43 / 255f)[it] + (1 - GreyOnGlass) * mixedLight[it] }
+        assertTrue(t > 0.35f && GlassTone.contrast(GlassTone.luminance(mixedLight), GlassTone.luminance(greyLine)) >= 4.5f)
+        assertEquals(0.35f, GlassTone.tintFor(white, dark = false), 0.001f)
         // Michelle 11.11. (194fe99a): over white, dark glass turns light at once – it no longer stays because it still carries.
         assertEquals(false, GlassTone.decide(white, current = true).first)
         // A mid grey keeps whatever it is (no flicker in between).

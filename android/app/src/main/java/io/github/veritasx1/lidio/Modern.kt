@@ -110,11 +110,14 @@ object GlassTone {
             if (n == last) continue
             last = n
             val image = runCatching { source.bild() }.getOrNull() ?: continue
-            val (d, t) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            // Olaf 11.11. („… unten das glaselement dunkel und wird sobald gescrollt wird hell … was wirkt noch immer stören“): no more
+            // turning between light and dark – the glass keeps the theme's kind, only its tint rises steplessly until the writing
+            // has 4.5:1 (like Ubuntu's capsule).
+            val t = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 val bmp = image.asAndroidBitmap().let { if (it.config == android.graphics.Bitmap.Config.HARDWARE) it.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else it }
-                decide(sample(bmp, chromePx()), dark ?: themeDark)
+                tintFor(sample(bmp, chromePx()), themeDark)
             }
-            dark = if (d == themeDark) null else d
+            dark = null
             tint = t
         }
     }
@@ -148,6 +151,16 @@ object GlassTone {
             a += 0.02f
         }
         return null
+    }
+
+    /** Olaf 11.11.: the theme's kind of glass, only the tint as strong as the grey second line needs over the worst fifth. */
+    fun tintFor(colours: List<FloatArray>, dark: Boolean): Float {
+        if (colours.isEmpty()) return if (dark) 0.30f else 0.35f
+        val sorted = colours.sortedBy { luminance(it) }
+        val fifth = maxOf(1, sorted.size / 5)
+        fun mean(l: List<FloatArray>) = FloatArray(3) { k -> l.sumOf { it[k].toDouble() }.toFloat() / l.size }
+        return if (dark) needed(mean(sorted.takeLast(fifth)), floatArrayOf(0x2C / 255f, 0x2C / 255f, 0x2E / 255f), floatArrayOf(0xEB / 255f, 0xEB / 255f, 0xF5 / 255f), 0.30f) ?: 0.92f
+        else needed(mean(sorted.take(fifth)), floatArrayOf(1f, 1f, 1f), floatArrayOf(0x3C / 255f, 0x3C / 255f, 0x43 / 255f), 0.35f) ?: 0.92f
     }
 
     /** Light or dark glass, and the tint – [current] wins a tie, so the bars don't flicker. */
