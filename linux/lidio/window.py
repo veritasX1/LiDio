@@ -68,6 +68,13 @@ def label(text, css=None, xalign=0, ellipsize=True, wrap=False, lines=1):
 
 
 
+
+class TrackItem(GObject.Object):
+    """One title in a Gio.ListStore (card da6a91d1: the virtual title list)."""
+    def __init__(self, track):
+        super().__init__()
+        self.track = track
+
 def alpha_key(name):
     import unicodedata
     plain = "".join(c for c in unicodedata.normalize("NFD", name or "") if unicodedata.category(c) != "Mn")
@@ -817,38 +824,67 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         return self._page(title, self._scroll(box))
 
     def all_tracks_page(self):
-        """Card da6a91d1/121e96f0: all titles, 500 at a time – the page showed only the first 500 of Olaf's 34 654; the next part
-        comes when the list's end is reached, like the albums."""
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        box.append(Gtk.Label(label=_("Titel"), xalign=0, css_classes=["large-title"], margin_start=28, margin_top=20, margin_bottom=8))
-        scroll = self._scroll(box)
-        state = {"offset": 0, "busy": False, "done": False, "first": True}
+        """Card da6a91d1: all titles. Michelle 11.11.: as a ListBox each loaded row stayed built – 118 MB per 1 000 rows, 4.4 GB for
+        37 322, the MacBook would fall over. A Gtk.ListView builds only the rows on screen and reuses them while scrolling (like
+        NSTableView); the titles themselves are kept in a Gio.ListStore, 500 more whenever the end comes near. Covers load only
+        for the rows on screen."""
+        modern = self.app._setting("modern", True)
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        if modern:
+            outer.set_margin_top(46); outer.set_margin_start(244)
+        outer.append(Gtk.Label(label=_("Titel"), xalign=0, css_classes=["large-title"], margin_start=28, margin_top=20, margin_bottom=8))
+        head = Gtk.Box(margin_start=28); outer.append(head)
+        store = Gio.ListStore(item_type=TrackItem)
+        tracks = []
         server = self.server
+        state = {"offset": 0, "busy": False, "done": False}
+
+        def setup(_f, item):
+            h = Gtk.Box(spacing=12, margin_start=28, margin_end=28, margin_top=4, margin_bottom=4)
+            c = Cover(36, 4); h.append(c)
+            col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+            title = label("", "title"); col.append(title)
+            sub = Gtk.Box(spacing=6); slot = Gtk.Box(valign=Gtk.Align.CENTER); sub.append(slot)
+            artist = label("", "dim caption"); sub.append(artist); col.append(sub); h.append(col)
+            h.parts = (c, title, slot, artist)
+            right = Gtk.GestureClick(button=3)
+            right.connect("pressed", lambda g, n, x, y, h=h: self.track_menu(h, x, y, [h.track], None) if getattr(h, "track", None) else None)
+            h.add_controller(right)
+            item.set_child(h)
+
+        def bind(_f, item):
+            h = item.get_child(); t = item.get_item().track; h.track = t
+            c, title, slot, artist = h.parts
+            c.show(server.cover_url(t.cover_id, 80) if t.cover_id else None)
+            title.set_label(t.title); artist.set_label(t.artist + (f" · {t.album}" if t.album else ""))
+            while (x := slot.get_first_child()) is not None:
+                slot.remove(x)
+            w = Where(self.app.offline, t, lambda: server, net=None if PRIVAT else "absent"); w.add_css_class("compact"); slot.append(w)
+
+        factory = Gtk.SignalListItemFactory(); factory.connect("setup", setup); factory.connect("bind", bind)
+        view = Gtk.ListView(model=Gtk.NoSelection(model=store), factory=factory, single_click_activate=False, css_classes=["tracklist"])
+        view.connect("activate", lambda v, pos: self.player.play(server, tracks, pos))
+        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, child=view)
+        if modern:
+            view.set_margin_bottom(96)
+        outer.append(scroll)
+
+        def show(page):
+            state["busy"] = False
+            if self.server is not server:
+                return
+            if not tracks and page:
+                head.append(self._play_buttons(page))
+            tracks.extend(page)
+            for t in page:
+                store.append(TrackItem(t))
+            state["offset"] += len(page); state["done"] = len(page) < 500
+            if near_end():
+                more()
 
         def near_end():
             adj = scroll.get_vadjustment()
-            return adj.get_value() + adj.get_page_size() >= adj.get_upper() - 600
-
-        def show(tracks):
-            if self.server is not server:
-                state["busy"] = False; return
-            if state["first"] and tracks:
-                box.append(self._wrap(self._play_buttons(tracks))); state["first"] = False
-            state["offset"] += len(tracks); state["done"] = len(tracks) < 500
-            # Michelle 11.11.: 500 rows at once held the window (7 615 of 37 322 after 71 s) – 100 at a time between frames; and
-            # „end reached“ comes only once, so while the end is still in sight the next part follows by itself.
-            parts = [tracks[i:i + 100] for i in range(0, len(tracks), 100)]
-
-            def step():
-                if box.get_root() is None and box.get_parent() is None:
-                    state["busy"] = False; return False
-                if parts:
-                    box.append(self.track_list(parts.pop(0), show_art=True)); return True
-                state["busy"] = False
-                if near_end():
-                    more()
-                return False
-            GLib.idle_add(step)
+            return adj.get_upper() == 0 or adj.get_value() + adj.get_page_size() >= adj.get_upper() - 1500
 
         def more(*_a):
             if state["busy"] or state["done"]:
@@ -856,9 +892,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             state["busy"] = True
             off = state["offset"]
             run(lambda: server.tracks(500, off), show, lambda e: (state.update(busy=False), self.toast(e)))
-        scroll.connect("edge-reached", lambda s, pos: more() if pos == Gtk.PositionType.BOTTOM else None)
+        scroll.get_vadjustment().connect("value-changed", lambda *_a: more() if near_end() else None)
         more()
-        return self._page(_("Titel"), scroll)
+        return self._page(_("Titel"), outer)
 
     def _wrap(self, w):
         b = Gtk.Box(margin_start=28, margin_bottom=14); b.append(w); return b
