@@ -383,6 +383,9 @@ def step(i=0):
               "Leiste sichtbar", w.side.get_visible(), "Kapsel links", w.capsule.get_margin_start(), flush=True)
     elif s == "quit":
         app.player.stop(); app.quit(); return False
+    else:
+        # Michelle 11.11.: "shelf" without ":<px>" (and "pagemargin", caught by "page") passed silently – now it says so.
+        print("Schritt: UNBEKANNT", s, flush=True)
     print("Schritt:", s, flush=True)
     GLib.timeout_add(delay, step, i + 1)
     return False
