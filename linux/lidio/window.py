@@ -1117,6 +1117,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         """A round picture with the name under it (similar artists), a click opens their page."""
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, width_request=140)
         c = Cover(140, 70)
+        c.placeholder.set_from_icon_name("avatar-default-symbolic")      # a person, like Music – not a note
         c.show(self.server.cover_url(artist.cover_id, 300) if artist.cover_id else None)
         box.append(c)
         box.append(label(artist.name, "title", xalign=0.5))
@@ -1342,23 +1343,17 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 where = (_("In deinen Ordnern nichts zu „{q}“.", q=q) if getattr(self.server, "kind", "") == "local"
                          else _("Auf deinem Server nichts zu „{q}“.", q=q))
                 box.append(Adw.StatusPage(icon_name="system-search-symbolic", title=_("Keine Treffer"), description=where))
-            if r.tracks:
-                box.append(Gtk.Label(label=_("Titel"), xalign=0, css_classes=["section-title"], margin_start=28, margin_top=10, margin_bottom=6))
-                box.append(self.track_list(r.tracks[:12], show_art=True))
+            # Michelle 11.11. (card bc1257a8): in Music the artists come first, round, then albums, then titles.
+            from .widgets import shelf
+            if r.artists:
+                box.append(Gtk.Label(label=_("Interpreten"), xalign=0, css_classes=["section-title"], margin_start=28, margin_top=10, margin_bottom=6))
+                box.append(shelf([self._artist_tile(a) for a in r.artists[:12]]))
             if r.albums:
                 box.append(Gtk.Label(label=_("Alben"), xalign=0, css_classes=["section-title"], margin_start=28, margin_top=18, margin_bottom=6))
-                grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, max_children_per_line=12, column_spacing=22,
-                                   row_spacing=22, margin_start=28, margin_end=28)
-                for a in r.albums:
-                    grid.append(self.album_tile(a))
-                box.append(grid)
-            if r.artists:
-                box.append(Gtk.Label(label=_("Interpreten"), xalign=0, css_classes=["section-title"], margin_start=28, margin_top=18, margin_bottom=6))
-                flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=8, margin_start=28, margin_end=28)
-                for a in r.artists:
-                    b = Gtk.Button(label=a.name, css_classes=["pill"]); b.connect("clicked", lambda w, a=a: self.push(self.artist_page(a.id)))
-                    flow.append(b)
-                box.append(flow)
+                box.append(shelf([self.album_tile(a) for a in r.albums]))
+            if r.tracks:
+                box.append(Gtk.Label(label=_("Titel"), xalign=0, css_classes=["section-title"], margin_start=28, margin_top=18, margin_bottom=6))
+                box.append(self.track_list(r.tracks[:12], show_art=True))
             if r.playlists:
                 box.append(Gtk.Label(label=_("Playlists"), xalign=0, css_classes=["section-title"], margin_start=28, margin_top=18, margin_bottom=6))
                 for p in r.playlists[:12]:
