@@ -29,6 +29,18 @@ def shot(name, last=True):
     paintable = Gtk.WidgetPaintable.new(w)
     snap = Gtk.Snapshot()
     paintable.snapshot(snap, width, height)
+    # Michelle 11.11.: inside a picture of the whole window the glass cannot draw what is behind it (its source is part of that very
+    # picture) – only its tint showed, over the sharp covers. Each glass is drawn once more on top, alone, as the screen shows it.
+    for glass in (getattr(w, "side", None), getattr(w, "capsule", None)):
+        if glass is None or not glass.get_mapped() or glass.get_width() <= 0:
+            continue
+        # The paintable's picture is the widget's bounds (with its shadow) at their own size – placed there, never scaled.
+        ok, b = glass.compute_bounds(w)
+        if ok:
+            gp = Gtk.WidgetPaintable.new(glass)
+            snap.save(); snap.translate(Graphene.Point().init(b.get_x(), b.get_y()))
+            gp.snapshot(snap, gp.get_intrinsic_width() or b.get_width(), gp.get_intrinsic_height() or b.get_height())
+            snap.restore()
     node = snap.to_node()
     if node:
         # Broadway's own renderer leaves blur out – the Cairo renderer draws every node as the real screen does.
