@@ -274,6 +274,21 @@ class Deezer:
                            p.get("picture_xl") or p.get("picture_medium"))
                 for p in self._get(f"{self.BASE}/search/playlist?q={urllib.parse.quote(query)}&limit=25").get("data", [])]
 
+    def user_playlists(self, user):
+        """Card ad6de1a3: a profile's public playlists – no account."""
+        return [RemoteList("Deezer", str(p["id"]), p.get("title", ""), (p.get("creator") or {}).get("name", ""), p.get("nb_tracks", 0),
+                           p.get("picture_xl") or p.get("picture_medium"))
+                for p in self._get(f"{self.BASE}/user/{urllib.parse.quote(user)}/playlists?limit=200").get("data", [])]
+
+    @staticmethod
+    def profile_id(text):
+        """„deezer.com/de/profile/123“ or „123“ → „123“."""
+        t = (text or "").strip()
+        m = re.search(r"deezer\.com/(?:[a-z]{2}/)?profile/(\d+)", t)
+        if m:
+            return m.group(1)
+        return t if re.fullmatch(r"\d{1,15}", t) else None
+
     def info(self, pid):
         p = self._get(f"{self.BASE}/playlist/{urllib.parse.quote(pid)}")
         return RemoteList("Deezer", pid, p.get("title", ""), (p.get("creator") or {}).get("name", ""), p.get("nb_tracks", 0),

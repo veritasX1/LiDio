@@ -43,6 +43,37 @@ class ImportMixin:
         imp = Gtk.Button(label=_("Aus Datei …"), css_classes=["flat", "red-text"]); imp.connect("clicked", lambda *_: self.choose_import_file())
         bar.append(imp)
         box.append(bar)
+        # Card ad6de1a3 (Olaf: also sign in at Deezer): the own Deezer profile – its public playlists here, no account.
+        prof_bar = Gtk.Box(spacing=8, margin_start=28, margin_end=28, margin_bottom=6)
+        prof_bar.append(Gtk.Label(label=_("Dein Deezer-Profil"), css_classes=["dim"]))
+        prof = Gtk.Entry(placeholder_text=_("Link oder Nummer"), hexpand=True, text=self.app._setting("deezerProfil", "") or "")
+        prof_bar.append(prof); box.append(prof_bar)
+        box.append(Gtk.Label(label=_("Was du hier mit Deezer oder Spotify verbindest, geht an diese Dienste – das liegt außerhalb von LiDio und in deiner Verantwortung. Dein Deezer-Profil: in Deezer unter Profil › Teilen den Link kopieren, nur öffentliche Playlists erscheinen."),
+                             xalign=0, wrap=True, css_classes=["dim", "caption"], margin_start=28, margin_end=28, margin_bottom=10))
+        mine = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); box.append(mine)
+
+        def show_mine(lists):
+            while (c := mine.get_first_child()) is not None:
+                mine.remove(c)
+            if not lists:
+                return
+            mine.append(Gtk.Label(label=_("Deine Deezer-Playlists"), xalign=0, css_classes=["section-title"], margin_start=28, margin_bottom=6))
+            grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, max_children_per_line=12, min_children_per_line=2,
+                               column_spacing=22, row_spacing=22, margin_start=28, margin_end=28, margin_bottom=20, valign=Gtk.Align.START)
+            for rl in lists:
+                grid.append(self._remote_tile(rl))
+            mine.append(grid)
+
+        def load_mine(*_a):
+            uid = I.Deezer.profile_id(prof.get_text())
+            self.app._set("deezerProfil", uid or "")
+            if uid:
+                run(lambda: I.Deezer().user_playlists(uid), show_mine, self.toast)
+            else:
+                show_mine([])
+        prof.connect("activate", load_mine)
+        if prof.get_text():
+            load_mine()
         results = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); box.append(results)
         state = {"timer": None, "q": ""}
 
