@@ -97,7 +97,7 @@ fun ImportScreen(state: AppState, server: MusicServer, initial: List<Wanted> = e
             val made = withContext(Dispatchers.IO) { runCatching {
                 val tracks = results.mapNotNull { if (it.match != Match.Missing) it.track else null }
                 server.createPlaylist(name.trim().ifEmpty { "Importiert" }, tracks).also { made ->
-                    if (missing.isNotEmpty()) server.noteMissing(made.id, missing.map { it.value.wanted.toString() })
+                    if (missing.isNotEmpty()) server.noteMissing(made.id, missing.map { missingLine(it.index, it.value.wanted) })
                     if (mixtape) server.markMixtape(made.id)
                     cover?.let { url -> runCatching { java.net.URL(url).openStream().use { it.readBytes() } }.getOrNull()?.let { server.setPlaylistCover(made.id, it) } }
                 } } }
@@ -123,7 +123,7 @@ fun ImportScreen(state: AppState, server: MusicServer, initial: List<Wanted> = e
         val tracks = results.mapNotNull { if (it.match != Match.Missing) it.track else null }
         if (tracks.isEmpty()) return
         scope.launch {
-            val missing = results.filter { it.match == Match.Missing }.map { it.wanted.toString() }
+            val missing = results.withIndex().filter { it.value.match == Match.Missing }.map { missingLine(it.index, it.value.wanted) }
             val made = withContext(Dispatchers.IO) { runCatching {
                 server.createPlaylist(name.trim().ifEmpty { "Importiert" }, tracks).also { made ->
                     if (missing.isNotEmpty()) server.noteMissing(made.id, missing)
@@ -274,3 +274,7 @@ private fun Wide(label: String, enabled: Boolean, onClick: () -> Unit) {
 /** Card edc1d71b (Michelle 11.11.): the Lader counts places from 1 ("3 · Kanye – …", as in the playlist's note) – the app had sent
  *  the 0-based index here, and place 0 meant "do not move" (Sean Paul stayed at the end, Kanye came first). */
 internal fun ladderPlace(index: Int): Int = index + 1
+
+/** Michelle 11.11. (0.4.48): the missing lines stood behind HIM instead of at their places (Sean Paul before HIM) – without
+ *  "3 · " a line goes to the end. With its place, like Ubuntu's import and the internet lists. */
+internal fun missingLine(index: Int, wanted: Wanted): String = "${index + 1} · $wanted"

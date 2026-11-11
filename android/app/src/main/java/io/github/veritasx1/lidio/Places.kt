@@ -94,10 +94,13 @@ val NumberColumn: androidx.compose.ui.unit.Dp @Composable get() =
 
 /** Card 7817570f: the own server's place of an internet title – red once the Lader has put it there (or it is known there),
  *  a ring while the Lader loads it, else [otherwise]. */
-fun serverPlace(context: android.content.Context, webKey: String, otherwise: Have): Place {
+fun serverPlace(context: android.content.Context, webKey: String, otherwise: Have,
+                /** Michelle 11.11. (0.4.48): a playlist's missing line is not on the server by definition – an old "it was there
+                 *  once" (deleted since) must not paint the server red; only a load finished now does. */
+                remembered: Boolean = true): Place {
     val job = Lader.jobs[webKey]?.first
     return when {
-        job == "fertig" || Keep.isOnServer(context, webKey) -> Place(Have.Yes)
+        job == "fertig" || (remembered && Keep.isOnServer(context, webKey)) -> Place(Have.Yes)
         job != null && job != "fehler" -> Place(Have.No, Float.NaN)
         else -> Place(otherwise)
     }

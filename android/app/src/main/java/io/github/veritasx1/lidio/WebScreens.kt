@@ -785,7 +785,7 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
         // Card 5f02495f: phone · server · internet – missing here means: not on the server; the internet is grey when nothing
         // is to be had there (nothing found, loading failed) and unknown until the search has answered.
         val places: @Composable (Modifier, Boolean) -> Unit = { modifier, compact ->
-            PlaceSymbols(Place(if (onPhone) Have.Yes else Have.No), found?.let { t -> web?.let { w -> serverPlace(context, t.asHit(w).key, Have.No) } } ?: Place(Have.No),
+            PlaceSymbols(Place(if (onPhone) Have.Yes else Have.No), found?.let { t -> web?.let { w -> serverPlace(context, t.asHit(w).key, Have.No, remembered = false) } } ?: Place(Have.No),
                 if (web == null) null else Place(if (nowhere) Have.No else if (found != null || onPhone) Have.Yes else Have.Unknown),
                 modifier, compact = compact)
         }

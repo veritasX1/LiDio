@@ -457,6 +457,21 @@ class ScreensTest {
         Lader.jobs.remove(key)
     }
 
+    /** Michelle 11.11. (0.4.48): a missing line said "Auf dem Server …" – the title had been there once and was deleted. In a
+     *  missing line only a load finished now counts; its place comes from "3 · " (Sean Paul before HIM). */
+    @Test
+    fun aMissingLineIsNotOnTheServer() {
+        val key = "https://music.youtube.com/watch?v=einst-da"
+        Keep.onServer(context, key)
+        assertEquals(Have.Yes, serverPlace(context, key, Have.No).have)
+        assertEquals(Have.No, serverPlace(context, key, Have.No, remembered = false).have)
+        Lader.jobs[key] = "fertig" to ""
+        assertEquals(Have.Yes, serverPlace(context, key, Have.No, remembered = false).have)
+        Lader.jobs.remove(key)
+        val line = missingLine(0, Wanted("Get Busy", "Sean Paul"))
+        assertEquals(1, MissingNote.position(line)); assertEquals("Sean Paul", MissingNote.wanted(line).artist)
+    }
+
     /** Card 5f02495f (Olaf 11.11.): three symbols, said in words – red/grey alone is not enough for TalkBack. */
     @Test
     fun threePlacesInWords() {
