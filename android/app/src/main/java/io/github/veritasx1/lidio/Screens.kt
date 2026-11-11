@@ -533,7 +533,7 @@ fun TracksScreen(state: AppState, server: MusicServer) {
     val starts = remember(server, state.generation) { java.util.concurrent.ConcurrentHashMap<String, Int>() }
     LaunchedEffect(server, state.generation) {
         if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin) withContext(Dispatchers.IO) {
-            Alpha.LETTERS.forEach { l -> if (l !in starts) server.trackOffset(l)?.let { starts[l] = it } }
+            Alpha.LETTERS.forEach { l -> if (!starts.containsKey(l)) server.trackOffset(l)?.let { starts[l] = it } }
         }
     }
     // Card 121e96f0 (Michelle: 34 654 titles, much swiping): a heading per letter, like Apple Music; only forwards, so a title the
