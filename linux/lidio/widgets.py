@@ -406,7 +406,8 @@ class GlassBox(Gtk.Box):
 
     LENS = 1.12        # how strongly the edge band bends
     BAND = 0.32        # the band's depth, as a share of the half height
-    BLUR = 2.0
+    # Michelle 11.11. (headless, hell/dunkel): σ 2.5 let cover edges run through like a clear window – Kit 27: large 16, small 6.
+    BLUR = 10.0
 
     def __init__(self, source, radius=None, lens=True, **kw):
         super().__init__(**kw)
@@ -422,6 +423,14 @@ class GlassBox(Gtk.Box):
         self.tint_alpha = None         # measured from what is behind (None: not yet – the fixed value)
         self._measure_pending = False
 
+    busy = False
+
+    def _calm(self):
+        self._calm_timer = None
+        self.busy = False
+        self.queue_draw()
+        return False
+
     def set_source(self, source):
         """What the glass shows – may come later than the glass (the sidebar is made before the content, card a9a752f0)."""
         self.source = source
@@ -432,7 +441,19 @@ class GlassBox(Gtk.Box):
 
     # ---- what is behind: its mean colour, a few times a second at most, only when it changed ----
     def _behind_changed(self, *_a):
+        # Michelle 11.11. (Olaf: „der inhalt hängt beim scrollen hinterher“): with glass 48–55 frames/s while scrolling, without 60.
+        # While the content behind changes frame by frame, the glass draws no content – only its denser tint, sheen and edge – and
+        # comes back in full 0.18 s after the last change.
+        now = GLib.get_monotonic_time()
+        if now - getattr(self, "_last_change", 0) < 50_000:
+            self.busy = True
+            if getattr(self, "_calm_timer", None):
+                GLib.source_remove(self._calm_timer)
+            self._calm_timer = GLib.timeout_add(180, self._calm)
+        self._last_change = now
         self.queue_draw()
+        if self.busy:
+            return
         if not self._measure_pending:
             self._measure_pending = True
             GLib.timeout_add(400, self._measure)
@@ -489,6 +510,13 @@ class GlassBox(Gtk.Box):
         r = h / 2 if self.radius is None else self.radius
         rr = Gsk.RoundedRect(); rr.init_from_rect(rect, r)
         s.push_rounded_clip(rr)
+        if self.busy:
+            # Scrolling: no content behind, the tint alone (dense enough to read), sheen and edge below as usual.
+            a = max(0.82, self.tint_alpha or 0)
+            tint = Gdk.RGBA(); tint.parse(f"rgba(44,44,46,{a:.3f})" if self.dark else f"rgba(250,250,252,{a:.3f})")
+            s.append_color(tint, rect)
+            self._sheen_and_edge(s, rect, rr, h)
+            return
         # More colour, like Kyant's glass (saturation 1.5): standard luminance weights.
         sat, lr, lg, lb = 1.5, 0.2126, 0.7152, 0.0722
         m = [lr * (1 - sat) + sat, lr * (1 - sat), lr * (1 - sat), 0,
@@ -502,7 +530,9 @@ class GlassBox(Gtk.Box):
         # … and only the band along the edge bent: the same content, magnified, shown through a mask that is opaque at the
         # edge and clear inside (vertical for top and bottom, horizontal for the round ends).
         band = max(4.0, (h / 2) * self.BAND * 2)
-        for vertical in ((True,) if self.lens else ()):
+        # Michelle 11.11.: the bent band stretched black/white edges into hard stripes and cost a second drawing of the content – the
+        # lens is now a fine glossy edge inside (below, _sheen_and_edge), the content is drawn once.
+        for vertical in ():
             length = h if vertical else w
             edge = min(0.49, band / length)
             stops = [Gsk.ColorStop() for _ in range(4)]
@@ -520,6 +550,9 @@ class GlassBox(Gtk.Box):
         a = self.tint_alpha if self.tint_alpha is not None else (0.55 if self.dark else 0.6)   # until the first measurement
         tint = Gdk.RGBA(); tint.parse(f"rgba(44,44,46,{a:.3f})" if self.dark else f"rgba(255,255,255,{a:.3f})")
         s.append_color(tint, rect)
+        self._sheen_and_edge(s, rect, rr, h)
+
+    def _sheen_and_edge(self, s, rect, rr, h):
         top, clear = Gdk.RGBA(), Gdk.RGBA()
         top.parse("rgba(255,255,255,0.16)" if self.dark else "rgba(255,255,255,0.45)"); clear.parse("rgba(255,255,255,0)")
         stops = [Gsk.ColorStop(), Gsk.ColorStop()]
@@ -534,6 +567,9 @@ class GlassBox(Gtk.Box):
         for c in rims:
             g = Gdk.RGBA(); g.parse(c); colours.append(g)
         s.append_border(rr, [0.5, 0.5, 0.5, 0.5], colours)
+        # The glossy edge instead of a stretched band: a soft light just inside the rim, strongest at the top (iOS 27's lens edge).
+        glow = Gdk.RGBA(); glow.parse("rgba(255,255,255,0.22)" if self.dark else "rgba(255,255,255,0.65)")
+        s.append_inset_shadow(rr, glow, 0, 1.2, 0, 3.0)
 
     def _box(self):
         """The whole capsule, padding included – get_width()/do_snapshot() mean the content only (GTK 4), and the glass painted
