@@ -367,7 +367,13 @@ class Playback(private val context: Context) {
     fun previous() { controller?.run { if (currentPosition > 3000) seekTo(0) else { seekToPreviousMediaItem(); expectSound(this) } }; refresh() }
     fun seek(ms: Long) { controller?.seekTo(ms); position = ms }
     fun jump(i: Int) { controller?.run { seekTo(i, 0); expectSound(this) }; refresh() }
-    fun remove(i: Int) { controller?.run { if (i in 0 until mediaItemCount) removeMediaItem(i) }; refresh() }
+    fun remove(i: Int) {
+        val c = controller
+        // Without a controller (preview, tests) the queue itself – Michelle 11.11.: TalkBack's „Entfernen“ is checked in a test.
+        if (c == null) { if (i in queue.indices && i != index) { queue = queue.filterIndexed { k, _ -> k != i }; if (i < index) index-- }; return }
+        if (i in 0 until c.mediaItemCount) c.removeMediaItem(i)
+        refresh()
+    }
     /** Card 208e755b: the play order as one setting – shuffle and repeat together, one button cycles through them. */
     val order: Order get() = when {
         repeat == Player.REPEAT_MODE_ONE -> Order.RepeatOne

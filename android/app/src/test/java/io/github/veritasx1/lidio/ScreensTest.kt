@@ -1,6 +1,7 @@
 package io.github.veritasx1.lidio
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onAllNodesWithText
@@ -804,6 +805,31 @@ class ScreensTest {
         compose.onNodeWithContentDescription("Als Nächstes").performClick()
         compose.onNodeWithText("Oktave").assertExists()
         shot("07-als-naechstes")
+    }
+
+    /** Card 3391e845 (Michelle 11.11., no TalkBack on Olaf's phone): a title in „Als Nächstes“ offers „Entfernen“ as an action of
+     *  its own, and it takes the title out; the capsules are switches that say on/off. */
+    @Test
+    fun theQueueSaysRemoveAndSwitches() {
+        val state = state()
+        state.playback.preview(server.tracks[2], server.tracks.take(6))
+        state.nowPlaying = true
+        compose.setContent { LiDioTheme(dark = true) { LiDioApp(state) } }
+        compose.onNodeWithContentDescription("Als Nächstes").performClick()
+        compose.waitForIdle()
+        val next = server.tracks[3]
+        compose.onNodeWithText(next.title).assertExists()
+        val node = compose.onAllNodes(SemanticsMatcher("Entfernen für ${next.title}") { n ->
+            n.config.getOrNull(SemanticsActions.CustomActions)?.any { it.label == "Entfernen" } == true &&
+                n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)?.any { next.title in it } == true
+        }).onFirst().fetchSemanticsNode()
+        compose.runOnUiThread { node.config[SemanticsActions.CustomActions].first { it.label == "Entfernen" }.action() }
+        compose.waitForIdle()
+        assertFalse(state.playback.queue.any { it.id == next.id })
+        compose.onAllNodesWithText(next.title).assertCountEquals(0)
+        for (name in listOf("Zufall", "Autoplay")) {
+            compose.onNodeWithContentDescription(name).assert(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.ToggleableState))
+        }
     }
 
     /** Card 6a4d3294 (Michelle, 200 % Schrift): the "•••" menu stays on the screen – "Teilen …" is not pushed above its top. */
