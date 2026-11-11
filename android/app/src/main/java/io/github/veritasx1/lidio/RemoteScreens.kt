@@ -123,7 +123,7 @@ fun RemoteScreen(state: AppState, server: MusicServer, route: Route.RemotePage) 
         // It is there at once; a tap while loading is kept and opens the transfer as soon as the titles are there.
         var wantsTransfer by remember { mutableStateOf(false) }
         fun transfer(wanted: List<Wanted>) { wantsTransfer = false; state.open(Route.ImportWith(list.name, wanted, list.cover, mixtape = list.source == Source.Mixtape)) }
-        LaunchedEffect(load.value) { val w = load.value?.second; if (wantsTransfer && w != null) transfer(w) }
+        androidx.compose.runtime.LaunchedEffect(load.value) { val w = load.value?.second; if (wantsTransfer && w != null) transfer(w) }
         NavBar(state, trailing = {
             Box(Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape)
                 .clickable(role = Role.Button, onClickLabel = tr("Auf den Server übertragen")) {
