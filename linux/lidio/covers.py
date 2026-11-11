@@ -185,6 +185,12 @@ class Cover(Gtk.Overlay):
         prov = Gtk.CssProvider(); prov.load_from_string(f"* {{ border-radius: {radius}px; }}")
         self.get_style_context().add_provider(prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
+    def resize(self, size):
+        """A new edge length (the big player fits its cover to the window's height, Michelle 11.11.)."""
+        self.set_size_request(size, size)
+        self.placeholder.set_size_request(size, size); self.placeholder.set_pixel_size(max(16, size // 3))
+        self.picture.set_size_request(size, size)
+
     def show(self, url, fallback=None):
         self.url = url
         self.picture.set_paintable(None)

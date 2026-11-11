@@ -114,7 +114,7 @@ class NowPlaying(Gtk.Overlay):
         self.add_overlay(shade)
 
         body = Gtk.Box(spacing=60, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, margin_start=60, margin_end=60)
-        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, valign=Gtk.Align.CENTER)
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, valign=Gtk.Align.CENTER); self._left = left
         self.cover = Cover(420, 14); self.cover.add_css_class("np-cover"); left.append(self.cover)
         self.title = Gtk.Label(xalign=0, css_classes=["np-title"], ellipsize=Pango.EllipsizeMode.END, max_width_chars=30, margin_top=18)
         self.artist = Gtk.Label(xalign=0, css_classes=["np-artist"], ellipsize=Pango.EllipsizeMode.END, max_width_chars=40)
@@ -159,7 +159,7 @@ class NowPlaying(Gtk.Overlay):
         extras = Gtk.Box(spacing=18, halign=Gtk.Align.CENTER, margin_top=6)
         self.lyrics_on = True
         self.lyrics_btn = Gtk.ToggleButton(child=Gtk.Image(icon_name="chat-bubble-text-symbolic", pixel_size=20),
-                                           active=True, tooltip_text=_("Liedtext"), css_classes=["flat", "circular", "np-extra"])
+                                           active=False, sensitive=False, tooltip_text=_("Liedtext"), css_classes=["flat", "circular", "np-extra"])
         self.lyrics_btn.update_property([Gtk.AccessibleProperty.LABEL], [_("Liedtext")])
         self.lyrics_btn.connect("toggled", self._toggle_lyrics)
         queue = Gtk.Button(child=Gtk.Image(icon_name="view-list-bullet-symbolic", pixel_size=20), tooltip_text=_("Als Nächstes"),
@@ -199,6 +199,7 @@ class NowPlaying(Gtk.Overlay):
         self.add_overlay(close)
         self._sync = False
         self._labels = []
+        self.add_tick_callback(self._fit_cover)
         self.player.listeners.append(self._changed)
         self._changed("track")
 
@@ -238,7 +239,26 @@ class NowPlaying(Gtk.Overlay):
             if url:
                 load(url, lambda tex: self.backdrop.set_paintable(tex) if self.player.current is t else None)
 
+    COVER_MAX, COVER_MIN = 420, 160
+
+    def _fit_cover(self, *_a):
+        """Michelle 11.11. (b1768b44): the cover stood at 420 px – at 768 px window height it was cut at the top and the new row
+        below stuck to the edge, at 720 the row was gone. The cover takes what the rest leaves (measured, so big text counts).
+        A tick while shown: only when the size changed does anything happen."""
+        width, height = self.get_width(), self.get_height()
+        if (width, height) == getattr(self, "_fitted", None) or height <= 0:
+            return True
+        self._fitted = (width, height)
+        rest = self._left.measure(Gtk.Orientation.VERTICAL, -1)[0] - self.cover.get_size_request()[1]
+        size = int(max(self.COVER_MIN, min(self.COVER_MAX, height - rest - 48, width * 0.42)))
+        if abs(size - self.cover.get_size_request()[1]) > 2:
+            self.cover.resize(size)
+            self._fitted = None          # measure again once the new size is laid out
+        return True
+
     def _toggle_lyrics(self, btn):
+        if getattr(self, "_lyrics_sync", False):
+            return
         self.lyrics_on = btn.get_active()
         self.lyrics_scroll.set_visible(getattr(self, "_lines", False) and self.lyrics_on)
 
@@ -248,6 +268,11 @@ class NowPlaying(Gtk.Overlay):
         self._labels = []
         self._lines = bool(lines)
         self.lyrics_scroll.set_visible(bool(lines) and self.lyrics_on)
+        # Michelle 11.11.: „Liedtext“ stood lit with no text to see – lit only while it shows, dim without a text (like Music).
+        self._lyrics_sync = True
+        self.lyrics_btn.set_active(bool(lines) and self.lyrics_on)
+        self.lyrics_btn.set_sensitive(bool(lines))
+        self._lyrics_sync = False
         for ms, text in lines or []:
             l = Gtk.Label(label=text or "♪", xalign=0, wrap=True, css_classes=["np-line"], max_width_chars=22, width_chars=22, hexpand=True)
             if ms is not None:

@@ -396,7 +396,8 @@ def step(i=0):
             c = x.get_first_child()
             while c is not None: walk(c); c = c.get_next_sibling()
         if np is not None: walk(np)
-        print("Großer Player:", out, flush=True)
+        print("Großer Player:", out, "Cover", np.cover.get_size_request()[1] if np else None, "Höhe", w.get_height(),
+              "Liedtext an", np.lyrics_btn.get_active() if np else None, flush=True)
     elif s.startswith("action:"):
         # Card 3a4fde69: an app action as its shortcut would (close-window, new-playlist, volume-up/down, show-current)
         app.activate_action(arg, None)

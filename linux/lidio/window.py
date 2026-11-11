@@ -240,7 +240,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         # Michelle 11.11.: at 1024 px the progress bar stayed ~80 px – narrow windows leave shuffle and repeat out of the capsule (they
         # stay in the menu and on the keyboard), so the bar gets its room, like Apple's compact player.
         try:
-            bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 1150px"))
+            # In sp, not px: with big text (Michelle 11.11., 200 % at 1366 px the content wanted 1617) the panel lies over the page
+            # in wider windows, too – sp grows with the text scaling, at 100 % it is the 1150 px it was.
+            bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 1150sp"))
             bp.add_setter(self.shuffle_btn, "visible", False)
             bp.add_setter(self.repeat_btn, "visible", False)
             # The queue/lyrics panel beside a page needed more than 1024 px (album page ~860 + panel 280) – the window's content was
@@ -269,6 +271,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         GLib.timeout_add(500, self._tick)
         keys = Gtk.EventControllerKey(); keys.connect("key-pressed", self._key); self.add_controller(keys)
         self.connect("close-request", self._close)
+        self.SIDE_ROOM = int(232 * min(self._text_scale(), 1.4)) + 12       # the glass sidebar grows with big text (card eb40c659)
+        Gtk.Settings.get_default().connect("notify::gtk-xft-dpi", self._fit_side_to_text)
         self.apply_look()
         self.connect_account()
 
@@ -311,9 +315,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             elif side.get_parent() is not None:
                 self.split.set_sidebar(None)
             # The player capsule centres in the content beside the sidebar, not under it.
-            self.capsule.set_margin_start(244 if modern else 0)
+            self.capsule.set_margin_start(self.SIDE_ROOM if modern else 0)
             if modern:
-                side.set_halign(Gtk.Align.START); side.set_size_request(232, -1)
+                side.set_halign(Gtk.Align.START); side.set_size_request(self.SIDE_ROOM - 12, -1)
                 side.add_css_class("glass")
                 self.content_over.add_overlay(side); self.split.set_show_sidebar(False); self.split.set_collapsed(True)
             else:
@@ -359,7 +363,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self._side_for_panel()
         self._relook_pages()
 
-    def _relook_pages(self):
+    def _open_page_children(self):
         nav = getattr(self, "nav", None)
         stack = nav.get_navigation_stack() if nav is not None else None
         for i in range(stack.get_n_items() if stack is not None else 0):
@@ -369,7 +373,11 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 if isinstance(child, Gtk.Viewport):
                     child = child.get_child()
             if child is not None and hasattr(child, "lidio_look"):
-                self._look_margins(child)
+                yield child
+
+    def _relook_pages(self):
+        for child in self._open_page_children():
+            self._look_margins(child)
 
     def _button(self, icon, tip, cb, toggle=False):
         b = (Gtk.ToggleButton if toggle else Gtk.Button)(icon_name=icon, tooltip_text=tip, css_classes=["flat"], valign=Gtk.Align.CENTER)
@@ -601,6 +609,24 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
 
     SIDE_ROOM = 244
 
+    def _text_scale(self):
+        try:
+            return max(1.0, Gtk.Settings.get_default().get_property("gtk-xft-dpi") / (96 * 1024))
+        except Exception:      # noqa: BLE001
+            return 1.0
+
+    def _fit_side_to_text(self, *_a):
+        """Michelle 11.11. (card eb40c659): at 200 % the glass sidebar cut its entries („Playlists i…“) – it grows with the text,
+        at most 1.4×, so the pages keep their room. The pages' margins and the shelves under it follow."""
+        room = int(232 * min(self._text_scale(), 1.4)) + 12
+        if room == self.SIDE_ROOM:
+            return
+        for child in self._open_page_children():
+            if child.lidio_look.get("bleed"):
+                self._glass_uninset(child)          # with the old width, before it changes
+        self.SIDE_ROOM = room
+        self.apply_look()
+
     def _keep_look(self, child, bleed, scroll):
         """Michelle 11.11.: a page keeps the margins of the look it was made in – switched to Modern, an album page from the Classic
         look lay under the glass sidebar (and Classic kept a 244 px gap). Its own margins are noted once and set for the look now;
@@ -622,7 +648,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             return
         self._side_aside = aside
         self.side.set_visible(not aside)
-        self.capsule.set_margin_start(0 if aside else 244)
+        self.capsule.set_margin_start(0 if aside else self.SIDE_ROOM)
         self._relook_pages()
 
     def _look_margins(self, child):
