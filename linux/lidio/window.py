@@ -116,7 +116,10 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self._speed_menu(self.play_btn)
         self.next_btn = self._button("media-skip-forward-symbolic", _("Weiter"), lambda *_: self.player.next())
         self.repeat_btn = self._button("media-playlist-repeat-symbolic", _("Wiederholen"), lambda *_: self.player.cycle_repeat(), toggle=True)
-        for b in (self.shuffle_btn, self.prev_btn, self.play_btn, self.next_btn, self.repeat_btn):
+        # Michelle 11.11. (483109af): like Android, the chosen speed shows beside play; a click goes back to 1×.
+        self.speed_btn = Gtk.Button(css_classes=["flat", "speed-chip"], visible=False, valign=Gtk.Align.CENTER, tooltip_text=_("Normale Geschwindigkeit"))
+        self.speed_btn.connect("clicked", lambda *_: self.player.set_rate(1.0))
+        for b in (self.shuffle_btn, self.prev_btn, self.play_btn, self.speed_btn, self.next_btn, self.repeat_btn):
             transport.append(b)
         # Card fb44cb2d: the pages have no header bar of their own (the toolbar is the player), so Adw's back button never
         # showed and an album was a dead end. Like the ‹ in Music on the Mac: a back button at the very left of the toolbar,
@@ -1008,6 +1011,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
     def _player_changed(self, what):
         if what == "rate":
             r = self.player.rate
+            self.speed_btn.set_label(f"{r:g}×".replace(".", ",") if _("Geschwindigkeit") == "Geschwindigkeit" else f"{r:g}×")
+            self.speed_btn.set_visible(r != 1.0)
             self.play_btn.set_tooltip_text(_("Wiedergabe") + ("" if r == 1.0 else f" · {r:g}×".replace(".", ",")) + " – " + _("Rechtsklick: Geschwindigkeit"))
             return
         if what == "spectrum":

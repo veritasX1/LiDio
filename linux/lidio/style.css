@@ -49,6 +49,8 @@
 .where { opacity: 0.45; -gtk-icon-size: 14px; }
 /* Card 5f02495f: computer · server · net – red where the title is, grey where not. */
 .place { -gtk-icon-size: 14px; min-width: 20px; }
+/* Card 483109af: the speed beside play, small and red like Android's. */
+button.speed-chip { min-height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; color: @lidio_red; }
 .place.have { color: @lidio_red; }
 .place.lacks { opacity: 0.35; }
 .place-button { min-width: 20px; min-height: 20px; padding: 0; }
