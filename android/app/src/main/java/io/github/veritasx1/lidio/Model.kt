@@ -211,6 +211,8 @@ interface MusicServer {
     fun albums(order: AlbumOrder, size: Int = 60, offset: Int = 0): List<Album>
     fun album(id: String): Pair<Album, List<Track>>
     fun tracks(size: Int = 500, offset: Int = 0): List<Track>
+    /** Card 121e96f0: where the titles beginning with [letter] start in [tracks]' order (A–Z index); null: not known. */
+    fun trackOffset(letter: String): Int? = null
     fun playlists(): List<Playlist>
     fun playlist(id: String): Pair<Playlist, List<Track>>
     fun search(query: String): SearchResult

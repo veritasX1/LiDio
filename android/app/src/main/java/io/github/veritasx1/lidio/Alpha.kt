@@ -50,11 +50,21 @@ object Alpha {
 /** iOS's index along the right edge: tap or slide over a letter, the list jumps to its section. [firstRow] gives the list
  *  index of a section's first row (null: no such section – the next one that exists is taken). */
 @Composable
-fun AlphaIndex(list: LazyListState, firstRow: (String) -> Int?, modifier: Modifier = Modifier) {
+fun AlphaIndex(list: LazyListState, firstRow: (String) -> Int?, modifier: Modifier = Modifier,
+               /** A list that loads in pages: a letter not loaded yet is fetched from the server instead. */
+               notLoaded: ((String) -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     val letters = Alpha.LETTERS
+    var last: String? = null
     fun jump(fraction: Float) {
         val i = (fraction * letters.size).toInt().coerceIn(0, letters.lastIndex)
+        if (notLoaded != null) {
+            val letter = letters[i]
+            if (letter == last) return
+            last = letter
+            firstRow(letter)?.let { scope.launch { list.scrollToItem(it) } } ?: notLoaded(letter)
+            return
+        }
         val target = letters.drop(i).firstNotNullOfOrNull { firstRow(it) } ?: letters.take(i).reversed().firstNotNullOfOrNull { firstRow(it) } ?: return
         scope.launch { list.scrollToItem(target) }
     }

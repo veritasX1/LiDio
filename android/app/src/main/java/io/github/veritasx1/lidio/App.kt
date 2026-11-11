@@ -600,16 +600,36 @@ class Pages<T>(private val pageSize: Int, private val fetch: (offset: Int, size:
     var loading by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
     var done by mutableStateOf(false); private set
+    /** Card 121e96f0: the server position of [items]' first – after a jump of the A–Z index the list starts in the middle. */
+    var start by mutableStateOf(0); private set
 
     suspend fun more() {
         if (loading || done) return
         loading = true; error = null
         try {
-            val page = withContext(Dispatchers.IO) { fetch(items.size, pageSize) }
+            val page = withContext(Dispatchers.IO) { fetch(start + items.size, pageSize) }
             items = items + page
             if (page.size < pageSize) done = true
         } catch (e: ServerError) { error = e.message } catch (e: Exception) { error = tr("Unerwartete Antwort vom Server.") }
         loading = false
+    }
+
+    /** Scrolled up to the first after a jump: the page before. Returns how many came in front. */
+    suspend fun less(): Int {
+        if (loading || start == 0) return 0
+        loading = true
+        val from = maxOf(0, start - pageSize)
+        val page = runCatching { withContext(Dispatchers.IO) { fetch(from, start - from) } }.getOrDefault(emptyList())
+        items = page + items; start = from
+        loading = false
+        return page.size
+    }
+
+    /** The A–Z index: start the list anew at server position [offset]. */
+    suspend fun jump(offset: Int) {
+        if (offset >= start && offset < start + items.size) return
+        start = offset; items = emptyList(); done = false; error = null
+        more()
     }
 }
 

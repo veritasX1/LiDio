@@ -489,23 +489,58 @@ fun LazyListScope.pageFooter(pages: Pages<*>) {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun TracksScreen(state: AppState, server: MusicServer) {
     val pages = rememberPages(server, state.generation) { offset, size ->
         server.tracks(size, offset).let { if (state.playback.settings.hideDuplicates) Duplicates.tracks(it) else it }
     }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = rememberCoroutineScope()
     LaunchedEffect(list, pages) {
         androidx.compose.runtime.snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
             .collect { last -> if (last >= list.layoutInfo.totalItemsCount - 10) pages.more() }
     }
+    // Card 121e96f0: after a jump of the index the list starts in the middle – scrolled up to its first row, the page before.
+    LaunchedEffect(list, pages) {
+        androidx.compose.runtime.snapshotFlow { list.firstVisibleItemIndex }
+            .collect { first -> if (first <= 3 && pages.start > 0) pages.less() }
+    }
+    // Card 121e96f0 (Michelle: 34 654 titles, much swiping): a heading per letter, like Apple Music; only forwards, so a title the
+    // server sorts differently (its own rules for articles) stays under the heading before instead of opening one twice.
+    val rows = remember(pages.items) {
+        val out = ArrayList<Any>(pages.items.size + 30)
+        var current = ""
+        for (t in pages.items) {
+            val letter = Alpha.section(t.title)
+            if (current.isEmpty() || (letter != current && Alpha.LETTERS.indexOf(letter) > Alpha.LETTERS.indexOf(current))) { out += letter; current = letter }
+            out += t
+        }
+        out
+    }
+    val canJump = server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
-        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = chromePadding()) {
-            largeTitle(tr("Titel"), topInset = false)
-            if (pages.items.isNotEmpty()) item { PlayButtons(state, server, pages.items) }
-            itemsIndexed(pages.items, key = { i, t -> "$i-${t.id}" }) { i, track -> TrackRow(state, server, track) { state.playback.play(server, pages.items, i) } }
-            pageFooter(pages)
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize().padding(end = if (canJump) 18.dp else 0.dp), state = list, contentPadding = chromePadding()) {
+                largeTitle(tr("Titel"), topInset = false)
+                if (pages.items.isNotEmpty()) item { PlayButtons(state, server, pages.items) }
+                itemsIndexed(rows, key = { i, r -> if (r is Track) "t-${r.id}" else "abschnitt-$r-${(rows.getOrNull(i + 1) as? Track)?.id}" }) { _, r ->
+                    if (r is Track) TrackRow(state, server, r) { state.playback.play(server, pages.items, pages.items.indexOf(r).coerceAtLeast(0)) }
+                    else SectionLetter(r as String)
+                }
+                pageFooter(pages)
+            }
+            if (canJump && pages.items.isNotEmpty()) AlphaIndex(list, { letter ->
+                val i = rows.indexOfFirst { it == letter }
+                if (i < 0) null else i + (list.layoutInfo.totalItemsCount - rows.size - (if (pages.loading || pages.error != null) 1 else 0))
+            }, Modifier.align(Alignment.CenterEnd).padding(bottom = LocalBottomChrome.current)) { letter ->
+                scope.launch {
+                    val at = withContext(Dispatchers.IO) { server.trackOffset(letter) } ?: return@launch
+                    pages.jump(at)
+                    list.scrollToItem(2)
+                }
+            }
         }
     }
 }
