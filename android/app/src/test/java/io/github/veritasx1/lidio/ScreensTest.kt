@@ -1,6 +1,8 @@
 package io.github.veritasx1.lidio
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.assertCountEquals
@@ -455,6 +457,18 @@ class ScreensTest {
         Lader.jobs[key] = "fehler" to "kaputt"
         assertEquals(Have.Unknown, serverPlace(context, key, Have.Unknown).have)
         Lader.jobs.remove(key)
+    }
+
+    /** Michelle 11.11. (card 7efa5c90): TalkBack must hear which of „Aus · Hören · Bearbeiten“ is chosen. */
+    @Test
+    fun theChosenSegmentIsSaid() {
+        val chosen = androidx.compose.runtime.mutableIntStateOf(1)
+        compose.setContent { LiDioTheme(dark = false) { Segmented(listOf("Aus", "Hören", "Bearbeiten"), chosen.intValue) { chosen.intValue = it } } }
+        compose.onNodeWithText("Hören").assertIsSelected()
+        compose.onNodeWithText("Aus").assertIsNotSelected()
+        compose.onNodeWithText("Bearbeiten").performClick()
+        compose.onNodeWithText("Bearbeiten").assertIsSelected()
+        compose.onNodeWithText("Hören").assertIsNotSelected()
     }
 
     /** Michelle 11.11. (0.4.48): a missing line said "Auf dem Server …" – the title had been there once and was deleted. In a

@@ -1,5 +1,7 @@
 package io.github.veritasx1.lidio
 
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import io.github.veritasx1.lidio.i18n.tr
 
 import androidx.compose.animation.core.animateFloat
@@ -264,11 +266,12 @@ val ClipRed = Color(0xFFFF3B30)
 @Composable
 fun Segmented(labels: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val ink = Ink
-    Row(modifier.clip(RoundedCornerShape(9.dp)).background(ink.fill).padding(2.dp)) {
+    // Michelle 11.11. (card 7efa5c90): TalkBack never heard which one is chosen – selectable in a group says „ausgewählt“, „1 von 3“.
+    Row(modifier.clip(RoundedCornerShape(9.dp)).background(ink.fill).padding(2.dp).selectableGroup()) {
         labels.forEachIndexed { index, label ->
             Box(Modifier.weight(1f).clip(RoundedCornerShape(7.dp))
                 .background(if (index == selected) (if (ink.dark) Color(0xFF636366) else Color.White) else Color.Transparent)
-                .clickable(role = Role.Tab) { onSelect(index) }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                .selectable(selected = index == selected, role = Role.Tab) { onSelect(index) }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
                 Label(label, 13f, if (index == selected) 600 else 500)
             }
         }
