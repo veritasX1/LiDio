@@ -105,7 +105,17 @@ class Player:
         self.wave = [0.0] * 76           # the last samples (mono), for Winamp's oscilloscope – filled while wanted
         self.want_wave = False
         spec.get_static_pad("src").add_probe(Gst.PadProbeType.BUFFER, self._pcm)
-        bin_.add_pad(Gst.GhostPad.new("sink", self.eq.get_static_pad("sink")))
+        # Card 483109af (iOS: 1×–2× by a long press on play): the speed changes by a seek with a rate; scaletempo keeps the pitch.
+        self.rate = 1.0
+        tempo_conv = Gst.ElementFactory.make("audioconvert", "tempo-wandler")
+        self.tempo = Gst.ElementFactory.make("scaletempo", "tempo")
+        if self.tempo is not None and tempo_conv is not None:
+            bin_.add(tempo_conv); bin_.add(self.tempo)
+            tempo_conv.link(self.tempo); self.tempo.link(self.eq)
+            first = tempo_conv
+        else:
+            first = self.eq
+        bin_.add_pad(Gst.GhostPad.new("sink", first.get_static_pad("sink")))
         bin_.add_pad(Gst.GhostPad.new("src", spec.get_static_pad("src")))
         self.playbin.set_property("audio-filter", bin_)
         self.playbin.connect("about-to-finish", self._about_to_finish)
@@ -257,8 +267,26 @@ class Player:
 
     def seek(self, seconds):
         # ACCURATE, not KEY_UNIT (card aebf165c): WebM/Opus landed about 9 s early; for audio the exact place costs nothing.
-        self.playbin.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE, int(seconds * Gst.SECOND))
+        # With the speed (card 483109af) the seek carries the rate, so spooling does not drop back to 1×.
+        self.playbin.seek(self.rate, Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE,
+                          Gst.SeekType.SET, int(seconds * Gst.SECOND), Gst.SeekType.NONE, -1)
         self._changed("position")
+
+    def set_rate(self, rate):
+        """Card 483109af: 1×, 1.25×, 1.5×, 2× – from where it is now, the pitch kept."""
+        self.rate = rate
+        ok, pos = self.playbin.query_position(Gst.Format.TIME)
+        if ok:
+            self.seek(pos / Gst.SECOND)
+        self._changed("rate")
+
+    def _apply_rate(self):
+        if self.rate != 1.0:
+            ok, pos = self.playbin.query_position(Gst.Format.TIME)
+            if ok:
+                self.playbin.seek(self.rate, Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE,
+                                  Gst.SeekType.SET, pos, Gst.SeekType.NONE, -1)
+        return False
 
     # Card 437eb092 (Olaf 14.10.): the boost lets the volume go past 100 % – up to 300 % (≈ +9.5 dB; 200 % felt like less), off
     # from the start. What would go over full scale is caught by the soft limiter; the slider shows where it begins (red from 100 %).
@@ -439,6 +467,9 @@ class Player:
     def _message(self, bus, msg):
         if msg.type == Gst.MessageType.EOS:
             self.playing = False; self.playbin.set_state(Gst.State.NULL); self._changed()
+        elif msg.type == Gst.MessageType.STREAM_START and self.rate != 1.0:
+            # A new title (also gapless) starts at 1× – the chosen speed goes on.
+            GLib.timeout_add(60, self._apply_rate)
         elif msg.type == Gst.MessageType.STATE_CHANGED and msg.src == self.playbin:
             _old, new, _pending = msg.parse_state_changed()
             if new == Gst.State.PLAYING and self.loading:

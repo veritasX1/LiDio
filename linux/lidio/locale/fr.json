@@ -911,5 +911,6 @@
  " noch {place}": " ni {place}",
  "wird auf diesen Computer geladen": "en cours de téléchargement sur cet ordinateur",
  "Geschwindigkeit": "Vitesse",
- "Normale Geschwindigkeit": "Vitesse normale"
+ "Normale Geschwindigkeit": "Vitesse normale",
+ "Rechtsklick: Geschwindigkeit": "Clic droit : vitesse"
 }

@@ -87,6 +87,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.shuffle_btn = self._button("media-playlist-shuffle-symbolic", _("Zufall"), lambda *_: self.player.toggle_shuffle(), toggle=True)
         self.prev_btn = self._button("media-skip-backward-symbolic", _("Zurück"), lambda *_: self.player.previous())
         self.play_btn = self._button("media-playback-start-symbolic", _("Wiedergabe"), lambda *_: self.player.toggle()); self.play_btn.add_css_class("play")
+        # Card 483109af (iOS: a long press on play chooses 1×–2×): right click or long press on play – the speed.
+        self._speed_menu(self.play_btn)
         self.next_btn = self._button("media-skip-forward-symbolic", _("Weiter"), lambda *_: self.player.next())
         self.repeat_btn = self._button("media-playlist-repeat-symbolic", _("Wiederholen"), lambda *_: self.player.cycle_repeat(), toggle=True)
         for b in (self.shuffle_btn, self.prev_btn, self.play_btn, self.next_btn, self.repeat_btn):
@@ -915,7 +917,32 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self.lyrics_box.append(l); self._lyric_labels.append((ms, l))
 
     # ---------- player → window ----------
+    def _speed_menu(self, button):
+        pop = Gtk.Popover(has_arrow=True); pop.set_parent(button)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
+        box.append(Gtk.Label(label=_("Geschwindigkeit"), css_classes=["dim", "caption"], margin_bottom=4))
+        checks = {}
+        for v in (1.0, 1.25, 1.5, 2.0):
+            text = (f"{v:g}".replace(".", ",") if _("Geschwindigkeit") == "Geschwindigkeit" else f"{v:g}") + "×"
+            b = Gtk.Button(css_classes=["flat"]); row = Gtk.Box(spacing=8)
+            mark = Gtk.Image(icon_name="object-select-symbolic"); checks[v] = mark
+            row.append(mark); row.append(Gtk.Label(label=text, xalign=0)); b.set_child(row)
+            b.connect("clicked", lambda _b, v=v: (self.player.set_rate(v), pop.popdown()))
+            box.append(b)
+        pop.set_child(box)
+
+        def show(*_a):
+            for v, m in checks.items():
+                m.set_opacity(1 if abs(self.player.rate - v) < 0.01 else 0)
+            pop.popup()
+        right = Gtk.GestureClick(button=3); right.connect("pressed", lambda *_a: show()); button.add_controller(right)
+        hold = Gtk.GestureLongPress(); hold.connect("pressed", lambda *_a: show()); button.add_controller(hold)
+
     def _player_changed(self, what):
+        if what == "rate":
+            r = self.player.rate
+            self.play_btn.set_tooltip_text(_("Wiedergabe") + ("" if r == 1.0 else f" · {r:g}×".replace(".", ",")) + " – " + _("Rechtsklick: Geschwindigkeit"))
+            return
         if what == "spectrum":
             return
         if what == "meter":
