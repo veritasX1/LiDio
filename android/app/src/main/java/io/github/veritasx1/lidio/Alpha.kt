@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,21 +71,25 @@ fun AlphaIndex(list: LazyListState, firstRow: (String) -> Int?, modifier: Modifi
                notLoaded: ((String) -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     val letters = Alpha.LETTERS
+    // The gestures are set up once – they must call what the screen gives now, not what it gave the first time.
+    val currentFirstRow by androidx.compose.runtime.rememberUpdatedState(firstRow)
+    val currentNotLoaded by androidx.compose.runtime.rememberUpdatedState(notLoaded)
     var last: String? = null
     fun jump(fraction: Float) {
         val i = (fraction * letters.size).toInt().coerceIn(0, letters.lastIndex)
-        if (notLoaded != null) {
+        val nl = currentNotLoaded
+        if (nl != null) {
             val letter = letters[i]
             if (letter == last) return
             last = letter
-            firstRow(letter)?.let { scope.launch { list.scrollToItem(it) } } ?: notLoaded(letter)
+            currentFirstRow(letter)?.let { scope.launch { list.scrollToItem(it) } } ?: nl(letter)
             return
         }
-        val target = letters.drop(i).firstNotNullOfOrNull { firstRow(it) } ?: letters.take(i).reversed().firstNotNullOfOrNull { firstRow(it) } ?: return
+        val target = letters.drop(i).firstNotNullOfOrNull { currentFirstRow(it) } ?: letters.take(i).reversed().firstNotNullOfOrNull { currentFirstRow(it) } ?: return
         scope.launch { list.scrollToItem(target) }
     }
     Column(modifier.width(22.dp).padding(vertical = 4.dp)
-        .pointerInput(Unit) { detectTapGestures { jump(it.y / size.height) } }
+        .pointerInput(Unit) { detectTapGestures { last = null; jump(it.y / size.height) } }
         .pointerInput(Unit) { detectVerticalDragGestures { change, _ -> change.consume(); jump(change.position.y / size.height) } }
         .semantics { contentDescription = tr("Alphabetischer Index") },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {

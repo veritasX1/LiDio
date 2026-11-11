@@ -513,7 +513,9 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
                 } else albumGrid(state, server, pages.items)
                 pageFooter(pages)
             }
-            if (canJump && pages.items.isNotEmpty()) AlphaIndex(list, { letter ->
+            // Michelle 11.11.: a second tap shortly after a jump got lost – while the jump loaded, the list was empty for a moment
+            // and the index left with it. It stays now.
+            if (canJump) AlphaIndex(list, { letter ->
                 // The list index of the letter's heading: everything before it – headings and rows of two.
                 var index = -1; var at = 0
                 for ((l, albums) in albumSections) { if (l == letter) { index = at; break }; at += 1 + (albums.size + 1) / 2 }
@@ -526,10 +528,12 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
                     // is kept for this list.
                     val ctx = state.accounts.context; val acc = state.account?.id
                     val known = albumStarts[letter] ?: AzStore.get(ctx, acc, "alben", letter)
-                    if (known == null) state.notice = tr("Sucht „{letter}“ …", "letter" to letter)
+                    // Said only when it takes a while – the note lay over the index and swallowed the next tap.
+                    val note = if (known == null) scope.launch { kotlinx.coroutines.delay(700); state.notice = tr("Sucht „{letter}“ …", "letter" to letter) } else null
                     val at = known ?: quickPlace(letter, pages, { it.sortName ?: it.title }, { server.albumGuess(letter) }, { server.albumOffset(letter) })
                         ?.also { AzStore.put(ctx, acc, "alben", letter, it) }
                     at?.let { albumStarts[letter] = it }
+                    note?.cancel()
                     android.util.Log.i("LiDioAZ", "alben buchstabe=$letter ziel=$at geladen=${pages.start}+${pages.items.size}")
                     if (at == null) { state.notice = tr("„{letter}“ ließ sich gerade nicht finden.", "letter" to letter); return@launch }
                     if (wanted.value != letter) return@launch
@@ -659,7 +663,9 @@ fun TracksScreen(state: AppState, server: MusicServer) {
                 }
                 pageFooter(pages)
             }
-            if (canJump && pages.items.isNotEmpty()) AlphaIndex(list, { letter ->
+            // Michelle 11.11.: a second tap shortly after a jump got lost – while the jump loaded, the list was empty for a moment
+            // and the index left with it. It stays now.
+            if (canJump) AlphaIndex(list, { letter ->
                 val i = rows.indexOfFirst { it == letter }
                 if (i < 0) null else i + (list.layoutInfo.totalItemsCount - rows.size - (if (pages.loading || pages.error != null) 1 else 0))
             }, Modifier.align(Alignment.CenterEnd).padding(bottom = LocalBottomChrome.current)) { letter ->
@@ -670,10 +676,12 @@ fun TracksScreen(state: AppState, server: MusicServer) {
                     // scrolled to instead of being left silently.
                     val ctx = state.accounts.context; val acc = state.account?.id
                     val known = starts[letter] ?: AzStore.get(ctx, acc, "titel", letter)
-                    if (known == null) state.notice = tr("Sucht „{letter}“ …", "letter" to letter)
+                    // Said only when it takes a while – the note lay over the index and swallowed the next tap.
+                    val note = if (known == null) scope.launch { kotlinx.coroutines.delay(700); state.notice = tr("Sucht „{letter}“ …", "letter" to letter) } else null
                     val at = known ?: quickPlace(letter, pages, { it.sortName ?: it.title }, { server.trackGuess(letter) }, { server.trackOffset(letter) })
                         ?.also { AzStore.put(ctx, acc, "titel", letter, it) }
                     at?.let { starts[letter] = it }
+                    note?.cancel()
                     android.util.Log.i("LiDioAZ", "titel buchstabe=$letter ziel=$at geladen=${pages.start}+${pages.items.size}")
                     if (at == null) { state.notice = tr("„{letter}“ ließ sich gerade nicht finden.", "letter" to letter); return@launch }
                     if (wanted.value != letter) return@launch
