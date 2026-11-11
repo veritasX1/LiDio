@@ -294,6 +294,23 @@ class ScreensTest {
         OwnMatches.found.clear(); OwnMatches.own = null
     }
 
+    /** Card 121e96f0 (Michelle: after a jump scrolling up loaded nothing): a jump starts the list in the middle, less() puts the
+     *  page before it in front – down to the first title – and more() goes on after it. */
+    @Test
+    fun aJumpLoadsBothWays() = kotlinx.coroutines.runBlocking {
+        val all = (0 until 1000).map { "T$it" }
+        val pages = Pages<String>(200) { offset, size -> all.drop(offset).take(size) }
+        pages.jump(650)
+        assertEquals(650, pages.start); assertEquals("T650", pages.items.first()); assertEquals(200, pages.items.size)
+        assertEquals(200, pages.less())
+        assertEquals(450, pages.start); assertEquals("T450", pages.items.first())
+        pages.less(); pages.less(); pages.less()
+        assertEquals(0, pages.start); assertEquals("T0", pages.items.first()); assertEquals(0, pages.less())
+        assertEquals("T849", pages.items.last())
+        pages.more()
+        assertEquals(1000, pages.items.size); assertEquals("T999", pages.items.last()); assertTrue(pages.done)
+    }
+
     /** Card 483109af (iOS 18 Music Haptics): a kick every half second is found as a beat each time; a steady hum and the cymbals'
      *  hiss are not. */
     @Test
