@@ -1,7 +1,7 @@
 """LiDio for Ubuntu – the music servers (card b1768b44): Emby, Jellyfin (the same "MediaBrowser" API) and Navidrome (Subsonic).
 The same few things for all three, like the Android app's MusicServer, so the window never asks which one it talks to.
 Every call blocks – the window runs them in a thread."""
-import base64, hashlib, json, random, string, urllib.parse, urllib.request, uuid
+import base64, hashlib, json, random, re, string, urllib.parse, urllib.request, uuid
 from dataclasses import dataclass, field
 from .i18n import _
 
@@ -39,6 +39,7 @@ class Album:
     year: int | None = None
     cover_id: str | None = None
     genre: str | None = None
+    track_count: int = 0      # 1–3: a single or EP on the artist's page (like Android), 0 = not known
 
 
 @dataclass
@@ -246,7 +247,8 @@ class MediaBrowser:
     def _album(j):
         aa = (j.get("AlbumArtists") or [{}])[0]
         return Album(j["Id"], j.get("Name") or _("Unbekanntes Album"), j.get("AlbumArtist") or aa.get("Name") or _("Unbekannt"), aa.get("Id"),
-                     j.get("ProductionYear"), j["Id"] if "Primary" in (j.get("ImageTags") or {}) else None, (j.get("Genres") or [None])[0])
+                     j.get("ProductionYear"), j["Id"] if "Primary" in (j.get("ImageTags") or {}) else None, (j.get("Genres") or [None])[0],
+                     j.get("ChildCount") or 0)
 
     def albums(self, order="newest", size=100, offset=0):
         sort = {"newest": ("DateCreated", "Descending"), "recent": ("DatePlayed", "Descending"), "title": ("SortName", "Ascending"),
@@ -268,7 +270,7 @@ class MediaBrowser:
 
     def artist(self, artist_id):
         a = self._get(f"/Users/{self.user_id}/Items/{artist_id}")
-        albums = [self._album(j) for j in self._items(IncludeItemTypes="MusicAlbum", AlbumArtistIds=artist_id, Fields=self.ALBUM_FIELDS,
+        albums = [self._album(j) for j in self._items(IncludeItemTypes="MusicAlbum", AlbumArtistIds=artist_id, Fields=self.ALBUM_FIELDS + ",ChildCount",
                                                        SortBy="ProductionYear,SortName", SortOrder="Descending")]
         artist = self._artist(a)
         if mistaken(a):   # Janet Jackson twice, the second one right: its picture
@@ -278,6 +280,35 @@ class MediaBrowser:
             if twin:
                 artist.cover_id = twin.cover_id
         return artist, albums
+
+    def artist_extras(self, artist_id):
+        """Michelle 11.11. (card da6a91d1): the rest of the artist's page like Android – the picture (own, else the backdrop), the
+        text about them, the most played titles and similar artists (not "Various Artists", not themselves). Each part on its own:
+        what fails stays empty."""
+        out = {"picture": None, "about": None, "top": [], "similar": []}
+        try:
+            a = self._get(f"/Users/{self.user_id}/Items/{artist_id}", Fields="Overview,BackdropImageTags")
+            key = "api_key" if self.kind == "emby" else "ApiKey"
+            if "Primary" in (a.get("ImageTags") or {}) and not mistaken(a):
+                out["picture"] = self.cover_url(artist_id, 1200)
+            elif a.get("BackdropImageTags") and not mistaken(a):
+                out["picture"] = f"{self.base}/Items/{artist_id}/Images/Backdrop/0?maxWidth=1200&quality=90&{key}={self.token}"
+            if not mistaken(a):
+                out["about"] = re.sub(r"<[^>]+>", "", a.get("Overview") or "").strip() or None
+            name = (a.get("Name") or "").lower()
+        except ServerError:
+            name = ""
+        try:
+            out["top"] = [self._track(j) for j in self._items(IncludeItemTypes="Audio", ArtistIds=artist_id, Fields=self.TRACK_FIELDS,
+                                                              SortBy="PlayCount,SortName", SortOrder="Descending", Limit=10)]
+        except ServerError:
+            pass
+        try:
+            items = self._get(f"/Artists/{artist_id}/Similar", UserId=self.user_id, Limit=14).get("Items", [])
+            out["similar"] = [self._artist(j) for j in items if not mistaken(j) and (j.get("Name") or "").lower() != name][:12]
+        except ServerError:
+            pass
+        return out
 
     def tracks(self, size=500, offset=0):
         return [self._track(j) for j in self._items(IncludeItemTypes="Audio", Fields=self.TRACK_FIELDS, SortBy="SortName", Limit=size, StartIndex=offset)]
@@ -574,7 +605,7 @@ class Subsonic:
     @staticmethod
     def _album(j):
         return Album(j["id"], j.get("name") or j.get("title") or "?", j.get("artist") or "?", j.get("artistId"), j.get("year") or None,
-                     j.get("coverArt"), j.get("genre"))
+                     j.get("coverArt"), j.get("genre"), j.get("songCount") or 0)
 
     def albums(self, order="newest", size=100, offset=0):
         t = {"newest": "newest", "recent": "recent", "frequent": "frequent", "title": "alphabeticalByName", "artist": "alphabeticalByArtist", "year": "byYear"}[order]
@@ -594,6 +625,21 @@ class Subsonic:
     def artist(self, artist_id):
         a = self._call("getArtist", id=artist_id)["artist"]
         return Artist(a["id"], a["name"], a.get("coverArt")), [self._album(j) for j in a.get("album", [])]
+
+    def artist_extras(self, artist_id):
+        """Like Android: biography, picture and similar artists (getArtistInfo2), top titles (getTopSongs) – each may be missing."""
+        out = {"picture": None, "about": None, "top": [], "similar": []}
+        name = ""
+        try:
+            info = self._call("getArtistInfo2", id=artist_id, count=12).get("artistInfo2", {})
+            out["about"] = re.sub(r"<[^>]+>", "", info.get("biography") or "").strip() or None
+            out["picture"] = info.get("largeImageUrl") or None
+            out["similar"] = [Artist(j["id"], j["name"], j.get("coverArt")) for j in info.get("similarArtist", []) if j.get("id")]
+            name = self._call("getArtist", id=artist_id)["artist"]["name"]
+            out["top"] = [self._track(j) for j in self._call("getTopSongs", artist=name, count=10).get("topSongs", {}).get("song", [])]
+        except (ServerError, KeyError):
+            pass
+        return out
 
     def tracks(self, size=500, offset=0):
         return [self._track(j) for j in self._call("search3", query="", songCount=size, songOffset=offset, artistCount=0, albumCount=0)

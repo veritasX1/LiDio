@@ -207,3 +207,6 @@ popover.boost-pct.over label { color: #2a0b0b; }
   background-color: @window_bg_color;
   box-shadow: inset 1px 0 0 alpha(@borders, 1), -10px 0 28px -6px alpha(black, 0.45);
 }
+/* The artist's picture on their page (card da6a91d1) */
+.artist-picture { border-radius: 14px; }
+picture.artist-picture { overflow: hidden; }

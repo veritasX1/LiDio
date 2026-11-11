@@ -1059,21 +1059,71 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         return self._page(_("Interpreten"), outer)
 
     def artist_page(self, artist_id):
+        """Michelle 11.11. (card da6a91d1): like Android and Music – the picture with the name, Wiedergabe/Zufall, the top titles,
+        albums, singles & EPs, similar artists and the text about them (before: the name and an album grid). The albums come first,
+        the rest (server.artist_extras) after; shelves run under the glass sidebar like on Start."""
+        from .widgets import shelf
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        page = self._page(_("Interpret"), self._scroll(box))
+        page = self._page(_("Interpret"), self._scroll(box, bleed=True))
+        head, buttons, top, rest, similar, about = (Gtk.Box(orientation=Gtk.Orientation.VERTICAL) for _i in range(6))
+        for b in (head, buttons, top, rest, similar, about):
+            box.append(b)
+        server = self.server
+
+        def heading(holder, text):
+            holder.append(Gtk.Label(label=text, xalign=0, css_classes=["section-title"], margin_start=28, margin_top=18, margin_bottom=8))
 
         def show(r):
             artist, albums = r
             page.set_title(artist.name)
-            box.append(Gtk.Label(label=artist.name, xalign=0, css_classes=["large-title"], margin_start=28, margin_top=20, margin_bottom=8))
-            grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, max_children_per_line=12, column_spacing=22, row_spacing=22,
-                               margin_start=28, margin_end=28, margin_bottom=28)
-            for a in albums:
-                grid.append(self.album_tile(a))
-            box.append(grid)
+            head.append(Gtk.Label(label=artist.name, xalign=0, css_classes=["large-title"], margin_start=28, margin_top=20, margin_bottom=8,
+                                  wrap=True))
+            full = [a for a in albums if not 1 <= a.track_count <= 3]
+            singles = [a for a in albums if 1 <= a.track_count <= 3]
+            for title, items in ((_("Alben"), full), (_("Singles & EPs"), singles)):
+                if items:
+                    heading(rest, title)
+                    rest.append(shelf([self.album_tile(a) for a in items]))
+            self.glass_inset(head); self.glass_inset(rest)
+
+        def extras(x):
+            if x.get("picture"):
+                pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True, height_request=260, css_classes=["artist-picture"],
+                                  margin_start=28, margin_end=28, margin_top=16)
+                from .covers import load
+                load(x["picture"], lambda tex: pic.set_paintable(tex))
+                head.prepend(pic)
+            if x.get("top"):
+                buttons.append(self._wrap(self._play_buttons(x["top"])))
+                heading(top, _("Top-Titel"))
+                top.append(self.track_list(x["top"], show_art=True))
+            if x.get("similar"):
+                heading(similar, _("Ähnliche Künstler:innen"))
+                similar.append(shelf([self._artist_tile(a) for a in x["similar"]]))
+            if x.get("about"):
+                heading(about, _("Über {name}", name=page.get_title()))
+                about.append(Gtk.Label(label=x["about"], xalign=0, wrap=True, css_classes=["dim"], margin_start=28, margin_end=28,
+                                       margin_bottom=30, max_width_chars=90))
+            for b in (head, buttons, top, similar, about):
+                self.glass_inset(b)
+
         from .credits import artist_with_shared
-        run(lambda: artist_with_shared(self.server, artist_id), show, self.toast)
+        run(lambda: artist_with_shared(server, artist_id), show, self.toast)
+        if hasattr(server, "artist_extras"):
+            run(lambda: server.artist_extras(artist_id), extras, lambda _m: None)
         return page
+
+    def _artist_tile(self, artist):
+        """A round picture with the name under it (similar artists), a click opens their page."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, width_request=140)
+        c = Cover(140, 70)
+        c.show(self.server.cover_url(artist.cover_id, 300) if artist.cover_id else None)
+        box.append(c)
+        box.append(label(artist.name, "title", xalign=0.5))
+        click = Gtk.GestureClick(); click.connect("released", lambda *_a: self.push(self.artist_page(artist.id)))
+        box.add_controller(click); box.set_cursor(Gdk.Cursor.new_from_name("pointer"))
+        box.update_property([Gtk.AccessibleProperty.LABEL], [artist.name])
+        return box
 
     def tracks_page(self, title, load, empty=None):
         """empty: (icon, heading, text) for a page without titles – Michelle 11.11. (card 77d30692): „Lieblingstitel“ showed only

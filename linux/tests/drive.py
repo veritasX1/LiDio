@@ -423,6 +423,18 @@ def step(i=0):
         qp = w.queue_panel
         ok, b = qp.compute_bounds(w)
         print("Schrift:", found, "Leiste rechts", round(b.get_x() + b.get_width()) if ok and qp.get_mapped() else None, "Fenster", w.get_width(), flush=True)
+    elif s == "fakeextras":
+        # Card da6a91d1: the local test folder has no artist text/top titles – a server answer made up from its own titles
+        srv = w.server
+        def extras(artist_id):
+            tracks = srv.tracks(50)
+            from lidio.servers import Artist
+            return {"picture": None, "about": "Eine Testband aus Testtönen. Nur für die Prüfung.",
+                    "top": tracks[:5], "similar": [Artist("x" + str(i), f"Testband {i}") for i in range(4)]}
+        srv.artist_extras = extras
+    elif s == "artist:first":
+        a = w.server.artists()[0]
+        w.push(w.artist_page(a.id))
     elif s == "quit":
         app.player.stop(); app.quit(); return False
     else:
