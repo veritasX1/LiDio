@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -42,31 +43,46 @@ fun PlaceSymbols(phone: Place, server: Place, web: Place?, modifier: Modifier = 
     val grey = Ink.tertiary
     // Michelle 11.11. (200 %): the symbols grow with the text, like SF Symbols with Dynamic Type – up to twice the size.
     val grow = if (compact) 12f / 14f else androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 2f)
-    // Michelle 11.11.: in the artist line the 48 dp Compose gives a small button reached up into the title – a tap on the title's
-    // lower left loaded instead of playing. Small, the target is as wide as Apple asks (44 pt) and as high as the line.
+    // Michelle 11.11.: in the artist line the 48 dp Compose gives a small button (all round) reached up into the title – a tap on
+    // the title's lower left loaded instead of playing. Small, the grey phone's area is laid out by hand below (48 × 30 dp, from just
+    // above the symbol downwards); Compose must not widen it again.
     val base = androidx.compose.ui.platform.LocalViewConfiguration.current
     val config = if (!compact) base else remember(base) { object : androidx.compose.ui.platform.ViewConfiguration by base {
-        override val minimumTouchTargetSize = androidx.compose.ui.unit.DpSize(44.dp, 18.dp) } }
+        override val minimumTouchTargetSize = TapArea } }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalViewConfiguration provides config) {
     Row(modifier.semantics(mergeDescendants = true) { contentDescription = placesSentence(phone.have, server.have, web?.have, phone.loading != null) },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 1.dp)) {
         listOfNotNull(phone to Symbol.Phone, server to Symbol.Server, web?.let { it to Symbol.Cloud }).forEach { (p, symbol) ->
             val tap = p.onTap?.takeIf { p.have != Have.Yes && p.loading == null }
-            Box(Modifier.size(if (compact) 14.dp else 24.dp * grow).clip(CircleShape)
+            Box(Modifier.size(if (compact) 14.dp else 24.dp * grow)
+                // Small and tappable: the area reaches down and to the sides, never up into the title (see TapArea).
+                .then(if (compact && tap != null) Modifier.tapAreaBelow() else Modifier.clip(CircleShape))
                 // The tappable one is a button of its own with its words ("Auf dieses Telefon laden"); the others say nothing alone.
                 // clickable makes it a node of its own (not merged into the row's sentence), so TalkBack and a tap reach it.
                 .then(if (tap != null) Modifier.clickable(role = Role.Button, onClick = tap).semantics { contentDescription = p.tapLabel ?: "" }
-                      else Modifier.clearAndSetSemantics { }), contentAlignment = Alignment.Center) {
-                when {
+                      else Modifier.clearAndSetSemantics { }), contentAlignment = if (compact && tap != null) Alignment.TopCenter else Alignment.Center) {
+                Box(Modifier.padding(top = if (compact && tap != null) TapAbove else 0.dp)) { when {
                     p.loading != null && p.loading.isNaN() -> WaitingRing(16.dp * grow)
                     p.loading != null -> ProgressRing(p.loading, red, 16.dp * grow)
                     else -> SymbolIcon(symbol, if (p.have == Have.Yes) red else grey, (if (symbol == Symbol.Cloud) 15.dp else 14.dp) * grow,
                         weight = if (p.have == Have.Yes) 2f else 1.6f)
-                }
+                } }
             }
         }
     }
     }
+}
+
+/** Card cb121663 (Michelle 11.11.): the small grey phone's tap area – 48 × 30 dp, starting [TapAbove] above the symbol and
+ *  reaching down into the row's lower part, so it is easy to hit but never covers the title above it. */
+val TapArea = androidx.compose.ui.unit.DpSize(48.dp, 30.dp)
+internal val TapAbove = 2.dp
+
+/** The node reports the symbol's 14 dp to its row but is laid out as [TapArea], moved so the symbol keeps its place. */
+fun Modifier.tapAreaBelow(): Modifier = this.layout { measurable, _ ->
+    val w = TapArea.width.roundToPx(); val h = TapArea.height.roundToPx(); val small = 14.dp.roundToPx()
+    val placeable = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
+    layout(small, small) { placeable.place((small - w) / 2, -TapAbove.roundToPx()) }
 }
 
 /** Michelle 11.11.: the number column is as wide as two digits in the current text size – the titles stay flush from 1 to 99

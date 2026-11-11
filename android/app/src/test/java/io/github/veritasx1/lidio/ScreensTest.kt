@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertTouchWidthIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -293,15 +294,20 @@ class ScreensTest {
         OwnMatches.found.clear(); OwnMatches.own = null
     }
 
-    /** Card cb121663: the symbols small in front of the artist line – the grey phone is 44 dp wide (Apple) but only as high as the
-     *  line, so it never reaches into the title above (Michelle 11.11.). */
+    /** Card cb121663: the symbols small in front of the artist line – the grey phone's area is 48 × 30 dp but reaches only
+     *  downwards, so it is easy to hit and never covers the title above (Michelle 11.11.). */
     @Test
     fun theSmallPhoneIsStillEasyToHit() {
         var tapped = 0
         compose.setContent { LiDioTheme(dark = true) {
             PlaceSymbols(Place(Have.No, onTap = { tapped++ }, tapLabel = "Auf dieses Telefon laden"), Place(Have.Yes), Place(Have.Unknown), compact = true)
         } }
-        compose.onNodeWithContentDescription("Auf dieses Telefon laden").assertTouchWidthIsEqualTo(44.dp).assertTouchHeightIsEqualTo(18.dp).performClick()
+        val phone = compose.onNodeWithContentDescription("Auf dieses Telefon laden").assertTouchWidthIsEqualTo(48.dp).assertTouchHeightIsEqualTo(30.dp)
+        // It starts just above the symbol (2 dp) and reaches down – never up into a title above the line.
+        val symbols = compose.onNodeWithContentDescription("Auf dem Server", substring = true).getUnclippedBoundsInRoot()
+        val area = phone.getUnclippedBoundsInRoot()
+        assertTrue(area.top >= symbols.top - 2.dp - 0.5.dp && area.bottom > symbols.bottom + 10.dp)
+        phone.performClick()
         compose.waitForIdle()
         assertEquals(1, tapped)
     }
