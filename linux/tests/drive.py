@@ -317,6 +317,38 @@ def step(i=0):
         for name, wd in (("Fenster", w), ("Inhalt", w.faded), ("Leiste", w.side), ("Kapsel", w.capsule), ("Seite", w.nav)):
             sn = Gtk.Snapshot(); Gtk.WidgetPaintable.new(wd).snapshot(sn, max(1, wd.get_width()), max(1, wd.get_height()))
             print("Teil", name, "Bild" if sn.to_node() else "LEER", "busy" if getattr(wd, "busy", False) else "", flush=True)
+    elif s.startswith("fakeartists:"):
+        # Michelle 11.11. (7,709 artists, page empty for 9 s): a server whose first 200 come at once and the whole list after 2 s –
+        # sorted like Emby's SortName ("The Beatles" under B), not like LiDio's headings.
+        import time as _t, random as _r
+        from lidio.servers import Artist
+        rnd = _r.Random(7); words = ["Alpha", "Beta", "Delta", "Echo", "Omega", "Zulu", "Kilo", "Lima", "Nord", "Süd", "Ärger", "Öl"]
+        fake = [Artist(f"id{i}", (rnd.choice(["The ", "", "", "", "!", "1 "]) + rnd.choice(words) + f" {i}")) for i in range(int(arg))]
+        def sortname(a):
+            n = a.name
+            return n[4:] if n.startswith("The ") else n
+        emby = sorted(fake, key=lambda a: sortname(a).lower())
+        def artists(first=None):
+            if first:
+                return [a for a in emby if sortname(a)[:1].upper() >= "A"][:first]
+            _t.sleep(2); return list(emby)
+        w.server.artists = artists
+        w.fake_artists = fake
+    elif s == "artistcheck":
+        from lidio.window import alpha_sections
+        page = w.nav.get_visible_page(); found = []
+        def walk(wd):
+            if isinstance(wd, Gtk.ListView): found.append(wd); return
+            c = wd.get_first_child()
+            while c is not None: walk(c); c = c.get_next_sibling()
+        walk(page); store = found[0].get_model().get_model()
+        got = [x if isinstance(x, str) else x.id for x in (store.get_item(i).x for i in range(store.get_n_items()))]
+        want = []
+        for letter, group in alpha_sections(w.fake_artists, lambda a: a.name):
+            want.append(letter); want.extend(a.id for a in group)
+        wt = getattr(page.get_child(), "waiting", None)
+        print("Ladeanzeige", wt is not None and wt.get_visible() and wt.get_mapped(), wt.get_allocated_height() if wt else None, flush=True)
+        print("Interpreten-Zeilen", len(got), "von", len(want), "Reihenfolge stimmt" if got == want else ("Anfang stimmt" if got == want[:len(got)] else "TEILFOLGE" if set(got) <= set(want) else "FALSCH"), flush=True)
     elif s == "quit":
         app.player.stop(); app.quit(); return False
     print("Schritt:", s, flush=True)

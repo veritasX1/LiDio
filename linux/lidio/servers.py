@@ -260,8 +260,10 @@ class MediaBrowser:
                                                        SortBy="ParentIndexNumber,IndexNumber,SortName")]
         return a, tracks
 
-    def artists(self):
-        r = self._get("/Artists/AlbumArtists", UserId=self.user_id, Recursive="true", SortBy="SortName", Fields="ProviderIds")
+    def artists(self, first=None):
+        """first: only that many, from "A" on – the top of the page at once (Michelle 11.11.: 7,709 took 9 s, the page stood empty)."""
+        extra = {"Limit": first, "NameStartsWithOrGreater": "A"} if first else {}
+        r = self._get("/Artists/AlbumArtists", UserId=self.user_id, Recursive="true", SortBy="SortName", Fields="ProviderIds", **extra)
         return [self._artist(j) for j in r.get("Items", [])]
 
     def artist(self, artist_id):

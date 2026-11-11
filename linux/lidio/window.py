@@ -75,6 +75,13 @@ class TrackItem(GObject.Object):
         super().__init__()
         self.track = track
 
+class ArtistItem(GObject.Object):
+    """One row of the artist list: an Artist or a section letter (Michelle 11.11.: virtual like the titles)."""
+    def __init__(self, x):
+        super().__init__()
+        self.x = x
+
+
 def alpha_key(name):
     import unicodedata
     plain = "".join(c for c in unicodedata.normalize("NFD", name or "") if unicodedata.category(c) != "Mn")
@@ -834,38 +841,90 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 b.update()
 
     def artists_page(self):
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        box.append(Gtk.Label(label=_("Interpreten"), xalign=0, css_classes=["large-title"], margin_start=28, margin_top=20, margin_bottom=8))
-        lst = Gtk.ListBox(css_classes=["navigation-sidebar"], margin_start=20, margin_end=20)
-        box.append(lst)
+        """Card da6a91d1 / Michelle 11.11.: 7,709 artists – as a ListBox the page stood empty for 9 s and every row added laid out all
+        of them again. Now like the title page a Gtk.ListView over a Gio.ListStore (only the rows on screen are built): at once a
+        moving "Lädt …", the first 200 from "A" on from a small query, the whole list put in where it belongs when it is there."""
+        modern = self.app._setting("modern", True)
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        if modern:
+            outer.set_margin_top(46); outer.set_margin_start(244)
+        outer.append(Gtk.Label(label=_("Interpreten"), xalign=0, css_classes=["large-title"], margin_start=28, margin_top=20, margin_bottom=8))
+        waiting = Gtk.Box(spacing=10, halign=Gtk.Align.START, margin_start=36, margin_top=4, margin_bottom=8)
+        waiting.append(Gtk.Spinner(spinning=True)); waiting.append(Gtk.Label(label=_("Lädt Interpreten …"), css_classes=["dim"]))
+        outer.append(waiting); outer.waiting = waiting
+        store = Gio.ListStore(item_type=ArtistItem)
 
-        def show(artists):
-            # Card 121e96f0: like Apple Music – punctuation in front passed over, accents as their letter, digits and signs under
-            # „#“ at the end, a heading per letter.
-            # All of them (the list stopped at 3000), 200 rows between frames so the window keeps answering.
-            todo = []
-            for letter, rows in alpha_sections(artists, lambda a: a.name):
-                todo.append(letter); todo.extend(rows)
+        def setup(_f, item):
+            lab = Gtk.Label(xalign=0, margin_start=36, margin_end=28)
+            item.set_child(lab)
 
-            def some():
-                if lst.get_root() is None and lst.get_parent() is None:
-                    return False
-                for x in todo[:200]:
-                    if isinstance(x, str):
-                        head = Gtk.ListBoxRow(activatable=False, selectable=False)
-                        head.set_child(Gtk.Label(label=x, xalign=0, css_classes=["dim", "caption"], margin_start=8, margin_top=10, margin_bottom=2))
-                        lst.append(head)
-                    else:
-                        row = Gtk.ListBoxRow(); row.artist = x
-                        row.set_child(Gtk.Label(label=x.name, xalign=0, margin_start=8, margin_top=4, margin_bottom=4))
-                        lst.append(row)
-                del todo[:200]
-                return bool(todo)
-            if some():
-                GLib.idle_add(some)
-        lst.connect("row-activated", lambda l, r: self.push(self.artist_page(r.artist.id)))
-        run(self.server.artists, show, self.toast)
-        return self._page(_("Interpreten"), self._scroll(box))
+        def bind(_f, item):
+            lab, x = item.get_child(), item.get_item().x
+            if isinstance(x, str):
+                lab.set_label(x); lab.set_css_classes(["dim", "caption"]); lab.set_margin_top(10); lab.set_margin_bottom(2)
+                item.set_activatable(False)
+            else:
+                lab.set_label(x.name); lab.set_css_classes([]); lab.set_margin_top(6); lab.set_margin_bottom(6)
+                item.set_activatable(True)
+
+        factory = Gtk.SignalListItemFactory(); factory.connect("setup", setup); factory.connect("bind", bind)
+        view = Gtk.ListView(model=Gtk.NoSelection(model=store), factory=factory, single_click_activate=True, css_classes=["navigation-sidebar"])
+
+        def open_row(_v, pos):
+            x = store.get_item(pos).x
+            if not isinstance(x, str):
+                self.push(self.artist_page(x.id))
+        view.connect("activate", open_row)
+        if modern:
+            view.set_margin_bottom(96)
+        outer.append(Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, child=view))
+        state = {"all": False}
+
+        def rows(items):
+            out = []
+            for letter, group in alpha_sections(items, lambda a: a.name):
+                out.append(letter); out.extend(group)
+            return out
+
+        def key(x):
+            return ("L", x) if isinstance(x, str) else ("A", x.id)
+
+        def merge(todo):
+            """What the list shows stays where it is (it is a part of [todo] in the same order); the missing ones go in between – one
+            splice per gap, so the 7,700 cost a few calls, not one each."""
+            have = [key(store.get_item(i).x) for i in range(store.get_n_items())]
+            wanted = {key(x) for x in todo}
+            for i in reversed(range(len(have))):           # rarely gone from the whole list meanwhile
+                if have[i] not in wanted:
+                    store.remove(i); del have[i]
+            pos, h, gap = 0, 0, []
+            for x in todo:
+                if h < len(have) and have[h] == key(x):
+                    if gap:
+                        store.splice(pos, 0, gap); pos += len(gap); gap = []
+                    pos += 1; h += 1
+                else:
+                    gap.append(ArtistItem(x))
+            if gap:
+                store.splice(pos, 0, gap)
+
+        def first(artists):
+            if not state["all"]:
+                merge(rows(artists))
+
+        def whole(artists):
+            state["all"] = True
+            merge(rows(artists))
+            waiting.set_visible(False)
+
+        try:
+            import inspect
+            if "first" in inspect.signature(self.server.artists).parameters:
+                run(lambda: self.server.artists(first=200), first, lambda _m: None)
+        except (TypeError, ValueError):
+            pass
+        run(self.server.artists, whole, lambda m: (waiting.set_visible(False), self.toast(m)))
+        return self._page(_("Interpreten"), outer)
 
     def artist_page(self, artist_id):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
