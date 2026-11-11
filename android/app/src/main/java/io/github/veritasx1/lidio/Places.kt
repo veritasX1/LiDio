@@ -58,6 +58,17 @@ fun PlaceSymbols(phone: Place, server: Place, web: Place?, modifier: Modifier = 
     }
 }
 
+/** Card 7817570f: the own server's place of an internet title – red once the Lader has put it there (or it is known there),
+ *  a ring while the Lader loads it, else [otherwise]. */
+fun serverPlace(context: android.content.Context, webKey: String, otherwise: Have): Place {
+    val job = Lader.jobs[webKey]?.first
+    return when {
+        job == "fertig" || Keep.isOnServer(context, webKey) -> Place(Have.Yes)
+        job != null && job != "fehler" -> Place(Have.No, Float.NaN)
+        else -> Place(otherwise)
+    }
+}
+
 /** "Auf dem Handy und im Netz, nicht auf dem Server" – the three places in one sentence for TalkBack and the tests. Michelle 11.11.:
  *  several missing ones read "weder … noch …" ("nicht auf dem Handy und auf dem Server" was misleading), and a title that is
  *  being loaded is not on the phone yet – it "wird aufs Handy geladen". */

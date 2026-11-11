@@ -252,7 +252,8 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
                         Place(if (onPhone) Have.Yes else Have.No, live,
                             onTap = if (!web) ({ state.account?.let { a -> Offline.download(context, a.id, server, listOf(track)) }; Unit }) else null,
                             tapLabel = tr("Auf dieses Telefon laden")),
-                        Place(onServer), if (Variant.PRIVATE) Place(onWeb) else null,
+                        if (hitKey != null && onServer != Have.Yes) serverPlace(context, hitKey, onServer) else Place(onServer),
+                        if (Variant.PRIVATE) Place(onWeb) else null,
                         Modifier.padding(end = 6.dp))
                 }
             }

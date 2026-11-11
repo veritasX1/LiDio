@@ -4,6 +4,7 @@ import io.github.veritasx1.lidio.i18n.tr
 
 import android.content.Context
 import androidx.compose.runtime.mutableStateMapOf
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -36,7 +37,7 @@ object Lader {
     /** Per page address: the job id and its state ("wartet", "laden", "einlesen", "fertig", "fehler") with a note. */
     val jobs = mutableStateMapOf<String, Pair<String, String>>()
     private val ids = mutableMapOf<String, String>()
-    @Volatile private var reachable: Pair<String, Boolean>? = null
+    @Volatile private var reachable: Triple<String, Boolean, Long>? = null
 
     private fun base(account: Account, address: String): String? {
         if (account.kind != ServerKind.Emby && account.kind != ServerKind.Jellyfin) return null
@@ -59,10 +60,33 @@ object Lader {
     fun available(account: Account?, address: String): Boolean {
         if (!Variant.PRIVATE || account == null) return false
         val b = base(account, address) ?: return false
-        reachable?.let { if (it.first == b) return it.second }
+        // Card 7817570f (Michelle): a single "no" (Pi busy, outside the home network) was kept for the whole run – now a "yes" is kept,
+        // a "no" only for a minute.
+        reachable?.let { (addr, ok, at) -> if (addr == b && (ok || System.currentTimeMillis() - at < 60_000)) return ok }
         val ok = runCatching { request("$b/ping", account); true }.getOrDefault(false)
-        reachable = b to ok
+        reachable = Triple(b, ok, System.currentTimeMillis())
         return ok
+    }
+
+    private val follow = kotlinx.coroutines.MainScope()
+    @Volatile private var following = false
+
+    /** Card 7817570f (Olaf: after ↓ the title was on the phone but LiDio never showed it on the server, though the Lader had put it
+     *  there): the jobs are followed here, not by the row – the row followed them only while no phone job was there, i.e. never
+     *  after ↓. Each finished title is remembered as on the server, and the rows redraw (server symbol grey → ring → red). */
+    fun followJobs(context: Context, account: Account, address: String) {
+        synchronized(this) { if (following) return; following = true }
+        val app = context.applicationContext
+        follow.launch {
+            try {
+                while (ids.keys.any { jobs[it]?.first !in setOf("fertig", "fehler") }) {
+                    kotlinx.coroutines.delay(3000)
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { poll(account, address) }
+                    ids.keys.filter { jobs[it]?.first == "fertig" }.forEach { Keep.onServer(app, it) }
+                    Offline.revision.intValue++
+                }
+            } finally { synchronized(this@Lader) { following = false } }
+        }
     }
 
     /** Hands a title to the Lader (blocking); afterwards its state is followed with poll(). */
@@ -77,7 +101,12 @@ object Lader {
             .put("album", hit.album ?: "").put("playlistId", playlistId).put("line", line).put("position", position)
         val id = JSONObject(request("$b/laden", account, body.toString())).getString("id")
         ids[hit.key] = id; jobs[hit.key] = "wartet" to ""
+        app?.let { followJobs(it, account, address) }
     }
+
+    /** Set by the app at start, so every job handed over is followed (card 7817570f). */
+    @Volatile var app: Context? = null
+
 
     /** Card e1f44cfb: one file (a song, a cover picture or a ZIP) into the shared upload folder "Hochgeladen/<batch>" on the
      *  server – streamed, with progress 0..1. Blocking. */

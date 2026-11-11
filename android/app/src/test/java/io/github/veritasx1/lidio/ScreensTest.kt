@@ -291,6 +291,21 @@ class ScreensTest {
         OwnMatches.found.clear(); OwnMatches.own = null
     }
 
+    /** Card 7817570f (Olaf: after ↓ the server symbol stayed grey, though the Lader had put the title there): the server's place
+     *  follows the Lader's job – grey, a ring while it loads, red once it is done. */
+    @Test
+    fun theServerSymbolFollowsTheLader() {
+        val key = "https://music.youtube.com/watch?v=lader-test"
+        assertEquals(Have.No, serverPlace(context, key, Have.No).have)
+        Lader.jobs[key] = "laden" to ""
+        assertTrue(serverPlace(context, key, Have.No).loading?.isNaN() == true)
+        Lader.jobs[key] = "fertig" to ""
+        assertEquals(Have.Yes, serverPlace(context, key, Have.No).have)
+        Lader.jobs[key] = "fehler" to "kaputt"
+        assertEquals(Have.Unknown, serverPlace(context, key, Have.Unknown).have)
+        Lader.jobs.remove(key)
+    }
+
     /** Card 5f02495f (Olaf 11.11.): three symbols, said in words – red/grey alone is not enough for TalkBack. */
     @Test
     fun threePlacesInWords() {

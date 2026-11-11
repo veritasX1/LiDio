@@ -143,6 +143,8 @@ fun WebLoadButton(hit: WebHit, state: AppState? = null, playlistId: String? = nu
                 val a = state?.account
                 if (Variant.PRIVATE && a != null) scope.launch(Dispatchers.IO) {
                     runCatching { if (Lader.available(a, state.address)) Lader.load(a, state.address, hit, playlistId, line, position) }
+                        // Card 7817570f: a failed hand-over was swallowed – now it says so (the phone's copy loads all the same).
+                        .onFailure { e -> android.os.Handler(android.os.Looper.getMainLooper()).post { state.notice = tr("Auf den Server laden ging nicht: {why}", "why" to (e.message ?: tr("Unbekannter Fehler"))) } }
                 }
             }
             // Card f4b437b7: the "!" says why before it tries again.
@@ -710,6 +712,8 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
             if (hit == null) return@LaunchedEffect
             if (Lader.jobs[hit.key] == null) withContext(Dispatchers.IO) {
                 runCatching { if (Lader.available(a, state.address)) Lader.load(a, state.address, hit, playlistId, line, MissingNote.position(line)) }
+                        // Card 7817570f: a failed hand-over was swallowed – now it says so (the phone's copy loads all the same).
+                        .onFailure { e -> android.os.Handler(android.os.Looper.getMainLooper()).post { state.notice = tr("Auf den Server laden ging nicht: {why}", "why" to (e.message ?: tr("Unbekannter Fehler"))) } }
             }
             while (Lader.jobs[hit.key]?.first.let { it != null && it !in setOf("fertig", "fehler") }) {
                 kotlinx.coroutines.delay(4000)
@@ -738,6 +742,8 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
                     val a = state.account
                     if (Variant.PRIVATE && a != null && playlistId != null) launch(Dispatchers.IO) {
                         runCatching { if (Lader.available(a, state.address)) Lader.load(a, state.address, hit, playlistId, line, MissingNote.position(line)) }
+                        // Card 7817570f: a failed hand-over was swallowed – now it says so (the phone's copy loads all the same).
+                        .onFailure { e -> android.os.Handler(android.os.Looper.getMainLooper()).post { state.notice = tr("Auf den Server laden ging nicht: {why}", "why" to (e.message ?: tr("Unbekannter Fehler"))) } }
                     }
                 }
             } } }
@@ -763,7 +769,7 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
         val nowhere = !onPhone && (web == null || MissingHits.nothing(line) || failed)
         // Card 5f02495f: phone · server · internet – missing here means: not on the server; the internet is grey when nothing
         // is to be had there (nothing found, loading failed) and unknown until the search has answered.
-        PlaceSymbols(Place(if (onPhone) Have.Yes else Have.No), Place(Have.No),
+        PlaceSymbols(Place(if (onPhone) Have.Yes else Have.No), found?.let { t -> web?.let { w -> serverPlace(context, t.asHit(w).key, Have.No) } } ?: Place(Have.No),
             if (web == null) null else Place(if (nowhere) Have.No else if (found != null || onPhone) Have.Yes else Have.Unknown),
             Modifier.padding(end = 6.dp))
         found?.duration?.takeIf { it > 0 }?.let { Label(duration(it), 13f, color = if (dim) ink.tertiary else ink.secondary, tabular = true, modifier = Modifier.padding(end = 4.dp)) }
