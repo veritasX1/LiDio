@@ -105,9 +105,14 @@ object GlassTone {
         while (true) {
             // Olaf 11.11. („das dunkle schaltet spät um … wirkt eher wie ein fehler“): 0.7 s was too slow – every 0.2 s, and the
             // change itself glides (App: 250 ms), like iOS.
-            kotlinx.coroutines.delay(200)
+            // Olaf 11.11. („die lidio app wirkt momentan wenig flüssig, eher schwerlastig“): reading the whole picture back every 0.2 s
+            // cost frames while scrolling. Now the glass only measures once what is behind it has come to rest (unchanged for 0.25 s) –
+            // it no longer turns light/dark, so the tint may follow a moment later.
+            kotlinx.coroutines.delay(250)
             val n = source.aufnahmen
             if (n == last) continue
+            kotlinx.coroutines.delay(250)
+            if (source.aufnahmen != n) continue          // still moving: wait for rest
             last = n
             val image = runCatching { source.bild() }.getOrNull() ?: continue
             // Olaf 11.11. („… unten das glaselement dunkel und wird sobald gescrollt wird hell … was wirkt noch immer stören“): no more
