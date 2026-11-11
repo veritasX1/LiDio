@@ -902,5 +902,8 @@
  " und ": " and ",
  "nicht {places}": "not {places}",
  "{places} nicht geprüft": "{places} not checked",
- " – Server grau, mit ↓ zum Laden": " – server grey, ↓ to load"
+ " – Server grau, mit ↓ zum Laden": " – server grey, ↓ to load",
+ "auf diesem Computer": "on this computer",
+ "Auf diesen Computer laden": "Load onto This Computer",
+ "{count} Titel fehlen auf dem Server – Server grau": "{count} songs missing on the server – server grey"
 }

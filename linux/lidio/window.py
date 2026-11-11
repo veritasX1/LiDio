@@ -12,7 +12,7 @@ from . import accounts
 from .covers import Cover
 from .servers import ServerError
 from .player import REPEAT_OFF, REPEAT_ONE
-from .widgets import Where, DownloadButton, LevelMeter, VolumeScale, show_play_state, GlassBox
+from .widgets import Where, Places, place_icon, DownloadButton, LevelMeter, VolumeScale, show_play_state, GlassBox
 from .more import MoreMixin
 from .importui import ImportMixin
 from .i18n import _
@@ -625,7 +625,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             row.star.set_tooltip_text(_("Lieblingstitel"))
             h.append(row.star)
             h.append(label(clock(t.duration) if t.duration else "", "track-time", xalign=1))
-            row.where = Where(self.app.offline, t, lambda: self.server)
+            row.where = Where(self.app.offline, t, lambda: self.server, net=None if PRIVAT else "absent")
             h.append(row.where)
             row.set_child(h)
             right = Gtk.GestureClick(button=3)
@@ -652,7 +652,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             h.append(Cover(36, 4))
             col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
             col.append(label(title, "title")); col.append(label(artist, "dim caption")); h.append(col)
-            off = Gtk.Image.new_from_icon_name("weather-overcast-symbolic"); off.add_css_class("dim"); h.append(off)
+            places = Places(False, False); places.set_first(place_icon("computer-symbolic", False), False); h.append(places)
             row = Gtk.ListBoxRow(child=h, activatable=False); row.set_tooltip_text(_("Fehlt auf dem Server"))
             row.position = int(m.group(1)) if m else None
             rows.append(row)
@@ -765,7 +765,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                     box.append(PRIVAT_UI.missing_tools(self, p, None))
                     rows = PRIVAT_UI.missing_rows(self, p, tracks)
                 else:
-                    box.append(label(_("{count} Titel fehlen auf dem Server – grau", count=len(p.missing)), "dim"))
+                    box.append(label(_("{count} Titel fehlen auf dem Server – Server grau", count=len(p.missing)), "dim"))
                     box.get_last_child().set_margin_start(28)
                     rows = self._missing_rows_public(p)
                 for r in sorted((r for r in rows if r.position), key=lambda r: r.position):

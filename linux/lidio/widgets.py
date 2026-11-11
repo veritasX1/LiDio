@@ -36,33 +36,82 @@ class Ring(Gtk.DrawingArea):
         cr.arc(w / 2, h / 2, r, -math.pi / 2, -math.pi / 2 + 2 * math.pi * max(0.02, self.progress)); cr.stroke()
 
 
-class Where(Gtk.Stack):
-    """The small symbol at the end of a title row: computer = on this computer, server = only on the server (click loads it),
-    a ring while it loads or waits."""
+def places_sentence(computer, server, net="absent"):
+    """Card 5f02495f: the three places in words – "Auf diesem Computer und im Netz, nicht auf dem Server" (True/False/None = not
+    checked; net None and no net at all are told apart by the caller passing net="absent")."""
+    names = [(computer, _("auf diesem Computer")), (server, _("auf dem Server"))] + ([] if net == "absent" else [(net, _("im Netz"))])
 
-    def __init__(self, offline, track, server_getter):
-        super().__init__(valign=Gtk.Align.CENTER, transition_type=Gtk.StackTransitionType.CROSSFADE)
+    def join(items):
+        return items[0] if len(items) == 1 else ", ".join(items[:-1]) + _(" und ") + items[-1]
+    yes = [n for h, n in names if h is True]; no = [n for h, n in names if h is False]; unknown = [n for h, n in names if h is None]
+    parts = ([join(yes)] if yes else []) + ([_("nicht {places}", places=join(no))] if no else []) + ([_("{places} nicht geprüft", places=join(unknown))] if unknown else [])
+    text = ", ".join(parts)
+    return text[:1].upper() + text[1:]
+
+
+def place_icon(icon, have):
+    """One of the three: red when the title is there, grey when not (or not known)."""
+    img = Gtk.Image(icon_name=icon, valign=Gtk.Align.CENTER)
+    img.add_css_class("place"); img.add_css_class("have" if have is True else "lacks")
+    return img
+
+
+class Places(Gtk.Box):
+    """Olaf 11.11.2026 (card 5f02495f), like the Android app: always three symbols at the end of a title's row – computer · server ·
+    net. Red = there, grey = not. The first slot is given by the caller (it may be a button that loads, or a ring)."""
+
+    def __init__(self, computer, server, net="absent"):
+        super().__init__(spacing=2, valign=Gtk.Align.CENTER, css_classes=["places"])
+        self.slot = Gtk.Box(valign=Gtk.Align.CENTER); self.append(self.slot)
+        self.server_icon = place_icon("network-server-symbolic", server); self.append(self.server_icon)
+        self.net_icon = None if net == "absent" else place_icon("weather-overcast-symbolic", net)
+        if self.net_icon is not None:
+            self.append(self.net_icon)
+        self.computer, self.server, self.net = computer, server, net
+        self.say()
+
+    def set_first(self, widget, have):
+        while (c := self.slot.get_first_child()) is not None:
+            self.slot.remove(c)
+        self.slot.append(widget); self.computer = have; self.say()
+
+    def say(self):
+        text = places_sentence(self.computer, self.server, self.net)
+        self.set_tooltip_text(text)
+        self.update_property([Gtk.AccessibleProperty.LABEL], [text])
+
+
+class Where(Places):
+    """A title from the own server: computer (red when here, grey button that loads it, ring while it loads or waits) ·
+    server (red) · net (not checked, LiDio privat only)."""
+
+    def __init__(self, offline, track, server_getter, net="absent"):
+        server = server_getter()
+        on_server = None if getattr(server, "kind", "") == "local" else True
+        super().__init__(False, on_server, net)
         self.offline, self.track = offline, track
-        local = Gtk.Image.new_from_icon_name("computer-symbolic"); local.add_css_class("where")
-        local.set_tooltip_text(_("Auf diesem Computer"))
-        self.add_named(local, "local")
-        load = Gtk.Button(icon_name="network-server-symbolic", css_classes=["flat", "where-button"], tooltip_text=_("Auf diesem Computer laden"))
-        load.update_property([Gtk.AccessibleProperty.LABEL], ["Auf diesem Computer laden"])
+        self.stack = Gtk.Stack(valign=Gtk.Align.CENTER, transition_type=Gtk.StackTransitionType.CROSSFADE)
+        self.stack.add_named(place_icon("computer-symbolic", True), "local")
+        load = Gtk.Button(css_classes=["flat", "place-button"], tooltip_text=_("Auf diesen Computer laden"))
+        load.set_child(place_icon("computer-symbolic", False))
+        load.update_property([Gtk.AccessibleProperty.LABEL], [_("Auf diesen Computer laden")])
         load.connect("clicked", lambda *_: offline.download([track]))
-        self.add_named(load, "server")
-        self.ring = Ring(); self.add_named(self.ring, "ring")
+        self.stack.add_named(load, "server")
+        self.ring = Ring(16); self.stack.add_named(self.ring, "ring")
+        self.set_first(self.stack, False)
         self.update()
 
     def update(self):
         s = self.offline.state(self.track)
         if s == "local":
-            self.set_visible_child_name("local")
+            self.stack.set_visible_child_name("local")
         elif s in ("loading", "waiting"):
             self.ring.set(self.offline.live.get(self.track.id), waiting=s == "waiting")
-            self.ring.set_tooltip_text(_("Wird geladen …") if s == "loading" else _("Wartet aufs Laden"))
-            self.set_visible_child_name("ring")
+            self.stack.set_visible_child_name("ring")
         else:
-            self.set_visible_child_name("server")
+            self.stack.set_visible_child_name("server")
+        if (s == "local") != (self.computer is True):
+            self.computer = s == "local"; self.say()
 
 
 class DownloadButton(Gtk.Button):

@@ -47,6 +47,12 @@
 
 /* where a title is (computer / server / loading), favourites, Start */
 .where { opacity: 0.45; -gtk-icon-size: 14px; }
+/* Card 5f02495f: computer · server · net – red where the title is, grey where not. */
+.place { -gtk-icon-size: 14px; min-width: 20px; }
+.place.have { color: @lidio_red; }
+.place.lacks { opacity: 0.35; }
+.place-button { min-width: 20px; min-height: 20px; padding: 0; }
+.place-button:hover .place.lacks { opacity: 1; color: @lidio_red; }
 .where-button { min-width: 22px; min-height: 22px; padding: 0; opacity: 0.4; }
 .where-button:hover { opacity: 1; color: @lidio_red; }
 image.favorite, button.favorite { color: @lidio_red; }
