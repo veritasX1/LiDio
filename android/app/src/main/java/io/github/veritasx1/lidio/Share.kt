@@ -10,7 +10,9 @@ data class Shared(val server: String, val id: String, val title: String, val art
         .filter { it.second.isNotEmpty() }.joinToString("&") { (k, v) -> "$k=" + Uri.encode(v) }
 
     /** The text that goes with the link (Signal shows it above). */
-    fun text(): String = "„$title“ von $artist – in LiDio anhören:\n${link()}"
+    /** Michelle 11.11. (card a56f517d): through tr() – on an English phone the text went out in German. */
+    fun text(): String = io.github.veritasx1.lidio.i18n.tr("„{title}“ von {artist} – in LiDio anhören:\n{link}",
+        "title" to title, "artist" to artist, "link" to link())
 
     companion object {
         /** Olaf 05.10.2026: the app pages live under lisoftware.de/<app> – no subdomain of its own. Card a19168e0: links
