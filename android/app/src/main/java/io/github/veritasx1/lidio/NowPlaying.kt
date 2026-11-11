@@ -51,6 +51,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -419,7 +421,13 @@ private fun QueueView(playback: Playback, server: MusicServer, modifier: Modifie
     val upcoming = queue.withIndex().drop(now + 1).toList()
     val next = upcoming.filter { it.value.id !in playback.autoplayed }
     val auto = upcoming.filter { it.value.id in playback.autoplayed }
-    val list = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = if (history.isEmpty()) 0 else history.size + 1)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val heard = remember(playback.current?.id) {
+        if (history.isNotEmpty()) emptyList() else Offline.titles(context, playback.accountId).filter { it.second == Index.HEARD }
+            .map { it.first }.filter { it.id != playback.current?.id }.take(20).reversed()
+    }
+    val above = if (history.isNotEmpty()) history.size else heard.size
+    val list = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = if (above == 0) 0 else above + 1)
     var dragging by remember { mutableStateOf<Int?>(null) }
     var dragY by remember { mutableFloatStateOf(0f) }
     val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { 60.dp.toPx() }
@@ -435,7 +443,11 @@ private fun QueueView(playback: Playback, server: MusicServer, modifier: Modifie
                     detectHorizontalDragGestures(onDragEnd = { if (swipe < -size.width * 0.35f) playback.remove(i); swipe = 0f },
                         onDragCancel = { swipe = 0f }) { _, dx -> swipe = (swipe + dx).coerceIn(-size.width.toFloat(), 0f) }
                 }
-                .clickable { playback.jump(i) }.semantics { contentDescription = tr("{title} von {artist}", "title" to t.title, "artist" to t.artist) },
+                .clickable { playback.jump(i) }.semantics {
+                    contentDescription = tr("{title} von {artist}", "title" to t.title, "artist" to t.artist)
+                    // Michelle 11.11. (3391e845): „Entfernen“ was only a swipe – for TalkBack it is an action of the row too.
+                    customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction(tr("Entfernen")) { playback.remove(i); true })
+                },
                 verticalAlignment = Alignment.CenterVertically) {
                 Cover(server.cover(t, 120), Modifier.size(44.dp).graphicsLayer { alpha = if (dim) 0.5f else 1f }, 5.dp)
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -458,8 +470,29 @@ private fun QueueView(playback: Playback, server: MusicServer, modifier: Modifie
         if (history.isNotEmpty()) {
             item { Label(tr("Verlauf"), 17f, 700, white, Modifier.padding(top = 4.dp, bottom = 6.dp)) }
             items(history, key = { "h${it.index}-${it.value.id}" }) { (i, t) -> row(i, t, dim = true, movable = false) }
+        } else if (heard.isNotEmpty()) {
+            // Michelle 11.11. (3391e845): at the start of a list there was no history – like Apple Music, what was heard last (a tap
+            // plays it). Scrolled up to see it; the list opens at „Als Nächstes“.
+            item { Label(tr("Verlauf"), 17f, 700, white, Modifier.padding(top = 4.dp, bottom = 6.dp)) }
+            items(heard, key = { "z-${it.id}" }) { t ->
+                Row(Modifier.fillMaxWidth().height(60.dp).clickable { playback.play(server, listOf(t)) }
+                    .semantics { contentDescription = tr("{title} von {artist}", "title" to t.title, "artist" to t.artist) },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Cover(server.cover(t, 120), Modifier.size(44.dp).graphicsLayer { alpha = 0.5f }, 5.dp)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) { Label(t.title, 15f, 500, soft); Label(t.artist, 13f, color = soft) }
+                }
+            }
         }
-        item { Label(tr("Als Nächstes"), 17f, 700, white, Modifier.padding(top = 8.dp, bottom = 6.dp)) }
+        // Michelle 11.11. (3391e845, Apple Music iOS 26/27): beside „Als Nächstes“ the three capsules Zufall · Wiederholen · Autoplay.
+        item {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Label(tr("Als Nächstes"), 17f, 700, white, Modifier.weight(1f))
+                QueueCapsule(Symbol.Shuffle, tr("Zufall"), playback.shuffle) { playback.toggleShuffle() }
+                QueueCapsule(if (playback.repeat == Player.REPEAT_MODE_ONE) Symbol.RepeatOne else Symbol.Repeat, tr("Wiederholen"),
+                    playback.repeat != Player.REPEAT_MODE_OFF) { playback.cycleRepeat() }
+                QueueCapsule(Symbol.Infinity, tr("Autoplay"), playback.autoplay) { playback.toggleAutoplay() }
+            }
+        }
         if (next.isEmpty()) item { Label(if (playback.autoplay) tr("Danach geht es mit Ähnlichem weiter.") else tr("Nichts mehr in der Warteschlange."), 13f, color = soft, modifier = Modifier.padding(bottom = 8.dp)) }
         items(next, key = { "n${it.index}-${it.value.id}" }) { (i, t) -> row(i, t, dim = false, movable = true) }
         if (auto.isNotEmpty()) {
@@ -471,6 +504,17 @@ private fun QueueView(playback: Playback, server: MusicServer, modifier: Modifie
             }
             items(auto, key = { "a${it.index}-${it.value.id}" }) { (i, t) -> row(i, t, dim = false, movable = true) }
         }
+    }
+}
+
+/** A capsule beside „Als Nächstes“: on = white with the symbol dark, off = a light glass with the symbol white (Apple Music). */
+@Composable
+private fun QueueCapsule(symbol: Symbol, label: String, on: Boolean, onClick: () -> Unit) {
+    Box(Modifier.padding(start = 8.dp).size(48.dp, 32.dp).clip(RoundedCornerShape(16.dp))
+        .background(if (on) Color.White else Color.White.copy(alpha = 0.16f))
+        .clickable(role = Role.Switch, onClick = onClick)
+        .semantics { contentDescription = label; stateDescription = if (on) tr("Ein") else tr("Aus") }, contentAlignment = Alignment.Center) {
+        SymbolIcon(symbol, if (on) Color(0xFF1C1C1E) else Color.White, 18.dp, weight = 2.2f)
     }
 }
 
