@@ -829,8 +829,8 @@ fun PlayButtons(state: AppState, server: MusicServer, tracks: List<Track>) {
             val mixed = if (server.kind == ServerKind.Web) OwnMatches.queue(state, server, tracks) else null
             if (mixed != null) state.playback.play(mixed.first, mixed.second, shuffled = shuffled) else state.playback.play(server, tracks, shuffled = shuffled)
         }
-        Capsule(Symbol.Play, tr("Wiedergabe"), Modifier.weight(1f)) { go(false) }
-        Capsule(Symbol.Shuffle, tr("Zufall"), Modifier.weight(1f)) { go(true) }
+        Capsule(Symbol.Play, tr("Wiedergabe"), Modifier.weight(1f), enabled = tracks.isNotEmpty()) { go(false) }
+        Capsule(Symbol.Shuffle, tr("Zufall"), Modifier.weight(1f), enabled = tracks.isNotEmpty()) { go(true) }
     }
 }
 

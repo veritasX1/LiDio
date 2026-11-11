@@ -318,6 +318,7 @@ fun duration(seconds: Int): String {
 
 /** "12 Titel, 48 Minuten" like Apple Music under an album. */
 fun summary(tracks: Int, seconds: Int): String {
+    if (tracks == 0) return tr("Keine Titel")          // not „0 Titel, 0 Minuten“ (Michelle 11.11.)
     // Michelle 11.11.: under 30 s it said „0 Minuten“ – like Music, a short list is „1 Minute“; the count by CLDR plural („1 song“).
     val minutes = ((seconds + 30) / 60).let { if (seconds > 0 && it == 0) 1 else it }
     val time = when {

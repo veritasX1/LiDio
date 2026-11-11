@@ -1,6 +1,7 @@
 package io.github.veritasx1.lidio
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -805,6 +806,14 @@ class ScreensTest {
         compose.onNodeWithContentDescription("Als Nächstes").performClick()
         compose.onNodeWithText("Oktave").assertExists()
         shot("07-als-naechstes")
+    }
+
+    /** Michelle 11.11.: an empty playlist has „Wiedergabe“/„Zufall“ greyed – nothing to play. */
+    @Test
+    fun nothingToPlayIsGreyed() {
+        compose.setContent { LiDioTheme(dark = false) { PlayButtons(state(), server, emptyList()) } }
+        compose.onNodeWithText("Wiedergabe").assertIsNotEnabled()
+        compose.onNodeWithText("Zufall").assertIsNotEnabled()
     }
 
     /** Card 77d30692 on Android: an empty page shows a symbol, a heading and how something gets there (iOS ContentUnavailableView). */

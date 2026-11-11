@@ -132,6 +132,8 @@ class PluralTest(unittest.TestCase):
         self.assertEqual(["1 song, 1 minute", "2 songs, 50 minutes"], en[:2])
         self.assertIn("1 song,", en[2])
         self.assertEqual(["1 titre, 1 minute", "2 titres, 50 minutes"], run("fr")[:2])
+        from lidio.window import summary
+        self.assertEqual("Keine Titel", summary(0, 0))       # an empty playlist (Michelle 11.11.)
 
 
 class PrivacyTest(unittest.TestCase):

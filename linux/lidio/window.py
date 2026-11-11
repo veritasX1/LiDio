@@ -54,6 +54,8 @@ def clock(seconds):
 def summary(n, seconds):
     """„12 Titel, 48 Minuten“ like Music. Michelle 11.11.: English said „1 tracks“ and short lists „0 Minuten“ – the count by CLDR
     plural, and under a minute it is „1 Minute“ (Music rounds up), the same text as on Android."""
+    if n == 0:
+        return _("Keine Titel")          # not „0 Titel, 0 Minuten“ (Michelle 11.11.)
     minutes = round(seconds / 60)
     if seconds > 0 and minutes == 0:
         minutes = 1
@@ -850,6 +852,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         shuf = Gtk.Button(css_classes=["red-button"]); shuf.set_child(Gtk.Label(label=_("⤮  Zufall")))
         shuf.connect("clicked", lambda *_: self.player.play(self.server, tracks, shuffled=True))
         row.append(play); row.append(shuf)
+        # Michelle 11.11. (card 77d30692): an empty playlist had „Wiedergabe“/„Zufall“ live with nothing to play – greyed, like Music.
+        if not tracks:
+            play.set_sensitive(False); shuf.set_sensitive(False)
         row.append(Gtk.Box(hexpand=True))
         if tracks and getattr(self.server, "kind", "") != "local":
             d = DownloadButton(self, tracks); self._downloads.append(d); row.append(d)

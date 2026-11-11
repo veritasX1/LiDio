@@ -20,6 +20,7 @@ class ModelTest {
         // Michelle 11.11.: under 30 s it said „0 Minuten“ – Music rounds a short list up to a minute; nothing known stays 0.
         assertEquals("1 Titel, 1 Minute", summary(1, 20))
         assertEquals("3 Titel, 0 Minuten", summary(3, 0))
+        assertEquals("Keine Titel", summary(0, 0))
     }
 
     @Test

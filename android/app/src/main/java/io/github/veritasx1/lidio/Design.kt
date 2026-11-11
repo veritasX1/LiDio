@@ -295,14 +295,16 @@ fun IosSwitch(on: Boolean, description: String, enabled: Boolean = true, onChang
 
 /** Apple Music's capsule buttons under an album ("Wiedergabe", "Zufall"): grey fill, tint text and symbol. */
 @Composable
-fun Capsule(symbol: Symbol, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun Capsule(symbol: Symbol, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val ink = Ink
+    // Michelle 11.11.: with nothing to play (an empty playlist) the capsule is greyed and does nothing, like Music.
+    val colour = if (enabled) ink.tint else ink.tertiary
     Row(modifier.clip(RoundedCornerShape(10.dp)).background(ink.fill.copy(alpha = if (ink.dark) 0.36f else 0.12f))
-        .clickable(role = Role.Button, onClick = onClick).padding(vertical = 13.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(vertical = 13.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically) {
-        SymbolIcon(symbol, ink.tint, 18.dp, filled = true)
+        SymbolIcon(symbol, colour, 18.dp, filled = true)
         Box(Modifier.width(6.dp))
-        Label(label, 17f, 600, ink.tint)
+        Label(label, 17f, 600, colour)
     }
 }
 
