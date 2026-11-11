@@ -173,7 +173,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
 
         # ---- sidebar ----
         # Card a9a752f0 (Olaf: too little glass): in the Modern look the sidebar floats as glass over the content (macOS 27).
-        side = GlassBox(None, radius=18, orientation=Gtk.Orientation.VERTICAL); self.side = side
+        side = GlassBox(None, radius=18, lens=False, orientation=Gtk.Orientation.VERTICAL); self.side = side
         self.search = Gtk.SearchEntry(placeholder_text=_("Suchen"), margin_start=10, margin_end=10, margin_top=10, margin_bottom=4)
         self.search.connect("search-changed", self._search_changed)
         # Card bc1257a8: Enter searches at once (typing waits for a pause).

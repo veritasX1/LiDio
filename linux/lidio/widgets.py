@@ -408,9 +408,12 @@ class GlassBox(Gtk.Box):
     BAND = 0.32        # the band's depth, as a share of the half height
     BLUR = 2.0
 
-    def __init__(self, source, radius=None, **kw):
+    def __init__(self, source, radius=None, lens=True, **kw):
         super().__init__(**kw)
         self.radius = radius           # None = a capsule (half the height)
+        # Olaf 11.11. („der inhalt hängt beim scrollen hinterher“): the bent band draws the whole content again per frame – only where
+        # it shows (the capsule, top and bottom); the tall sidebar goes without.
+        self.lens = lens
         self.dark = False
         self.failed = False
         self.source = self.paint = None
@@ -499,7 +502,7 @@ class GlassBox(Gtk.Box):
         # … and only the band along the edge bent: the same content, magnified, shown through a mask that is opaque at the
         # edge and clear inside (vertical for top and bottom, horizontal for the round ends).
         band = max(4.0, (h / 2) * self.BAND * 2)
-        for vertical in (True, False):
+        for vertical in ((True,) if self.lens else ()):
             length = h if vertical else w
             edge = min(0.49, band / length)
             stops = [Gsk.ColorStop() for _ in range(4)]
