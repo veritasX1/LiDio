@@ -384,11 +384,11 @@ fun LibraryScreen(state: AppState, server: MusicServer) {
     var editing by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
         largeTitle(tr("Mediathek"), trailing = {
-            Label(if (editing) tr("Fertig") else tr("Bearbeiten"), 17f, if (editing) 600 else 400, ink.tint,
-                Modifier.padding(end = 12.dp).clickable(role = Role.Button) { editing = !editing })
+            // Card 230b252e: glass like „Zurück“ (Modern).
+            TopTextButton(if (editing) tr("Fertig") else tr("Bearbeiten"), bold = editing) { editing = !editing }
+            Box(Modifier.width(8.dp))
             // Olaf 05.10.2026: the settings behind a gear, not a server symbol.
-            Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = tr("Einstellungen")) { state.open(Route.Servers) }
-                .semantics { contentDescription = tr("Einstellungen") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Gear, ink.tint, 24.dp) }
+            TopSymbolButton(Symbol.Gear, tr("Einstellungen")) { state.open(Route.Servers) }
         })
         // iOS 26: what is pinned stands above everything (long press on an album or a playlist → Anheften).
         item { PinnedGrid(state, server) }
@@ -550,11 +550,9 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             if (mixtapes) largeTitle(tr("Mixtapes"), topInset = false, trailing = {
                 // A new Mixtape just for oneself: a name, an empty playlist marked as Mixtape – fill it with "Zur Playlist hinzufügen".
-                Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = tr("Neues Mixtape")) { naming = true }
-                    .semantics { contentDescription = tr("Neues Mixtape") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Plus, Ink.tint, 24.dp, weight = 2.2f) }
+                TopSymbolButton(Symbol.Plus, tr("Neues Mixtape")) { naming = true }
             }) else largeTitle(tr("Playlists"), topInset = false, trailing = {
-                Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = tr("Playlist importieren")) { state.open(Route.Import) }
-                    .semantics { contentDescription = tr("Playlist importieren") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Plus, Ink.tint, 24.dp, weight = 2.2f) }
+                TopSymbolButton(Symbol.Plus, tr("Playlist importieren")) { state.open(Route.Import) }
             })
             loading(lists, retry) { list ->
                 if (list.isEmpty()) item { Label(if (mixtapes) tr("Noch keine Mixtapes. Eine Playlist lange drücken → „Als Mixtape teilen“.") else tr("Noch keine Playlists auf diesem Server."),
@@ -895,11 +893,10 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
         var ground by remember(route.id) { mutableStateOf<Color?>(null) }
         PageFrame(state, modern, ground, title = route.name, trailing = load.value?.takeIf { server.kind != ServerKind.Local }?.let { {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (editable) Label(if (editing) tr("Fertig") else tr("Bearbeiten"), 17f, if (editing) 600 else 400, Ink.tint,
-                    Modifier.padding(horizontal = 8.dp).clickable(role = Role.Button) {
+                if (editable) TopTextButton(if (editing) tr("Fertig") else tr("Bearbeiten"), bold = editing) {
                         if (editing) { editing = false; order = null; if (moved) { moved = false; state.generation++ } }
                         else { order = it.second; editing = true }
-                    })
+                    }
                 if (editing) return@Row
                 if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin || server.kind == ServerKind.Navidrome)
                     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { sharing = true }.semantics { contentDescription = tr("Freigeben") },

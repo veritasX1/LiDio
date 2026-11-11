@@ -197,6 +197,25 @@ fun GlassCircle(symbol: Symbol, description: String, size: Dp = 44.dp, onClick: 
     }
 }
 
+/** Card 230b252e (Michelle, HIG: „Zurück“ was a glass circle, „+“, „Bearbeiten“ and the gear stood bare beside the large
+ *  title): every button at the top is glass in the Modern look – symbols as circles, words as a capsule; Classic as before. */
+@Composable
+fun TopSymbolButton(symbol: Symbol, description: String, onClick: () -> Unit) {
+    if (LocalModern.current) GlassCircle(symbol, description, 40.dp, onClick)
+    else Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = description, onClick = onClick)
+        .semantics { contentDescription = description }, contentAlignment = Alignment.Center) { SymbolIcon(symbol, Ink.tint, 24.dp, weight = 2.2f) }
+}
+
+@Composable
+fun TopTextButton(text: String, bold: Boolean = false, onClick: () -> Unit) {
+    if (LocalModern.current) Box(Modifier.height(40.dp).drawBehind {
+            drawRoundRect(Color.Black.copy(alpha = 0.05f), topLeft = androidx.compose.ui.geometry.Offset(0f, 1.5f.dp.toPx()), size = size,
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
+        }.glass(RoundedCornerShape(20.dp), 0.dp, blur = LocalLiGlas.current != null).clickable(role = Role.Button, onClick = onClick)
+        .padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { Label(text, 17f, if (bold) 600 else 500, Ink.label) }
+    else Label(text, 17f, if (bold) 600 else 400, Ink.tint, Modifier.padding(horizontal = 8.dp).clickable(role = Role.Button, onClick = onClick))
+}
+
 /** Bottom of the "Modern" look: the mini player as a glass capsule, below it the tab bar as a glass pill and Search as its own
  *  glass circle beside it – like Music in iOS 26. Scrolling down shrinks it (card 100fe1a1, Olaf: „weich schrumpfen“): one
  *  progress value runs from 0 (full) to 1 (small) on a spring without overshoot, and everything follows it – the pill narrows
