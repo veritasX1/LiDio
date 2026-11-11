@@ -211,6 +211,7 @@
  "Gehörtes behalten": "Garder ce qui est écouté",
  "Gehörtes löschen": "Supprimer les écoutés",
  "Geladen": "Téléchargés",
+ "{done} von {total} geladen": "{done} sur {total} téléchargés",
  "Geladen {mb} · Gehört {mb2}": "Téléchargés {mb} · Écoutés {mb2}",
  "Geladen – entfernen": "Téléchargé – retirer",
  "Geladene Musik ansehen": "Voir la musique téléchargée",

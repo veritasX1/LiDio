@@ -114,8 +114,12 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     /** Card e05d2e1f: not "Various Artists" (Emby's own similar artists name it, Michael Jackson's twice). */
     override fun similarArtists(id: String): List<Artist> = runCatching {
         // Card ff2a0e0d: not the artist itself under its second Emby entry (FiNCH was "similar" to FiNCH).
-        val name = runCatching { get("/Users/$userId/Items/$id").str("Name") }.getOrNull()
-        get("/Artists/$id/Similar", "UserId" to userId, "Limit" to 14, "Fields" to "ProviderIds").arr("Items").objects()
+        val item = runCatching { get("/Users/$userId/Items/$id") }.getOrNull()
+        val name = item?.str("Name")
+        // Michelle 11.11.: FiNCH's similar artists were still the US band's – then the right entry's, or none.
+        val right = item?.takeIf { !mistaken(it) }?.let { rightBrainz(id, it) }
+        val asked = if (right == null) id else name?.let { namesakeByBrainz(it, id, right) }?.id() ?: return@runCatching emptyList()
+        get("/Artists/$asked/Similar", "UserId" to userId, "Limit" to 14, "Fields" to "ProviderIds").arr("Items").objects()
             .filterNot(::various).filterNot { name != null && it.str("Name").equals(name, true) }.map(::artist).take(12) }.getOrDefault(emptyList())
 
     override fun albums(order: AlbumOrder, size: Int, offset: Int): List<Album> {

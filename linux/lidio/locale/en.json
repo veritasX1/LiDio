@@ -211,6 +211,7 @@
  "Gehörtes behalten": "Keep what you play",
  "Gehörtes löschen": "Delete played",
  "Geladen": "Downloaded",
+ "{done} von {total} geladen": "{done} of {total} downloaded",
  "Geladen {mb} · Gehört {mb2}": "Downloaded {mb} · Played {mb2}",
  "Geladen – entfernen": "Downloaded – remove",
  "Geladene Musik ansehen": "View downloaded music",

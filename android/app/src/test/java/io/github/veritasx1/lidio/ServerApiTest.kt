@@ -247,7 +247,8 @@ class ServerApiTest {
         answers["/emby/Artists"] = """{"Items":[{"Id":"ar1","Name":"Testfink","ProviderIds":{"MusicBrainzArtist":"band"}},
             {"Id":"ar5","Name":"Testfink Asozial","ImageTags":{"Primary":"q"},"Overview":"Ein Rapper.","ProviderIds":{"MusicBrainzArtist":"rapper"}},
             {"Id":"ar2","Name":"Testfink","ImageTags":{"Primary":"y"},"Overview":"Ein Rapper aus Frankfurt (Oder).","ProviderIds":{"MusicBrainzArtist":"rapper"}}]}"""
-        answers["/emby/Artists/ar1/Similar"] = """{"Items":[{"Id":"ar2","Name":"testfink"},{"Id":"ar4","Name":"Kreis Quartett"}]}"""
+        answers["/emby/Artists/ar1/Similar"] = """{"Items":[{"Id":"ar2","Name":"testfink"},{"Id":"ar7","Name":"Andere Band"}]}"""
+        answers["/emby/Artists/ar2/Similar"] = """{"Items":[{"Id":"ar1","Name":"Testfink"},{"Id":"ar4","Name":"Kreis Quartett"}]}"""
         val server = MediaBrowserServer(ServerKind.Emby, base, "u1", "tok-1", "geraet-1")
         val head = server.artistHead("ar1")
         assertEquals("Ein Rapper aus Frankfurt (Oder).", head.about)

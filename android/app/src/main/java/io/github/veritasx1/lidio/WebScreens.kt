@@ -616,12 +616,22 @@ fun MissingHeader(state: AppState, missing: List<String>) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Label("${missing.size} " + (if (missing.size == 1) tr("Titel fehlt") else tr("Titel fehlen")) + tr(" auf dem Server") +
             if (Variant.PRIVATE) tr(" – grau, mit ↓ zum Laden") else tr(" – grau"), 13f, color = Ink.secondary, lines = 2, modifier = Modifier.weight(1f))
-        if (Variant.PRIVATE) Label(asking ?: tr("Alle laden"), 15f, 400, Ink.tint, Modifier.clickable(role = Role.Button, enabled = asking == null) {
+        // Michelle 11.11.: "In der Warteschlange" stayed for good, though both titles were loaded long since – once queued, the
+        // label follows the downloads themselves: how many are loaded, then "Geladen".
+        val shown = if (asking != QUEUED) asking ?: tr("Alle laden") else {
+            WebDownloads.jobs
+            val states = missing.mapNotNull { MissingHits.known(context, it) }.map { t -> WebDownloads.jobFor(Variant.key(t.path ?: Variant.watch(t.id)))?.state }
+            val done = states.count { it == WebJob.State.Done }
+            if (states.isNotEmpty() && done == states.size) tr("Geladen") else tr("{done} von {total} geladen", "done" to done, "total" to missing.size)
+        }
+        if (Variant.PRIVATE) Label(shown, 15f, 400, Ink.tint, Modifier.clickable(role = Role.Button, enabled = asking == null) {
             asking = tr("Sucht …")
-            WebDownloads.addSearched(context, missing.map(MissingNote::wanted)) { done, total -> asking = if (done < total) "$done/$total" else tr("In der Warteschlange") }
+            WebDownloads.addSearched(context, missing.map(MissingNote::wanted)) { done, total -> asking = if (done < total) "$done/$total" else QUEUED }
         }.padding(start = 12.dp))
     }
 }
+
+private const val QUEUED = "\u0000eingereiht"
 
 /** Bumped when found covers arrive, so the grey rows redraw. */
 object MissingTick { val value = androidx.compose.runtime.mutableIntStateOf(0) }
