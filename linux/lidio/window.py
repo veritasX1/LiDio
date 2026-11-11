@@ -825,15 +825,30 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         state = {"offset": 0, "busy": False, "done": False, "first": True}
         server = self.server
 
+        def near_end():
+            adj = scroll.get_vadjustment()
+            return adj.get_value() + adj.get_page_size() >= adj.get_upper() - 600
+
         def show(tracks):
-            state["busy"] = False
             if self.server is not server:
-                return
+                state["busy"] = False; return
             if state["first"] and tracks:
                 box.append(self._wrap(self._play_buttons(tracks))); state["first"] = False
-            if tracks:
-                box.append(self.track_list(tracks, show_art=True))
             state["offset"] += len(tracks); state["done"] = len(tracks) < 500
+            # Michelle 11.11.: 500 rows at once held the window (7 615 of 37 322 after 71 s) – 100 at a time between frames; and
+            # „end reached“ comes only once, so while the end is still in sight the next part follows by itself.
+            parts = [tracks[i:i + 100] for i in range(0, len(tracks), 100)]
+
+            def step():
+                if box.get_root() is None and box.get_parent() is None:
+                    state["busy"] = False; return False
+                if parts:
+                    box.append(self.track_list(parts.pop(0), show_art=True)); return True
+                state["busy"] = False
+                if near_end():
+                    more()
+                return False
+            GLib.idle_add(step)
 
         def more(*_a):
             if state["busy"] or state["done"]:
