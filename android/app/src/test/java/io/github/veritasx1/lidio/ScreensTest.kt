@@ -375,6 +375,11 @@ class ScreensTest {
         assertTrue(tint > 0.35f || dark)
         // All dark under dark glass stays dark (no flicker).
         assertEquals(true, GlassTone.decide(darkCover, current = true).first)
+        // Michelle 11.11. (194fe99a): over white, dark glass turns light at once – it no longer stays because it still carries.
+        assertEquals(false, GlassTone.decide(white, current = true).first)
+        // A mid grey keeps whatever it is (no flicker in between).
+        val grey = List(200) { floatArrayOf(0.62f, 0.62f, 0.62f) }
+        assertEquals(true, GlassTone.decide(grey, current = true).first); assertEquals(false, GlassTone.decide(grey, current = false).first)
     }
 
     /** Card cb121663: the symbols small in front of the artist line – the grey phone's area is 48 × 30 dp but reaches only

@@ -655,6 +655,8 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
     val (all, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:playlists", server, state.generation) { server.playlists() }
     val lists = if (!mixtapes) all else Load(all.value?.filter { it.mixtape }, all.error, all.loading)
     val deezerUser = remember { state.playback.settings.deezerUser }
+    var allDeezer by remember { mutableStateOf(false) }
+    var allSpotify by remember { mutableStateOf(false) }
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val spotifyIn = remember(state.generation) { SpotifyLogin.signedIn(appContext) }
     val (spotifyLists, retrySpotify) = rememberLoad(spotifyIn, state.generation) { if (!spotifyIn) emptyList() else SpotifyLogin.myPlaylists(appContext) }
@@ -677,6 +679,39 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
             }) else largeTitle(tr("Playlists"), topInset = false, trailing = {
                 TopSymbolButton(Symbol.Plus, tr("Playlist importieren")) { state.open(Route.Import) }
             })
+            // Card ad6de1a3: signed in at Spotify – the own playlists, private ones too.
+            if (!mixtapes && spotifyIn) {
+                item { SectionHeader(tr("Deine Spotify-Playlists")) }
+                loading(spotifyLists, retrySpotify) { list ->
+                    val shown = if (allSpotify || list.size <= 6) list else list.take(5)
+                    items(shown, key = { "sp-" + it.id }) { rl ->
+                        ListRow(rl.name, listOfNotNull("Spotify", rl.count.takeIf { it > 0 }?.let { tr("{it} Titel", "it" to it) }).joinToString(" · "),
+                            onClick = { state.open(Route.RemotePage(rl)) }, height = 68.dp,
+                            leading = { Cover(rl.cover, Modifier.size(56.dp), 6.dp) })
+                    }
+                    if (shown.size < list.size) item {
+                        ListRow(tr("Alle {n} zeigen", "n" to list.size), onClick = { allSpotify = true }, titleColor = Ink.tint, height = 48.dp)
+                    }
+                }
+            }
+            // Card ad6de1a3: the own Deezer profile's public playlists – at the top (Michelle: at the bottom after ~11 screens nobody found them).
+            if (!mixtapes && deezerUser.isNotEmpty()) {
+                item { SectionHeader(tr("Deine Deezer-Playlists")) }
+                loading(deezerLists, retryDeezer) { list ->
+                    if (list.isEmpty()) item { Label(tr("Dein Deezer-Profil hat keine öffentlichen Playlists."), 15f, color = Ink.secondary, lines = 2, modifier = Modifier.padding(16.dp)) }
+                    val shown = if (allDeezer || list.size <= 6) list else list.take(5)
+                    items(shown, key = { "dz-" + it.id }) { rl ->
+                        ListRow(rl.name, listOfNotNull("Deezer", rl.count.takeIf { it > 0 }?.let { tr("{it} Titel", "it" to it) }).joinToString(" · "),
+                            onClick = { state.open(Route.RemotePage(rl)) }, height = 68.dp,
+                            leading = { Cover(rl.cover, Modifier.size(56.dp), 6.dp) })
+                    }
+                    if (shown.size < list.size) item {
+                        ListRow(tr("Alle {n} zeigen", "n" to list.size), onClick = { allDeezer = true }, titleColor = Ink.tint, height = 48.dp)
+                    }
+                }
+            }
+            // With Deezer/Spotify above, the server's own get their heading.
+            if (!mixtapes && (spotifyIn || deezerUser.isNotEmpty())) item { SectionHeader(tr("Auf deinem Server")) }
             loading(lists, retry) { list ->
                 if (list.isEmpty()) item { Label(if (mixtapes) tr("Noch keine Mixtapes. Eine Playlist lange drücken → „Als Mixtape teilen“.") else tr("Noch keine Playlists auf diesem Server."),
                     15f, color = Ink.secondary, lines = 3, modifier = Modifier.padding(16.dp)) }
@@ -688,29 +723,6 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
                         onClick = { state.open(Route.PlaylistPage(playlist.id, playlist.name, web = server.kind == ServerKind.Web)) },
                         onLongClick = { menu = true }, height = 68.dp,
                         leading = { Cover(server.playlistCover(playlist, 160), Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
-                }
-            }
-            // Card ad6de1a3: signed in at Spotify – the own playlists, private ones too.
-            if (!mixtapes && spotifyIn) {
-                item { SectionHeader(tr("Deine Spotify-Playlists")) }
-                loading(spotifyLists, retrySpotify) { list ->
-                    items(list, key = { "sp-" + it.id }) { rl ->
-                        ListRow(rl.name, listOfNotNull("Spotify", rl.count.takeIf { it > 0 }?.let { tr("{it} Titel", "it" to it) }).joinToString(" · "),
-                            onClick = { state.open(Route.RemotePage(rl)) }, height = 68.dp,
-                            leading = { Cover(rl.cover, Modifier.size(56.dp), 6.dp) })
-                    }
-                }
-            }
-            // Card ad6de1a3: the own Deezer profile's public playlists below the server's.
-            if (!mixtapes && deezerUser.isNotEmpty()) {
-                item { SectionHeader(tr("Deine Deezer-Playlists")) }
-                loading(deezerLists, retryDeezer) { list ->
-                    if (list.isEmpty()) item { Label(tr("Dein Deezer-Profil hat keine öffentlichen Playlists."), 15f, color = Ink.secondary, lines = 2, modifier = Modifier.padding(16.dp)) }
-                    items(list, key = { "dz-" + it.id }) { rl ->
-                        ListRow(rl.name, listOfNotNull("Deezer", rl.count.takeIf { it > 0 }?.let { tr("{it} Titel", "it" to it) }).joinToString(" · "),
-                            onClick = { state.open(Route.RemotePage(rl)) }, height = 68.dp,
-                            leading = { Cover(rl.cover, Modifier.size(56.dp), 6.dp) })
-                    }
                 }
             }
         }

@@ -937,5 +937,7 @@
  "nicht geprüft: {places}": "not checked: {places}",
  "Handy": "Phone",
  "Netz": "Internet",
- "Computer": "Computer"
+ "Computer": "Computer",
+ "Alle {n} zeigen": "Show All {n}",
+ "Auf deinem Server": "On Your Server"
 }

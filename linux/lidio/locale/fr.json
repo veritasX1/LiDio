@@ -937,5 +937,7 @@
  "nicht geprüft: {places}": "non vérifié : {places}",
  "Handy": "Téléphone",
  "Netz": "Internet",
- "Computer": "Ordinateur"
+ "Computer": "Ordinateur",
+ "Alle {n} zeigen": "Tout afficher ({n})",
+ "Auf deinem Server": "Sur ton serveur"
 }

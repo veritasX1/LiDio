@@ -160,11 +160,16 @@ object GlassTone {
         // Light glass carries black writing – its worst ground is the darkest fifth; dark glass white writing – the brightest.
         val light = needed(darkest, floatArrayOf(1f, 1f, 1f), floatArrayOf(0x3C / 255f, 0x3C / 255f, 0x43 / 255f), 0.35f)
         val dark = needed(brightest, floatArrayOf(0x2C / 255f, 0x2C / 255f, 0x2E / 255f), floatArrayOf(0xEB / 255f, 0xEB / 255f, 0xF5 / 255f), 0.30f)
-        val keep = if (current) dark else light
-        val other = if (current) light else dark
+        // Michelle 11.11. (194fe99a): dark → light came ~0.75 s late – dark glass still carried its writing over white and so it stayed.
+        // Like iOS the ground decides: over a light ground light glass, over a dark one dark; only in between (a band, against
+        // flicker) the current choice stays. The chosen kind takes the tint it needs; if it cannot get there, the other one.
+        val ground = luminance(mean(colours))
+        val wantDark = when { ground < 0.30f -> true; ground > 0.45f -> false; else -> current }
+        val want = if (wantDark) dark else light
+        val other = if (wantDark) light else dark
         return when {
-            keep != null && (keep <= 0.5f || other == null || keep <= other) -> current to keep
-            other != null -> !current to other
+            want != null -> wantDark to want
+            other != null -> !wantDark to other
             else -> current to 0.92f
         }
     }
