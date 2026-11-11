@@ -477,6 +477,7 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
         }
         // Card 121e96f0: in alphabetical order the A–Z index on the right; a letter not loaded yet is asked of the server.
         val canJump = order == AlbumOrder.Alphabetical && (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin)
+        val albumStarts = remember(server, order, state.generation) { java.util.concurrent.ConcurrentHashMap<String, Int>() }
         val albumSections = remember(pages.items) {
             val out = ArrayList<Pair<String, MutableList<Album>>>()
             for (a in pages.items) {
@@ -510,7 +511,10 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
                 if (index < 0) null else index + (list.layoutInfo.totalItemsCount - albumSections.sumOf { 1 + (it.second.size + 1) / 2 } - (if (pages.loading || pages.error != null) 1 else 0))
             }, Modifier.align(Alignment.CenterEnd).padding(bottom = LocalBottomChrome.current)) { letter ->
                 scope.launch {
-                    val at = withContext(Dispatchers.IO) { server.albumOffset(letter) }
+                    // Olaf's Emby on a Pi needs a moment for the ~14 looks – it says so at once (laden verschleiern), and a letter found
+                    // is kept for this list.
+                    if (albumStarts[letter] == null) state.notice = tr("Sucht „{letter}“ …", "letter" to letter)
+                    val at = albumStarts[letter] ?: withContext(Dispatchers.IO) { server.albumOffset(letter) }?.also { albumStarts[letter] = it }
                     android.util.Log.i("LiDioAZ", "alben buchstabe=$letter ziel=$at geladen=${pages.start}+${pages.items.size}")
                     if (at == null) { state.notice = tr("„{letter}“ ließ sich gerade nicht finden.", "letter" to letter); return@launch }
                     if (at - pages.start in pages.items.indices) {
@@ -605,6 +609,7 @@ fun TracksScreen(state: AppState, server: MusicServer) {
                 scope.launch {
                     // Michelle 11.11.: once a tap on M moved nothing – a failed search now says so, and a place already loaded is
                     // scrolled to instead of being left silently.
+                    if (starts[letter] == null) state.notice = tr("Sucht „{letter}“ …", "letter" to letter)
                     val at = starts[letter] ?: withContext(Dispatchers.IO) { server.trackOffset(letter) }?.also { starts[letter] = it }
                     android.util.Log.i("LiDioAZ", "titel buchstabe=$letter ziel=$at geladen=${pages.start}+${pages.items.size}")
                     if (at == null) { state.notice = tr("„{letter}“ ließ sich gerade nicht finden.", "letter" to letter); return@launch }

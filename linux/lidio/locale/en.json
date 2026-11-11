@@ -932,5 +932,6 @@
  "Spotify: Anmeldung abgebrochen ({why}).": "Spotify: sign-in cancelled ({why}).",
  "Spotify hat keinen Code geschickt.": "Spotify sent no code.",
  "Die Anmeldung bei Spotify ist abgelaufen – bitte neu starten.": "The Spotify sign-in expired – please start again.",
- "Spotify hat die Anmeldung abgelehnt.": "Spotify refused the sign-in."
+ "Spotify hat die Anmeldung abgelehnt.": "Spotify refused the sign-in.",
+ "Sucht „{letter}“ …": "Looking for “{letter}” …"
 }
