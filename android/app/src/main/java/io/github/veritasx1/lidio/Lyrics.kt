@@ -45,6 +45,13 @@ object Lyrics {
         l.ms?.let { "[%02d:%02d.%02d] ".format(it / 60000, it / 1000 % 60, it % 1000 / 10) + l.text } ?: l.text
     }
 
+    /** Card 75f13efd (Michelle: „Burning Love“ paused at 0:08 showed the last line): where a text came from and its first and last
+     *  times – Logcat tag LiDioText. */
+    private fun log(source: String, lines: List<LyricLine>?) {
+        val timed = lines.orEmpty().mapNotNull { it.ms }
+        android.util.Log.i("LiDioText", "quelle=$source zeilen=${lines?.size ?: 0} erste=${timed.firstOrNull()} letzte=${timed.lastOrNull()}")
+    }
+
     /** The line playing at this position (synchronised texts only). */
     fun current(lines: List<LyricLine>, positionMs: Long): Int = lines.indexOfLast { (it.ms ?: Long.MAX_VALUE) <= positionMs + 250 }
 
@@ -55,11 +62,11 @@ object Lyrics {
     fun load(context: Context, server: MusicServer?, track: Track, internet: Boolean): List<LyricLine>? {
         val file = File(dir(context), key(track) + ".lrc")
         val none = File(dir(context), key(track) + ".keine")
-        if (file.exists()) return parse(file.readText()).ifEmpty { null }
+        if (file.exists()) return parse(file.readText()).ifEmpty { null }.also { log("gespeichert", it) }
         if (none.exists() && System.currentTimeMillis() - none.lastModified() < 7 * 24 * 3600_000L && server == null) return null
         // 1. The server already has it (.lrc beside the file, embedded, or uploaded before).
         server?.let { s -> runCatching { s.lyrics(track) }.getOrNull()?.takeIf { it.isNotBlank() }?.let { text ->
-            file.writeText(text); return parse(text).ifEmpty { null } } }
+            file.writeText(text); return parse(text).ifEmpty { null }.also { log("server", it) } } }
         if (none.exists() && System.currentTimeMillis() - none.lastModified() < 7 * 24 * 3600_000L) return null
         if (!internet) return null
         // 2. LRCLIB – synchronised where it has it.
@@ -67,7 +74,7 @@ object Lyrics {
         if (text.isNullOrBlank()) { runCatching { none.writeText("") }; return null }
         file.writeText(text)
         server?.let { s -> runCatching { s.saveLyrics(track, text) } }
-        return parse(text).ifEmpty { null }
+        return parse(text).ifEmpty { null }.also { log("lrclib", it) }
     }
 
     /** LRCLIB's exact match (artist, title, length), else its search. Instrumentals have no text. */

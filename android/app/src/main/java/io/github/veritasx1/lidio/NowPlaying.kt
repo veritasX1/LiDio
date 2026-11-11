@@ -393,7 +393,10 @@ private fun LyricsView(lines: List<LyricLine>, position: Long, modifier: Modifie
     val synced = lines.any { it.ms != null }
     val current = if (synced) Lyrics.current(lines, position) else -1
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
-    LaunchedEffect(current) { if (current >= 0) list.animateScrollToItem((current - 1).coerceAtLeast(0)) }
+    LaunchedEffect(current) {
+        android.util.Log.i("LiDioText", "zeile=$current von ${lines.size} position=$position ms=${lines.getOrNull(current)?.ms}")
+        if (current >= 0) list.animateScrollToItem((current - 1).coerceAtLeast(0))
+    }
     LazyColumn(modifier.fillMaxWidth(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 12.dp, bottom = 160.dp)) {
         itemsIndexed(lines) { i, line ->
             val now = i == current
