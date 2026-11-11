@@ -411,19 +411,37 @@ fun LibraryScreen(state: AppState, server: MusicServer) {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ArtistsScreen(state: AppState, server: MusicServer) {
     // Card 1bf8600b: the list from last time shows at once (even after a restart), the fresh one replaces it quietly.
     val (artists, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:interpreten", server, state.generation, disk = ArtistsDisk) { server.artists() }
+    // Card 121e96f0: like Apple Music – sorted without the punctuation in front, sections A–Z and „#“, the index on the right,
+    // no › (Apple Music has none with an index).
+    val sections = remember(artists.value) { artists.value?.let { list -> Alpha.sections(list) { it.name } } }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
-            largeTitle(tr("Interpreten"), topInset = false)
-            loading(artists, retry) { list ->
-                items(list, key = { it.id }) { artist ->
-                    ListRow(artist.name, onClick = { state.open(Route.ArtistPage(artist.id, artist.name, web = server.kind == ServerKind.Web)) }, height = 60.dp,
-                        leading = { Cover(server.cover(artist.coverId, 120), Modifier.size(48.dp), 24.dp) }, trailing = { Chevron() })
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize().padding(end = if (sections != null) 18.dp else 0.dp), state = list, contentPadding = chromePadding()) {
+                largeTitle(tr("Interpreten"), topInset = false)
+                loading(artists, retry) { _ ->
+                    sections?.forEach { (letter, rows) ->
+                        stickyHeader(key = "abschnitt-$letter") { SectionLetter(letter) }
+                        items(rows, key = { it.id }) { artist ->
+                            ListRow(artist.name, onClick = { state.open(Route.ArtistPage(artist.id, artist.name, web = server.kind == ServerKind.Web)) }, height = 60.dp,
+                                leading = { Cover(server.cover(artist.coverId, 120), Modifier.size(48.dp), 24.dp) })
+                        }
+                    }
                 }
+            }
+            if (sections != null && sections.size > 1) {
+                val total = sections.sumOf { it.second.size + 1 }
+                AlphaIndex(list, { letter ->
+                    var i = 0
+                    sections.firstNotNullOfOrNull { (l, rows) -> (if (l == letter) i else null).also { i += rows.size + 1 } }
+                        ?.let { it + (list.layoutInfo.totalItemsCount - total) }
+                }, Modifier.align(Alignment.CenterEnd).padding(bottom = LocalBottomChrome.current))
             }
         }
     }

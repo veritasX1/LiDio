@@ -67,6 +67,31 @@ def label(text, css=None, xalign=0, ellipsize=True, wrap=False, lines=1):
     return l
 
 
+
+def alpha_key(name):
+    import unicodedata
+    plain = "".join(c for c in unicodedata.normalize("NFD", name or "") if unicodedata.category(c) != "Mn")
+    i = 0
+    while i < len(plain) and not plain[i].isalnum():
+        i += 1
+    return plain[i:].lower()
+
+
+def alpha_sections(items, name):
+    """Card 121e96f0 – Apple Music's order: sections A–Z, then „#“ for digits and signs."""
+    keyed = []
+    for it in items:
+        k = alpha_key(name(it))
+        letter = k[:1].upper() if k[:1].isalpha() and k[:1].upper() in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" else "#"
+        keyed.append((letter == "#", k, letter, it))
+    keyed.sort(key=lambda x: (x[0], x[1]))
+    out = []
+    for _o, _k, letter, it in keyed:
+        if not out or out[-1][0] != letter:
+            out.append((letter, []))
+        out[-1][1].append(it)
+    return out
+
 class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title=__import__("lidio.application", fromlist=["APP_NAME"]).APP_NAME)
@@ -704,10 +729,16 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         box.append(lst)
 
         def show(artists):
-            for a in artists[:3000]:
-                row = Gtk.ListBoxRow(); row.artist = a
-                row.set_child(Gtk.Label(label=a.name, xalign=0, margin_start=8, margin_top=4, margin_bottom=4))
-                lst.append(row)
+            # Card 121e96f0: like Apple Music – punctuation in front passed over, accents as their letter, digits and signs under
+            # „#“ at the end, a heading per letter.
+            for letter, rows in alpha_sections(artists[:3000], lambda a: a.name):
+                head = Gtk.ListBoxRow(activatable=False, selectable=False)
+                head.set_child(Gtk.Label(label=letter, xalign=0, css_classes=["dim", "caption"], margin_start=8, margin_top=10, margin_bottom=2))
+                lst.append(head)
+                for a in rows:
+                    row = Gtk.ListBoxRow(); row.artist = a
+                    row.set_child(Gtk.Label(label=a.name, xalign=0, margin_start=8, margin_top=4, margin_bottom=4))
+                    lst.append(row)
         lst.connect("row-activated", lambda l, r: self.push(self.artist_page(r.artist.id)))
         run(self.server.artists, show, self.toast)
         return self._page(_("Interpreten"), self._scroll(box))

@@ -294,6 +294,18 @@ class ScreensTest {
         OwnMatches.found.clear(); OwnMatches.own = null
     }
 
+    /** Card 121e96f0 (Michelle: „-M-“, „“Weird Al”“, „[.que]“, „@“, „*NSYNC“ stood first): like Apple Music, punctuation in
+     *  front is passed over, accents count as their letter, digits and signs go under „#“ at the end. */
+    @Test
+    fun artistsSortLikeAppleMusic() {
+        val names = listOf("-M-", "\u201cWeird Al\u201d Yankovic", "[.que]", "@", "*NSYNC", "Ärzte", "Abba", "2Pac", "Zaz", "Mötley Crüe")
+        val sections = Alpha.sections(names) { it }
+        assertEquals(listOf("A", "M", "N", "Q", "W", "Z", "#"), sections.map { it.first })
+        assertEquals(listOf("Abba", "Ärzte"), sections.first().second)
+        assertEquals(listOf("-M-", "Mötley Crüe"), sections[1].second)
+        assertEquals(setOf("2Pac", "@"), sections.last().second.toSet())
+    }
+
     /** Card 483109af (iOS: 1×–2× by a long press on play): the speed reads with the language's decimal sign. */
     @Test
     fun speedsReadLikeTheLanguage() {
