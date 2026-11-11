@@ -905,5 +905,8 @@
  " – Server grau, mit ↓ zum Laden": " – server grey, ↓ to load",
  "auf diesem Computer": "on this computer",
  "Auf diesen Computer laden": "Load onto This Computer",
- "{count} Titel fehlen auf dem Server – Server grau": "{count} songs missing on the server – server grey"
+ "{count} Titel fehlen auf dem Server – Server grau": "{count} songs missing on the server – server grey",
+ "wird aufs Handy geladen": "being loaded onto the phone",
+ "weder {first}": "neither {first}",
+ " noch {place}": " nor {place}"
 }

@@ -905,5 +905,8 @@
  " – Server grau, mit ↓ zum Laden": " – serveur en gris, ↓ pour télécharger",
  "auf diesem Computer": "sur cet ordinateur",
  "Auf diesen Computer laden": "Télécharger sur cet ordinateur",
- "{count} Titel fehlen auf dem Server – Server grau": "{count} titres manquent sur le serveur – serveur en gris"
+ "{count} Titel fehlen auf dem Server – Server grau": "{count} titres manquent sur le serveur – serveur en gris",
+ "wird aufs Handy geladen": "en cours de téléchargement sur le téléphone",
+ "weder {first}": "ni {first}",
+ " noch {place}": " ni {place}"
 }

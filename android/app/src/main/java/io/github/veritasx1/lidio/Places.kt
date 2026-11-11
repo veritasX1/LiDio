@@ -36,19 +36,21 @@ class Place(val have: Have, val loading: Float? = null, val onTap: (() -> Unit)?
 fun PlaceSymbols(phone: Place, server: Place, web: Place?, modifier: Modifier = Modifier) {
     val red = LiRed
     val grey = Ink.tertiary
-    Row(modifier.semantics(mergeDescendants = true) { contentDescription = placesSentence(phone.have, server.have, web?.have) },
+    // Michelle 11.11. (200 %): the symbols grow with the text, like SF Symbols with Dynamic Type – up to twice the size.
+    val grow = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 2f)
+    Row(modifier.semantics(mergeDescendants = true) { contentDescription = placesSentence(phone.have, server.have, web?.have, phone.loading != null) },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(1.dp)) {
         listOfNotNull(phone to Symbol.Phone, server to Symbol.Server, web?.let { it to Symbol.Cloud }).forEach { (p, symbol) ->
             val tap = p.onTap?.takeIf { p.have != Have.Yes && p.loading == null }
-            Box(Modifier.size(24.dp).clip(CircleShape)
+            Box(Modifier.size(24.dp * grow).clip(CircleShape)
                 // The tappable one is a button of its own with its words ("Auf dieses Telefon laden"); the others say nothing alone.
                 // clickable makes it a node of its own (not merged into the row's sentence), so TalkBack and a tap reach it.
                 .then(if (tap != null) Modifier.clickable(role = Role.Button, onClick = tap).semantics { contentDescription = p.tapLabel ?: "" }
                       else Modifier.clearAndSetSemantics { }), contentAlignment = Alignment.Center) {
                 when {
-                    p.loading != null && p.loading.isNaN() -> WaitingRing(16.dp)
-                    p.loading != null -> ProgressRing(p.loading, red, 16.dp)
-                    else -> SymbolIcon(symbol, if (p.have == Have.Yes) red else grey, if (symbol == Symbol.Cloud) 15.dp else 14.dp,
+                    p.loading != null && p.loading.isNaN() -> WaitingRing(16.dp * grow)
+                    p.loading != null -> ProgressRing(p.loading, red, 16.dp * grow)
+                    else -> SymbolIcon(symbol, if (p.have == Have.Yes) red else grey, (if (symbol == Symbol.Cloud) 15.dp else 14.dp) * grow,
                         weight = if (p.have == Have.Yes) 2f else 1.6f)
                 }
             }
@@ -56,16 +58,21 @@ fun PlaceSymbols(phone: Place, server: Place, web: Place?, modifier: Modifier = 
     }
 }
 
-/** "Auf dem Handy und im Netz, nicht auf dem Server" – the three places in one sentence for TalkBack and the tests. */
-fun placesSentence(phone: Have, server: Have, web: Have?): String {
-    val names = listOfNotNull(phone to tr("auf dem Handy"), server to tr("auf dem Server"), web?.let { it to tr("im Netz") })
+/** "Auf dem Handy und im Netz, nicht auf dem Server" – the three places in one sentence for TalkBack and the tests. Michelle 11.11.:
+ *  several missing ones read "weder … noch …" ("nicht auf dem Handy und auf dem Server" was misleading), and a title that is
+ *  being loaded is not on the phone yet – it "wird aufs Handy geladen". */
+fun placesSentence(phone: Have, server: Have, web: Have?, loadingPhone: Boolean = false): String {
+    val names = listOfNotNull((if (loadingPhone) Have.Unknown else phone) to tr("auf dem Handy"), server to tr("auf dem Server"), web?.let { it to tr("im Netz") })
+        .filterNot { loadingPhone && it.second == tr("auf dem Handy") }
     val yes = names.filter { it.first == Have.Yes }.map { it.second }
     val no = names.filter { it.first == Have.No }.map { it.second }
     val unknown = names.filter { it.first == Have.Unknown }.map { it.second }
     fun join(l: List<String>) = if (l.size <= 1) l.joinToString() else l.dropLast(1).joinToString(", ") + tr(" und ") + l.last()
     val parts = mutableListOf<String>()
+    if (loadingPhone) parts += tr("wird aufs Handy geladen")
     if (yes.isNotEmpty()) parts += join(yes)
-    if (no.isNotEmpty()) parts += tr("nicht {places}", "places" to join(no))
+    if (no.size == 1) parts += tr("nicht {places}", "places" to no[0])
+    else if (no.size > 1) parts += tr("weder {first}", "first" to no[0]) + no.drop(1).joinToString("") { tr(" noch {place}", "place" to it) }
     if (unknown.isNotEmpty()) parts += tr("{places} nicht geprüft", "places" to join(unknown))
     return parts.joinToString(", ").replaceFirstChar { it.uppercase() }
 }

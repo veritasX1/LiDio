@@ -139,7 +139,11 @@ object RemoteTracks {
         // A received Mixtape (card c9b15c67): its titles travel in the link itself – the id is the packed list.
         if (list.source == Source.Mixtape) return list to SharedList.unpack(list.id)
         val source = settings.publicSources().firstOrNull { it.source == list.source }
-        source?.let { s -> runCatching { s.tracks(list.id) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return list to it } }
+        // Michelle 11.11.: a link opened with Deezer switched on showed no name and a grey picture – the link knows only the id,
+        // and this way never asked for the rest. Deezer tells it without an account.
+        fun named(): RemoteList = if (list.name.isNotEmpty() || list.source != Source.Deezer) list
+            else runCatching { DeezerPlaylists().info(list.id) }.getOrNull() ?: list
+        source?.let { s -> runCatching { s.tracks(list.id) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return named() to it } }
         if (Variant.PRIVATE) when (list.source) {
             Source.Spotify -> return SpotifyEmbed.read(list.id).let { (meta, t) -> (if (list.name.isEmpty()) meta else list.copy(cover = list.cover ?: meta.cover)) to t }
             Source.Deezer -> {

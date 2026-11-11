@@ -296,7 +296,9 @@ class ScreensTest {
     fun threePlacesInWords() {
         assertEquals("Auf dem Handy und im Netz, nicht auf dem Server", placesSentence(Have.Yes, Have.No, Have.Yes))
         assertEquals("Auf dem Server, nicht auf dem Handy, im Netz nicht geprüft", placesSentence(Have.No, Have.Yes, Have.Unknown))
-        assertEquals("Nicht auf dem Handy und auf dem Server", placesSentence(Have.No, Have.No, null))
+        assertEquals("Weder auf dem Handy noch auf dem Server", placesSentence(Have.No, Have.No, null))
+        assertEquals("Weder auf dem Handy noch auf dem Server noch im Netz", placesSentence(Have.No, Have.No, Have.No))
+        assertEquals("Wird aufs Handy geladen, auf dem Server, im Netz nicht geprüft", placesSentence(Have.Yes, Have.Yes, Have.Unknown, loadingPhone = true))
     }
 
     /** Card 5f02495f: a server title not on the phone – grey phone; a tap loads it, and its ring stands in the phone's place. */

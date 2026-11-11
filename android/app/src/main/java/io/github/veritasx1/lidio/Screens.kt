@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -219,19 +220,10 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
             SymbolIcon(if (swipe > 0) Symbol.PlayNext else if (remove != null) Symbol.Trash else Symbol.PlayLast, Color.White, 22.dp)
         }
         Box(Modifier.graphicsLayer { translationX = swipe }.background(if (swipe != 0f) ink.background else Color.Transparent)) {
-    ListRow(track.title, if (unavailable) tr("Nicht verfügbar") else subtitle,
-        onClick = if (unavailable) ({ state.notice = tr("„{title}“ ist zurzeit nicht verfügbar.", "title" to track.title) }) else onClick,
-        onLongClick = { if (!unavailable) menu = true },
-        titleColor = if (unavailable) ink.tertiary else if (playing) ink.tint else ink.label, height = if (showArt) 60.dp else 48.dp,
-        leading = {
-            if (showArt) Cover(server.cover(track, 120), Modifier.size(48.dp).graphicsLayer { alpha = if (unavailable) 0.35f else 1f }, 5.dp)
-            else Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) {
-                if (playing) SymbolIcon(Symbol.SpeakerHigh, ink.tint, 16.dp)
-                else Label("${number ?: ""}", 15f, color = ink.secondary, tabular = true)
-            }
-        },
-        trailing = {
-            val context = androidx.compose.ui.platform.LocalContext.current
+    // Michelle 11.11. (200 %): in very large text the three symbols go under the title and the title may take two lines.
+    val big = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val places: @Composable () -> Unit = {
             // Card 2aaf09ce: loading → a filling ring, waiting → a still dotted ring, loaded → the small arrow.
             val key = state.account?.let { Offline.downloadKey(it.id, track) }
             Offline.revision.intValue   // card 8df487e8: redraw when a download is removed
@@ -264,7 +256,23 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
                         Modifier.padding(end = 6.dp))
                 }
             }
-            if (track.duration > 0) Label(duration(track.duration), 13f, color = ink.secondary, tabular = true)
+    }
+    ListRow(track.title, if (unavailable) tr("Nicht verfügbar") else subtitle, titleLines = if (big) 2 else 1,
+        onClick = if (unavailable) ({ state.notice = tr("„{title}“ ist zurzeit nicht verfügbar.", "title" to track.title) }) else onClick,
+        onLongClick = { if (!unavailable) menu = true },
+        titleColor = if (unavailable) ink.tertiary else if (playing) ink.tint else ink.label, height = if (showArt) 60.dp else 48.dp,
+        leading = {
+            if (showArt) Cover(server.cover(track, 120), Modifier.size(48.dp).graphicsLayer { alpha = if (unavailable) 0.35f else 1f }, 5.dp)
+            // Michelle 11.11. (200 %): "10" and up showed only "…" – the column grows with the text.
+            else Box(Modifier.widthIn(min = 24.dp), contentAlignment = Alignment.Center) {
+                if (playing) SymbolIcon(Symbol.SpeakerHigh, ink.tint, 16.dp)
+                else Label("${number ?: ""}", 15f, color = ink.secondary, tabular = true)
+            }
+        },
+        below = if (big) ({ Box(Modifier.padding(top = 4.dp)) { places() } }) else null,
+        trailing = {
+            if (!big) places()
+            if (track.duration > 0 && !big) Label(duration(track.duration), 13f, color = ink.secondary, tabular = true)
             // From the internet: tap plays (streamed), ↓ loads it into "Aus dem Netz" (card 6c9ba022).
             if (server.kind == ServerKind.Web && !unavailable) Box(Modifier.padding(start = 4.dp)) { WebLoadButton(track.asHit(server), state) }
         })
@@ -1026,7 +1034,10 @@ fun SearchScreen(state: AppState, server: MusicServer) {
         }
     }
     // A Deezer or Spotify playlist link (pasted, or shared from their apps): open it right away.
-    LaunchedEffect(asked) { Links.parse(asked)?.let { (src, id) -> query = ""; asked = ""; state.open(Route.RemotePage(RemoteList(src, id, ""))) } }
+    // Card 675f037d (Michelle: back reopened the same playlist for good): the remembered search text is emptied here and now – the
+    // effect that copies the field into it no longer runs once the page has changed, so "Zurück" found the link again.
+    LaunchedEffect(asked) { Links.parse(asked)?.let { (src, id) -> query = ""; asked = ""; state.searchQuery = ""; state.searchFor = null
+        state.open(Route.RemotePage(RemoteList(src, id, ""))) } }
     val searchServer = if (musicSearch) webServer ?: server else server
     val (result, retry) = rememberCachedLoad("suche:${state.account?.id}:3:${searchServer.kind}:${asked}:${web}:${musicSearch}", searchServer, asked, web, musicSearch) {
         if (asked.isEmpty() || (web && !musicSearch)) SearchResult()

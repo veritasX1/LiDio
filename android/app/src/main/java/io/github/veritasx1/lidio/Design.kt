@@ -131,14 +131,16 @@ fun ListRow(title: String, subtitle: String? = null, onClick: (() -> Unit)? = nu
             trailing: (@Composable () -> Unit)? = null, titleColor: Color = Ink.label, separator: Boolean = true, height: Dp = 44.dp,
             inset: Dp = 16.dp, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null, subtitleSymbol: Symbol? = null,
             /** Card 0aaed7d3: menu rows break into a second line like iOS instead of being cut off ("Zum Mixtape hinzufüg…"). */
-            titleLines: Int = 1) {
+            titleLines: Int = 1,
+            /** Card 5f02495f (Michelle, 200 %): what stands at the end in normal sizes goes under the title in very large ones. */
+            below: (@Composable () -> Unit)? = null) {
     val ink = Ink
     Row(modifier.fillMaxWidth().then(if (onClick != null) Modifier.combinedClickable(role = Role.Button, onClick = onClick,
             onLongClick = onLongClick, onLongClickLabel = if (onLongClick != null) tr("Mehr") else null) else Modifier)
         .padding(start = inset), verticalAlignment = Alignment.CenterVertically) {
         leading?.let { it(); Box(Modifier.width(12.dp)) }
         Box(Modifier.weight(1f)) {
-            Row(Modifier.fillMaxWidth().padding(end = 16.dp).padding(vertical = 6.dp).then(if (titleLines > 1) Modifier.heightIn(min = height - 12.dp) else Modifier.height(height - 12.dp)),
+            Row(Modifier.fillMaxWidth().padding(end = 16.dp).padding(vertical = 6.dp).then(if (titleLines > 1 || below != null) Modifier.heightIn(min = height - 12.dp) else Modifier.height(height - 12.dp)),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).then(if (titleLines > 1 && trailing != null) Modifier.padding(end = 8.dp) else Modifier)) {
                     // The "…" of a menu entry stays with its last word when the line breaks.
@@ -149,6 +151,7 @@ fun ListRow(title: String, subtitle: String? = null, onClick: (() -> Unit)? = nu
                             SymbolIcon(subtitleSymbol, ink.secondary, 14.dp); Box(Modifier.width(4.dp)); Label(it, 13f, color = ink.secondary)
                         }
                     }
+                    below?.invoke()
                 }
                 trailing?.invoke()
             }

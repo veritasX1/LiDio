@@ -44,7 +44,9 @@ def places_sentence(computer, server, net="absent"):
     def join(items):
         return items[0] if len(items) == 1 else ", ".join(items[:-1]) + _(" und ") + items[-1]
     yes = [n for h, n in names if h is True]; no = [n for h, n in names if h is False]; unknown = [n for h, n in names if h is None]
-    parts = ([join(yes)] if yes else []) + ([_("nicht {places}", places=join(no))] if no else []) + ([_("{places} nicht geprüft", places=join(unknown))] if unknown else [])
+    # Michelle 11.11.: several missing ones read "weder … noch …" – "nicht auf diesem Computer und auf dem Server" was misleading.
+    neither = [_("nicht {places}", places=no[0])] if len(no) == 1 else [_("weder {first}", first=no[0]) + "".join(_(" noch {place}", place=n) for n in no[1:])] if no else []
+    parts = ([join(yes)] if yes else []) + neither + ([_("{places} nicht geprüft", places=join(unknown))] if unknown else [])
     text = ", ".join(parts)
     return text[:1].upper() + text[1:]
 
