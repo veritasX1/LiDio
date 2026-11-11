@@ -386,7 +386,9 @@ def step(i=0):
                     if depth < 3:
                         walk(c, depth + 1)
                 c = c.get_next_sibling()
-        print("Kapsel min", mw(w.capsule), "hat", w.capsule.get_width(), "links", w.capsule.get_margin_start(), "Fenster", w.get_width(),
+        # Michelle 11.11.: measure() of the capsule counts its margins (start 244 beside the sidebar) – that is the "min 832"
+        print("Kapsel min ohne Ränder", mw(w.capsule) - w.capsule.get_margin_start() - w.capsule.get_margin_end(),
+              "Fenster-Minimum", w.get_size_request()[0], "hat", w.capsule.get_width(), "links", w.capsule.get_margin_start(), "Fenster", w.get_width(),
               "Leiste", w.progress.get_width(), flush=True)
         walk(w.capsule, 1)
     elif s == "abstand":

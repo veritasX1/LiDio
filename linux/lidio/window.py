@@ -289,6 +289,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         keys = Gtk.EventControllerKey(); keys.connect("key-pressed", self._key); self.add_controller(keys)
         self.connect("close-request", self._close)
         self.SIDE_ROOM = int(232 * min(self._text_scale(), 1.4)) + 12       # the glass sidebar grows with big text (card eb40c659)
+        self.set_size_request(int(760 + 140 * (min(self._text_scale(), 2.0) - 1)), 520)
         Gtk.Settings.get_default().connect("notify::gtk-xft-dpi", self._fit_side_to_text)
         self.apply_look()
         self.connect_account()
@@ -636,6 +637,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
     def _fit_side_to_text(self, *_a):
         """Michelle 11.11. (card eb40c659): at 200 % the glass sidebar cut its entries („Playlists i…“) – it grows with the text,
         at most 1.4×, so the pages keep their room. The pages' margins and the shelves under it follow."""
+        # Michelle 11.11. (card 80ec836d): at 760 px with 200 % text the capsule needed 749 + 16 px and the menu button fell off –
+        # the smallest window grows with the text, too (900 px at 200 % was measured fine).
+        self.set_size_request(int(760 + 140 * (min(self._text_scale(), 2.0) - 1)), 520)
         room = int(232 * min(self._text_scale(), 1.4)) + 12
         if room == self.SIDE_ROOM:
             return
