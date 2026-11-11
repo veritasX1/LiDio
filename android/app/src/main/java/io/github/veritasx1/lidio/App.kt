@@ -621,6 +621,7 @@ class Pages<T>(private val pageSize: Int, private val fetch: (offset: Int, size:
     /** Scrolled up to the first after a jump: the page before. Returns how many came in front. */
     suspend fun less(): Int {
         if (loading || start == 0) return 0
+        android.util.Log.i("LiDioAZ", "nach oben nachladen ab $start")
         loading = true
         val from = maxOf(0, start - pageSize)
         val page = runCatching { withContext(Dispatchers.IO) { fetch(from, start - from) } }.getOrDefault(emptyList())

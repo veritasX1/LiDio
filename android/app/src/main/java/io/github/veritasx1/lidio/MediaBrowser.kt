@@ -216,14 +216,16 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
             "SortOrder" to "Ascending", "StartIndex" to start, "Limit" to limit, "Fields" to "SortName", "EnableImages" to false, "EnableUserData" to false)
         val total = page(0, 0).optInt("TotalRecordCount", 0)
         val want = letter.lowercase()
-        var lo = 0; var hi = total
+        var lo = 0; var hi = total; var steps = 0
         while (lo < hi) {
+            steps++
             val mid = (lo + hi) / 2
             val name = page(mid, 1).arr("Items").objects().firstOrNull()?.let { it.str("SortName") ?: it.str("Name") }?.lowercase() ?: ""
             // As Emby orders: a name starting with a sign („…Baby“, „¡UNO!“) stands before every letter – by code point „…“ is past „z“.
             val before = name.isEmpty() || !name[0].isLetterOrDigit() || name < want
             if (before) lo = mid + 1 else hi = mid
         }
+        android.util.Log.i("LiDioAZ", "suche $type buchstabe=$letter ergebnis=$lo von $total in $steps schritten")
         lo
     }.getOrNull()
 

@@ -180,7 +180,8 @@ fun AlbumTile(server: MusicServer, album: Album, width: Dp?, state: AppState? = 
 
 fun LazyListScope.albumGrid(state: AppState, server: MusicServer, albums: List<Album>) {
     val shown = if (state.playback.settings.hideDuplicates) Duplicates.albums(albums) else albums
-    items(shown.chunked(2)) { row ->
+    // Card 121e96f0 (Michelle: after a jump the albums slid back to „-Q-“): rows with keys, so rows put in front keep the place.
+    items(shown.chunked(2), key = { row -> "albenzeile-" + row.first().id }) { row ->
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             row.forEach { album -> Box(Modifier.weight(1f)) { AlbumTile(server, album, null, state) { state.open(Route.AlbumPage(album.id, web = server.kind == ServerKind.Web)) } } }
             if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -510,6 +511,7 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
             }, Modifier.align(Alignment.CenterEnd).padding(bottom = LocalBottomChrome.current)) { letter ->
                 scope.launch {
                     val at = withContext(Dispatchers.IO) { server.albumOffset(letter) }
+                    android.util.Log.i("LiDioAZ", "alben buchstabe=$letter ziel=$at geladen=${pages.start}+${pages.items.size}")
                     if (at == null) { state.notice = tr("„{letter}“ ließ sich gerade nicht finden.", "letter" to letter); return@launch }
                     if (at - pages.start in pages.items.indices) {
                         // Already loaded: to the heading of the album's letter section.
@@ -604,6 +606,7 @@ fun TracksScreen(state: AppState, server: MusicServer) {
                     // Michelle 11.11.: once a tap on M moved nothing – a failed search now says so, and a place already loaded is
                     // scrolled to instead of being left silently.
                     val at = starts[letter] ?: withContext(Dispatchers.IO) { server.trackOffset(letter) }?.also { starts[letter] = it }
+                    android.util.Log.i("LiDioAZ", "titel buchstabe=$letter ziel=$at geladen=${pages.start}+${pages.items.size}")
                     if (at == null) { state.notice = tr("„{letter}“ ließ sich gerade nicht finden.", "letter" to letter); return@launch }
                     val loaded = at - pages.start
                     if (loaded in pages.items.indices) {
