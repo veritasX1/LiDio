@@ -519,11 +519,12 @@ class Application(Adw.Application):
         if data:
             texts = data["texts"]
             for lib in data["ubuntu"]:
-                facts = " · ".join(part for part in (lib["version"], lib["license"]) if part)
+                # Card 0020b3ff: names and licences in the app's language (the JSON is German: „ohne ausdrückliche Lizenz“).
+                facts = " · ".join(part for part in (lib["version"], _(lib["license"]) if lib["license"] else "") if part)
                 if lib["text"] and texts.get(lib["text"], "").strip():
-                    a.add_legal_section(lib["name"], facts, Gtk.License.CUSTOM, GLib.markup_escape_text(texts[lib["text"]]))
+                    a.add_legal_section(_(lib["name"]), facts, Gtk.License.CUSTOM, GLib.markup_escape_text(texts[lib["text"]]))
                 else:
-                    a.add_legal_section(lib["name"], facts, Gtk.License.UNKNOWN, None)
+                    a.add_legal_section(_(lib["name"]), facts, Gtk.License.UNKNOWN, None)
         a.present(self.window)
 
     # ---------- server dialog ----------

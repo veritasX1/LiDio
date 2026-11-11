@@ -627,5 +627,18 @@ class MarkupTest(unittest.TestCase):
         src = open(os.path.join(os.path.dirname(__file__), "..", "lidio", "window.py")).read()
         self.assertIn("Adw.Toast(title=str(text), timeout=3, use_markup=False)", src)
 
+
+class LicenceCatalogTest(unittest.TestCase):
+    """Michelle 11.11. (card 0020b3ff): names, licences and uses from lizenzen.json are shown through tr()/_() – CatalogTest cannot
+    see them (they are not literals), so every one must be in each catalogue here."""
+    def test_every_licence_text_is_translated(self):
+        import json
+        here = os.path.dirname(__file__)
+        data = json.load(open(os.path.join(here, "..", "..", "shared", "lizenzen", "lizenzen.json"), encoding="utf-8"))
+        wanted = {v for k in ("android", "ubuntu") for lib in data[k] for v in (lib["name"], lib["license"], lib["use"]) if v}
+        for lang in ("en", "fr"):
+            catalog = json.load(open(os.path.join(here, "..", "lidio", "locale", lang + ".json"), encoding="utf-8"))
+            self.assertEqual([], sorted(wanted - set(catalog)), lang)
+
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()
