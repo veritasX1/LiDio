@@ -193,7 +193,9 @@ class ServerApiTest {
         http.close()
         http = TinyHttp { path ->
             if (!path.contains("/Items")) null else {
-                val q = path.substringAfter('?').split('&').associate { it.substringBefore('=') to it.substringAfter('=', "") }
+                // TinyHttp hands over the path without its query – the whole address is the last one it saw.
+                val full = http.seen.last().first
+                val q = full.substringAfter('?').split('&').associate { it.substringBefore('=') to it.substringAfter('=', "") }
                 val start = q["StartIndex"]?.toIntOrNull() ?: 0; val limit = q["Limit"]?.toIntOrNull() ?: names.size
                 val items = names.drop(start).take(limit).joinToString(",") { """{"Id":"${it.hashCode()}","Name":"$it","SortName":"${it.lowercase()}"}""" }
                 """{"Items":[$items],"TotalRecordCount":${names.size}}"""
