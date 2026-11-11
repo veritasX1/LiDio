@@ -205,10 +205,10 @@ class ImportMixin:
             box.append(lst); box.append(Gtk.Box(height_request=30))
             # Like Android's OwnMatches (card ff0a17f0): the list is compared with the server once, quietly, when it opens.
             # Michelle 11.11.: through the shared queue the rows turned red only after 40 s (the search itself takes 2 s) – now
-            # an own pool, six at a time, and each row is coloured as soon as its own answer is there.
+            # an own pool (two at a time – Olaf's Emby is a Pi), and each row is coloured as soon as its own answer is there.
             if server is not None and wanted:
                 from concurrent.futures import ThreadPoolExecutor
-                pool = ThreadPoolExecutor(6)
+                pool = ThreadPoolExecutor(2)     # quiet comparison: two at a time, the server is a small Pi (11.11.)
 
                 def one(i, w):
                     try:
