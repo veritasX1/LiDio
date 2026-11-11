@@ -3,7 +3,7 @@ The details sit after the "#", which a browser never sends to the web server. On
 from the same server when there is an account on it, else the same song from the own library."""
 import urllib.parse
 from dataclasses import dataclass
-from .i18n import _
+from .i18n import _, ngettext
 
 HOST, PATH = "lisoftware.de", "/lidio/t"
 # Card a19168e0: links sent before the move to lisoftware.de still say exampleserver.lisoftware.de.
@@ -72,7 +72,8 @@ class SharedList:
         return f"https://{HOST}{PATH}#" + "&".join(f"{k}={_enc(v)}" for k, v in parts if v)
 
     def text(self):
-        return _("Ein Mixtape für dich: „{name}“ – {n} Titel, in LiDio anhören:\n{link}", name=self.name, n=len(self.items), link=self.link())
+        t = "Ein Mixtape für dich: „{name}“ – {n} Titel, in LiDio anhören:\n{link}"
+        return ngettext(t, t, len(self.items), name=self.name, link=self.link())     # „1 song“ / „2 songs“ (Michelle 11.11.)
 
     @staticmethod
     def parse(uri):

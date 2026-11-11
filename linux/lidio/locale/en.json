@@ -673,7 +673,10 @@
  "HTML-Playlist erzeugen": "Create HTML Playlist",
  "Playlist „{name}“ gesichert.": "Playlist “{name}” saved.",
  "Musik hochladen …": "Upload Music…",
- "Ein Mixtape für dich: „{name}“ – {n} Titel, in LiDio anhören:\n{link}": "A mixtape for you: “{name}” – {n} songs, listen in LiDio:\n{link}",
+ "Ein Mixtape für dich: „{name}“ – {n} Titel, in LiDio anhören:\n{link}": {
+  "one": "A mixtape for you: “{name}” – {n} song, listen in LiDio:\n{link}",
+  "other": "A mixtape for you: “{name}” – {n} songs, listen in LiDio:\n{link}"
+ },
  "Bilder": "Images",
  "Neues Mixtape": "New Mixtape",
  "zu „{name}“": "to “{name}”",
@@ -945,5 +948,17 @@
  "Noch keine Lieblingstitel": "No Favourite Songs Yet",
  "Klicke bei einem Titel auf den Stern ☆ – deine Lieblingstitel sammeln sich hier und im Lieblings-Mix.": "Click the star ☆ on a song – your favourite songs gather here and in the Favourites Mix.",
  "Noch keine Mixtapes": "No Mixtapes Yet",
- "„+“ oben legt eins an, oder eine Playlist über ••• → „Als Mixtape führen“.": "“+” above makes one, or a playlist via ••• → “Keep as Mixtape”."
+ "„+“ oben legt eins an, oder eine Playlist über ••• → „Als Mixtape führen“.": "“+” above makes one, or a playlist via ••• → “Keep as Mixtape”.",
+ "{n} Titel, {time}": {
+  "one": "{n} song, {time}",
+  "other": "{n} songs, {time}"
+ },
+ "„{name}“ – {n} Titel, in LiDio anhören:\n{link}": {
+  "one": "“{name}” – {n} song, listen in LiDio:\n{link}",
+  "other": "“{name}” – {n} songs, listen in LiDio:\n{link}"
+ },
+ "„{name}“ von {artist} – {n} Titel, in LiDio anhören:\n{link}": {
+  "one": "“{name}” by {artist} – {n} song, listen in LiDio:\n{link}",
+  "other": "“{name}” by {artist} – {n} songs, listen in LiDio:\n{link}"
+ }
 }

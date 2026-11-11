@@ -45,14 +45,14 @@ data class SharedList(val server: String, val id: String, val name: String, val 
     fun link(): String = "https://${Shared.HOST}${Shared.PATH}#" + listOf("k" to "p", "s" to server, "p" to id, "n" to name, "l" to pack(items))
         .filter { it.second.isNotEmpty() }.joinToString("&") { (k, v) -> "$k=" + Uri.encode(v) }
 
-    fun text(): String = io.github.veritasx1.lidio.i18n.tr("Ein Mixtape für dich: „{name}“ – {n} Titel, in LiDio anhören:\n{link}",
-        "name" to name, "n" to items.size, "link" to link())
+    fun text(): String = io.github.veritasx1.lidio.i18n.trn("Ein Mixtape für dich: „{name}“ – {n} Titel, in LiDio anhören:\n{link}", "Ein Mixtape für dich: „{name}“ – {n} Titel, in LiDio anhören:\n{link}", items.size,
+        "name" to name, "link" to link())
 
     /** Card 0aaed7d3: an album or an artist's titles travel the same way – only the words above the link differ. */
-    fun text(by: String?): String = if (by.isNullOrEmpty()) io.github.veritasx1.lidio.i18n.tr("„{name}“ – {n} Titel, in LiDio anhören:\n{link}",
-        "name" to name, "n" to items.size, "link" to link())
-        else io.github.veritasx1.lidio.i18n.tr("„{name}“ von {artist} – {n} Titel, in LiDio anhören:\n{link}",
-        "name" to name, "artist" to by, "n" to items.size, "link" to link())
+    fun text(by: String?): String = if (by.isNullOrEmpty()) io.github.veritasx1.lidio.i18n.trn("„{name}“ – {n} Titel, in LiDio anhören:\n{link}", "„{name}“ – {n} Titel, in LiDio anhören:\n{link}", items.size,
+        "name" to name, "link" to link())
+        else io.github.veritasx1.lidio.i18n.trn("„{name}“ von {artist} – {n} Titel, in LiDio anhören:\n{link}", "„{name}“ von {artist} – {n} Titel, in LiDio anhören:\n{link}", items.size,
+        "name" to name, "artist" to by, "link" to link())
 
     companion object {
         fun pack(items: List<Wanted>): String {

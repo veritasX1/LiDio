@@ -15,7 +15,7 @@ from .player import REPEAT_OFF, REPEAT_ONE
 from .widgets import Where, Places, place_icon, DownloadButton, LevelMeter, VolumeScale, show_play_state, GlassBox
 from .more import MoreMixin
 from .importui import ImportMixin
-from .i18n import _
+from .i18n import _, ngettext
 
 try:       # optional extension package – not part of the published source
     if os.environ.get("LIDIO_PRIVAT") != "1":
@@ -52,8 +52,14 @@ def clock(seconds):
 
 
 def summary(n, seconds):
+    """„12 Titel, 48 Minuten“ like Music. Michelle 11.11.: English said „1 tracks“ and short lists „0 Minuten“ – the count by CLDR
+    plural, and under a minute it is „1 Minute“ (Music rounds up), the same text as on Android."""
     minutes = round(seconds / 60)
-    return _("{n} Titel, ", n=n) + (_("{value} Std. {value2} Min.", value=minutes // 60, value2=minutes % 60) if minutes >= 60 else _("{minutes} Minuten", minutes=minutes))
+    if seconds > 0 and minutes == 0:
+        minutes = 1
+    time = (_("{value} Std. {value2} Min.", value=minutes // 60, value2=minutes % 60) if minutes >= 60
+            else _("1 Minute") if minutes == 1 else _("{minutes} Minuten", minutes=minutes))
+    return ngettext("{n} Titel, {time}", "{n} Titel, {time}", n, time=time)
 
 
 def label(text, css=None, xalign=0, ellipsize=True, wrap=False, lines=1):

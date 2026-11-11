@@ -318,13 +318,14 @@ fun duration(seconds: Int): String {
 
 /** "12 Titel, 48 Minuten" like Apple Music under an album. */
 fun summary(tracks: Int, seconds: Int): String {
-    val minutes = (seconds + 30) / 60
+    // Michelle 11.11.: under 30 s it said „0 Minuten“ – like Music, a short list is „1 Minute“; the count by CLDR plural („1 song“).
+    val minutes = ((seconds + 30) / 60).let { if (seconds > 0 && it == 0) 1 else it }
     val time = when {
         minutes >= 60 -> tr("{value} Std. {value2} Min.", "value" to (minutes / 60), "value2" to (minutes % 60))
         minutes == 1 -> tr("1 Minute")
         else -> tr("{minutes} Minuten", "minutes" to minutes)
     }
-    return tr("{tracks} Titel, {time}", "tracks" to tracks, "time" to time)
+    return io.github.veritasx1.lidio.i18n.trn("{n} Titel, {time}", "{n} Titel, {time}", tracks, "time" to time)
 }
 
 /** File types LiDio opens on the phone itself (Media3's extractors; decoding by the phone or FFmpeg). Everything else –

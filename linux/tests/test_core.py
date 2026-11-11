@@ -116,6 +116,24 @@ class GenresKeptTest(unittest.TestCase):
             self.assertFalse(GenresKept.read(S())[1])                       # older than a day: shown, but asked again
 
 
+class PluralTest(unittest.TestCase):
+    """Michelle 11.11.: „1 tracks, 0 minutes“ – the count by CLDR plural in every language, under a minute „1 Minute“."""
+    def test_one_and_many(self):
+        import os, subprocess, sys
+        code = ("import sys; sys.path.insert(0, '.'); from lidio.window import summary; from lidio.share import SharedList; "
+                "print(summary(1, 20)); print(summary(2, 3000)); print(SharedList('s', 'p', 'Testliste', [('Testband', 'Testlied')]).text().splitlines()[0])")
+        def run(lang):
+            env = dict(os.environ, LIDIO_LANGUAGE=lang)
+            out = subprocess.run([sys.executable, "-c", code], cwd=os.path.join(os.path.dirname(__file__), ".."), env=env,
+                                 capture_output=True, text=True, timeout=60)
+            return [l for l in out.stdout.splitlines() if l.strip()]
+        self.assertEqual(["1 Titel, 1 Minute", "2 Titel, 50 Minuten"], run("de")[:2])
+        en = run("en")
+        self.assertEqual(["1 song, 1 minute", "2 songs, 50 minutes"], en[:2])
+        self.assertIn("1 song,", en[2])
+        self.assertEqual(["1 titre, 1 minute", "2 titres, 50 minutes"], run("fr")[:2])
+
+
 class ForeignPlaylistTest(unittest.TestCase):
     """Card 7efa5c90 (Olaf 11.11.): Emby's 403 on /Users/ItemAccess means another account made the playlist – LiDio offers a copy."""
     def test_403_is_not_yours(self):
