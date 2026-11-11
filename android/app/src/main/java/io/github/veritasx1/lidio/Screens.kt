@@ -477,7 +477,8 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
         val canJump = order == AlbumOrder.Alphabetical && (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin)
         val scope = rememberCoroutineScope()
         LaunchedEffect(list, pages) {
-            androidx.compose.runtime.snapshotFlow { list.firstVisibleItemIndex }.collect { first -> if (first <= 2 && pages.start > 0) pages.less() }
+            androidx.compose.runtime.snapshotFlow { Triple(list.firstVisibleItemIndex, pages.loading, pages.start) }
+                .collect { (first, loading, start) -> if (!loading && first <= 2 && start > 0) pages.less() }
         }
         Box(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize().padding(end = if (canJump) 18.dp else 0.dp), state = list, contentPadding = chromePadding()) {
@@ -521,9 +522,19 @@ fun TracksScreen(state: AppState, server: MusicServer) {
             .collect { last -> if (last >= list.layoutInfo.totalItemsCount - 10) pages.more() }
     }
     // Card 121e96f0: after a jump of the index the list starts in the middle – scrolled up to its first row, the page before.
+    // Michelle 11.11.: after a jump scrolling up loaded nothing – the "at the top" came while the jump was still loading and was
+    // dropped; now it is looked at again when loading ends.
     LaunchedEffect(list, pages) {
-        androidx.compose.runtime.snapshotFlow { list.firstVisibleItemIndex }
-            .collect { first -> if (first <= 3 && pages.start > 0) pages.less() }
+        androidx.compose.runtime.snapshotFlow { Triple(list.firstVisibleItemIndex, pages.loading, pages.start) }
+            .collect { (first, loading, start) -> if (!loading && first <= 3 && start > 0) pages.less() }
+    }
+    // Michelle 11.11.: a jump to a letter took 2.6–6 s – where each letter starts is asked once, in the background, when the list
+    // opens; a jump then only loads its page.
+    val starts = remember(server, state.generation) { java.util.concurrent.ConcurrentHashMap<String, Int>() }
+    LaunchedEffect(server, state.generation) {
+        if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin) withContext(Dispatchers.IO) {
+            Alpha.LETTERS.forEach { l -> if (l !in starts) server.trackOffset(l)?.let { starts[l] = it } }
+        }
     }
     // Card 121e96f0 (Michelle: 34 654 titles, much swiping): a heading per letter, like Apple Music; only forwards, so a title the
     // server sorts differently (its own rules for articles) stays under the heading before instead of opening one twice.
@@ -555,7 +566,7 @@ fun TracksScreen(state: AppState, server: MusicServer) {
                 if (i < 0) null else i + (list.layoutInfo.totalItemsCount - rows.size - (if (pages.loading || pages.error != null) 1 else 0))
             }, Modifier.align(Alignment.CenterEnd).padding(bottom = LocalBottomChrome.current)) { letter ->
                 scope.launch {
-                    val at = withContext(Dispatchers.IO) { server.trackOffset(letter) } ?: return@launch
+                    val at = starts[letter] ?: withContext(Dispatchers.IO) { server.trackOffset(letter) }?.also { starts[letter] = it } ?: return@launch
                     pages.jump(at)
                     list.scrollToItem(2)
                 }

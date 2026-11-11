@@ -309,7 +309,8 @@ private fun ModernTab(state: AppState, tab: Tab, modifier: Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         // Michelle 11.11. (e10b7a49): the chosen tab's red on the light glass's selection had 2.2:1 – on light glass a deeper red
         // (#B8003A, about 5:1 on light grey), on dark glass LiDio's own (13.6:1 measured).
-        val chosen = if (ink.dark) ink.tint else Color(0xFFB8003A)
+        // … and on dark glass (Michelle: „Start“ #FF375F on the selection ~(88,74,68) had 2.4:1) a lighter pink, #FFA3B5 (~4.7:1).
+        val chosen = if (ink.dark) Color(0xFFFFA3B5) else Color(0xFFB8003A)
         SymbolIcon(tab.symbol, if (on) chosen else ink.label, 24.dp, filled = on)
         Label(tab.label, 10f, 600, if (on) chosen else ink.label, Modifier.padding(top = 2.dp))
     }
