@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -749,7 +750,9 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
             } } }
         .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp).semantics { contentDescription = "${wanted.title}${if (dim) ", fehlt auf dem Server" else ""}" },
         verticalAlignment = Alignment.CenterVertically) {
-        if (!showArt) Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) {
+        // Michelle 11.11. (200 %): like the server's rows – the number column grows, the three symbols go under the title.
+        val big = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+        if (!showArt) Box(Modifier.widthIn(min = 24.dp), contentAlignment = Alignment.Center) {
             Label("${number ?: ""}", 15f, color = if (dim) ink.tertiary else ink.secondary, tabular = true)
         } else {
             number?.let { Label("$it", 15f, color = ink.secondary, tabular = true, modifier = Modifier.padding(end = 10.dp)) }
@@ -757,22 +760,26 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
                 Cover(found?.let { t -> web?.cover(t, 120) } ?: cover, Modifier.size(48.dp), 5.dp)
             }
         }
-        Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
-            val playing = found?.id != null && state.playback.current?.id == found?.id
-            Label(wanted.title, 17f, color = if (playing) ink.tint else if (dim) ink.tertiary else ink.label)
-            wanted.artist.ifEmpty { found?.artist ?: "" }.takeIf { it.isNotEmpty() && (albumArtist == null || !it.equals(albumArtist, true)) }
-                ?.let { Label(it, 13f, color = if (dim) ink.tertiary else ink.secondary) }
-        }
         // Cloud: out in the internet. Crossed out (grey): nowhere to be had – the public LiDio loads nothing from the internet,
         // Nothing found at the music source, or loading failed (e.g. blocked in Germany).
         val failed = found?.let { t -> web?.let { w -> WebDownloads.jobFor(t.asHit(w).key)?.state == WebJob.State.Failed } } == true
         val nowhere = !onPhone && (web == null || MissingHits.nothing(line) || failed)
         // Card 5f02495f: phone · server · internet – missing here means: not on the server; the internet is grey when nothing
         // is to be had there (nothing found, loading failed) and unknown until the search has answered.
-        PlaceSymbols(Place(if (onPhone) Have.Yes else Have.No), found?.let { t -> web?.let { w -> serverPlace(context, t.asHit(w).key, Have.No) } } ?: Place(Have.No),
-            if (web == null) null else Place(if (nowhere) Have.No else if (found != null || onPhone) Have.Yes else Have.Unknown),
-            Modifier.padding(end = 6.dp))
-        found?.duration?.takeIf { it > 0 }?.let { Label(duration(it), 13f, color = if (dim) ink.tertiary else ink.secondary, tabular = true, modifier = Modifier.padding(end = 4.dp)) }
+        val places: @Composable (Modifier) -> Unit = { modifier ->
+            PlaceSymbols(Place(if (onPhone) Have.Yes else Have.No), found?.let { t -> web?.let { w -> serverPlace(context, t.asHit(w).key, Have.No) } } ?: Place(Have.No),
+                if (web == null) null else Place(if (nowhere) Have.No else if (found != null || onPhone) Have.Yes else Have.Unknown),
+                modifier)
+        }
+        Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
+            val playing = found?.id != null && state.playback.current?.id == found?.id
+            Label(wanted.title, 17f, color = if (playing) ink.tint else if (dim) ink.tertiary else ink.label, lines = if (big) 2 else 1)
+            wanted.artist.ifEmpty { found?.artist ?: "" }.takeIf { it.isNotEmpty() && (albumArtist == null || !it.equals(albumArtist, true)) }
+                ?.let { Label(it, 13f, color = if (dim) ink.tertiary else ink.secondary) }
+            if (big) places(Modifier.padding(top = 4.dp))
+        }
+        if (!big) places(Modifier.padding(end = 6.dp))
+        found?.duration?.takeIf { it > 0 && !big }?.let { Label(duration(it), 13f, color = if (dim) ink.tertiary else ink.secondary, tabular = true, modifier = Modifier.padding(end = 4.dp)) }
         if (web != null && !onPhone) {
             val hit = found?.asHit(web)
             if (hit != null) WebLoadButton(hit, state, playlistId, line, MissingNote.position(line))
