@@ -389,9 +389,9 @@ def show_play_state(button, player):
     if player.loading and player.load_failed:
         icon, tip = "view-refresh-symbolic", _("{why} – Erneut versuchen", why=reason_text(player.load_failed))
     elif player.playing:
-        icon, tip = "media-playback-pause-symbolic", _("Pause")
+        icon, tip = "lidio-pause-symbolic", _("Pause")      # filled, like macOS (Michelle 11.11.: the theme's play was hollow)
     else:
-        icon, tip = "media-playback-start-symbolic", _("Wiedergabe")
+        icon, tip = "lidio-play-symbolic", _("Wiedergabe")
     # Olaf 11.11. („das pause symbol springt nach oben links, sobald man abspielt“): set_icon_name made a new image each time, which
     # stood a moment without its size and centring – one image stays, centred, only its symbol changes.
     image = getattr(button, "play_image", None)

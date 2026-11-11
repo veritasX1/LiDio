@@ -118,7 +118,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         transport = Gtk.Box(spacing=2, css_classes=["transport"]); self.transport = transport
         self.shuffle_btn = self._button("media-playlist-shuffle-symbolic", _("Zufall"), lambda *_: self.player.toggle_shuffle(), toggle=True)
         self.prev_btn = self._button("media-skip-backward-symbolic", _("Zurück"), lambda *_: self.player.previous())
-        self.play_btn = self._button("media-playback-start-symbolic", _("Wiedergabe"), lambda *_: self.player.toggle()); self.play_btn.add_css_class("play")
+        self.play_btn = self._button("lidio-play-symbolic", _("Wiedergabe"), lambda *_: self.player.toggle()); self.play_btn.add_css_class("play")
         # Card 483109af (iOS: a long press on play chooses 1×–2×): right click or long press on play – the speed.
         self._speed_menu(self.play_btn)
         self.next_btn = self._button("media-skip-forward-symbolic", _("Weiter"), lambda *_: self.player.next())
@@ -126,7 +126,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         # Michelle 11.11. (483109af): like Android, the chosen speed shows beside play; a click goes back to 1×.
         self.speed_btn = Gtk.Button(label="1×", css_classes=["flat", "speed-chip"], opacity=0, can_target=False, valign=Gtk.Align.CENTER, tooltip_text=_("Normale Geschwindigkeit"))
         self.speed_btn.connect("clicked", lambda *_: self.player.set_rate(1.0))
-        for b in (self.shuffle_btn, self.prev_btn, self.play_btn, self.speed_btn, self.next_btn, self.repeat_btn):
+        for b in (self.shuffle_btn, self.prev_btn, self.play_btn, self.next_btn, self.speed_btn, self.repeat_btn):   # speed after next: no gap in the middle
             transport.append(b)
         # Card fb44cb2d: the pages have no header bar of their own (the toolbar is the player), so Adw's back button never
         # showed and an album was a dead end. Like the ‹ in Music on the Mac: a back button at the very left of the toolbar,
@@ -218,6 +218,15 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         sm.connect("notify::dark", tone); tone()
         self.content_over = Gtk.Overlay(child=self.faded); self.content_over.add_overlay(self.capsule)
         self.capsule.bind_property("visible", self.edge, "visible", GObject.BindingFlags.SYNC_CREATE)
+        # Michelle 11.11.: at 1024 px the progress bar stayed ~80 px – narrow windows leave shuffle and repeat out of the capsule (they
+        # stay in the menu and on the keyboard), so the bar gets its room, like Apple's compact player.
+        try:
+            bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 1150px"))
+            bp.add_setter(self.shuffle_btn, "visible", False)
+            bp.add_setter(self.repeat_btn, "visible", False)
+            self.add_breakpoint(bp)
+        except Exception as e:      # noqa: BLE001 – without breakpoints everything simply stays
+            print("LiDio: Breakpoint –", e, flush=True)
         split.set_sidebar(side); split.set_content(self.content_over); self.split = split
         side.add_css_class("side-panel"); side.set_source(self.faded)
         tv = Adw.ToolbarView(); tv.add_top_bar(header); tv.set_content(split); self.toolbar_view = tv
@@ -242,13 +251,24 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         moves the player from the toolbar into the floating capsule at the bottom (card bb728258)."""
         modern = self.app._setting("modern", True)
         (self.add_css_class if modern else self.remove_css_class)("modern")
+        # The volume may sit in the capsule's popover (Modern) – out of it first, so it can move like the others.
+        if getattr(self, "vol_popover", None) is not None and self.vol_popover.get_child() is self.vol_box:   # (a popover wraps its child – get_parent() is not the popover)
+            self.vol_popover.set_child(None)
+        if getattr(self, "vol_button", None) is not None and self.vol_button.get_parent() is self.capsule:
+            self.capsule.remove(self.vol_button)
         movable = [self.transport, self.lcd, self.lyrics_btn, self.queue_btn, self.vol_box]
         for w in movable:
             parent = w.get_parent()
+            if parent is None:
+                continue
             if parent is self.capsule:
                 self.capsule.remove(w)
-            elif parent is not None:
-                self.header.remove(w) if w is not self.lcd else self.header.set_title_widget(None)
+            elif w is self.lcd and self.header.get_title_widget() is w:
+                self.header.set_title_widget(None)
+            elif w.is_ancestor(self.header):
+                self.header.remove(w)
+            elif hasattr(parent, "remove"):
+                parent.remove(w)        # wherever else it sits (popover, box) – out of it, so it can move
         # Card a9a752f0 (Olaf: „ist ein bisschen wenig glas unter ubuntu“): like macOS 27 the content runs on under the toolbar,
         # whose buttons float as glass capsules; each page keeps room at the top (_scroll).
         if hasattr(self, "toolbar_view"):
@@ -271,12 +291,30 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 side.set_halign(Gtk.Align.FILL); side.set_size_request(-1, -1)
                 side.remove_css_class("glass")
                 self.split.set_sidebar(side); self.split.set_collapsed(False); self.split.set_show_sidebar(True)
+        # Michelle 11.11.: in the capsule the progress bar had shrunk to ~40 px (display 140 px) – spooling hardly worked. Now the
+        # capsule fills the content's width beside the sidebar, the display stretches, and the volume is a symbol with its slider in
+        # a popover, like the macOS Mini Player.
+        vol_pop = getattr(self, "vol_popover", None)
+        if vol_pop is None:
+            self.vol_popover = vol_pop = Gtk.Popover()
+            self.vol_button = Gtk.MenuButton(icon_name="audio-volume-high-symbolic", popover=vol_pop, css_classes=["flat"],
+                                             valign=Gtk.Align.CENTER, tooltip_text=_("Lautstärke"))
+            self.vol_button.update_property([Gtk.AccessibleProperty.LABEL], [_("Lautstärke")])
+        if vol_pop.get_child() is self.vol_box:
+            vol_pop.set_child(None)
+        if self.vol_button.get_parent() is self.capsule:
+            self.capsule.remove(self.vol_button)
         if modern:
             for w in movable:
-                self.capsule.append(w)
-            self.lcd.set_size_request(140, -1); self.volume.set_size_request(72, -1)   # a9a752f0: with the larger transport still fits beside the glass sidebar at 1024 px (measured)
+                if w is self.vol_box:
+                    vol_pop.set_child(self.vol_box); self.capsule.append(self.vol_button)
+                else:
+                    self.capsule.append(w)
+            self.lcd.set_size_request(180, -1); self.lcd.set_hexpand(True); self.volume.set_size_request(160, -1)   # 180 min, grows with the window (fits 1024 px)
+            self.capsule.set_halign(Gtk.Align.FILL); self.capsule.set_margin_end(16)
             self.capsule.set_visible(True)
         else:
+            self.lcd.set_hexpand(False)
             self.header.pack_start(self.transport); self.header.set_title_widget(self.lcd); self.lcd.set_size_request(430, -1)
             for w in (self.queue_btn, self.lyrics_btn, self.vol_box):
                 self.header.pack_end(w)

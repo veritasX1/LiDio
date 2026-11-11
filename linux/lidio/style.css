@@ -176,9 +176,9 @@ window.modern .player-capsule .lcd { background: none; border: none; min-height:
 window.modern .player-capsule button image { -gtk-icon-size: 18px; }
 /* Michelle 11.11.: symbolic icons fill ~60 % of their box – back/next 24 px (~14 px glyph), play 32 px (~20 px), the largest, as
    in the macOS Mini Player. */
-window.modern .player-capsule .transport button image { -gtk-icon-size: 24px; }
-window.modern .player-capsule .transport button.play image { -gtk-icon-size: 32px; }
-window.modern .player-capsule .transport button { min-width: 40px; min-height: 40px; }
+window.modern .player-capsule .transport button image { -gtk-icon-size: 28px; }
+window.modern .player-capsule .transport button.play image { -gtk-icon-size: 36px; }
+window.modern .player-capsule .transport button { min-width: 42px; min-height: 42px; }
 .eyebrow { font-size: 11px; font-weight: 700; opacity: 0.55; letter-spacing: 0.04em; }
 .hero-title { font-size: 15px; font-weight: 600; }
 .grid-song { padding: 4px 0; border-bottom: 1px solid alpha(@window_fg_color, 0.06); }
