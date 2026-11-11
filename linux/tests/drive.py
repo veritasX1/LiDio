@@ -397,6 +397,11 @@ def step(i=0):
             while c is not None: walk(c); c = c.get_next_sibling()
         if np is not None: walk(np)
         print("Großer Player:", out, flush=True)
+    elif s.startswith("action:"):
+        # Card 3a4fde69: an app action as its shortcut would (close-window, new-playlist, volume-up/down, show-current)
+        app.activate_action(arg, None)
+        print("Aktion", arg, "Lautstärke", round(app.player.volume(), 2), "Seite", w.nav.get_visible_page().get_title(),
+              "Fenster sichtbar", w.get_visible(), flush=True)
     elif s == "quit":
         app.player.stop(); app.quit(); return False
     else:

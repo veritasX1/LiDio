@@ -50,7 +50,14 @@ class Application(Adw.Application):
                                ("settings", lambda *_: self.settings_dialog(), ["<Control>comma"]),
                                ("mini", lambda *_: self.open_mini(), ["<Control><Shift>m"]),
                                ("milkdrop", lambda *_: self.open_milkdrop(), ["<Control><Shift>v"]),
-                               ("help", lambda *_: self.show_help(), ["F1"]), ("lyrics-online", None, [])] + (
+                               ("help", lambda *_: self.show_help(), ["F1"]), ("lyrics-online", None, []),
+                               # Card 3a4fde69 (Michelle 11.11., HIG and Music): close the window (music goes on), new playlist,
+                               # volume, and back to the title that plays.
+                               ("close-window", lambda *_: self.window and self.window.close(), ["<Control>w"]),
+                               ("new-playlist", lambda *_: self.window and self.window.new_playlist(), ["<Control>n"]),
+                               ("volume-up", lambda *_: self._nudge_volume(+0.1), ["<Control>Up"]),
+                               ("volume-down", lambda *_: self._nudge_volume(-0.1), ["<Control>Down"]),
+                               ("show-current", lambda *_: self.window and self.window.show_current(), ["<Control>l"])] + (
                                # Card e1f44cfb: own music (ripped CDs) onto the server – through the LiDio-Lader, LiDio privat only.
                                [("upload", lambda *_: self.window and self.window.upload_dialog(), ["<Control>u"])] if PRIVATE else []):
             if cb:
@@ -248,6 +255,10 @@ class Application(Adw.Application):
         # Paused while the window is hidden: let go again, so the app can end like any other.
         if self._held and not self.player.playing and self.window and not self.window.get_visible():
             self.release(); self._held = False
+
+    def _nudge_volume(self, step):
+        """Ctrl+↑/↓ like Music: a tenth louder or softer (as far as the volume goes – past 100 % only with the boost)."""
+        self.player.set_volume(round(self.player.volume() + step, 2))     # set_volume keeps it within 0 … max_volume
 
     def load_lyrics(self):
         t, server = self.player.current, self.player.server

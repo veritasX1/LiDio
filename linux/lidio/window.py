@@ -417,6 +417,19 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self.player.previous(); return True
         return False
 
+    def show_current(self):
+        """Ctrl+L like Music's „Zum aktuellen Titel“: the album of the title that plays, opened in the window."""
+        t = self.player.current
+        if t is None:
+            return
+        self.set_visible(True); self.present()
+        if getattr(self, "now", None) is not None and self.top.get_visible_child_name() == "now":
+            self.close_now_playing()
+        if getattr(t, "album_id", None):
+            self.push(self.album_page(t.album_id))
+        else:
+            self.toast(_("„{title}“ gehört zu keinem Album auf dem Server.", title=t.title))
+
     def _close(self, *_):
         # Like Music: closing the window keeps the music playing – LiDio stays in the top bar's media controls.
         if self.player.playing:
