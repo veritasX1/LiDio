@@ -235,6 +235,12 @@ def step(i=0):
         while ch is not None:
             parts.append((type(ch).__name__, ch.measure(Gtk.Orientation.HORIZONTAL, -1)[0])); ch = ch.get_next_sibling()
         print("Kapsel min", c.measure(Gtk.Orientation.HORIZONTAL, -1)[0], parts, "Fenster", w.get_width(), flush=True)
+    elif s.startswith("rate:"):
+        # The speed chip beside Weiter (Michelle 11.11.: no gap at 1×) – without a title playing, set the value and tell the window.
+        app.player.rate = float(arg); w._player_changed("rate")
+    elif s == "gaps":
+        names = [("Weiter", w.next_btn), ("Tempo", w.speed_slot), ("Wiederholen", w.repeat_btn)]
+        print("Lage", [(n, round(b.compute_bounds(w)[1].get_x()), b.get_width()) for n, b in names], flush=True)
     elif s == "quit":
         app.player.stop(); app.quit(); return False
     print("Schritt:", s, flush=True)

@@ -124,9 +124,15 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.next_btn = self._button("media-skip-forward-symbolic", _("Weiter"), lambda *_: self.player.next())
         self.repeat_btn = self._button("media-playlist-repeat-symbolic", _("Wiederholen"), lambda *_: self.player.cycle_repeat(), toggle=True)
         # Michelle 11.11. (483109af): like Android, the chosen speed shows beside play; a click goes back to 1×.
-        self.speed_btn = Gtk.Button(label="1×", css_classes=["flat", "speed-chip"], opacity=0, can_target=False, valign=Gtk.Align.CENTER, tooltip_text=_("Normale Geschwindigkeit"))
+        self.speed_btn = Gtk.Button(label="1×", css_classes=["flat", "speed-chip"], valign=Gtk.Align.CENTER, tooltip_text=_("Normale Geschwindigkeit"))
+        # Michelle 11.11.: invisible at 1× it left a gap between Weiter and Wiederholen; hidden, the neighbours jumped. A revealer
+        # opens its room smoothly (200 ms) – no gap at 1×, no jump when the speed changes.
+        self.speed_slot = Gtk.Revealer(child=self.speed_btn, reveal_child=False, transition_type=Gtk.RevealerTransitionType.SLIDE_RIGHT,
+                                       transition_duration=200, valign=Gtk.Align.CENTER, visible=False)
+        # A 0-wide revealer still gets the box's spacing on both sides – once closed it leaves the box altogether.
+        self.speed_slot.connect("notify::child-revealed", lambda r, _p: r.set_visible(r.get_reveal_child()))
         self.speed_btn.connect("clicked", lambda *_: self.player.set_rate(1.0))
-        for b in (self.shuffle_btn, self.prev_btn, self.play_btn, self.next_btn, self.speed_btn, self.repeat_btn):   # speed after next: no gap in the middle
+        for b in (self.shuffle_btn, self.prev_btn, self.play_btn, self.next_btn, self.speed_slot, self.repeat_btn):   # speed after next: no gap in the middle
             transport.append(b)
         # Card fb44cb2d: the pages have no header bar of their own (the toolbar is the player), so Adw's back button never
         # showed and an album was a dead end. Like the ‹ in Music on the Mac: a back button at the very left of the toolbar,
@@ -1187,8 +1193,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         if what == "rate":
             r = self.player.rate
             self.speed_btn.set_label(f"{r:g}×".replace(".", ",") if _("Geschwindigkeit") == "Geschwindigkeit" else f"{r:g}×")
-            # Michelle 11.11.: hidden it kept no room and the buttons beside jumped – it keeps its place, invisible at 1×.
-            self.speed_btn.set_opacity(0 if r == 1.0 else 1); self.speed_btn.set_can_target(r != 1.0)
+            if r != 1.0:
+                self.speed_slot.set_visible(True)
+            self.speed_slot.set_reveal_child(r != 1.0)
             self.play_btn.set_tooltip_text(_("Wiedergabe") + ("" if r == 1.0 else f" · {r:g}×".replace(".", ",")) + " – " + _("Rechtsklick: Geschwindigkeit"))
             return
         if what == "spectrum":
