@@ -115,7 +115,8 @@ class NowPlaying(Gtk.Overlay):
 
         body = Gtk.Box(spacing=60, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, margin_start=60, margin_end=60)
         left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, valign=Gtk.Align.CENTER); self._left = left
-        self.cover = Cover(420, 14); self.cover.add_css_class("np-cover"); left.append(self.cover)
+        # Centred over the controls – smaller in low windows, it stood flush left over the wider row (Michelle 11.11.).
+        self.cover = Cover(420, 14); self.cover.add_css_class("np-cover"); self.cover.set_halign(Gtk.Align.CENTER); left.append(self.cover)
         self.title = Gtk.Label(xalign=0, css_classes=["np-title"], ellipsize=Pango.EllipsizeMode.END, max_width_chars=30, margin_top=18)
         self.artist = Gtk.Label(xalign=0, css_classes=["np-artist"], ellipsize=Pango.EllipsizeMode.END, max_width_chars=40)
         left.append(self.title); left.append(self.artist)
