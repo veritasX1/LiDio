@@ -476,6 +476,16 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
         }
         // Card 121e96f0: in alphabetical order the A–Z index on the right; a letter not loaded yet is asked of the server.
         val canJump = order == AlbumOrder.Alphabetical && (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin)
+        val albumSections = remember(pages.items) {
+            val out = ArrayList<Pair<String, MutableList<Album>>>()
+            for (a in pages.items) {
+                val l = Alpha.serverSection(a.title)
+                val last = out.lastOrNull()
+                if (last == null || (l != last.first && Alpha.SERVER_ORDER.indexOf(l) > Alpha.SERVER_ORDER.indexOf(last.first))) out += l to mutableListOf(a)
+                else last.second += a
+            }
+            out
+        }
         val scope = rememberCoroutineScope()
         LaunchedEffect(list, pages) {
             androidx.compose.runtime.snapshotFlow { Triple(list.firstVisibleItemIndex, pages.loading, pages.start) }
@@ -485,13 +495,18 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
             LazyColumn(Modifier.fillMaxSize().padding(end = if (canJump) 18.dp else 0.dp), state = list, contentPadding = chromePadding()) {
                 largeTitle(tr("Alben"), topInset = false)
                 item { Label(order.label, 13f, color = Ink.secondary, modifier = Modifier.padding(horizontal = 16.dp)) }
-                albumGrid(state, server, pages.items)
+                // Card 121e96f0 (Michelle: no headings in the grid): alphabetical – a heading per letter in the server's order.
+                if (order == AlbumOrder.Alphabetical) albumSections.forEach { (letter, albums) ->
+                    item(key = "abschnitt-$letter-${albums.first().id}") { SectionLetter(letter) }
+                    albumGrid(state, server, albums)
+                } else albumGrid(state, server, pages.items)
                 pageFooter(pages)
             }
             if (canJump && pages.items.isNotEmpty()) AlphaIndex(list, { letter ->
-                val i = pages.items.indexOfFirst { Alpha.section(it.title) == letter }
-                val rows = (pages.items.size + 1) / 2
-                if (i < 0) null else i / 2 + (list.layoutInfo.totalItemsCount - rows - (if (pages.loading || pages.error != null) 1 else 0))
+                // The list index of the letter's heading: everything before it – headings and rows of two.
+                var index = -1; var at = 0
+                for ((l, albums) in albumSections) { if (l == letter) { index = at; break }; at += 1 + (albums.size + 1) / 2 }
+                if (index < 0) null else index + (list.layoutInfo.totalItemsCount - albumSections.sumOf { 1 + (it.second.size + 1) / 2 } - (if (pages.loading || pages.error != null) 1 else 0))
             }, Modifier.align(Alignment.CenterEnd).padding(bottom = LocalBottomChrome.current)) { letter ->
                 scope.launch {
                     val at = withContext(Dispatchers.IO) { server.albumOffset(letter) } ?: return@launch

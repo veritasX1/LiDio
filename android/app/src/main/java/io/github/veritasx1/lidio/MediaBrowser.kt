@@ -208,16 +208,27 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     override fun tracks(size: Int, offset: Int): List<Track> =
         items("IncludeItemTypes" to "Audio", "SortBy" to "SortName", "Limit" to size, "StartIndex" to offset).map(::track)
 
-    override fun albumOffset(letter: String): Int? = if (letter == Alpha.OTHER) 0 else runCatching {
-        get("/Users/$userId/Items", "Recursive" to true, "IncludeItemTypes" to "MusicAlbum", "NameLessThan" to letter, "Limit" to 0,
-            "EnableImages" to false, "EnableUserData" to false).optInt("TotalRecordCount", -1).takeIf { it >= 0 }
+    /** Card 121e96f0 (Michelle: M landed at „…Baby One More Time“ – NameLessThan counts by the name, the list is in SortName
+     *  order): the place is searched in the sorted list itself, halving – each look is one item, about 13 for 37 000. */
+    private fun firstAtOrAfter(type: String, letter: String): Int? = runCatching {
+        if (letter == Alpha.OTHER) return 0
+        fun page(start: Int, limit: Int) = get("/Users/$userId/Items", "Recursive" to true, "IncludeItemTypes" to type, "SortBy" to "SortName",
+            "SortOrder" to "Ascending", "StartIndex" to start, "Limit" to limit, "Fields" to "SortName", "EnableImages" to false, "EnableUserData" to false)
+        val total = page(0, 0).optInt("TotalRecordCount", 0)
+        val want = letter.lowercase()
+        var lo = 0; var hi = total
+        while (lo < hi) {
+            val mid = (lo + hi) / 2
+            val name = page(mid, 1).arr("Items").objects().firstOrNull()?.let { it.str("SortName") ?: it.str("Name") }?.lowercase() ?: ""
+            // As Emby orders: a name starting with a sign („…Baby“, „¡UNO!“) stands before every letter – by code point „…“ is past „z“.
+            val before = name.isEmpty() || !name[0].isLetterOrDigit() || name < want
+            if (before) lo = mid + 1 else hi = mid
+        }
+        lo
     }.getOrNull()
 
-    /** Card 121e96f0: how many titles sort before [letter] – one question with no items (Limit 0), Emby counts. */
-    override fun trackOffset(letter: String): Int? = if (letter == Alpha.OTHER) 0 else runCatching {
-        get("/Users/$userId/Items", "Recursive" to true, "IncludeItemTypes" to "Audio", "NameLessThan" to letter, "Limit" to 0,
-            "EnableImages" to false, "EnableUserData" to false).optInt("TotalRecordCount", -1).takeIf { it >= 0 }
-    }.getOrNull()
+    override fun albumOffset(letter: String): Int? = firstAtOrAfter("MusicAlbum", letter)
+    override fun trackOffset(letter: String): Int? = firstAtOrAfter("Audio", letter)
 
     /** Card 5902afb5: the playlists without their title count – on Olaf's Emby (95 playlists, 10 000 entries) "ChildCount" took
      *  12.6 s, without it 50 ms. Apple's list shows only cover and name anyway; the count is on the playlist's own page. */
