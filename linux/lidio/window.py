@@ -472,7 +472,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         elif key == "artists":
             page = self.artists_page()
         elif key == "tracks":
-            page = self.tracks_page(_("Titel"), lambda: self.server.tracks(500))
+            page = self.all_tracks_page()
         elif key == "favorites":
             page = self.tracks_page(_("Lieblingstitel"), self.server.favorites)
         else:
@@ -802,6 +802,35 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             box.append(self.track_list(tracks, show_art=True))
         run(load, show, self.toast)
         return self._page(title, self._scroll(box))
+
+    def all_tracks_page(self):
+        """Card da6a91d1/121e96f0: all titles, 500 at a time – the page showed only the first 500 of Olaf's 34 654; the next part
+        comes when the list's end is reached, like the albums."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.append(Gtk.Label(label=_("Titel"), xalign=0, css_classes=["large-title"], margin_start=28, margin_top=20, margin_bottom=8))
+        scroll = self._scroll(box)
+        state = {"offset": 0, "busy": False, "done": False, "first": True}
+        server = self.server
+
+        def show(tracks):
+            state["busy"] = False
+            if self.server is not server:
+                return
+            if state["first"] and tracks:
+                box.append(self._wrap(self._play_buttons(tracks))); state["first"] = False
+            if tracks:
+                box.append(self.track_list(tracks, show_art=True))
+            state["offset"] += len(tracks); state["done"] = len(tracks) < 500
+
+        def more(*_a):
+            if state["busy"] or state["done"]:
+                return
+            state["busy"] = True
+            off = state["offset"]
+            run(lambda: server.tracks(500, off), show, lambda e: (state.update(busy=False), self.toast(e)))
+        scroll.connect("edge-reached", lambda s, pos: more() if pos == Gtk.PositionType.BOTTOM else None)
+        more()
+        return self._page(_("Titel"), scroll)
 
     def _wrap(self, w):
         b = Gtk.Box(margin_start=28, margin_bottom=14); b.append(w); return b
