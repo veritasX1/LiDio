@@ -301,14 +301,15 @@ class ScreensTest {
         val all = (0 until 1000).map { "T$it" }
         val pages = Pages<String>(200) { offset, size -> all.drop(offset).take(size) }
         pages.jump(650)
-        assertEquals(650, pages.start); assertEquals("T650", pages.items.first()); assertEquals(200, pages.items.size)
+        // Michelle 11.11.: a jump shows a small first page (40) at once.
+        assertEquals(650, pages.start); assertEquals("T650", pages.items.first()); assertEquals(40, pages.items.size)
         assertEquals(200, pages.less())
         assertEquals(450, pages.start); assertEquals("T450", pages.items.first())
         pages.less(); pages.less(); pages.less()
         assertEquals(0, pages.start); assertEquals("T0", pages.items.first()); assertEquals(0, pages.less())
-        assertEquals("T849", pages.items.last())
-        pages.more()
-        assertEquals(1000, pages.items.size); assertEquals("T999", pages.items.last()); assertTrue(pages.done)
+        assertEquals("T689", pages.items.last())
+        while (!pages.done) pages.more()
+        assertEquals(1000, pages.items.size); assertEquals("T999", pages.items.last())
     }
 
     /** Card 483109af (iOS 18 Music Haptics): a kick every half second is found as a beat each time; a steady hum and the cymbals'

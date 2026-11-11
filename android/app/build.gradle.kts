@@ -75,6 +75,10 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+            // Card aaafe677: run together in one JVM, Compose never got idle in StatusBarTest/WinampModeTest (each green alone and in
+            // every pair) – what one class leaves running disturbs a later one. Each class in its own JVM: the full run works.
+            it.setForkEvery(1)
+            it.maxParallelForks = 2
             // Tests check the German texts (the source language) – regardless of the computer's locale.
             it.systemProperty("lidio.language", (project.findProperty("lang") as String?) ?: "de")
             // Pictures: ./gradlew testDebugUnitTest -Pshots=/folder
