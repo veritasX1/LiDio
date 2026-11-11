@@ -428,10 +428,16 @@ fun LiDioApp(state: AppState) {
                     Box(Modifier.fillMaxSize().then(if (LiquidGlass) Modifier.liGlasQuelle(liquid) else Modifier).background(ink.background).then(Modifier.hazeSource(haze))) {
                         androidx.compose.runtime.CompositionLocalProvider(LocalLiGlas provides null) { Screen(state, server, state.stack().lastOrNull()) }
                     }
-                    // Michelle 11.11. (card e10b7a49): over a dark cover page the bars' black writing had 3.1:1 – like iOS the glass
-                    // turns dark with light writing while a page in the cover's colour lies under it (the same sign the status bar uses).
-                    androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides
-                        if (StatusBar.covers > 0 && !LocalBasePalette.current.dark) DarkPalette else LocalPalette.current) {
+                    // Michelle 11.11. (card e10b7a49): on the start page, over a dark cover beside light ones, the bars' black writing
+                    // had 3.1:1. Like iOS the glass measures what lies behind it and turns dark with light writing – or tints more
+                    // strongly – so the writing keeps 4.5:1 over any ground (GlassTone).
+                    val baseDark = LocalBasePalette.current.dark
+                    val chromeDp = chromeHeight(state.playback.current != null) + 24.dp
+                    val chromePx = with(androidx.compose.ui.platform.LocalDensity.current) { chromeDp.toPx() }
+                    if (LiquidGlass) LaunchedEffect(liquid, baseDark) { GlassTone.follow(liquid, baseDark) { chromePx } }
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        LocalPalette provides if (GlassTone.dark == true && !baseDark) DarkPalette else if (GlassTone.dark == false && baseDark) LightPalette else LocalPalette.current,
+                        LocalGlassTint provides GlassTone.tint) {
                         ModernChrome(state, server, Modifier.align(Alignment.BottomCenter))
                     }
                 }

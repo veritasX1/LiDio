@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -69,6 +70,82 @@ val LocalLiGlas = compositionLocalOf<li.material.LiGlasQuelle?> { null }
 /** Off under Robolectric: its frame clock keeps recording the glass's layers of finished tests, and later tests never get idle. */
 val LiquidGlass = android.os.Build.FINGERPRINT != "robolectric"
 
+/** Card e10b7a49: how strongly the floating bars' glass is tinted (0 = the usual). */
+val LocalGlassTint = compositionLocalOf { 0f }
+
+/** Card e10b7a49 (Michelle 11.11.: „Mediathek“ 3.1:1 over a dark cover on the start page): like iOS, the bars' glass looks at what
+ *  lies behind it – at most every 0.7 s and only when that changed – and picks light glass with dark writing or dark glass with
+ *  light writing, whichever keeps 4.5:1 over the worst fifth of the ground; if neither does, the tint gets stronger. */
+object GlassTone {
+    /** null: as the theme says; true/false: dark/light glass. */
+    var dark by androidx.compose.runtime.mutableStateOf<Boolean?>(null)
+    var tint by androidx.compose.runtime.mutableFloatStateOf(0f)
+
+    suspend fun follow(source: li.material.LiGlasQuelle, themeDark: Boolean, chromePx: () -> Float) {
+        var last = -1
+        while (true) {
+            kotlinx.coroutines.delay(700)
+            val n = source.aufnahmen
+            if (n == last) continue
+            last = n
+            val image = runCatching { source.bild() }.getOrNull() ?: continue
+            val (d, t) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                val bmp = image.asAndroidBitmap().let { if (it.config == android.graphics.Bitmap.Config.HARDWARE) it.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else it }
+                decide(sample(bmp, chromePx()), dark ?: themeDark)
+            }
+            dark = if (d == themeDark) null else d
+            tint = t
+        }
+    }
+
+    /** About 200 colours from the band behind the bars (the bottom [height] px). */
+    fun sample(bmp: android.graphics.Bitmap, height: Float): List<FloatArray> {
+        val top = (bmp.height - height).toInt().coerceIn(0, bmp.height - 1)
+        val out = ArrayList<FloatArray>()
+        for (iy in 0 until 8) for (ix in 0 until 25) {
+            val x = ((ix + 0.5f) / 25 * bmp.width).toInt().coerceIn(0, bmp.width - 1)
+            val y = (top + (iy + 0.5f) / 8 * (bmp.height - top)).toInt().coerceIn(0, bmp.height - 1)
+            val p = bmp.getPixel(x, y)
+            out += floatArrayOf(((p shr 16) and 255) / 255f, ((p shr 8) and 255) / 255f, (p and 255) / 255f)
+        }
+        return out
+    }
+
+    private fun lin(c: Float) = if (c <= 0.04045f) c / 12.92f else Math.pow(((c + 0.055f) / 1.055f).toDouble(), 2.4).toFloat()
+    fun luminance(c: FloatArray) = 0.2126f * lin(c[0]) + 0.7152f * lin(c[1]) + 0.0722f * lin(c[2])
+    fun contrast(a: Float, b: Float) = (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
+
+    /** The weakest tint (from the usual one up to 0.85) that gives [text] 4.5:1 over [ground] under [glass]; null if none does. */
+    private fun needed(ground: FloatArray, glass: FloatArray, text: Float, from: Float): Float? {
+        var a = from
+        while (a <= 0.851f) {
+            val mixed = FloatArray(3) { a * glass[it] + (1 - a) * ground[it] }
+            if (contrast(luminance(mixed), text) >= 4.5f) return a
+            a += 0.02f
+        }
+        return null
+    }
+
+    /** Light or dark glass, and the tint – [current] wins a tie, so the bars don't flicker. */
+    fun decide(colours: List<FloatArray>, current: Boolean): Pair<Boolean, Float> {
+        if (colours.isEmpty()) return current to 0f
+        val sorted = colours.sortedBy { luminance(it) }
+        val fifth = maxOf(1, sorted.size / 5)
+        fun mean(l: List<FloatArray>) = FloatArray(3) { k -> l.sumOf { it[k].toDouble() }.toFloat() / l.size }
+        val darkest = mean(sorted.take(fifth)); val brightest = mean(sorted.takeLast(fifth))
+        // Light glass carries black writing – its worst ground is the darkest fifth; dark glass white writing – the brightest.
+        val light = needed(darkest, floatArrayOf(1f, 1f, 1f), 0f, 0.35f)
+        val dark = needed(brightest, floatArrayOf(0x2C / 255f, 0x2C / 255f, 0x2E / 255f), 1f, 0.30f)
+        val keep = if (current) dark else light
+        val other = if (current) light else dark
+        return when {
+            keep != null && (keep <= 0.5f || other == null || keep <= other) -> current to keep
+            other != null -> !current to other
+            else -> current to 0.85f
+        }
+    }
+}
+
 @Composable
 fun chromePadding() = PaddingValues(bottom = LocalBottomChrome.current)
 
@@ -83,7 +160,8 @@ fun Modifier.glass(shape: Shape, elevation: Dp = 12.dp, blur: Boolean = true): M
     val liquid = LocalLiGlas.current
     if (liquid != null && blur) {
         // Kyant's glass brings its own shadow, sheen and rim; the tint is lighter, the refraction shows through it.
-        val light = if (ink.dark) Color(0xFF2C2C2E).copy(alpha = 0.30f) else Color.White.copy(alpha = 0.35f)
+        val strong = LocalGlassTint.current   // card e10b7a49: as strong as the writing on it needs (GlassTone), at least the usual
+        val light = if (ink.dark) Color(0xFF2C2C2E).copy(alpha = maxOf(0.30f, strong)) else Color.White.copy(alpha = maxOf(0.35f, strong))
         return this.liGlasKyant(liquid, shape, li.material.LiGlasKyant.IOS27_KLEIN, light.toArgb()).clip(shape)
     }
     return this.shadow(elevation, shape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f))

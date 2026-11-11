@@ -294,6 +294,26 @@ class ScreensTest {
         OwnMatches.found.clear(); OwnMatches.own = null
     }
 
+    /** Card e10b7a49 (Michelle: start page, dark cover „Russian Trance“ beside light ones – „Mediathek“ 3.1:1): the bars' glass
+     *  picks light or dark glass and a tint so the writing keeps 4.5:1 over the worst fifth of what lies behind. */
+    @Test
+    fun theBarsGlassKeepsItsWritingReadable() {
+        val white = List(160) { floatArrayOf(0.97f, 0.97f, 0.97f) }
+        val darkCover = List(40) { floatArrayOf(0.08f, 0.05f, 0.12f) }
+        // All light: light glass, the usual tint.
+        assertEquals(false to 0.35f, GlassTone.decide(white, current = false).let { it.first to (Math.round(it.second * 100) / 100f) })
+        // A fifth dark cover under light glass: black writing would fail at the usual tint – either light glass gets stronger
+        // or the glass turns dark; whatever is chosen gives 4.5:1 over the worst fifth.
+        val (dark, tint) = GlassTone.decide(white + darkCover, current = false)
+        val worst = if (dark) floatArrayOf(0.97f, 0.97f, 0.97f) else floatArrayOf(0.08f, 0.05f, 0.12f)
+        val glass = if (dark) floatArrayOf(0x2C / 255f, 0x2C / 255f, 0x2E / 255f) else floatArrayOf(1f, 1f, 1f)
+        val mixed = FloatArray(3) { tint * glass[it] + (1 - tint) * worst[it] }
+        assertTrue(GlassTone.contrast(GlassTone.luminance(mixed), if (dark) 1f else 0f) >= 4.5f)
+        assertTrue(tint > 0.35f || dark)
+        // All dark under dark glass stays dark (no flicker).
+        assertEquals(true, GlassTone.decide(darkCover, current = true).first)
+    }
+
     /** Card cb121663: the symbols small in front of the artist line – the grey phone's area is 48 × 30 dp but reaches only
      *  downwards, so it is easy to hit and never covers the title above (Michelle 11.11.). */
     @Test
