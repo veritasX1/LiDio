@@ -74,6 +74,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 
 // ---------- building blocks ----------
 
@@ -478,7 +479,7 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
         val scope = rememberCoroutineScope()
         LaunchedEffect(list, pages) {
             androidx.compose.runtime.snapshotFlow { Triple(list.firstVisibleItemIndex, pages.loading, pages.start) }
-                .collect { (first, loading, start) -> if (!loading && first <= 2 && start > 0) pages.less() }
+                .collect { (first, loading, start) -> if (!loading && first <= 2 && start > 0) keepPlace(list) { pages.less() } }
         }
         Box(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize().padding(end = if (canJump) 18.dp else 0.dp), state = list, contentPadding = chromePadding()) {
@@ -509,6 +510,20 @@ fun LazyListScope.pageFooter(pages: Pages<*>) {
     }
 }
 
+/** Card 121e96f0 (Michelle: after loading upwards the list jumped by itself into L): rows put in front must not move what is on
+ *  screen – if the list did not keep its first visible row, it is moved down by the number of rows that came in front. */
+suspend fun keepPlace(list: androidx.compose.foundation.lazy.LazyListState, insert: suspend () -> Int) {
+    val before = list.layoutInfo.totalItemsCount
+    val first = list.firstVisibleItemIndex
+    val offset = list.firstVisibleItemScrollOffset
+    val key = list.layoutInfo.visibleItemsInfo.firstOrNull()?.key
+    if (insert() <= 0) return
+    val after = kotlinx.coroutines.withTimeoutOrNull(1000) {
+        androidx.compose.runtime.snapshotFlow { list.layoutInfo.totalItemsCount }.first { it != before }
+    } ?: return
+    if (list.layoutInfo.visibleItemsInfo.firstOrNull()?.key != key) list.scrollToItem(first + (after - before), offset)
+}
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun TracksScreen(state: AppState, server: MusicServer) {
@@ -526,14 +541,17 @@ fun TracksScreen(state: AppState, server: MusicServer) {
     // dropped; now it is looked at again when loading ends.
     LaunchedEffect(list, pages) {
         androidx.compose.runtime.snapshotFlow { Triple(list.firstVisibleItemIndex, pages.loading, pages.start) }
-            .collect { (first, loading, start) -> if (!loading && first <= 3 && start > 0) pages.less() }
+            .collect { (first, loading, start) -> if (!loading && first <= 3 && start > 0) keepPlace(list) { pages.less() } }
     }
     // Michelle 11.11.: a jump to a letter took 2.6–6 s – where each letter starts is asked once, in the background, when the list
     // opens; a jump then only loads its page.
     val starts = remember(server, state.generation) { java.util.concurrent.ConcurrentHashMap<String, Int>() }
     LaunchedEffect(server, state.generation) {
         if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin) withContext(Dispatchers.IO) {
-            Alpha.LETTERS.forEach { l -> if (!starts.containsKey(l)) server.trackOffset(l)?.let { starts[l] = it } }
+            // Four at a time – one after the other they were not all there after 5 s (Michelle: M after 4.1 s).
+            kotlinx.coroutines.coroutineScope {
+                Alpha.LETTERS.chunked(7).map { group -> launch { group.forEach { l -> if (!starts.containsKey(l)) server.trackOffset(l)?.let { starts[l] = it } } } }
+            }
         }
     }
     // Card 121e96f0 (Michelle: 34 654 titles, much swiping): a heading per letter, like Apple Music; only forwards, so a title the
@@ -542,8 +560,8 @@ fun TracksScreen(state: AppState, server: MusicServer) {
         val out = ArrayList<Any>(pages.items.size + 30)
         var current = ""
         for (t in pages.items) {
-            val letter = Alpha.section(t.title)
-            if (current.isEmpty() || (letter != current && Alpha.LETTERS.indexOf(letter) > Alpha.LETTERS.indexOf(current))) { out += letter; current = letter }
+            val letter = Alpha.serverSection(t.title)
+            if (current.isEmpty() || (letter != current && Alpha.SERVER_ORDER.indexOf(letter) > Alpha.SERVER_ORDER.indexOf(current))) { out += letter; current = letter }
             out += t
         }
         out

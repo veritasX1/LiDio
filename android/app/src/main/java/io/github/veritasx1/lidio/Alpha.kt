@@ -40,6 +40,14 @@ object Alpha {
         return if (c in 'A'..'Z') c.toString() else OTHER
     }
 
+    /** Card 121e96f0 (Michelle: „_ : Leoncavallo“ under L before A): for a list in the server's order (Emby's SortName puts signs
+     *  and digits first) the heading is the first character as it stands – a letter, else „#“ – and „#“ comes first. */
+    val SERVER_ORDER = listOf(OTHER) + ('A'..'Z').map { it.toString() }
+    fun serverSection(name: String): String {
+        val c = Normalizer.normalize(name, Normalizer.Form.NFD).firstOrNull()?.uppercaseChar() ?: return OTHER
+        return if (c in 'A'..'Z') c.toString() else OTHER
+    }
+
     /** Sorted and cut into sections – each key worked out once (thousands of artists). */
     fun <T> sections(items: List<T>, name: (T) -> String): List<Pair<String, List<T>>> =
         items.map { Triple(section(name(it)), key(name(it)), it) }

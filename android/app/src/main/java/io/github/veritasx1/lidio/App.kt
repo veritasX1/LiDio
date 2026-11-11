@@ -625,11 +625,18 @@ class Pages<T>(private val pageSize: Int, private val fetch: (offset: Int, size:
         return page.size
     }
 
-    /** The A–Z index: start the list anew at server position [offset]. */
+    /** The A–Z index: start the list anew at server position [offset]. Michelle 11.11.: M showed after 4.1 s – a small first page
+     *  (40) shows at once, the rest follows with the usual pages. */
     suspend fun jump(offset: Int) {
         if (offset >= start && offset < start + items.size) return
         start = offset; items = emptyList(); done = false; error = null
-        more()
+        loading = true
+        try {
+            val first = withContext(Dispatchers.IO) { fetch(offset, 40) }
+            items = first
+            if (first.size < 40) done = true
+        } catch (e: ServerError) { error = e.message } catch (e: Exception) { error = tr("Unerwartete Antwort vom Server.") }
+        loading = false
     }
 }
 
