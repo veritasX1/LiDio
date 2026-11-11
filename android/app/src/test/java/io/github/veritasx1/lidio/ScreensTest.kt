@@ -820,8 +820,8 @@ class ScreensTest {
         val next = server.tracks[3]
         compose.onNodeWithText(next.title).assertExists()
         val node = compose.onAllNodes(SemanticsMatcher("Entfernen für ${next.title}") { n ->
-            n.config.getOrNull(SemanticsActions.CustomActions)?.any { it.label == "Entfernen" } == true &&
-                n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)?.any { next.title in it } == true
+            n.config.getOrElseNullable(SemanticsActions.CustomActions) { null }?.any { it.label == "Entfernen" } == true &&
+                n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription) { null }?.any { next.title in it } == true
         }).onFirst().fetchSemanticsNode()
         compose.runOnUiThread { node.config[SemanticsActions.CustomActions].first { it.label == "Entfernen" }.action() }
         compose.waitForIdle()
