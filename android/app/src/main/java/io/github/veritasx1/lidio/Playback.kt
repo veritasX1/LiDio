@@ -239,7 +239,7 @@ class Playback(private val context: Context) {
                         }
                         if (loading == now.id) { error = null; return }
                     }
-                    error = tr("Wiedergabe nicht möglich – {if}.", "if" to (if (e.errorCode in 2000..2999) "keine Verbindung zum Server" else "Format nicht unterstützt"))
+                    error = tr("Wiedergabe nicht möglich – {if}.", "if" to (if (e.errorCode in 2000..2999) tr("keine Verbindung zum Server") else tr("Format nicht unterstützt")))
                 }
             })
             refresh()

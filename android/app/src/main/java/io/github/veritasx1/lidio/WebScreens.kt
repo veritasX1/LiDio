@@ -194,7 +194,7 @@ fun ProgressRing(progress: Float?, color: Color, size: androidx.compose.ui.unit.
 @Composable
 fun WaitingRing(size: androidx.compose.ui.unit.Dp = 26.dp) {
     val ink = Ink
-    Canvas(Modifier.size(size).semantics { contentDescription = "Wartet" }) {
+    Canvas(Modifier.size(size).semantics { contentDescription = tr("Wartet") }) {
         val w = 2.dp.toPx()
         val r = Size(this.size.width - w, this.size.height - w)
         drawArc(ink.secondary, 0f, 360f, false, Offset(w / 2, w / 2), r,

@@ -154,9 +154,9 @@ data class Genre(val id: String, val name: String, val color: Long? = null, val 
 data class SearchResult(val artists: List<Artist> = emptyList(), val albums: List<Album> = emptyList(), val tracks: List<Track> = emptyList())
 
 /** How albums are listed (Apple Music: "Zuletzt hinzugefügt", alphabetical; plus "Zuletzt gespielt"). */
-enum class AlbumOrder(val label: String) { Newest(tr("Zuletzt hinzugefügt")), Recent(tr("Zuletzt gespielt")), Alphabetical(tr("Titel")), Frequent(tr("Oft gespielt")),
+enum class AlbumOrder(val label: String) { Newest(tr("Zuletzt hinzugefügt")), Recent(tr("Zuletzt gespielt")), Alphabetical(io.github.veritasx1.lidio.i18n.trc("Sortierung", "Titel")), Frequent(tr("Oft gespielt")),
     /** iOS's "Sortieren nach": also by artist and by year (card 81b01b4a). */
-    Artist(tr("Interpret")), Year("Erscheinungsjahr") }
+    Artist(tr("Interpret")), Year(tr("Erscheinungsjahr")) }
 
 /** A music server: every call is made off the main thread and throws ServerError when it fails. */
 interface MusicServer {

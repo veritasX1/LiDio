@@ -106,6 +106,14 @@ fun tr(text: String, vararg values: Pair<String, Any?>): String {
     return I18n.fill(translated, values)
 }
 
+/** A word whose translation depends on where it stands (card 51ba48b0: the album order „Titel“ is „Title“, the songs „Songs“).
+ *  The catalogue key is „context|text“; without one, the plain translation. */
+fun trc(context: String, text: String, vararg values: Pair<String, Any?>): String {
+    if (I18n.language() == "de") return I18n.fill(text, values)
+    val entry = I18n.entries().opt("$context|$text")
+    return if (entry is String) I18n.fill(entry, values) else tr(text, *values)
+}
+
 /** Plural: German singular/plural as source ({n} is the count), translations by CLDR category. */
 fun trn(singular: String, plural: String, n: Number, vararg values: Pair<String, Any?>): String {
     val count = n.toLong()

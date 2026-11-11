@@ -384,7 +384,7 @@ private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, o
             if (track.artist.isNotBlank()) row(tr("Zum Interpreten"), Symbol.Artists) { onClose(); state.openArtist(track) }
             // iOS: AirPlay. Android: its output picker (phone speaker, Bluetooth, cast devices).
             row(tr("Ausgabegerät …"), Symbol.SpeakerHigh) { showOutputSwitcher(context) }
-            if (Milk.loaded) row("Milkdrop-Visualisierung", Symbol.Sparkles, last = !Variant.PRIVATE) { onClose(); state.milk = true }
+            if (Milk.loaded) row(tr("Milkdrop-Visualisierung"), Symbol.Sparkles, last = !Variant.PRIVATE) { onClose(); state.milk = true }
             if (Variant.PRIVATE) row(tr("Musikvideo"), Symbol.Video, last = true, action = onVideo)
         }
     }
@@ -463,7 +463,7 @@ private fun QueueView(playback: Playback, server: MusicServer, modifier: Modifie
                                 dragging = null; dragY = 0f
                                 if (to != i) playback.move(i, to)
                             }, onDragCancel = { dragging = null; dragY = 0f }) { _, d -> dragY += d.y }
-                    }.semantics { contentDescription = "Verschieben" }, contentAlignment = Alignment.Center) {
+                    }.semantics { contentDescription = tr("Verschieben") }, contentAlignment = Alignment.Center) {
                     SymbolIcon(Symbol.Grip, soft, 20.dp)
                 }
             }

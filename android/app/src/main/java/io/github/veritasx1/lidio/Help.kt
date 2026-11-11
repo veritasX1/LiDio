@@ -165,7 +165,7 @@ object Guide {
 }
 
 /** How much LiDio explains by itself: hints every time, once, or never (LiCida's help levels). */
-enum class HelpLevel(val label: String, val times: Int) { Always("Immer", Int.MAX_VALUE), Once("Einmal", 1), Off("Aus", 0) }
+enum class HelpLevel(val label: String, val times: Int) { Always(tr("Immer"), Int.MAX_VALUE), Once(tr("Einmal"), 1), Off(tr("Aus"), 0) }
 
 object Help {
     private fun prefs(context: Context) = context.getSharedPreferences("hilfe", Context.MODE_PRIVATE)

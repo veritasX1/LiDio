@@ -378,7 +378,7 @@ private fun ShareSheetFor(state: AppState, server: MusicServer, playlist: Playli
                         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                             Label(u.name, 17f)
                             val options = listOf("none", "read", "write")
-                            Segmented(listOf("Aus", "Hören", tr("Bearbeiten")), options.indexOf(levels[u.id] ?: "none").coerceAtLeast(0), Modifier.padding(top = 4.dp)) {
+                            Segmented(listOf(tr("Aus"), tr("Hören"), tr("Bearbeiten")), options.indexOf(levels[u.id] ?: "none").coerceAtLeast(0), Modifier.padding(top = 4.dp)) {
                                 levels[u.id] = options[it]; if (options[it] == "none") everyone = false
                             }
                         }

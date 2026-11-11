@@ -554,12 +554,12 @@ private fun VisOptions(w: WinampSettings, onClose: () -> Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
         Column(Modifier.widthIn(max = 340.dp).clip(RoundedCornerShape(14.dp)).background(ink.elevated).padding(bottom = 8.dp)) {
             Label(tr("Visualisierung"), 17f, 600, modifier = Modifier.padding(start = 16.dp, top = 16.dp))
-            pick("ANZEIGE", listOf(tr("Spektrum"), tr("Oszilloskop"), "Aus"), w.vis) { w.vis = it }()
-            pick("SPEKTRUM", listOf(tr("Normal"), "Fire", "Line"), w.visStyle) { w.visStyle = it }()
-            pick("BALKEN", listOf("Dünn", "Dick"), if (w.visThick) 1 else 0) { w.visThick = it == 1 }()
-            pick("OSZILLOSKOP", listOf("Dots", "Lines", "Solid"), w.scopeStyle) { w.scopeStyle = it }()
-            ListRow("Spitzen", height = 48.dp, separator = false, modifier = Modifier.padding(top = 8.dp),
-                trailing = { IosSwitch(w.visPeaks, "Spitzen") { w.visPeaks = it; w.save() } })
+            pick(tr("ANZEIGE"), listOf(tr("Spektrum"), tr("Oszilloskop"), tr("Aus")), w.vis) { w.vis = it }()
+            pick(tr("SPEKTRUM"), listOf(tr("Normal"), "Fire", "Line"), w.visStyle) { w.visStyle = it }()
+            pick(tr("BALKEN"), listOf(tr("Dünn"), tr("Dick")), if (w.visThick) 1 else 0) { w.visThick = it == 1 }()
+            pick(tr("OSZILLOSKOP"), listOf("Dots", "Lines", "Solid"), w.scopeStyle) { w.scopeStyle = it }()
+            ListRow(tr("Spitzen"), height = 48.dp, separator = false, modifier = Modifier.padding(top = 8.dp),
+                trailing = { IosSwitch(w.visPeaks, tr("Spitzen")) { w.visPeaks = it; w.save() } })
             ListRow(tr("Fertig"), titleColor = ink.tint, separator = false, onClick = onClose)
         }
     }

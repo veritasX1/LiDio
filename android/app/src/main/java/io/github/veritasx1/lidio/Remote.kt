@@ -44,7 +44,7 @@ class DeezerPlaylists(private val base: String = "https://api.deezer.com") : Pub
 
     private fun get(url: String): JSONObject {
         val json = JSONObject(Http.get(url))
-        json.optJSONObject("error")?.let { throw ServerError(tr("Deezer: {name}", "name" to (it.optString("message").ifEmpty { "Fehler" }))) }
+        json.optJSONObject("error")?.let { throw ServerError(tr("Deezer: {name}", "name" to (it.optString("message").ifEmpty { tr("Fehler") }))) }
         return json
     }
 

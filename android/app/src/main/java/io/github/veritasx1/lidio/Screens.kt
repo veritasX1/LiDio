@@ -483,7 +483,7 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
     Column(Modifier.fillMaxSize()) {
         // iOS: "Sortieren" in the navigation bar opens a menu with a tick at the chosen order; LiDio remembers it.
         NavBar(state, trailing = {
-            Box(Modifier.clickable(role = Role.Button, onClickLabel = "Sortieren") { sortMenu = true }.semantics { contentDescription = tr("Sortieren nach {label}", "label" to order.label) }) {
+            Box(Modifier.clickable(role = Role.Button, onClickLabel = tr("Sortieren")) { sortMenu = true }.semantics { contentDescription = tr("Sortieren nach {label}", "label" to order.label) }) {
                 Label(tr("Sortieren"), 17f, color = Ink.tint)
             }
         })
@@ -1501,7 +1501,7 @@ fun SearchScreen(state: AppState, server: MusicServer) {
 }
 
 /** The scopes of a search, as in Music on iOS. */
-enum class SearchScope(val label: String) { Top("Top-Treffer"), Titel(tr("Titel")), Alben(tr("Alben")), Playlists(tr("Playlists")), Interpreten(tr("Interpreten")) }
+enum class SearchScope(val label: String) { Top(tr("Top-Treffer")), Titel(tr("Titel")), Alben(tr("Alben")), Playlists(tr("Playlists")), Interpreten(tr("Interpreten")) }
 
 /** The bar below the search field: in "Im Netz" first the source as a pull-down button (HIG), then the scopes as capsules. */
 @Composable
