@@ -70,6 +70,13 @@ val LocalLiGlas = compositionLocalOf<li.material.LiGlasQuelle?> { null }
 /** Off under Robolectric: its frame clock keeps recording the glass's layers of finished tests, and later tests never get idle. */
 val LiquidGlass = android.os.Build.FINGERPRINT != "robolectric"
 
+/** Card e10b7a49: the grey second line on the bars' glass – 80 % of the writing instead of iOS's 60 % secondaryLabel, like the
+ *  vibrant colours iOS uses on glass: 60 % reaches only about 3.5:1 even on pure white, 80 % carries 4.5:1 over a usual tint. */
+const val GreyOnGlass = 0.8f
+
+/** The palette for writing on the bars' glass: the grey second line stronger (GreyOnGlass). */
+fun Palette.onGlass() = copy(secondary = (if (dark) Color(0xFFEBEBF5) else Color(0xFF3C3C43)).copy(alpha = GreyOnGlass))
+
 /** Card e10b7a49: how strongly the floating bars' glass is tinted (0 = the usual). */
 val LocalGlassTint = compositionLocalOf { 0f }
 
@@ -116,13 +123,13 @@ object GlassTone {
     fun contrast(a: Float, b: Float) = (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
 
     /** The weakest tint (from the usual one up to 0.92) that gives the glass's grey second line 4.5:1 over [ground] – Michelle
-     *  11.11.: „Joongle“ in the mini player had 3.0:1 / 2.6:1; the grey (iOS secondaryLabel: 60 % of [text]) is the hardest
+     *  11.11.: „Joongle“ in the mini player had 3.0:1 / 2.6:1; the grey (on glass 80 % of [text], see GreyOnGlass) is the hardest
      *  writing on the glass, so when it carries, the main line does too. Null if no tint gets there. */
     private fun needed(ground: FloatArray, glass: FloatArray, text: FloatArray, from: Float): Float? {
         var a = from
         while (a <= 0.921f) {
             val mixed = FloatArray(3) { a * glass[it] + (1 - a) * ground[it] }
-            val grey = FloatArray(3) { 0.6f * text[it] + 0.4f * mixed[it] }
+            val grey = FloatArray(3) { GreyOnGlass * text[it] + (1 - GreyOnGlass) * mixed[it] }
             if (contrast(luminance(mixed), luminance(grey)) >= 4.5f) return a
             a += 0.02f
         }

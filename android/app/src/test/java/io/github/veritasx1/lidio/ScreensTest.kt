@@ -317,9 +317,9 @@ class ScreensTest {
         val worst = if (dark) floatArrayOf(0.97f, 0.97f, 0.97f) else floatArrayOf(0.08f, 0.05f, 0.12f)
         val glass = if (dark) floatArrayOf(0x2C / 255f, 0x2C / 255f, 0x2E / 255f) else floatArrayOf(1f, 1f, 1f)
         val mixed = FloatArray(3) { tint * glass[it] + (1 - tint) * worst[it] }
-        // The grey second line (60 % of the writing) is the hardest – it keeps 4.5:1 (Michelle: „Joongle“ 3.0:1 / 2.6:1).
+        // The grey second line (GreyOnGlass of the writing) is the hardest – it keeps 4.5:1 (Michelle: „Joongle“ 3.0:1 / 2.6:1).
         val text = if (dark) floatArrayOf(0xEB / 255f, 0xEB / 255f, 0xF5 / 255f) else floatArrayOf(0x3C / 255f, 0x3C / 255f, 0x43 / 255f)
-        val grey = FloatArray(3) { 0.6f * text[it] + 0.4f * mixed[it] }
+        val grey = FloatArray(3) { GreyOnGlass * text[it] + (1 - GreyOnGlass) * mixed[it] }
         assertTrue(GlassTone.contrast(GlassTone.luminance(mixed), GlassTone.luminance(grey)) >= 4.5f)
         assertTrue(tint > 0.35f || dark)
         // All dark under dark glass stays dark (no flicker).

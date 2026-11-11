@@ -436,7 +436,7 @@ fun LiDioApp(state: AppState) {
                     val chromePx = with(androidx.compose.ui.platform.LocalDensity.current) { chromeDp.toPx() }
                     if (LiquidGlass) LaunchedEffect(liquid, baseDark) { GlassTone.follow(liquid, baseDark) { chromePx } }
                     androidx.compose.runtime.CompositionLocalProvider(
-                        LocalPalette provides if (GlassTone.dark == true && !baseDark) DarkPalette else if (GlassTone.dark == false && baseDark) LightPalette else LocalPalette.current,
+                        LocalPalette provides (if (GlassTone.dark == true && !baseDark) DarkPalette else if (GlassTone.dark == false && baseDark) LightPalette else LocalPalette.current).onGlass(),
                         LocalGlassTint provides GlassTone.tint) {
                         ModernChrome(state, server, Modifier.align(Alignment.BottomCenter))
                     }
