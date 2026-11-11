@@ -187,9 +187,9 @@ object Matcher {
     /** Searches the server for each line (title first, then artist + title) and judges the hits. Card 492deb31: several lines
      *  at once (84 titles one after the other took minutes over the mobile network); [progress] counts the lines done, [each]
      *  hears every result as soon as it is there (in any order, one at a time) – the results come back in the lines' order. */
-    fun run(server: MusicServer, wanted: List<Wanted>, progress: (Int) -> Unit = {}, each: (Int, Result) -> Unit = { _, _ -> },
+    fun run(server: MusicServer, wanted: List<Wanted>, progress: (Int) -> Unit = {},
             /** How many titles at once – the quiet comparison in the background asks fewer (Olaf's Emby on a Pi, 11.11.). */
-            parallel: Int = PARALLEL): List<Result> {
+            parallel: Int = PARALLEL, each: (Int, Result) -> Unit = { _, _ -> }): List<Result> {
         if (wanted.size <= 1) return wanted.mapIndexed { i, w -> progress(i); one(server, w).also { each(i, it) } }
         val pool = java.util.concurrent.Executors.newFixedThreadPool(minOf(parallel, wanted.size).coerceAtLeast(1))
         val done = java.util.concurrent.atomic.AtomicInteger()
