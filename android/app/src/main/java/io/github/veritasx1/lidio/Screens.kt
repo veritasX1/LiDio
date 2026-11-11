@@ -640,16 +640,7 @@ fun TracksScreen(state: AppState, server: MusicServer) {
     // Emby on a Pi (a Ubuntu loading loop had already made it hang). A letter is looked for when it is tapped, and kept.
     // Card 121e96f0 (Michelle: 34 654 titles, much swiping): a heading per letter, like Apple Music; only forwards, so a title the
     // server sorts differently (its own rules for articles) stays under the heading before instead of opening one twice.
-    val rows = remember(pages.items) {
-        val out = ArrayList<Any>(pages.items.size + 30)
-        var current = ""
-        for (t in pages.items) {
-            val letter = Alpha.serverSection(t.sortName ?: t.title)
-            if (current.isEmpty() || (letter != current && Alpha.SERVER_ORDER.indexOf(letter) > Alpha.SERVER_ORDER.indexOf(current))) { out += letter; current = letter }
-            out += t
-        }
-        out
-    }
+    val rows = remember(pages.items) { sectionRows(pages.items) }
     val canJump = server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin
     Column(Modifier.fillMaxSize()) {
         NavBar(state)

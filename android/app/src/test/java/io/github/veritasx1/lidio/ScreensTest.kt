@@ -312,6 +312,20 @@ class ScreensTest {
         assertEquals(1000, pages.items.size); assertEquals("T999", pages.items.last())
     }
 
+    /** Card 121e96f0 (Michelle: „The Middle“ had a heading „T“ amid the M's): headings come from the server's sort name. */
+    @Test
+    fun headingsFollowTheSortName() {
+        val tracks = listOf(Track("t0", "_ : Leoncavallo", "Testband", "", sortName = "_ : leoncavallo"),
+            Track("t1", "Madonna Song", "Testband", "", sortName = "madonna song"),
+            Track("t2", "The Middle", "Testband", "", sortName = "middle"),
+            Track("t3", "Mötley", "Testband", "", sortName = "motley"),
+            Track("t4", "Nevermind", "Testband", "", sortName = "nevermind"))
+        val headings = sectionRows(tracks).filterIsInstance<String>()
+        assertEquals(listOf("#", "M", "N"), headings)
+        val rows = sectionRows(tracks)
+        assertTrue(rows.indexOf("M") < rows.indexOfFirst { (it as? Track)?.id == "t2" } && rows.indexOfFirst { (it as? Track)?.id == "t2" } < rows.indexOf("N"))
+    }
+
     /** Card 121e96f0 (Michelle: the first jump took 21–27 s; the counting question was exact every time, correcting it made it
      *  worse): the count is the place; only when it fails the halving is asked. */
     @Test
