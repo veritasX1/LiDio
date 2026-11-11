@@ -119,11 +119,21 @@ fun RemoteScreen(state: AppState, server: MusicServer, route: Route.RemotePage) 
     }
     Column(Modifier.fillMaxSize()) {
         // The transfer is a small symbol now, like ↓ on an album: the server with an arrow (Olaf 05.10.2026).
-        NavBar(state, trailing = load.value?.second?.let { wanted -> {
+        // Michelle 11.11.: the button came only once the titles were loaded (~6 s for a Deezer list) – the first taps went into nothing.
+        // It is there at once; a tap while loading is kept and opens the transfer as soon as the titles are there.
+        var wantsTransfer by remember { mutableStateOf(false) }
+        fun transfer(wanted: List<Wanted>) { wantsTransfer = false; state.open(Route.ImportWith(list.name, wanted, list.cover, mixtape = list.source == Source.Mixtape)) }
+        LaunchedEffect(load.value) { val w = load.value?.second; if (wantsTransfer && w != null) transfer(w) }
+        NavBar(state, trailing = {
             Box(Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                .clickable(role = Role.Button, onClickLabel = tr("Auf den Server übertragen")) { state.open(Route.ImportWith(list.name, wanted, list.cover, mixtape = list.source == Source.Mixtape)) }
-                .semantics { contentDescription = tr("Auf den Server übertragen") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.ServerDown, ink.tint, 24.dp) }
-        } })
+                .clickable(role = Role.Button, onClickLabel = tr("Auf den Server übertragen")) {
+                    val w = load.value?.second
+                    if (w != null) transfer(w) else { wantsTransfer = true; state.notice = tr("Playlist wird noch geladen …") }
+                }
+                .semantics { contentDescription = tr("Auf den Server übertragen") }, contentAlignment = Alignment.Center) {
+                SymbolIcon(Symbol.ServerDown, if (load.value == null) ink.tertiary else ink.tint, 24.dp)
+            }
+        })
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
