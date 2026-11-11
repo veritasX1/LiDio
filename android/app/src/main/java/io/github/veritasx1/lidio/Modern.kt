@@ -115,12 +115,15 @@ object GlassTone {
     fun luminance(c: FloatArray) = 0.2126f * lin(c[0]) + 0.7152f * lin(c[1]) + 0.0722f * lin(c[2])
     fun contrast(a: Float, b: Float) = (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
 
-    /** The weakest tint (from the usual one up to 0.85) that gives [text] 4.5:1 over [ground] under [glass]; null if none does. */
-    private fun needed(ground: FloatArray, glass: FloatArray, text: Float, from: Float): Float? {
+    /** The weakest tint (from the usual one up to 0.92) that gives the glass's grey second line 4.5:1 over [ground] – Michelle
+     *  11.11.: „Joongle“ in the mini player had 3.0:1 / 2.6:1; the grey (iOS secondaryLabel: 60 % of [text]) is the hardest
+     *  writing on the glass, so when it carries, the main line does too. Null if no tint gets there. */
+    private fun needed(ground: FloatArray, glass: FloatArray, text: FloatArray, from: Float): Float? {
         var a = from
-        while (a <= 0.851f) {
+        while (a <= 0.921f) {
             val mixed = FloatArray(3) { a * glass[it] + (1 - a) * ground[it] }
-            if (contrast(luminance(mixed), text) >= 4.5f) return a
+            val grey = FloatArray(3) { 0.6f * text[it] + 0.4f * mixed[it] }
+            if (contrast(luminance(mixed), luminance(grey)) >= 4.5f) return a
             a += 0.02f
         }
         return null
@@ -134,14 +137,14 @@ object GlassTone {
         fun mean(l: List<FloatArray>) = FloatArray(3) { k -> l.sumOf { it[k].toDouble() }.toFloat() / l.size }
         val darkest = mean(sorted.take(fifth)); val brightest = mean(sorted.takeLast(fifth))
         // Light glass carries black writing – its worst ground is the darkest fifth; dark glass white writing – the brightest.
-        val light = needed(darkest, floatArrayOf(1f, 1f, 1f), 0f, 0.35f)
-        val dark = needed(brightest, floatArrayOf(0x2C / 255f, 0x2C / 255f, 0x2E / 255f), 1f, 0.30f)
+        val light = needed(darkest, floatArrayOf(1f, 1f, 1f), floatArrayOf(0x3C / 255f, 0x3C / 255f, 0x43 / 255f), 0.35f)
+        val dark = needed(brightest, floatArrayOf(0x2C / 255f, 0x2C / 255f, 0x2E / 255f), floatArrayOf(0xEB / 255f, 0xEB / 255f, 0xF5 / 255f), 0.30f)
         val keep = if (current) dark else light
         val other = if (current) light else dark
         return when {
             keep != null && (keep <= 0.5f || other == null || keep <= other) -> current to keep
             other != null -> !current to other
-            else -> current to 0.85f
+            else -> current to 0.92f
         }
     }
 }
