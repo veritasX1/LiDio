@@ -490,8 +490,8 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
         }
         val scope = rememberCoroutineScope()
         LaunchedEffect(list, pages) {
-            androidx.compose.runtime.snapshotFlow { Triple(list.firstVisibleItemIndex, pages.loading, pages.start) }
-                .collect { (first, loading, start) -> if (!loading && first <= 2 && start > 0) keepPlace(list) { pages.less() } }
+            androidx.compose.runtime.snapshotFlow { listOf(list.firstVisibleItemIndex, if (list.isScrollInProgress && list.lastScrolledBackward) 1 else 0, if (pages.loading) 1 else 0, pages.start) }
+                .collect { (first, up, loading, start) -> if (up == 1 && loading == 0 && first <= 3 && start > 0) keepPlace(list) { pages.less() } }
         }
         Box(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize().padding(end = if (canJump) 18.dp else 0.dp), state = list, contentPadding = chromePadding()) {
@@ -569,8 +569,10 @@ fun TracksScreen(state: AppState, server: MusicServer) {
     // Michelle 11.11.: after a jump scrolling up loaded nothing – the "at the top" came while the jump was still loading and was
     // dropped; now it is looked at again when loading ends.
     LaunchedEffect(list, pages) {
-        androidx.compose.runtime.snapshotFlow { Triple(list.firstVisibleItemIndex, pages.loading, pages.start) }
-            .collect { (first, loading, start) -> if (!loading && first <= 3 && start > 0) keepPlace(list) { pages.less() } }
+        // Michelle 11.11.: after a jump 36 pages came upwards by themselves (~1/s, nobody scrolled) – the same loop as on Ubuntu, and
+        // load on the Pi. Upwards only while the user himself scrolls up near the top; keeping the place after inserting is no scroll.
+        androidx.compose.runtime.snapshotFlow { listOf(list.firstVisibleItemIndex, if (list.isScrollInProgress && list.lastScrolledBackward) 1 else 0, if (pages.loading) 1 else 0, pages.start) }
+            .collect { (first, up, loading, start) -> if (up == 1 && loading == 0 && first <= 3 && start > 0) keepPlace(list) { pages.less() } }
     }
     // Michelle 11.11.: a jump to a letter took 2.6–6 s – where each letter starts is asked once, in the background, when the list
     // opens; a jump then only loads its page.
