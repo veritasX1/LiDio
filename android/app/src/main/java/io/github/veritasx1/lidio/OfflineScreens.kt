@@ -83,16 +83,19 @@ fun DownloadButton(state: AppState, server: MusicServer, tracks: List<Track>, na
             if (mobile) Offline.allowMobile(context) else state.notice = tr("Wartet auf WLAN – lädt von selbst, sobald WLAN da ist")
             Offline.download(context, account, server, tracks)
         }
-        if (running > 0 || done > 0) MenuRow(tr("Laden stoppen"), Symbol.Close, last = true, color = Color(0xFFFF3B30)) { offering = false; asking = true }
+        if (running > 0) MenuRow(tr("Laden stoppen"), Symbol.Close, last = true, color = Color(0xFFFF3B30)) { offering = false; asking = true }
     }
     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label) {
         // Like the App Store: tapping while it loads stops it (and removes what was loaded of this list) – off WLAN the sheet first.
         if (waits) offering = true
-        else if (complete || running > 0 || done > 0) asking = true else Offline.download(context, account, server, tracks)
+        // Card c69d9935 (Michelle: Sublime showed „1/3“ for good, though nothing loaded – Olaf took it for a running download):
+        // like Apple Music, partly loaded with nothing running is ↓ again, and a tap loads the rest; the count only while it loads.
+        else if (complete || running > 0) asking = true
+        else Offline.download(context, account, server, tracks.filter { Offline.stored(context, account, it) == null })
     }.semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         when {
             complete -> SymbolIcon(Symbol.Check, ink.tint, 20.dp, weight = 2.6f)
-            running > 0 || done > 0 -> Label("$done/$total", 12f, 600, ink.tint, tabular = true)
+            running > 0 -> Label("$done/$total", 12f, 600, ink.tint, tabular = true)
             else -> SymbolIcon(Symbol.Downloaded, LiRed, 24.dp)
         }
     }
