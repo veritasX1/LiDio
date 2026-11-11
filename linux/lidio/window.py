@@ -888,20 +888,24 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             tracks.extend(page)
             for t in page:
                 store.append(TrackItem(t))
-            state["offset"] += len(page); state["done"] = len(page) < 500
-            if near_end():
-                more()
+            state["offset"] += len(page); state["done"] = len(page) < PAGE
 
         def near_end():
+            # Michelle 11.11.: before the first layout the height is 0 – „end in sight“ was true and all 75 parts were asked one after
+            # the other until Olaf's Emby on the Pi gave up. Only a real scroll near the end counts now.
             adj = scroll.get_vadjustment()
-            return adj.get_upper() == 0 or adj.get_value() + adj.get_page_size() >= adj.get_upper() - 1500
+            return adj.get_upper() > adj.get_page_size() > 0 and adj.get_value() + adj.get_page_size() >= adj.get_upper() - 1500
+
+        import time
 
         def more(*_a):
-            if state["busy"] or state["done"]:
+            # One question at a time, 200 titles, at most one a second – the server is a small Pi.
+            if state["busy"] or state["done"] or time.monotonic() - state.get("last", 0) < 1.0:
                 return
-            state["busy"] = True
+            state["busy"] = True; state["last"] = time.monotonic()
             off = state["offset"]
-            run(lambda: server.tracks(500, off), show, lambda e: (state.update(busy=False), self.toast(e)))
+            run(lambda: server.tracks(PAGE, off), show, lambda e: (state.update(busy=False), self.toast(e)))
+        PAGE = 200
         scroll.get_vadjustment().connect("value-changed", lambda *_a: more() if near_end() else None)
         more()
         return self._page(_("Titel"), outer)

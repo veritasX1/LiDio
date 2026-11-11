@@ -569,14 +569,8 @@ fun TracksScreen(state: AppState, server: MusicServer) {
     // Michelle 11.11.: a jump to a letter took 2.6–6 s – where each letter starts is asked once, in the background, when the list
     // opens; a jump then only loads its page.
     val starts = remember(server, state.generation) { java.util.concurrent.ConcurrentHashMap<String, Int>() }
-    LaunchedEffect(server, state.generation) {
-        if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin) withContext(Dispatchers.IO) {
-            // Four at a time – one after the other they were not all there after 5 s (Michelle: M after 4.1 s).
-            kotlinx.coroutines.coroutineScope {
-                Alpha.LETTERS.chunked(7).map { group -> launch { group.forEach { l -> if (!starts.containsKey(l)) server.trackOffset(l)?.let { starts[l] = it } } } }
-            }
-        }
-    }
+    // Michelle 11.11.: no asking ahead – with the halving that would be ~430 questions when the list opens, too much for Olaf's
+    // Emby on a Pi (a Ubuntu loading loop had already made it hang). A letter is looked for when it is tapped, and kept.
     // Card 121e96f0 (Michelle: 34 654 titles, much swiping): a heading per letter, like Apple Music; only forwards, so a title the
     // server sorts differently (its own rules for articles) stays under the heading before instead of opening one twice.
     val rows = remember(pages.items) {
