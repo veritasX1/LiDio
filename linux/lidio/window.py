@@ -764,14 +764,27 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         def show(artists):
             # Card 121e96f0: like Apple Music – punctuation in front passed over, accents as their letter, digits and signs under
             # „#“ at the end, a heading per letter.
-            for letter, rows in alpha_sections(artists[:3000], lambda a: a.name):
-                head = Gtk.ListBoxRow(activatable=False, selectable=False)
-                head.set_child(Gtk.Label(label=letter, xalign=0, css_classes=["dim", "caption"], margin_start=8, margin_top=10, margin_bottom=2))
-                lst.append(head)
-                for a in rows:
-                    row = Gtk.ListBoxRow(); row.artist = a
-                    row.set_child(Gtk.Label(label=a.name, xalign=0, margin_start=8, margin_top=4, margin_bottom=4))
-                    lst.append(row)
+            # All of them (the list stopped at 3000), 200 rows between frames so the window keeps answering.
+            todo = []
+            for letter, rows in alpha_sections(artists, lambda a: a.name):
+                todo.append(letter); todo.extend(rows)
+
+            def some():
+                if lst.get_root() is None and lst.get_parent() is None:
+                    return False
+                for x in todo[:200]:
+                    if isinstance(x, str):
+                        head = Gtk.ListBoxRow(activatable=False, selectable=False)
+                        head.set_child(Gtk.Label(label=x, xalign=0, css_classes=["dim", "caption"], margin_start=8, margin_top=10, margin_bottom=2))
+                        lst.append(head)
+                    else:
+                        row = Gtk.ListBoxRow(); row.artist = x
+                        row.set_child(Gtk.Label(label=x.name, xalign=0, margin_start=8, margin_top=4, margin_bottom=4))
+                        lst.append(row)
+                del todo[:200]
+                return bool(todo)
+            if some():
+                GLib.idle_add(some)
         lst.connect("row-activated", lambda l, r: self.push(self.artist_page(r.artist.id)))
         run(self.server.artists, show, self.toast)
         return self._page(_("Interpreten"), self._scroll(box))
