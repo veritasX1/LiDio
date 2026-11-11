@@ -107,6 +107,12 @@ class Places(Gtk.Box):
         self.computer, self.server, self.net = computer, server, net
         self.say()
 
+    def set_server(self, have):
+        """Card b226dc81: once the server has answered – red when it has the title, grey when not."""
+        new = place_icon("lidio-server-symbolic", have)
+        self.insert_child_after(new, self.server_icon); self.remove(self.server_icon); self.server_icon = new
+        self.server = have; self.say()
+
     def set_first(self, widget, have):
         while (c := self.slot.get_first_child()) is not None:
             self.slot.remove(c)
