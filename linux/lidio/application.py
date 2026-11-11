@@ -532,7 +532,7 @@ class Application(Adw.Application):
         if have:
             g = Adw.PreferencesGroup(title="Verbunden")
             for a in have:
-                row = Adw.ActionRow(title=a["name"], subtitle=f"{a['kind'].capitalize()} · {a['user']} · {a['address']}")
+                row = Adw.ActionRow(title=a["name"], subtitle=f"{a['kind'].capitalize()} · {a['user']} · {a['address']}", use_markup=False)
                 use = Gtk.CheckButton(active=a["id"] == (accounts.active() or {}).get("id"), valign=Gtk.Align.CENTER)
                 use.connect("toggled", lambda b, a=a: (accounts.set_active(a["id"]), self.window.connect_account(), d.close()) if b.get_active() else None)
                 row.add_prefix(use)

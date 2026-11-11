@@ -81,7 +81,7 @@ class ImportMixin:
             while (c := results.get_first_child()) is not None:
                 results.remove(c)
             if not found:
-                results.append(Adw.StatusPage(title=_("Keine Playlists"), description=_("Nichts zu „{value}“ gefunden.", value=state['q'])))
+                results.append(Adw.StatusPage(title=_("Keine Playlists"), description=GLib.markup_escape_text(_("Nichts zu „{value}“ gefunden.", value=state['q']))))
                 return
             grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, max_children_per_line=12, min_children_per_line=2,
                                column_spacing=22, row_spacing=22, margin_start=28, margin_end=28, margin_bottom=28, valign=Gtk.Align.START)

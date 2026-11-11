@@ -398,7 +398,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self._login_toast = t
             self.toasts.add_toast(t)
             return
-        self.toasts.add_toast(Adw.Toast(title=text, timeout=3))
+        # Michelle 11.11. (card a687f885): titles, names and server errors with „&“ or <…> emptied the toast – plain text, no markup.
+        self.toasts.add_toast(Adw.Toast(title=str(text), timeout=3, use_markup=False))
 
     def open_now_playing(self):
         if not self.player.current:
@@ -725,7 +726,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         auth = str(text).startswith(_("Anmeldung abgelehnt"))
         page = Adw.StatusPage(icon_name="dialog-password-symbolic" if auth else "network-error-symbolic",
                               title=_("Anmeldung abgelaufen") if auth else _("Der Server antwortet nicht."),
-                              description=_("Dein Server hat die Anmeldung abgelehnt. Melde dich in den Einstellungen neu an.") if auth else str(text))
+                              description=_("Dein Server hat die Anmeldung abgelehnt. Melde dich in den Einstellungen neu an.") if auth else GLib.markup_escape_text(str(text)))
         if auth or retry:
             b = Gtk.Button(label=_("Neu anmelden") if auth else _("Erneut versuchen"), css_classes=["pill", "suggested-action"], halign=Gtk.Align.CENTER)
             b.connect("clicked", lambda *_: self.app.settings_dialog() if auth else retry())
@@ -1135,7 +1136,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         def show(tracks):
             if not tracks and empty:
                 icon, heading, text = empty
-                box.append(Adw.StatusPage(icon_name=icon, title=heading, description=text))
+                box.append(Adw.StatusPage(icon_name=icon, title=heading, description=GLib.markup_escape_text(text)))
                 return
             box.append(self._wrap(self._play_buttons(tracks)))
             box.append(self.track_list(tracks, show_art=True))
@@ -1342,7 +1343,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 # Michelle 11.11.: a magnifier like the other empty pages (Music too); a folder is not „dein Server“.
                 where = (_("In deinen Ordnern nichts zu „{q}“.", q=q) if getattr(self.server, "kind", "") == "local"
                          else _("Auf deinem Server nichts zu „{q}“.", q=q))
-                box.append(Adw.StatusPage(icon_name="system-search-symbolic", title=_("Keine Treffer"), description=where))
+                box.append(Adw.StatusPage(icon_name="system-search-symbolic", title=_("Keine Treffer"), description=GLib.markup_escape_text(where)))
             # Michelle 11.11. (card bc1257a8): in Music the artists come first, round, then albums, then titles.
             from .widgets import shelf
             if r.artists:

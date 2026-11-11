@@ -556,7 +556,7 @@ class MoreMixin:
                 page.add(Adw.PreferencesGroup(description=_("Dieser Server erlaubt keine Freigabe von Playlists."))); return
             if s.foreign:
                 # Card 7efa5c90: a copy of one's own can be shared at once (like "Zur Mediathek hinzufügen" in Apple Music).
-                fg = Adw.PreferencesGroup(title=f"„{p.name}“", description=_("Diese Playlist hat ein anderes Konto angelegt – freigeben kann sie nur, wer sie angelegt hat. Eine eigene Kopie kannst du sofort freigeben."))
+                fg = Adw.PreferencesGroup(title=GLib.markup_escape_text(f"„{p.name}“"), description=_("Diese Playlist hat ein anderes Konto angelegt – freigeben kann sie nur, wer sie angelegt hat. Eine eigene Kopie kannst du sofort freigeben."))
                 copy = Gtk.Button(label=_("Als eigene Kopie anlegen und freigeben"), css_classes=["suggested-action", "pill"], halign=Gtk.Align.CENTER, margin_top=12)
                 fg.add(copy); page.add(fg)
 
@@ -567,7 +567,7 @@ class MoreMixin:
                         lambda m: (copy.set_sensitive(True), copy.set_label(_("Als eigene Kopie anlegen und freigeben")), self.toast(m)))
                 copy.connect("clicked", make)
                 return
-            g = Adw.PreferencesGroup(title=f"„{p.name}“", description=_("Wer auf diesem Server die Playlist sehen darf. Mehr nicht – nichts verlässt deinen Server."))
+            g = Adw.PreferencesGroup(title=GLib.markup_escape_text(f"„{p.name}“"), description=_("Wer auf diesem Server die Playlist sehen darf. Mehr nicht – nichts verlässt deinen Server."))
             everyone = Adw.SwitchRow(title=_("Für alle auf diesem Server"), subtitle=_("Alle dürfen zuhören"), active=s.everyone)
             g.add(everyone); page.add(g)
             levels = [("none", _("Nicht freigegeben")), ("read", _("Darf zuhören")), ("write", _("Darf zuhören und ändern"))]
@@ -575,7 +575,7 @@ class MoreMixin:
             if s.per_user and s.users:
                 ug = Adw.PreferencesGroup(title=_("Einzelne Personen"))
                 for u in s.users:
-                    r = Adw.ComboRow(title=u.name, model=Gtk.StringList.new([l[1] for l in levels]))
+                    r = Adw.ComboRow(title=u.name, use_markup=False, model=Gtk.StringList.new([l[1] for l in levels]))
                     r.set_selected([l[0] for l in levels].index(u.level) if u.level in [l[0] for l in levels] else 0)
                     ug.add(r); rows[u.id] = r
                 page.add(ug)
@@ -789,7 +789,7 @@ class MoreMixin:
                 if kept is not None:
                     return          # the kept ones stay; asked again next time
                 # Michelle 11.11.: no kept genres and no server – a status page says why, not an empty page.
-                box.append(Adw.StatusPage(icon_name="network-offline-symbolic", title=_("Genres gerade nicht erreichbar"), description=m))
+                box.append(Adw.StatusPage(icon_name="network-offline-symbolic", title=_("Genres gerade nicht erreichbar"), description=GLib.markup_escape_text(str(m))))
             run(lambda: genre_names.shown(server.genres()), got, failed)
         return self._page(_("Genres"), self._scroll(box))
 

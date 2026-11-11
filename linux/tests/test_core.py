@@ -617,5 +617,15 @@ class CreditsTest(unittest.TestCase):
         self.assertEqual([a.id for a in artist_with_shared(s, "x6")[1]], [])
 
 
+
+class MarkupTest(unittest.TestCase):
+    """Michelle 11.11. (card a687f885): „&“ or <…> in a title emptied the toast – toasts are plain text."""
+    def test_toast_is_plain_text(self):
+        import gi; gi.require_version("Adw", "1"); from gi.repository import Adw
+        t = Adw.Toast(title="Spielt als Nächstes: <b>Fett</b> & Co", use_markup=False)
+        self.assertFalse(t.get_use_markup())
+        src = open(os.path.join(os.path.dirname(__file__), "..", "lidio", "window.py")).read()
+        self.assertIn("Adw.Toast(title=str(text), timeout=3, use_markup=False)", src)
+
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()
