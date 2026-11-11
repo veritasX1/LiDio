@@ -312,6 +312,18 @@ class ScreensTest {
         assertEquals(1000, pages.items.size); assertEquals("T999", pages.items.last())
     }
 
+    /** Card f2c5617f (Olaf: the categories loaded anew every time): kept on the phone with their colours and kin; a value younger
+     *  than a day is not asked again. */
+    @Test
+    fun categoriesAreKept() {
+        val genres = listOf(Genre("g1", "Rock", 0xFFFA2D48, listOf(Genre("g2", "Hardrock"))), Genre("g3", "Jazz"))
+        GenresDisk.write(context, "test:genres", genres)
+        assertEquals(genres, GenresDisk.read(context, "test:genres"))
+        TextDisk.write(context, "test:kachel", null); assertEquals(null, TextDisk.read(context, "test:kachel"))
+        LoadAge.mark(context, "test:genres")
+        assertTrue(LoadAge.youngerThan(context, "test:genres", 24 * 3_600_000L)); assertFalse(LoadAge.youngerThan(context, "test:nie", 24 * 3_600_000L))
+    }
+
     /** Card 121e96f0 (Michelle: „The Middle“ had a heading „T“ amid the M's): headings come from the server's sort name. */
     @Test
     fun headingsFollowTheSortName() {

@@ -1342,7 +1342,8 @@ fun SearchScreen(state: AppState, server: MusicServer) {
         recentPrefs.edit().putString("zuletzt", recent.joinToString("\n")).apply()
     }
     val genreServer = if (web) webServer ?: server else server
-    val (genres, _) = rememberCachedLoad("${state.account?.id}:${genreServer.kind}:genres", genreServer) { genreServer.genres() }
+    // Card f2c5617f: kept on the phone, refreshed quietly at most once a day.
+    val (genres, _) = rememberCachedLoad("${state.account?.id}:${genreServer.kind}:genres", genreServer, disk = GenresDisk, fresh = 24 * 3_600_000L) { genreServer.genres() }
     // Card 7956c03d: like iOS the keyboard goes when a hit is tapped (it covered the mini player) and when the list is scrolled.
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
@@ -1796,7 +1797,8 @@ fun LazyListScope.searchStart(state: AppState, server: MusicServer, recent: List
 private fun GenreTile(state: AppState, server: MusicServer, g: Genre, modifier: Modifier) {
     val color = g.color?.let { Color(it.toInt()) } ?: genreColor(g.name)
     val slot = (System.currentTimeMillis() / (10 * 3_600_000L)).toInt()
-    val (picture, _) = rememberCachedLoad("${server.kind}:kachel:${g.id}:$slot", server, g.id, slot) { server.genreCover(g, slot + (g.id.hashCode() and 0xff)) }
+    val (picture, _) = rememberCachedLoad("${server.kind}:kachel:${g.id}:$slot", server, g.id, slot, disk = TextDisk, fresh = 24 * 3_600_000L) {
+        server.genreCover(g, slot + (g.id.hashCode() and 0xff)) }
     val grey = remember { androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) }
     Box(modifier.aspectRatio(1.6f).clip(RoundedCornerShape(12.dp)).background(color)
         .clickable(role = Role.Button) { state.open(Route.GenrePage(g, web = server.kind == ServerKind.Web)) }) {

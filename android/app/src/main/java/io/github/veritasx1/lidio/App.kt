@@ -252,7 +252,10 @@ fun <T> rememberLoad(vararg keys: Any?, block: () -> T): Pair<Load<T>, () -> Uni
  *  file it even survives a restart. A failed refresh keeps the old content. */
 @Composable
 @Suppress("UNCHECKED_CAST")
-fun <T> rememberCachedLoad(cache: String?, vararg keys: Any?, disk: DiskCache<T>? = null, block: () -> T): Pair<Load<T>, () -> Unit> {
+fun <T> rememberCachedLoad(cache: String?, vararg keys: Any?, disk: DiskCache<T>? = null,
+                           /** Card f2c5617f (Olaf: „die zu entdeckenden kategorien laden immer wieder nach … sollten einmal geladen werden und
+                            *  ggf. irgendwann aktualisiert werden“): a kept value younger than this (ms) is not asked again. 0 = always. */
+                           fresh: Long = 0, block: () -> T): Pair<Load<T>, () -> Unit> {
     val context = androidx.compose.ui.platform.LocalContext.current
     var attempt by remember { mutableStateOf(0) }
     var state by remember(*keys, attempt) {
@@ -263,9 +266,10 @@ fun <T> rememberCachedLoad(cache: String?, vararg keys: Any?, disk: DiskCache<T>
         if (state.value == null && cache != null && disk != null)
             withContext(Dispatchers.IO) { disk.read(context, cache) }?.let { state = Load(it, null, false) }
         val had = state.value
+        if (fresh > 0 && had != null && cache != null && attempt == 0 && LoadAge.youngerThan(context, cache, fresh)) return@LaunchedEffect
         state = try {
             val fresh = withContext(Dispatchers.IO) { block() }
-            if (cache != null && fresh != null) { LoadCache.put(cache, fresh); disk?.let { d -> withContext(Dispatchers.IO) { d.write(context, cache, fresh) } } }
+            if (cache != null && fresh != null) { LoadCache.put(cache, fresh); LoadAge.mark(context, cache); disk?.let { d -> withContext(Dispatchers.IO) { d.write(context, cache, fresh) } } }
             Load(fresh, null, false)
         }
         catch (e: ServerError) { if (had != null) Load(had, null, false) else Load(null, e.message, false) }
@@ -280,6 +284,37 @@ object LoadCache {
     fun get(key: String): Any? = memory.get(key)
     fun put(key: String, value: Any) { memory.put(key, value) }
     fun clear() { memory.evictAll() }
+}
+
+/** When a kept value was last fetched (card f2c5617f). */
+object LoadAge {
+    private fun prefs(context: android.content.Context) = context.getSharedPreferences("ladezeiten", android.content.Context.MODE_PRIVATE)
+    fun mark(context: android.content.Context, key: String) = prefs(context).edit().putLong(key, System.currentTimeMillis()).apply()
+    fun youngerThan(context: android.content.Context, key: String, ms: Long) = System.currentTimeMillis() - prefs(context).getLong(key, 0) < ms
+}
+
+/** Card f2c5617f: the categories to discover, kept as a file between starts. */
+object GenresDisk : DiskCache<List<Genre>> {
+    private fun file(context: android.content.Context, key: String) =
+        java.io.File(java.io.File(context.cacheDir, "kategorien").apply { mkdirs() }, SubsonicServer.md5(key) + ".json")
+    private fun encode(g: Genre): org.json.JSONObject = org.json.JSONObject().put("id", g.id).put("name", g.name)
+        .apply { g.color?.let { put("color", it) }; if (g.same.isNotEmpty()) put("same", org.json.JSONArray(g.same.map(::encode))) }
+    private fun decode(j: org.json.JSONObject): Genre = Genre(j.getString("id"), j.optString("name"), if (j.has("color")) j.optLong("color") else null,
+        j.optJSONArray("same").objects().map(::decode))
+    override fun read(context: android.content.Context, key: String): List<Genre>? = runCatching {
+        org.json.JSONArray(file(context, key).readText()).objects().map(::decode)
+    }.getOrNull()
+    override fun write(context: android.content.Context, key: String, value: List<Genre>) {
+        file(context, key).writeText(org.json.JSONArray(value.map(::encode)).toString())
+    }
+}
+
+/** Card f2c5617f: a category tile's picture address, kept as a file between starts. */
+object TextDisk : DiskCache<String?> {
+    private fun file(context: android.content.Context, key: String) =
+        java.io.File(java.io.File(context.cacheDir, "kacheln").apply { mkdirs() }, SubsonicServer.md5(key) + ".txt")
+    override fun read(context: android.content.Context, key: String): String? = runCatching { file(context, key).readText() }.getOrNull()?.ifEmpty { null }
+    override fun write(context: android.content.Context, key: String, value: String?) { file(context, key).writeText(value ?: "") }
 }
 
 /** A loaded thing kept as a file between starts (playlists). */
