@@ -36,6 +36,39 @@ class Ring(Gtk.DrawingArea):
         cr.arc(w / 2, h / 2, r, -math.pi / 2, -math.pi / 2 + 2 * math.pi * max(0.02, self.progress)); cr.stroke()
 
 
+def _luminance(rgb):
+    def lin(c):
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (lin(c) for c in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a, b):
+    la, lb = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def saturate(rgb, sat=1.5):
+    """The glass's own colour boost (saturation 1.5), so the measurement sees what the glass shows."""
+    r, g, b = rgb
+    y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    return tuple(min(1.0, max(0.0, y + (c - y) * sat)) for c in (r, g, b))
+
+
+def glass_tint_alpha(behind, dark, need=4.5):
+    """Michelle 11.11. (card e10b7a49): „LiDio“ had 4.37:1 over a pink cover with the fixed tint. The tint is made just strong
+    enough that the capsule's text (white on dark glass, black on light) keeps [need]:1 over what is behind – at least the
+    fixed tint (0.62 dark, 0.66 light), at most 0.92 so the glass stays glass."""
+    tint, text = ((44 / 255, 44 / 255, 46 / 255), (1, 1, 1)) if dark else ((1, 1, 1), (0, 0, 0))
+    a = 0.62 if dark else 0.66          # never weaker than the fixed tint was
+    while a < 0.92:
+        mixed = tuple(a * t + (1 - a) * c for t, c in zip(tint, behind))
+        if contrast(text, mixed) >= need:
+            return a
+        a += 0.02
+    return 0.92
+
+
 def places_sentence(computer, server, net="absent", loading=False):
     """Card 5f02495f: the three places in words – "Auf diesem Computer und im Netz, nicht auf dem Server" (True/False/None = not
     checked; net None and no net at all are told apart by the caller passing net="absent")."""
@@ -355,9 +388,14 @@ def show_play_state(button, player):
 
 class GlassBox(Gtk.Box):
     """Liquid Glass like the home screen (Olaf 11.11.2026: „glas effekte wie auf dem home screen … sowohl unter ubuntu als auch
-    unter android“): the box shows what lies behind it – [source], a sibling under it, never its own parent – slightly magnified
-    at its middle (the lens), nearly sharp (iOS 27: σ 1–2 pt), a little more saturated, under a light tint, with a sheen from
-    above and a bright rim. The capsule's shadow stays in the stylesheet. Any trouble: the old solid colour."""
+    unter android“): the box shows what lies behind it – [source], a sibling under it, never its own parent – nearly sharp (iOS 27:
+    σ 1–2 pt), a little more saturated, under a tint, with a sheen from above and a 0.5 pt light edge. Michelle 11.11. (card
+    e10b7a49): the middle stays where it is, only a band along the edge is bent (the lens); the tint follows what is behind, so the
+    capsule's text keeps 4.5:1; no second rim from the stylesheet. Any trouble: the old solid colour."""
+
+    LENS = 1.12        # how strongly the edge band bends
+    BAND = 0.32        # the band's depth, as a share of the half height
+    BLUR = 2.0
 
     def __init__(self, source, radius=None, **kw):
         super().__init__(**kw)
@@ -365,16 +403,67 @@ class GlassBox(Gtk.Box):
         self.radius = radius           # None = a capsule (half the height)
         self.dark = False
         self.paint = Gtk.WidgetPaintable.new(source)
-        self.paint.connect("invalidate-contents", lambda *_: self.queue_draw())
+        self.paint.connect("invalidate-contents", self._behind_changed)
         self.failed = False
+        self.tint_alpha = None         # measured from what is behind (None: not yet – the fixed value)
+        self._measure_pending = False
+
+    # ---- what is behind: its mean colour, a few times a second at most, only when it changed ----
+    def _behind_changed(self, *_a):
+        self.queue_draw()
+        if not self._measure_pending:
+            self._measure_pending = True
+            GLib.timeout_add(400, self._measure)
+
+    def _measure(self):
+        self._measure_pending = False
+        try:
+            x, y, w, h = self._box()
+            ok, at = self.compute_point(self.source, Graphene.Point().init(x, y))
+            native = self.get_native()
+            if not ok or w <= 0 or h <= 0 or native is None:
+                return False
+            s = Gtk.Snapshot()
+            s.push_clip(Graphene.Rect().init(0, 0, w, h))
+            s.translate(Graphene.Point().init(-at.x, -at.y))
+            self.paint.snapshot(s, self.source.get_width(), self.source.get_height())
+            s.pop()
+            node = s.to_node()
+            if node is None:
+                return False
+            tex = native.get_renderer().render_texture(node, Graphene.Rect().init(0, 0, w, h))
+            d = Gdk.TextureDownloader.new(tex); d.set_format(Gdk.MemoryFormat.R8G8B8A8)
+            data, stride = d.download_bytes()
+            px = data.get_data()
+            step = max(4, (len(px) // 4 // 400) * 4)      # about 400 samples
+            samples = [saturate((px[i] / 255, px[i + 1] / 255, px[i + 2] / 255)) for i in range(0, len(px) - 3, step)]
+            if samples:
+                # The worst fifth counts, not the mean: white text fails over the brightest parts, black over the darkest.
+                samples.sort(key=_luminance, reverse=self.dark)
+                worst = samples[:max(1, len(samples) // 5)]
+                mean = tuple(sum(c[k] for c in worst) / len(worst) for k in range(3))
+                self.tint_alpha = glass_tint_alpha(mean, self.dark)
+                self.queue_draw()
+        except Exception as e:  # noqa: BLE001 – measuring is a nicety; the fixed tint stays
+            print("LiDio: Glas-Messung –", e, flush=True)
+        return False
+
+    def _behind(self, s, w, h, at, scale):
+        """The content behind, scaled by [scale] about the box's middle."""
+        s.save()
+        s.translate(Graphene.Point().init(w / 2, h / 2)); s.scale(scale, scale)
+        s.translate(Graphene.Point().init(-w / 2 - at.x, -h / 2 - at.y))
+        self.paint.snapshot(s, self.source.get_width(), self.source.get_height())
+        s.restore()
 
     def _glass(self, s, w, h):
-        ok, at = self.compute_point(self.source, Graphene.Point().init(0, 0))
+        x, y, _w, _h = self._box()
+        ok, at = self.compute_point(self.source, Graphene.Point().init(x, y))
         if not ok:
             raise RuntimeError("no common ancestor")
-        sw, sh = self.source.get_width(), self.source.get_height()
         rect = Graphene.Rect().init(0, 0, w, h)
-        rr = Gsk.RoundedRect(); rr.init_from_rect(rect, h / 2 if self.radius is None else self.radius)
+        r = h / 2 if self.radius is None else self.radius
+        rr = Gsk.RoundedRect(); rr.init_from_rect(rect, r)
         s.push_rounded_clip(rr)
         # More colour, like Kyant's glass (saturation 1.5): standard luminance weights.
         sat, lr, lg, lb = 1.5, 0.2126, 0.7152, 0.0722
@@ -383,30 +472,58 @@ class GlassBox(Gtk.Box):
              lb * (1 - sat), lb * (1 - sat), lb * (1 - sat) + sat, 0,
              0, 0, 0, 1]
         s.push_color_matrix(Graphene.Matrix().init_from_float(m), Graphene.Vec4().init(0, 0, 0, 0))
-        s.push_blur(2.5)
-        s.save()
-        lens = 1.06
-        s.translate(Graphene.Point().init(w / 2, h / 2)); s.scale(lens, lens)
-        s.translate(Graphene.Point().init(-w / 2 - at.x, -h / 2 - at.y))
-        self.paint.snapshot(s, sw, sh)
-        s.restore()
+        s.push_blur(self.BLUR)
+        # The middle unshifted …
+        self._behind(s, w, h, at, 1.0)
+        # … and only the band along the edge bent: the same content, magnified, shown through a mask that is opaque at the
+        # edge and clear inside (vertical for top and bottom, horizontal for the round ends).
+        band = max(4.0, (h / 2) * self.BAND * 2)
+        for vertical in (True, False):
+            length = h if vertical else w
+            edge = min(0.49, band / length)
+            stops = [Gsk.ColorStop() for _ in range(4)]
+            white, none = Gdk.RGBA(), Gdk.RGBA(); white.parse("white"); none.parse("rgba(255,255,255,0)")
+            for st, (off, col) in zip(stops, ((0.0, white), (edge, none), (1 - edge, none), (1.0, white))):
+                st.offset, st.color = off, col
+            s.push_mask(Gsk.MaskMode.ALPHA)
+            end = Graphene.Point().init(0, h) if vertical else Graphene.Point().init(w, 0)
+            s.append_linear_gradient(rect, Graphene.Point().init(0, 0), end, stops)
+            s.pop()
+            self._behind(s, w, h, at, self.LENS)
+            s.pop()
         s.pop(); s.pop()
-        tint = Gdk.RGBA(); tint.parse("rgba(44,44,46,0.62)" if self.dark else "rgba(255,255,255,0.66)")
+        # The tint: as light/dark as needed for 4.5:1 over what is behind (measured), else the old fixed value.
+        a = self.tint_alpha if self.tint_alpha is not None else (0.62 if self.dark else 0.66)
+        tint = Gdk.RGBA(); tint.parse(f"rgba(44,44,46,{a:.3f})" if self.dark else f"rgba(255,255,255,{a:.3f})")
         s.append_color(tint, rect)
         top, clear = Gdk.RGBA(), Gdk.RGBA()
-        top.parse("rgba(255,255,255,0.20)" if self.dark else "rgba(255,255,255,0.55)"); clear.parse("rgba(255,255,255,0)")
+        top.parse("rgba(255,255,255,0.16)" if self.dark else "rgba(255,255,255,0.45)"); clear.parse("rgba(255,255,255,0)")
         stops = [Gsk.ColorStop(), Gsk.ColorStop()]
         stops[0].offset, stops[0].color = 0.0, top
         stops[1].offset, stops[1].color = 0.5, clear
         s.append_linear_gradient(rect, Graphene.Point().init(0, 0), Graphene.Point().init(0, h), stops)
         s.pop()
-        rim = Gdk.RGBA(); rim.parse("rgba(255,255,255,0.16)" if self.dark else "rgba(255,255,255,0.85)")
-        s.append_border(rr, [1, 1, 1, 1], [rim, rim, rim, rim])
+        # The light edge: 0.5 pt, brightest at the top where the light falls in, faint at the bottom.
+        rims = ["rgba(255,255,255,0.42)", "rgba(255,255,255,0.16)", "rgba(255,255,255,0.08)", "rgba(255,255,255,0.16)"] if self.dark else \
+               ["rgba(255,255,255,0.95)", "rgba(255,255,255,0.55)", "rgba(255,255,255,0.30)", "rgba(255,255,255,0.55)"]
+        colours = []
+        for c in rims:
+            g = Gdk.RGBA(); g.parse(c); colours.append(g)
+        s.append_border(rr, [0.5, 0.5, 0.5, 0.5], colours)
+
+    def _box(self):
+        """The whole capsule, padding included – get_width()/do_snapshot() mean the content only (GTK 4), and the glass painted
+        just that left the padding as a second, unglassed ring (Michelle 11.11.)."""
+        ok, b = self.compute_bounds(self)
+        if not ok:
+            return 0, 0, self.get_width(), self.get_height()
+        return b.get_x(), b.get_y(), b.get_width(), b.get_height()
 
     def do_snapshot(self, s):
-        w, h = self.get_width(), self.get_height()
+        x, y, w, h = self._box()
         if not self.failed and w > 0 and h > 0:
             s.save()
+            s.translate(Graphene.Point().init(x, y))
             try:
                 self._glass(s, w, h)
             except Exception as e:      # noqa: BLE001 – keep the solid look rather than an empty capsule
