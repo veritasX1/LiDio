@@ -195,7 +195,9 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
              /** Cards d1799111/ebe507ed: "Aus Playlist entfernen", "Download entfernen" … – red in the menu, and the swipe to the left. */
              remove: Pair<String, () -> Unit>? = null, onClick: () -> Unit) {
     val ink = Ink
-    val playing = state.playback.current?.id == track.id
+    // Card ff0a17f0: a title from the internet that plays from the own server is playing all the same.
+    val playing = state.playback.current?.id.let { id -> id != null && (id == track.id ||
+        (server.kind == ServerKind.Web && OwnMatches.found.isNotEmpty() && OwnMatches.found[track.asHit(server).key]?.id == id)) }
     // Card 2c35cd98 / Olaf 05.10.2026: what the source cannot deliver is grey and does not pretend to play or load.
     val unavailable = state.playback.isUnavailable(track)
     var menu by remember { mutableStateOf(false) }
