@@ -147,7 +147,8 @@ class ImportMixin:
                     else:
                         self.toast(_("Keiner dieser Titel liegt auf deinem Server."))
                 status.set_text(_("Sucht auf deinem Server …"))
-                run(lambda: I.match(server, wanted[start:]) if not matched else [matched[i] for i in range(start, len(wanted))], go, self.toast)
+                done = all(i in matched for i in range(start, len(wanted)))
+                run(lambda: [matched[i] for i in range(start, len(wanted))] if done else I.match(server, wanted[start:]), go, self.toast)
             for text, sh in ((_("▶  Wiedergabe"), False), (_("⤮  Zufall"), True)):
                 b = Gtk.Button(css_classes=["red-button"]); b.set_child(Gtk.Label(label=text)); b.connect("clicked", lambda *_, sh=sh: play(sh)); row.append(b)
             row.append(Gtk.Box(hexpand=True))
@@ -173,11 +174,6 @@ class ImportMixin:
                     p = Places(False, None if res is None else False, net); p.set_first(place_icon("lidio-computer-symbolic", False), False)
                 p.add_css_class("compact"); r.slot.append(p); r.places = p
 
-            def compared(results):
-                for i, res in enumerate(results):
-                    matched[i] = res
-                    if i < len(rows):
-                        place_row(rows[i], res)
             for i, w in enumerate(wanted):
                 r = Gtk.ListBoxRow(); r.index = i
                 if i % 2:
@@ -208,8 +204,26 @@ class ImportMixin:
             lst.connect("row-activated", activated)
             box.append(lst); box.append(Gtk.Box(height_request=30))
             # Like Android's OwnMatches (card ff0a17f0): the list is compared with the server once, quietly, when it opens.
+            # Michelle 11.11.: through the shared queue the rows turned red only after 40 s (the search itself takes 2 s) – now
+            # an own pool, six at a time, and each row is coloured as soon as its own answer is there.
             if server is not None and wanted:
-                run(lambda: I.match(server, wanted), compared, lambda *_a: None)
+                from concurrent.futures import ThreadPoolExecutor
+                pool = ThreadPoolExecutor(6)
+
+                def one(i, w):
+                    try:
+                        res = I._match_one(server, w)
+                    except Exception:  # noqa: BLE001 – a row that cannot be compared stays "not checked"
+                        return
+                    GLib.idle_add(lambda: (compared_one(i, res), False)[1])
+
+                def compared_one(i, res):
+                    matched[i] = res
+                    if i < len(rows) and rows[i].get_root() is not None:
+                        place_row(rows[i], res)
+                for i, w in enumerate(wanted):
+                    pool.submit(one, i, w)
+                pool.shutdown(wait=False)
         run(load, show, self.toast)
         return page
 
