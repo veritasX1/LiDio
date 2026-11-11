@@ -1,5 +1,7 @@
 package io.github.veritasx1.lidio
 
+import io.github.veritasx1.lidio.i18n.tr
+
 import android.content.Context
 import androidx.compose.ui.graphics.Color
 
@@ -10,13 +12,13 @@ object Variant {
     const val MUSIC = ""
     fun engine(context: Context): WebEngine? = null
     fun webServer(context: Context): MusicServer? = null
-    fun find(context: Context, page: String): Pair<StreamPart, String> = throw java.io.IOException("Keine Quelle im Netz")
+    fun find(context: Context, page: String): Pair<StreamPart, String> = throw java.io.IOException(tr("Keine Quelle im Netz"))
     const val lightFinder = false
     fun prewarm() {}
     fun licenses(): List<OwnLicense> = emptyList()
 
     fun source(s: WebSource): SourceInfo = when (s) {
-        WebSource.All -> SourceInfo("Alle Quellen", Color(0xFF8E8E93))
+        WebSource.All -> SourceInfo(tr("Alle Quellen"), Color(0xFF8E8E93))
         WebSource.Deezer -> SourceInfo("Deezer", Color(0xFFA238FF), listOf("deezer.com", "deezer.page.link"))
         WebSource.Spotify -> SourceInfo("Spotify", Color(0xFF1DB954), listOf("open.spotify.com", "spotify.link"))
         else -> SourceInfo("Link", Color(0xFF8E8E93))

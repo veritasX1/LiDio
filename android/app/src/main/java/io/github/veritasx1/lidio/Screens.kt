@@ -1380,7 +1380,7 @@ fun SearchScreen(state: AppState, server: MusicServer) {
                 Box(Modifier.weight(1f).padding(start = 6.dp)) {
                     if (query.isEmpty()) Label(if (web) tr("Interpreten, Alben, Titel oder Link") else tr("Interpreten, Alben, Titel, Playlists"), 17f, color = ink.secondary)
                     BasicTextField(query, { query = it }, singleLine = true, textStyle = style(17f, color = ink.label), cursorBrush = SolidColor(ink.tint),
-                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Suchbegriff" })
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("Suchbegriff") })
                 }
                 if (query.isNotEmpty()) Box(Modifier.clickable(role = Role.Button, onClickLabel = tr("Löschen")) { query = "" }) { SymbolIcon(Symbol.Close, ink.secondary, 16.dp) }
             }
