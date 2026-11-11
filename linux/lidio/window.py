@@ -618,15 +618,20 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 h.append(label(str(t.number or i + 1), "track-number", xalign=1))
             col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
             col.append(label(t.title, "title"))
-            if not numbers or show_art:
-                col.append(label(t.artist + (f" · {t.album}" if show_art and t.album else ""), "dim caption"))
+            row.where = Where(self.app.offline, t, lambda: self.server, net=None if PRIVAT else "absent")
+            # Card cb121663 (Olaf: titles cut off too much): in lists with covers the three symbols go small in front of the
+            # artist line and the length is left out, like Apple Music; album pages keep both at the end.
+            inline = show_art or not numbers
+            if inline:
+                sub = Gtk.Box(spacing=6); row.where.add_css_class("compact"); sub.append(row.where)
+                sub.append(label(t.artist + (f" · {t.album}" if show_art and t.album else ""), "dim caption")); col.append(sub)
             h.append(col)
             row.star = Gtk.Image.new_from_icon_name("starred-symbolic"); row.star.add_css_class("favorite"); row.star.set_visible(bool(t.favorite))
             row.star.set_tooltip_text(_("Lieblingstitel"))
             h.append(row.star)
-            h.append(label(clock(t.duration) if t.duration else "", "track-time", xalign=1))
-            row.where = Where(self.app.offline, t, lambda: self.server, net=None if PRIVAT else "absent")
-            h.append(row.where)
+            if not inline:
+                h.append(label(clock(t.duration) if t.duration else "", "track-time", xalign=1))
+                h.append(row.where)
             row.set_child(h)
             right = Gtk.GestureClick(button=3)
             right.connect("pressed", lambda g, n, x, y, row=row, box=box: self._row_menu(box, row, x, y, playlist))
