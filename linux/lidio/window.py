@@ -274,7 +274,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         if modern:
             for w in movable:
                 self.capsule.append(w)
-            self.lcd.set_size_request(180, -1); self.volume.set_size_request(80, -1)   # a9a752f0: fits beside the glass sidebar at 1024 px (measured)
+            self.lcd.set_size_request(140, -1); self.volume.set_size_request(72, -1)   # a9a752f0: with the larger transport still fits beside the glass sidebar at 1024 px (measured)
             self.capsule.set_visible(True)
         else:
             self.header.pack_start(self.transport); self.header.set_title_widget(self.lcd); self.lcd.set_size_request(430, -1)

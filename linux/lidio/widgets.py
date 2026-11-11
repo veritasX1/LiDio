@@ -392,7 +392,14 @@ def show_play_state(button, player):
         icon, tip = "media-playback-pause-symbolic", _("Pause")
     else:
         icon, tip = "media-playback-start-symbolic", _("Wiedergabe")
-    button.set_icon_name(icon)
+    # Olaf 11.11. („das pause symbol springt nach oben links, sobald man abspielt“): set_icon_name made a new image each time, which
+    # stood a moment without its size and centring – one image stays, centred, only its symbol changes.
+    image = getattr(button, "play_image", None)
+    if image is None:
+        image = button.play_image = Gtk.Image(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+    image.set_from_icon_name(icon)
+    if button.get_child() is not image:
+        button.set_child(image)
     button.set_tooltip_text(tip)
     button.update_property([Gtk.AccessibleProperty.LABEL], [tip])
 
