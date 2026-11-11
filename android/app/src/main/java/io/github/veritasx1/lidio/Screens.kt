@@ -562,6 +562,19 @@ fun LazyListScope.pageFooter(pages: Pages<*>) {
     }
 }
 
+/** Card 121e96f0: the title list with a heading per letter, in the server's order, from the sort name („The Middle“ sorts as
+ *  „Middle“ and stands under M) – only forwards, so a title the server sorts its own way never opens a heading twice. */
+fun sectionRows(tracks: List<Track>): List<Any> {
+    val out = ArrayList<Any>(tracks.size + 30)
+    var current = ""
+    for (t in tracks) {
+        val letter = Alpha.serverSection(t.sortName ?: t.title)
+        if (current.isEmpty() || (letter != current && Alpha.SERVER_ORDER.indexOf(letter) > Alpha.SERVER_ORDER.indexOf(current))) { out += letter; current = letter }
+        out += t
+    }
+    return out
+}
+
 /** Card 121e96f0 (Michelle: the first jump to M took ~21 s, W ~27 s – 15 halving looks on the Pi): one counting question guesses the
  *  place, the list loads around it at once, and the letter's first entry is looked for in that page – exact, without the halving.
  *  Only when the boundary is not in the page (the guess far off) the halving follows. Returns the exact place. */
