@@ -12,7 +12,7 @@ from . import accounts
 from .covers import Cover
 from .servers import ServerError
 from .player import REPEAT_OFF, REPEAT_ONE
-from .widgets import Where, DownloadButton, LevelMeter, VolumeScale, show_play_state
+from .widgets import Where, DownloadButton, LevelMeter, VolumeScale, show_play_state, GlassBox
 from .more import MoreMixin
 from .importui import ImportMixin
 from .i18n import _
@@ -162,12 +162,14 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         split = Adw.OverlaySplitView(min_sidebar_width=220, max_sidebar_width=260, sidebar_width_fraction=0.2)
         # Card bb728258 (Olaf: "Apple Music wirkt anders auf dem Desktop"): in Music on macOS 26 the player floats as a glass capsule
         # at the bottom of the content – the Modern look puts transport, display and buttons there (apply_look moves them).
-        self.capsule = Gtk.Box(spacing=14, css_classes=["player-capsule"], halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin_bottom=14)
+        # Olaf 11.11.: Liquid Glass like the home screen – the capsule shows the content behind it (GlassBox).
+        self.capsule = GlassBox(self.toasts, spacing=14, css_classes=["player-capsule", "glass"], halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin_bottom=14)
         # Its own solid colour per theme – the named colours come out transparent in this stylesheet, and the content must not
         # show through the controls.
         sm = Adw.StyleManager.get_default()
         tone = lambda *_a: (self.capsule.remove_css_class("dark" if not sm.get_dark() else "light"),
-                            self.capsule.add_css_class("dark" if sm.get_dark() else "light"))
+                            self.capsule.add_css_class("dark" if sm.get_dark() else "light"),
+                            setattr(self.capsule, "dark", sm.get_dark()), self.capsule.queue_draw())
         sm.connect("notify::dark", tone); tone()
         self.content_over = Gtk.Overlay(child=self.toasts); self.content_over.add_overlay(self.capsule)
         split.set_sidebar(side); split.set_content(self.content_over)

@@ -300,3 +300,67 @@ def show_play_state(button, player):
     button.set_icon_name(icon)
     button.set_tooltip_text(tip)
     button.update_property([Gtk.AccessibleProperty.LABEL], [tip])
+
+
+class GlassBox(Gtk.Box):
+    """Liquid Glass like the home screen (Olaf 11.11.2026: „glas effekte wie auf dem home screen … sowohl unter ubuntu als auch
+    unter android“): the box shows what lies behind it – [source], a sibling under it, never its own parent – slightly magnified
+    at its middle (the lens), nearly sharp (iOS 27: σ 1–2 pt), a little more saturated, under a light tint, with a sheen from
+    above and a bright rim. The capsule's shadow stays in the stylesheet. Any trouble: the old solid colour."""
+
+    def __init__(self, source, radius=None, **kw):
+        super().__init__(**kw)
+        self.source = source
+        self.radius = radius           # None = a capsule (half the height)
+        self.dark = False
+        self.paint = Gtk.WidgetPaintable.new(source)
+        self.paint.connect("invalidate-contents", lambda *_: self.queue_draw())
+        self.failed = False
+
+    def _glass(self, s, w, h):
+        ok, at = self.compute_point(self.source, Graphene.Point().init(0, 0))
+        if not ok:
+            raise RuntimeError("no common ancestor")
+        sw, sh = self.source.get_width(), self.source.get_height()
+        rect = Graphene.Rect().init(0, 0, w, h)
+        rr = Gsk.RoundedRect(); rr.init_from_rect(rect, h / 2 if self.radius is None else self.radius)
+        s.push_rounded_clip(rr)
+        # More colour, like Kyant's glass (saturation 1.5): standard luminance weights.
+        sat, lr, lg, lb = 1.5, 0.2126, 0.7152, 0.0722
+        m = [lr * (1 - sat) + sat, lr * (1 - sat), lr * (1 - sat), 0,
+             lg * (1 - sat), lg * (1 - sat) + sat, lg * (1 - sat), 0,
+             lb * (1 - sat), lb * (1 - sat), lb * (1 - sat) + sat, 0,
+             0, 0, 0, 1]
+        s.push_color_matrix(Graphene.Matrix().init_from_float(m), Graphene.Vec4().init(0, 0, 0, 0))
+        s.push_blur(2.5)
+        s.save()
+        lens = 1.06
+        s.translate(Graphene.Point().init(w / 2, h / 2)); s.scale(lens, lens)
+        s.translate(Graphene.Point().init(-w / 2 - at.x, -h / 2 - at.y))
+        self.paint.snapshot(s, sw, sh)
+        s.restore()
+        s.pop(); s.pop()
+        tint = Gdk.RGBA(); tint.parse("rgba(44,44,46,0.62)" if self.dark else "rgba(255,255,255,0.66)")
+        s.append_color(tint, rect)
+        top, clear = Gdk.RGBA(), Gdk.RGBA()
+        top.parse("rgba(255,255,255,0.20)" if self.dark else "rgba(255,255,255,0.55)"); clear.parse("rgba(255,255,255,0)")
+        stops = [Gsk.ColorStop(), Gsk.ColorStop()]
+        stops[0].offset, stops[0].color = 0.0, top
+        stops[1].offset, stops[1].color = 0.5, clear
+        s.append_linear_gradient(rect, Graphene.Point().init(0, 0), Graphene.Point().init(0, h), stops)
+        s.pop()
+        rim = Gdk.RGBA(); rim.parse("rgba(255,255,255,0.16)" if self.dark else "rgba(255,255,255,0.85)")
+        s.append_border(rr, [1, 1, 1, 1], [rim, rim, rim, rim])
+
+    def do_snapshot(self, s):
+        w, h = self.get_width(), self.get_height()
+        if not self.failed and w > 0 and h > 0:
+            s.save()
+            try:
+                self._glass(s, w, h)
+            except Exception as e:      # noqa: BLE001 – keep the solid look rather than an empty capsule
+                self.failed = True
+                print("LiDio: Glas ausgeschaltet –", e, flush=True)
+                self.add_css_class("no-glass")
+            s.restore()
+        Gtk.Box.do_snapshot(self, s)
