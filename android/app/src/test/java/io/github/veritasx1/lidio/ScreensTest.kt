@@ -414,10 +414,12 @@ class ScreensTest {
     @Test
     fun threePlacesInWords() {
         assertEquals("Auf dem Handy und im Netz, nicht auf dem Server", placesSentence(Have.Yes, Have.No, Have.Yes))
-        assertEquals("Auf dem Server, nicht auf dem Handy, im Netz nicht geprüft", placesSentence(Have.No, Have.Yes, Have.Unknown))
+        assertEquals("Auf dem Server, nicht auf dem Handy, nicht geprüft: Netz", placesSentence(Have.No, Have.Yes, Have.Unknown))
         assertEquals("Weder auf dem Handy noch auf dem Server", placesSentence(Have.No, Have.No, null))
+        // Michelle 11.11. (a folder on this phone): the unknown ones apart, not to be read as „auf dem Server“.
+        assertEquals("Auf dem Handy, nicht geprüft: Server und Netz", placesSentence(Have.Yes, Have.Unknown, Have.Unknown))
         assertEquals("Weder auf dem Handy noch auf dem Server noch im Netz", placesSentence(Have.No, Have.No, Have.No))
-        assertEquals("Wird aufs Handy geladen, auf dem Server, im Netz nicht geprüft", placesSentence(Have.Yes, Have.Yes, Have.Unknown, loadingPhone = true))
+        assertEquals("Wird aufs Handy geladen, auf dem Server, nicht geprüft: Netz", placesSentence(Have.Yes, Have.Yes, Have.Unknown, loadingPhone = true))
     }
 
     /** Card 5f02495f: a server title not on the phone – grey phone; a tap loads it, and its ring stands in the phone's place. */
@@ -428,7 +430,7 @@ class ScreensTest {
         compose.setContent { LiDioTheme(dark = true) {
             PlaceSymbols(Place(Have.No, live, onTap = { tapped++; live = Float.NaN }, tapLabel = "Auf dieses Telefon laden"), Place(Have.Yes), Place(Have.Unknown))
         } }
-        compose.onNodeWithContentDescription("Auf dem Server, nicht auf dem Handy, im Netz nicht geprüft").assertExists()
+        compose.onNodeWithContentDescription("Auf dem Server, nicht auf dem Handy, nicht geprüft: Netz").assertExists()
         compose.onNodeWithContentDescription("Auf dieses Telefon laden").performClick()
         compose.waitForIdle()
         assertEquals(1, tapped)

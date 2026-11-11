@@ -52,7 +52,8 @@ class Accounts(val context: Context) {
 
     fun remove(id: String) {
         write(all().filter { it.id != id })
-        if (activeId == id) activeId = all().firstOrNull()?.id
+        // Michelle 11.11.: signing off the folder jumped to the internet source – a real server comes first again.
+        if (activeId == id) activeId = all().let { l -> l.firstOrNull { it.kind != ServerKind.Web && it.kind != ServerKind.Local } ?: l.firstOrNull() }?.id
     }
 
     private fun write(list: List<Account>) {

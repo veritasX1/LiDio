@@ -63,7 +63,7 @@ object PageColor {
 
     /** The page's colours on that ground: white writing, white buttons. */
     fun palette(ground: Color) = DarkPalette.copy(background = ground, grouped = ground, card = Color.White.copy(alpha = 0.08f).compositeOver(ground),
-        elevated = Color.White.copy(alpha = 0.14f).compositeOver(ground), label = Color.White, secondary = Color.White.copy(alpha = 0.68f),
+        elevated = Color.White.copy(alpha = 0.14f).compositeOver(ground), label = Color.White, secondary = Color.White.copy(alpha = 0.78f),   // 0.68 was hard to read on grey grounds (Michelle 11.11.)
         tertiary = Color.White.copy(alpha = 0.38f), separator = Color.White.copy(alpha = 0.16f), fill = Color.White, tint = Color.White)
 
     private fun Color.compositeOver(under: Color) = Color(red * alpha + under.red * (1 - alpha), green * alpha + under.green * (1 - alpha),

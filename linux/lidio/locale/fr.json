@@ -933,5 +933,9 @@
  "Spotify hat keinen Code geschickt.": "Spotify n’a pas envoyé de code.",
  "Die Anmeldung bei Spotify ist abgelaufen – bitte neu starten.": "La connexion Spotify a expiré – recommence.",
  "Spotify hat die Anmeldung abgelehnt.": "Spotify a refusé la connexion.",
- "Sucht „{letter}“ …": "Recherche de « {letter} » …"
+ "Sucht „{letter}“ …": "Recherche de « {letter} » …",
+ "nicht geprüft: {places}": "non vérifié : {places}",
+ "Handy": "Téléphone",
+ "Netz": "Internet",
+ "Computer": "Ordinateur"
 }

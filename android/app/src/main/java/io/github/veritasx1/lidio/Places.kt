@@ -106,6 +106,10 @@ fun serverPlace(context: android.content.Context, webKey: String, otherwise: Hav
 /** "Auf dem Handy und im Netz, nicht auf dem Server" – the three places in one sentence for TalkBack and the tests. Michelle 11.11.:
  *  several missing ones read "weder … noch …" ("nicht auf dem Handy und auf dem Server" was misleading), and a title that is
  *  being loaded is not on the phone yet – it "wird aufs Handy geladen". */
+private fun shortPlace(long: String): String = when (long) {
+    tr("auf dem Handy") -> tr("Handy"); tr("auf dem Server") -> tr("Server"); tr("im Netz") -> tr("Netz"); else -> long
+}
+
 fun placesSentence(phone: Have, server: Have, web: Have?, loadingPhone: Boolean = false): String {
     val names = listOfNotNull((if (loadingPhone) Have.Unknown else phone) to tr("auf dem Handy"), server to tr("auf dem Server"), web?.let { it to tr("im Netz") })
         .filterNot { loadingPhone && it.second == tr("auf dem Handy") }
@@ -118,6 +122,7 @@ fun placesSentence(phone: Have, server: Have, web: Have?, loadingPhone: Boolean 
     if (yes.isNotEmpty()) parts += join(yes)
     if (no.size == 1) parts += tr("nicht {places}", "places" to no[0])
     else if (no.size > 1) parts += tr("weder {first}", "first" to no[0]) + no.drop(1).joinToString("") { tr(" noch {place}", "place" to it) }
-    if (unknown.isNotEmpty()) parts += tr("{places} nicht geprüft", "places" to join(unknown))
+    // Michelle 11.11.: „Auf dem Handy, auf dem Server und im Netz nicht geprüft“ read as if on the server – the unknown ones apart.
+    if (unknown.isNotEmpty()) parts += tr("nicht geprüft: {places}", "places" to join(unknown.map { shortPlace(it) }))
     return parts.joinToString(", ").replaceFirstChar { it.uppercase() }
 }

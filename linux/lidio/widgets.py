@@ -81,7 +81,10 @@ def places_sentence(computer, server, net="absent", loading=False):
     yes = [n for h, n in names if h is True]; no = [n for h, n in names if h is False]; unknown = [n for h, n in names if h is None]
     # Michelle 11.11.: several missing ones read "weder … noch …" – "nicht auf diesem Computer und auf dem Server" was misleading.
     neither = [_("nicht {places}", places=no[0])] if len(no) == 1 else [_("weder {first}", first=no[0]) + "".join(_(" noch {place}", place=n) for n in no[1:])] if no else []
-    parts = ([_("wird auf diesen Computer geladen")] if loading else []) + ([join(yes)] if yes else []) + neither + ([_("{places} nicht geprüft", places=join(unknown))] if unknown else [])
+    # Michelle 11.11.: the unknown ones apart („nicht geprüft: Server und Netz“), not to be read as part of „auf …“.
+    shorts = {_("auf diesem Computer"): _("Computer"), _("auf dem Server"): _("Server"), _("im Netz"): _("Netz")}
+    parts = ([_("wird auf diesen Computer geladen")] if loading else []) + ([join(yes)] if yes else []) + neither + \
+        ([_("nicht geprüft: {places}", places=join([shorts.get(n, n) for n in unknown]))] if unknown else [])
     text = ", ".join(parts)
     return text[:1].upper() + text[1:]
 
