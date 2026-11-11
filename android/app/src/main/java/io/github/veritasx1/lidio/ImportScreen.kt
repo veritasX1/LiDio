@@ -106,7 +106,7 @@ fun ImportScreen(state: AppState, server: MusicServer, initial: List<Wanted> = e
             withContext(Dispatchers.IO) {
                 missing.forEach { (index, r) ->
                     val hit = runCatching { engine.search(WebSource.Music, listOf(r.wanted.artist, r.wanted.title).filter { it.isNotEmpty() }.joinToString(" "), 1).firstOrNull() }.getOrNull()
-                    if (hit != null && runCatching { Lader.load(account, state.address, hit, playlist.id, r.wanted.toString(), index) }.isSuccess) asked++
+                    if (hit != null && runCatching { Lader.load(account, state.address, hit, playlist.id, r.wanted.toString(), ladderPlace(index)) }.isSuccess) asked++
                     withContext(Dispatchers.Main) { takingOver = tr("Sucht fehlende Titel … {done} von {total}", "done" to asked, "total" to missing.size) }
                 }
             }
@@ -270,3 +270,7 @@ private fun Wide(label: String, enabled: Boolean, onClick: () -> Unit) {
         Label(label, 17f, 600, Color.White)
     }
 }
+
+/** Card edc1d71b (Michelle 11.11.): the Lader counts places from 1 ("3 · Kanye – …", as in the playlist's note) – the app had sent
+ *  the 0-based index here, and place 0 meant "do not move" (Sean Paul stayed at the end, Kanye came first). */
+internal fun ladderPlace(index: Int): Int = index + 1
