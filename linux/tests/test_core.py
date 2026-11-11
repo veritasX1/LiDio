@@ -496,8 +496,6 @@ class BassTest(BoostTest):
         self.assertLess(self.peak(2.0, 3000, hz=25, tame=True), self.peak(2.0, 3000, hz=25) * 0.55)   # the rumble
 
 
-if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
-    unittest.main()
 
 
 class CreditsTest(unittest.TestCase):
@@ -546,3 +544,7 @@ class CreditsTest(unittest.TestCase):
         self.assertEqual([a.id for a in artist_with_shared(s, "x1")[1]], ["xa3", "xa1"])
         self.assertEqual([a.id for a in artist_with_shared(s, "x2")[1]], ["xa8", "xa3"])
         self.assertEqual([a.id for a in artist_with_shared(s, "x6")[1]], [])
+
+
+if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
+    unittest.main()
