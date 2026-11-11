@@ -111,6 +111,13 @@ window.modern .sidebar-pane, window.modern .sidebar-pane > * { background: trans
 window.modern overlay-split-view > .sidebar-pane { border: none; box-shadow: none; }
 window.modern .transport button { min-height: 30px; }
 window.modern headerbar { background: transparent; box-shadow: none; border-bottom: none; }
+/* Card a9a752f0: the toolbar's buttons float as glass capsules over the content (macOS 27) – translucent, a light edge, a soft shadow. */
+window.modern headerbar.main-toolbar box.start > button, window.modern headerbar.main-toolbar box.end > button,
+window.modern headerbar.main-toolbar box.start > menubutton > button, window.modern headerbar.main-toolbar box.end > menubutton > button {
+  background: alpha(@window_bg_color, 0.55); border-radius: 999px; min-height: 30px; min-width: 30px;
+  box-shadow: inset 0 0.5px 0 alpha(white, 0.55), 0 2px 8px alpha(black, 0.12); border: 1px solid alpha(@window_fg_color, 0.06); }
+window.modern headerbar.main-toolbar box.start > button:hover, window.modern headerbar.main-toolbar box.end > button:hover,
+window.modern headerbar.main-toolbar box.end > menubutton > button:hover { background: alpha(@window_bg_color, 0.75); }
 /* Card 694ae781 (Olaf: "Apples Steuerung … hat keine Umrandung"; "ein abgerundetes Rechteck in einer Pille"): the transport
    buttons are bare symbols like in Music on the Mac – no capsule around them, no box when hovered or switched on; an active
    shuffle/repeat shows in the accent colour, hovering only brightens the symbol. */
@@ -156,7 +163,8 @@ window .player-capsule { padding: 6px 10px 6px 14px; border-radius: 999px;
 .player-capsule.glass.light:not(.no-glass), .player-capsule.glass.dark:not(.no-glass) { background-color: transparent;
   border-color: transparent; }   /* Michelle 11.11.: the old rim showed as a second, wider line behind the glass's own edge */
 /* Michelle 11.11.: the scroll edge under the floating capsule – the content fades towards the window's colour, like iOS. */
-.scroll-edge { background: linear-gradient(to bottom, alpha(@window_bg_color, 0), alpha(@window_bg_color, 0.55) 45%, alpha(@window_bg_color, 0.85)); }
+/* Card a9a752f0 (Olaf: too little glass): softer – the covers behind keep their colour, only the writing fades. */
+.scroll-edge { background: linear-gradient(to bottom, alpha(@window_bg_color, 0), alpha(@window_bg_color, 0.25) 50%, alpha(@window_bg_color, 0.45)); }
 window.modern .player-capsule .lcd { background: none; border: none; min-height: 44px; padding: 0; }
 .player-capsule .transport { margin: 0; }
 .eyebrow { font-size: 11px; font-weight: 700; opacity: 0.55; letter-spacing: 0.04em; }

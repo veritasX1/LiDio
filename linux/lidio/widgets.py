@@ -58,9 +58,11 @@ def saturate(rgb, sat=1.5):
 def glass_tint_alpha(behind, dark, need=4.5):
     """Michelle 11.11. (card e10b7a49): „LiDio“ had 4.37:1 over a pink cover with the fixed tint. The tint is made just strong
     enough that the capsule's text (white on dark glass, black on light) keeps [need]:1 over what is behind – at least the
-    fixed tint (0.62 dark, 0.66 light), at most 0.92 so the glass stays glass."""
+    Android's tint (0.30 dark, 0.35 light), at most 0.92 so the glass stays glass."""
     tint, text = ((44 / 255, 44 / 255, 46 / 255), (1, 1, 1)) if dark else ((1, 1, 1), (0, 0, 0))
-    a = 0.62 if dark else 0.66          # never weaker than the fixed tint was
+    # Olaf 11.11. („ist ein bisschen wenig glas unter ubuntu“, card a9a752f0): from Android's light tint (0.30/0.35) up, only as
+    # far as the writing needs – the fixed 0.62/0.66 made the capsule look nearly solid.
+    a = 0.30 if dark else 0.35
     while a < 0.92:
         mixed = tuple(a * t + (1 - a) * c for t, c in zip(tint, behind))
         if contrast(text, mixed) >= need:
@@ -493,7 +495,7 @@ class GlassBox(Gtk.Box):
             s.pop()
         s.pop(); s.pop()
         # The tint: as light/dark as needed for 4.5:1 over what is behind (measured), else the old fixed value.
-        a = self.tint_alpha if self.tint_alpha is not None else (0.62 if self.dark else 0.66)
+        a = self.tint_alpha if self.tint_alpha is not None else (0.55 if self.dark else 0.6)   # until the first measurement
         tint = Gdk.RGBA(); tint.parse(f"rgba(44,44,46,{a:.3f})" if self.dark else f"rgba(255,255,255,{a:.3f})")
         s.append_color(tint, rect)
         top, clear = Gdk.RGBA(), Gdk.RGBA()

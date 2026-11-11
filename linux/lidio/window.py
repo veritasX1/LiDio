@@ -107,7 +107,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self._install_actions()
 
         # ---- the toolbar: transport | now playing | volume, lyrics, queue ----
-        header = Adw.HeaderBar(); self.header = header
+        header = Adw.HeaderBar(css_classes=["main-toolbar"]); self.header = header
         transport = Gtk.Box(spacing=2, css_classes=["transport"]); self.transport = transport
         self.shuffle_btn = self._button("media-playlist-shuffle-symbolic", _("Zufall"), lambda *_: self.player.toggle_shuffle(), toggle=True)
         self.prev_btn = self._button("media-skip-backward-symbolic", _("Zurück"), lambda *_: self.player.previous())
@@ -211,7 +211,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.capsule.bind_property("visible", self.edge, "visible", GObject.BindingFlags.SYNC_CREATE)
         split.set_sidebar(side); split.set_content(self.content_over)
         side.add_css_class("side-panel")
-        tv = Adw.ToolbarView(); tv.add_top_bar(header); tv.set_content(split)
+        tv = Adw.ToolbarView(); tv.add_top_bar(header); tv.set_content(split); self.toolbar_view = tv
         # Main view and the full-screen player (click the cover in the middle of the toolbar, Ctrl+Shift+F).
         self.top = Gtk.Stack(transition_type=Gtk.StackTransitionType.SLIDE_UP_DOWN, transition_duration=280)
         self.top.add_named(tv, "main")
@@ -240,6 +240,10 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 self.capsule.remove(w)
             elif parent is not None:
                 self.header.remove(w) if w is not self.lcd else self.header.set_title_widget(None)
+        # Card a9a752f0 (Olaf: „ist ein bisschen wenig glas unter ubuntu“): like macOS 27 the content runs on under the toolbar,
+        # whose buttons float as glass capsules; each page keeps room at the top (_scroll).
+        if hasattr(self, "toolbar_view"):
+            self.toolbar_view.set_extend_content_to_top_edge(modern)
         if modern:
             for w in movable:
                 self.capsule.append(w)
@@ -460,6 +464,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         # Modern: room below the last row, so the floating player never covers it.
         if self.app._setting("modern", True):
             child.set_margin_bottom(max(child.get_margin_bottom(), 96))
+            child.set_margin_top(max(child.get_margin_top(), 46))     # card a9a752f0: under the floating toolbar
         s.set_child(child)
         return s
 
