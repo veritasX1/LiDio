@@ -792,8 +792,10 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
             // With Deezer/Spotify above, the server's own get their heading.
             if (!mixtapes && (spotifyIn || deezerUser.isNotEmpty())) item { SectionHeader(tr("Auf deinem Server")) }
             loading(lists, retry) { list ->
-                if (list.isEmpty()) item { Label(if (mixtapes) tr("Noch keine Mixtapes. Eine Playlist lange drücken → „Als Mixtape teilen“.") else tr("Noch keine Playlists auf diesem Server."),
-                    15f, color = Ink.secondary, lines = 3, modifier = Modifier.padding(16.dp)) }
+                if (list.isEmpty()) item {
+                    if (mixtapes) EmptyState(Symbol.Cassette, tr("Noch keine Mixtapes"), tr("„+“ oben legt eins an, oder eine Playlist lange drücken → „Als Mixtape teilen“."))
+                    else EmptyState(Symbol.Playlists, tr("Noch keine Playlists"), tr("„+“ oben holt eine Playlist von Deezer oder aus einer Datei auf deinen Server."))
+                }
                 items(list, key = { it.id }) { playlist ->
                     var menu by remember { mutableStateOf(false) }
                     if (menu) CollectionMenu(state, server, Pin("playlist", playlist.id, playlist.name, playlist.coverId, server.kind == ServerKind.Web), null, playlist.mixtape) { menu = false }
@@ -1736,8 +1738,8 @@ fun FavoritesScreen(state: AppState, server: MusicServer) {
             loading(load, retry) { all ->
                 val tracks = all.filter { state.playback.isFavorite(it) }
                 if (tracks.isEmpty()) item {
-                    Label(tr("Noch keine Lieblingstitel. Tippe in „Jetzt läuft“ auf ★ oder halte einen Titel gedrückt → Favorit."), 15f,
-                        color = Ink.secondary, lines = 3, modifier = Modifier.padding(16.dp))
+                    EmptyState(Symbol.Star, tr("Noch keine Lieblingstitel"),
+                        tr("Tippe in „Jetzt läuft“ auf ★ oder halte einen Titel gedrückt → Favorit."))
                 } else item { PlayButtons(state, server, tracks) }
                 itemsIndexed(tracks, key = { _, t -> "f" + t.id }) { i, t -> TrackRow(state, server, t) { state.playback.play(server, tracks, i) } }
             }

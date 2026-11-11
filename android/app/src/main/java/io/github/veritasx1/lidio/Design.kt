@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.TextStyle
@@ -332,5 +333,18 @@ fun ActivityIndicator(color: Color, size: androidx.compose.ui.unit.Dp = 20.dp, m
                     Offset(center.x, center.y - r + w / 2), w, androidx.compose.ui.graphics.StrokeCap.Round)
             }
         }
+    }
+}
+
+/** An empty page like iOS's ContentUnavailableView (Michelle 11.11., card 77d30692 on Ubuntu): a big symbol, a heading and how
+ *  something gets here – not a grey line alone. TalkBack reads it as one heading with its text. */
+@Composable
+fun EmptyState(symbol: Symbol, title: String, text: String, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 48.dp, bottom = 24.dp)
+        .semantics(mergeDescendants = true) { heading() }, horizontalAlignment = Alignment.CenterHorizontally) {
+        SymbolIcon(symbol, Ink.tertiary, 56.dp, weight = 1.5f)
+        Label(title, 22f, 700, Ink.label, Modifier.padding(top = 14.dp), lines = 2, align = androidx.compose.ui.text.style.TextAlign.Center)
+        Label(text, 15f, color = Ink.secondary, modifier = Modifier.padding(top = 6.dp), lines = 4,
+            align = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }

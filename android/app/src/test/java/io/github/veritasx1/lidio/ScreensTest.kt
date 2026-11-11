@@ -807,6 +807,15 @@ class ScreensTest {
         shot("07-als-naechstes")
     }
 
+    /** Card 77d30692 on Android: an empty page shows a symbol, a heading and how something gets there (iOS ContentUnavailableView). */
+    @Test
+    fun anEmptyPageSaysWhatBelongsThere() {
+        compose.setContent { LiDioTheme(dark = false) { EmptyState(Symbol.Star, "Noch keine Lieblingstitel", "Tippe auf ★.") } }
+        compose.onNode(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Heading)).assertExists()
+        compose.onNodeWithText("Noch keine Lieblingstitel", substring = true).assertExists()
+        compose.onNodeWithText("Tippe auf ★.", substring = true).assertExists()
+    }
+
     /** Card 3391e845 (Michelle 11.11., no TalkBack on Olaf's phone): a title in „Als Nächstes“ offers „Entfernen“ as an action of
      *  its own, and it takes the title out; the capsules are switches that say on/off. */
     @Test

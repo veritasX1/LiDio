@@ -131,9 +131,8 @@ fun DownloadedScreen(state: AppState, server: MusicServer) {
                 Segmented(listOf(tr("Geladen"), tr("Zuletzt gehört")), kind, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { kind = it }
             }
             if (titles.isEmpty()) item {
-                Label(if (kind == 0) tr("Noch nichts geladen. Tippe auf einem Album oder einer Playlist auf den Pfeil.")
-                    else tr("Hier landet, was du gehört hast – wenn „Gehörtes behalten“ an ist."), 15f, color = ink.secondary, lines = 3,
-                    modifier = Modifier.padding(16.dp))
+                if (kind == 0) EmptyState(Symbol.Downloaded, tr("Noch nichts geladen"), tr("Tippe auf einem Album oder einer Playlist auf den Pfeil."))
+                else EmptyState(Symbol.Phone, tr("Noch nichts gehört"), tr("Hier landet, was du gehört hast – wenn „Gehörtes behalten“ an ist."))
             } else item {
                 PlayButtons(state, server, ordered)
                 Label(tr("Halte einen Titel gedrückt, um ihn vom Gerät zu entfernen."), 13f, color = ink.secondary, lines = 2,
