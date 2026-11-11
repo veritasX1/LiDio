@@ -46,6 +46,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import dev.chrisbanes.haze.hazeSource
+import li.material.liGlasQuelle
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.layout.asPaddingValues
 
@@ -402,7 +403,8 @@ fun LiDioApp(state: AppState) {
             val haze = remember { dev.chrisbanes.haze.HazeState() }
             val bottom = chromeHeight(playback.current != null) +
                 androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze, LocalModern provides true, LocalBottomChrome provides bottom) {
+            val liquid = li.material.rememberLiGlasQuelle()
+            androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze, LocalLiGlas provides liquid, LocalModern provides true, LocalBottomChrome provides bottom) {
                 // Card 100fe1a1: the bar changes only after a stretch of scrolling in one direction (48 dp), not on every
                 // 6 px step – a small move back and forth leaves it as it is.
                 val stretch = with(androidx.compose.ui.platform.LocalDensity.current) { 48.dp.toPx() }
@@ -422,8 +424,9 @@ fun LiDioApp(state: AppState) {
                 LaunchedEffect(state.tab, state.stack().size) { state.chromeSmall = false }
                 Box(Modifier.fillMaxSize().then(if (state.nowPlaying) Modifier.clearAndSetSemantics {} else Modifier)
                     .nestedScroll(scroll)) {
-                    Box(Modifier.fillMaxSize().background(ink.background).then(Modifier.hazeSource(haze))) {
-                        Screen(state, server, state.stack().lastOrNull())
+                    // The screens are the glass's source; inside them no glass reads it (it would read itself).
+                    Box(Modifier.fillMaxSize().liGlasQuelle(liquid).background(ink.background).then(Modifier.hazeSource(haze))) {
+                        androidx.compose.runtime.CompositionLocalProvider(LocalLiGlas provides null) { Screen(state, server, state.stack().lastOrNull()) }
                     }
                     ModernChrome(state, server, Modifier.align(Alignment.BottomCenter))
                 }

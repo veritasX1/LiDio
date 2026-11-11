@@ -51,6 +51,8 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
+import li.material.liGlasKyant
+import androidx.compose.ui.graphics.toArgb
 
 /** The "Modern" look (card d894cc42; Olaf: "genauso wie die Musik-App unter iOS" – iOS 26): the tab bar and the mini player float
  *  as frosted glass over the content, which scrolls on beneath them; buttons in the bars are glass circles. The "Klassisch" look
@@ -61,6 +63,9 @@ val LocalBottomChrome = compositionLocalOf { 0.dp }
 /** The glass blurs what lies behind it: the screens are the source. */
 val LocalHaze = compositionLocalOf<HazeState?> { null }
 val LocalModern = compositionLocalOf { false }
+/** Olaf 11.11.: the floating bars are Liquid Glass like the home screen (LiMaterial's Kyant glass: refraction, sheen, shadow). The
+ *  screens are its source; null inside the screens themselves, because a glass surface must not read the picture it is part of. */
+val LocalLiGlas = compositionLocalOf<li.material.LiGlasQuelle?> { null }
 
 @Composable
 fun chromePadding() = PaddingValues(bottom = LocalBottomChrome.current)
@@ -73,6 +78,12 @@ fun Modifier.glass(shape: Shape, elevation: Dp = 12.dp, blur: Boolean = true): M
     val tint = if (ink.dark) Color(0xFF2C2C2E).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.62f)
     val rim = Brush.verticalGradient(if (ink.dark) listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f))
         else listOf(Color.White.copy(alpha = 0.9f), Color.Black.copy(alpha = 0.06f)))
+    val liquid = LocalLiGlas.current
+    if (liquid != null && blur) {
+        // Kyant's glass brings its own shadow, sheen and rim; the tint is lighter, the refraction shows through it.
+        val light = if (ink.dark) Color(0xFF2C2C2E).copy(alpha = 0.30f) else Color.White.copy(alpha = 0.35f)
+        return this.liGlasKyant(liquid, shape, li.material.LiGlasKyant.IOS27_KLEIN, light.toArgb()).clip(shape)
+    }
     return this.shadow(elevation, shape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f))
         .clip(shape)
         .then(if (haze != null && blur) Modifier.hazeEffect(haze, HazeStyle(backgroundColor = ink.background, tint = HazeTint(tint), blurRadius = 22.dp, noiseFactor = 0f))
@@ -89,7 +100,7 @@ fun GlassCircle(symbol: Symbol, description: String, size: Dp = 44.dp, onClick: 
     Box(Modifier.size(size).drawBehind {
             drawCircle(Color.Black.copy(alpha = 0.05f), radius = this.size.minDimension / 2 + 1.5f.dp.toPx(), center = center.copy(y = center.y + 1.5f.dp.toPx()))
             drawCircle(Color.Black.copy(alpha = 0.025f), radius = this.size.minDimension / 2 + 3.dp.toPx(), center = center.copy(y = center.y + 2.5f.dp.toPx()))
-        }.glass(CircleShape, 0.dp, blur = false).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = description },
+        }.glass(CircleShape, 0.dp, blur = LocalLiGlas.current != null).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = description },
         contentAlignment = Alignment.Center) {
         SymbolIcon(symbol, Ink.label, size * 0.45f, weight = 2.4f)
     }

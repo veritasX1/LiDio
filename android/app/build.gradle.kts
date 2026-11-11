@@ -22,8 +22,8 @@ android {
         applicationId = "io.github.veritasx1.lidio"
         minSdk = 29
         targetSdk = 35
-        versionCode = 66
-        versionName = "0.4.11"
+        versionCode = 67
+        versionName = "0.4.12"
     }
 
     // "oeffentlich" is LiDio as published. A further variant exists only where its own build file is present (privat.gradle.kts).
@@ -103,6 +103,8 @@ val copyLicenses by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("generated/lizenzen"))
 }
 android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/lizenzen"))
+// Liquid Glass like the home screen (Olaf 11.11.): the Li apps' shared materials as a source folder (~/LiMaterial/README.md).
+android.sourceSets["main"].java.srcDirs(rootProject.file("../../LiMaterial/kern/src"), rootProject.file("../../LiMaterial/compose/src"))
 tasks.named("preBuild") { dependsOn(copyLocale, copyLicenses) }
 
 dependencies {
