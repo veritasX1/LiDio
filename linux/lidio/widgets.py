@@ -396,7 +396,11 @@ def show_play_state(button, player):
     # stood a moment without its size and centring – one image stays, centred, only its symbol changes.
     image = getattr(button, "play_image", None)
     if image is None:
-        image = button.play_image = Gtk.Image(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+        # The button's own image is kept with its size (the big player's play is 44 px – a new image fell back to 16, Michelle 11.11.).
+        child = button.get_child()
+        image = child if isinstance(child, Gtk.Image) else Gtk.Image()
+        image.set_halign(Gtk.Align.CENTER); image.set_valign(Gtk.Align.CENTER)
+        button.play_image = image
     image.set_from_icon_name(icon)
     if button.get_child() is not image:
         button.set_child(image)

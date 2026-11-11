@@ -18,7 +18,7 @@ class BassKnob(Gtk.DrawingArea):
     """Card 88a28fb0: the car radio's bass knob – a round knob with its pointer and four detents (the same as Symbol.Bass)."""
 
     def __init__(self):
-        super().__init__(content_width=24, content_height=24)
+        super().__init__(content_width=20, content_height=20)      # drawn edge to edge – 20 looks like the themed 28 px minus their padding (Michelle 11.11.)
         self.set_draw_func(self._draw)
 
     def _draw(self, _area, cr, w, _h):
@@ -129,7 +129,10 @@ class NowPlaying(Gtk.Overlay):
         controls = Gtk.Box(spacing=26, halign=Gtk.Align.CENTER, margin_top=8)
 
         def button(icon, tip, cb, css="np-button"):
-            b = Gtk.Button(icon_name=icon, tooltip_text=tip, css_classes=["flat", "circular", css]); b.connect("clicked", lambda *_: cb())
+            # Michelle 11.11. (b1768b44): the theme drew the transport small (~12–16 px) beside the 24 px bass knob – sizes now set:
+            # transport 28, play 44, the knobs 24 (Music: the transport is the strongest, play the biggest).
+            b = Gtk.Button(child=Gtk.Image(icon_name=icon, pixel_size=44 if css == "np-play" else 28), tooltip_text=tip,
+                           css_classes=["flat", "circular", css]); b.connect("clicked", lambda *_: cb())
             b.update_property([Gtk.AccessibleProperty.LABEL], [tip])
             controls.append(b); return b
         self.shuffle = button("media-playlist-shuffle-symbolic", _("Zufall"), self.player.toggle_shuffle)
@@ -152,6 +155,24 @@ class NowPlaying(Gtk.Overlay):
         self.meter = Gtk.Box(spacing=8, margin_start=26, margin_end=26, css_classes=["np-meter"], visible=self.player.meter)
         self.meter.append(Gtk.Label(label=_("Pegel"), css_classes=["caption"])); self.meter.append(LevelMeter(self.player))
         left.append(self.meter)
+        # Like Music's full-screen player: lyrics, queue and the title's menu at hand (Michelle 11.11., b1768b44).
+        extras = Gtk.Box(spacing=18, halign=Gtk.Align.CENTER, margin_top=6)
+        self.lyrics_on = True
+        self.lyrics_btn = Gtk.ToggleButton(child=Gtk.Image(icon_name="chat-bubble-text-symbolic", pixel_size=20),
+                                           active=True, tooltip_text=_("Liedtext"), css_classes=["flat", "circular", "np-extra"])
+        self.lyrics_btn.update_property([Gtk.AccessibleProperty.LABEL], [_("Liedtext")])
+        self.lyrics_btn.connect("toggled", self._toggle_lyrics)
+        queue = Gtk.Button(child=Gtk.Image(icon_name="view-list-bullet-symbolic", pixel_size=20), tooltip_text=_("Als Nächstes"),
+                           css_classes=["flat", "circular", "np-extra"])
+        queue.update_property([Gtk.AccessibleProperty.LABEL], [_("Als Nächstes")])
+        queue.connect("clicked", lambda *_: (window.close_now_playing(), window.queue_btn.set_active(True)))
+        more = Gtk.Button(child=Gtk.Image(icon_name="view-more-horizontal-symbolic", pixel_size=20), tooltip_text=_("Mehr"),
+                          css_classes=["flat", "circular", "np-extra"])
+        more.update_property([Gtk.AccessibleProperty.LABEL], [_("Mehr")])
+        more.connect("clicked", lambda b: self.player.current and window.track_menu(b, b.get_width() / 2, b.get_height(), [self.player.current], None))
+        for b in (self.lyrics_btn, queue, more):
+            extras.append(b)
+        left.append(extras)
         body.append(left)
 
         self.lyrics = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, width_request=460, margin_top=200, margin_bottom=260)
@@ -203,7 +224,8 @@ class NowPlaying(Gtk.Overlay):
         show_play_state(self.play, p)
         for b, on in ((self.shuffle, p.shuffle), (self.repeat, p.repeat != REPEAT_OFF)):
             (b.add_css_class if on else b.remove_css_class)("np-on")
-        self.repeat.set_icon_name("media-playlist-repeat-song-symbolic" if p.repeat == REPEAT_ONE else "media-playlist-repeat-symbolic")
+        # The image itself changes its symbol – set_icon_name made a new, small one (Michelle 11.11.).
+        self.repeat.get_child().set_from_icon_name("media-playlist-repeat-song-symbolic" if p.repeat == REPEAT_ONE else "media-playlist-repeat-symbolic")
         self._sync = False
         if what == "loading" and t:
             failed = p.load_failed if p.loading else None
@@ -216,11 +238,16 @@ class NowPlaying(Gtk.Overlay):
             if url:
                 load(url, lambda tex: self.backdrop.set_paintable(tex) if self.player.current is t else None)
 
+    def _toggle_lyrics(self, btn):
+        self.lyrics_on = btn.get_active()
+        self.lyrics_scroll.set_visible(getattr(self, "_lines", False) and self.lyrics_on)
+
     def show_lyrics(self, lines):
         while (c := self.lyrics.get_first_child()) is not None:
             self.lyrics.remove(c)
         self._labels = []
-        self.lyrics_scroll.set_visible(bool(lines))
+        self._lines = bool(lines)
+        self.lyrics_scroll.set_visible(bool(lines) and self.lyrics_on)
         for ms, text in lines or []:
             l = Gtk.Label(label=text or "♪", xalign=0, wrap=True, css_classes=["np-line"], max_width_chars=22, width_chars=22, hexpand=True)
             if ms is not None:

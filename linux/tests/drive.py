@@ -381,6 +381,22 @@ def step(i=0):
         if isinstance(inner, Gtk.Viewport): inner = inner.get_child()
         print("Seitenabstand links", inner.get_margin_start(), "oben", inner.get_margin_top(), "modern", app._setting("modern", True),
               "Leiste sichtbar", w.side.get_visible(), "Kapsel links", w.capsule.get_margin_start(), flush=True)
+    elif s == "npsizes":
+        # Michelle 11.11. (b1768b44): how big are the big player's symbols really?
+        np = getattr(w, "now", None)
+        out = []
+        def walk(x):
+            if isinstance(x, Gtk.Button):
+                img = x.get_first_child()
+                while img is not None and not isinstance(img, (Gtk.Image, Gtk.DrawingArea)):
+                    img = img.get_first_child()
+                lab = x.get_tooltip_text() or type(x).__name__
+                out.append((lab[:14], x.get_width(), img.get_width() if img is not None else None))
+                return
+            c = x.get_first_child()
+            while c is not None: walk(c); c = c.get_next_sibling()
+        if np is not None: walk(np)
+        print("Großer Player:", out, flush=True)
     elif s == "quit":
         app.player.stop(); app.quit(); return False
     else:
