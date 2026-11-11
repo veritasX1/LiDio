@@ -417,6 +417,51 @@ fun WebListButton(hits: List<WebHit>, state: AppState? = null, playlist: String?
 /** Card 55744d14: a whole playlist from the internet onto the phone and the own server, optionally as a playlist there. What the
  *  server has comes from the server (no second copy); what it lacks comes from the internet onto the phone and – through the
  *  LiDio-Lader – into the library, at its place in the new playlist. Runs in the background; short notes at the top. */
+/** Card ff0a17f0 (Olaf: "vorhandene verweisen trotzdem auf YouTube statt auf den server … too sweet ist definitiv schon auf dem
+ *  Server gewesen"): a playlist from the internet is looked up on the own server as soon as it is opened – once per title and run,
+ *  in the background, like "Alle laden" does. What the server has plays from the server, and its row's server symbol turns red
+ *  (card 5f02495f); what it lacks stays the internet's. Kept for the run only – the server may get a title any time. */
+object OwnMatches {
+    private val scope = kotlinx.coroutines.MainScope()
+    /** Internet key → the own server's title; a key in [checked] without an entry here: the server does not have it. */
+    val found = androidx.compose.runtime.mutableStateMapOf<String, Track>()
+    val checked = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+    @Volatile var own: Pair<String, MusicServer>? = null
+    private val running = mutableSetOf<String>()
+
+    fun ownServer(state: AppState): MusicServer? {
+        val account = state.account ?: return null
+        if (!Variant.PRIVATE || account.kind == ServerKind.Web || account.kind == ServerKind.Local) return null
+        own?.let { (id, server) -> if (id == account.id) return server }
+        return state.serverFor(account.copy(address = state.address.ifEmpty { account.address })).also { own = account.id to it }
+    }
+
+    fun check(state: AppState, web: MusicServer, tracks: List<Track>) {
+        val hits = tracks.map { it.asHit(web) }.filter { it.key !in checked }
+        val batch = hits.joinToString("|") { it.key }.hashCode().toString()
+        if (hits.isEmpty() || state.account == null || !synchronized(running) { running.add(batch) }) return
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val own = ownServer(state) ?: return@runCatching
+                Matcher.run(own, hits.map { Wanted(it.title, it.artist, it.album ?: "", it.duration) }) { i, r ->
+                    val track = r.track?.takeIf { r.match == Match.Found }
+                    main.post { if (track != null) found[hits[i].key] = track; checked[hits[i].key] = true }
+                }
+            }
+            synchronized(running) { running.remove(batch) }
+        }
+    }
+
+    /** The playlist as it plays: the server's copy where there is one, else the internet's (with its address, so the player
+     *  streams it from the internet inside the server's queue). Null: nothing is on the server – play it as it is. */
+    fun queue(state: AppState, web: MusicServer, tracks: List<Track>): Pair<MusicServer, List<Track>>? {
+        val own = own?.second?.takeIf { own?.first == state.account?.id } ?: return null
+        if (tracks.none { it.asHit(web).key in found }) return null
+        return own to tracks.map { t -> found[t.asHit(web).key] ?: t.copy(path = t.path ?: t.asHit(web).url) }
+    }
+}
+
 /** A title from the internet that came onto the phone from the own server instead: its download's key, per internet key. */
 object OwnCopy {
     private fun prefs(context: android.content.Context) = context.getSharedPreferences("eigene-kopie", android.content.Context.MODE_PRIVATE)

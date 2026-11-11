@@ -242,12 +242,15 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
                 else -> {
                     val web = server.kind == ServerKind.Web
                     val hitKey = if (web) track.asHit(server).key else null
+                    val ownCopy = hitKey?.let { OwnMatches.found[it] }
                     val onPhone = server.kind == ServerKind.Local || (web && WebDownloads.fileFor(track) != null) || WebDownloads.copyOf(track) != null ||
+                        (ownCopy != null && state.account?.let { Offline.stored(context, it.id, ownCopy) } != null) ||
                         (!web && state.account?.let { Offline.stored(context, it.id, track) } != null)
                     val live = if (!web && key != null && key in Offline.live) (Offline.live[key] ?: Float.NaN) else null
                     val onServer = when {
                         !web && server.kind != ServerKind.Local -> Have.Yes
-                        hitKey != null && (Keep.isOnServer(context, hitKey) || OwnCopy.of(context, hitKey) != null) -> Have.Yes
+                        hitKey != null && (Keep.isOnServer(context, hitKey) || OwnCopy.of(context, hitKey) != null || hitKey in OwnMatches.found) -> Have.Yes
+                        hitKey != null && OwnMatches.checked[hitKey] == true -> Have.No
                         else -> Have.Unknown
                     }
                     val onWeb = if (web) Have.Yes else Have.Unknown
@@ -550,8 +553,14 @@ fun PlayButtons(state: AppState, server: MusicServer, tracks: List<Track>) {
         if (first != null) runCatching { state.playback.warm(server, first) }
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Capsule(Symbol.Play, tr("Wiedergabe"), Modifier.weight(1f)) { if (tracks.isNotEmpty()) state.playback.play(server, tracks) }
-        Capsule(Symbol.Shuffle, tr("Zufall"), Modifier.weight(1f)) { if (tracks.isNotEmpty()) state.playback.play(server, tracks, shuffled = true) }
+        // Card ff0a17f0: from the internet, what the own server has plays from there.
+        fun go(shuffled: Boolean) {
+            if (tracks.isEmpty()) return
+            val mixed = if (server.kind == ServerKind.Web) OwnMatches.queue(state, server, tracks) else null
+            if (mixed != null) state.playback.play(mixed.first, mixed.second, shuffled = shuffled) else state.playback.play(server, tracks, shuffled = shuffled)
+        }
+        Capsule(Symbol.Play, tr("Wiedergabe"), Modifier.weight(1f)) { go(false) }
+        Capsule(Symbol.Shuffle, tr("Zufall"), Modifier.weight(1f)) { go(true) }
     }
 }
 
@@ -898,10 +907,14 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                 // Olaf 05.10.2026: the playlist plays through in its order – server titles and the missing ones that
                 // were found in the internet or loaded onto the phone; the rest is skipped.
                 fun queue(): List<Track> = rows.mapNotNull { r -> if (r is Track) r else MissingHits.known(context, r as String) }
+                // Card ff0a17f0: a playlist from the internet – what the own server has plays from there (looked up once, quietly).
+                if (server.kind == ServerKind.Web) LaunchedEffect(tracks) { OwnMatches.check(state, server, tracks) }
                 itemsIndexed(rows, key = { i, r -> if (r is Track) "$i-${r.id}" else "m$i-$r" }) { _, r ->
                     if (r is Track) TrackRow(state, server, r, remove = if (!editable) null else
                         (if (playlist.mixtape) tr("Aus Mixtape entfernen") else tr("Aus Playlist entfernen")) to { all.indexOfFirst { it === r }.takeIf { it >= 0 }?.let(::remove) }) {
-                        val q = queue(); state.playback.play(server, q, q.indexOf(r)) }
+                        val q = queue(); val i = q.indexOf(r)
+                        val mixed = if (server.kind == ServerKind.Web) OwnMatches.queue(state, server, q) else null
+                        if (mixed != null) state.playback.play(mixed.first, mixed.second, i) else state.playback.play(server, q, i) }
                     else MissingTrackRow(state, r as String, playlist.id, onPlay = { found ->
                         val q = queue().let { list -> if (list.none { it.id == found.id }) list + found else list }
                         state.playback.play(server, q, q.indexOfFirst { it.id == found.id }.coerceAtLeast(0))

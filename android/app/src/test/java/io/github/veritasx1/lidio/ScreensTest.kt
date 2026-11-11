@@ -273,6 +273,24 @@ class ScreensTest {
         Index.remove(context, key)
     }
 
+    /** Card ff0a17f0 (Olaf: „too sweet ist definitiv schon auf dem Server gewesen“): a playlist from the internet plays what the
+     *  own server has from the server; the rest stays the internet's – with its address, so it streams in the same queue. */
+    @Test
+    fun aPlaylistFromTheInternetPlaysTheServersCopy() {
+        val st = state()
+        val web = object : MusicServer by server { override val kind = ServerKind.Web }
+        val net = listOf(Track("yt1", "Too Sweet", "Hozier", "Unheard"), Track("yt2", "Fremd", "Niemand", ""))
+        OwnMatches.found.clear()
+        assertTrue(OwnMatches.queue(st, web, net) == null)                     // nothing known on the server: plays as it is
+        OwnMatches.own = st.account!!.id to server
+        OwnMatches.found[net[0].asHit(web).key] = server.tracks.first()
+        val (own, queue) = OwnMatches.queue(st, web, net)!!
+        assertTrue(own === server)
+        assertEquals(server.tracks.first(), queue[0])
+        assertTrue(queue[1].path!!.startsWith("https://"))
+        OwnMatches.found.clear(); OwnMatches.own = null
+    }
+
     /** Card 5f02495f (Olaf 11.11.): three symbols, said in words – red/grey alone is not enough for TalkBack. */
     @Test
     fun threePlacesInWords() {
