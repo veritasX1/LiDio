@@ -140,6 +140,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.search = Gtk.SearchEntry(placeholder_text=_("Suchen"), margin_start=10, margin_end=10, margin_top=10, margin_bottom=4)
         self.search.connect("search-changed", self._search_changed)
+        # Card bc1257a8: Enter searches at once (typing waits for a pause).
+        self.search.connect("activate", lambda e: self._search_now(e.get_text().strip()))
         side.append(self.search)
         scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.sidebar = Gtk.ListBox(css_classes=["navigation-sidebar"])
@@ -792,25 +794,61 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
 
     # ---------- search ----------
     def _search_changed(self, entry):
+        # Card bc1257a8 (Olaf: the search is slow while typing): a full search after a pause of 600 ms (was 350 – each letter
+        # of a slower typist started one), or at once with Enter.
         q = entry.get_text().strip()
-        if hasattr(self, "_search_timer") and self._search_timer:
+        if getattr(self, "_search_timer", None):
             GLib.source_remove(self._search_timer)
-        self._search_timer = GLib.timeout_add(350, lambda: (self._search(q), setattr(self, "_search_timer", None), False)[-1]) if len(q) >= 2 else None
+        self._search_timer = GLib.timeout_add(600, lambda: (setattr(self, "_search_timer", None), self._search_now(q), False)[-1]) if len(q) >= 2 else None
+
+    def _search_now(self, q):
+        if getattr(self, "_search_timer", None):
+            GLib.source_remove(self._search_timer); self._search_timer = None
+        showing = getattr(self, "_search_pg", None) is not None and self.nav.get_visible_page() is self._search_pg
+        if len(q) >= 2 and (q != getattr(self, "_searched", None) or not showing):
+            self._searched = q
+            self._search(q)
+
+    def _search_page(self):
+        """The one search page – filled anew for each search instead of replacing the whole page (card bc1257a8)."""
+        page = getattr(self, "_search_pg", None)
+        if page is None or page.get_parent() is None or self.nav.get_visible_page() is not page:
+            self._search_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+            page = self._search_pg = self._page(_("Suchen"), self._scroll(self._search_box))
+            self.sidebar.unselect_all()
+            self.nav.replace([page])
+        box = self._search_box
+        while (c := box.get_first_child()) is not None:
+            box.remove(c)
+        return box
 
     def _search(self, q):
         if not self.server:
             return
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        # Card bc1257a8: an answer that comes after a newer search started is thrown away.
+        self._search_token = token = getattr(self, "_search_token", 0) + 1
+        box = self._search_page()
         box.append(Gtk.Label(label=_("Suchergebnisse für „{q}“", q=q), xalign=0, css_classes=["large-title"], margin_start=28, margin_top=20, margin_bottom=8))
         if PRIVAT:
             box.append(PRIVAT_UI.scope_bar(self, q))
             if self.search_scope == "net":
                 PRIVAT_UI.search_page(self, q, box)
-                self.sidebar.unselect_all()
-                self.nav.replace([self._page(_("Suchen"), self._scroll(box))])
                 return
+        wait = Gtk.Spinner(spinning=True, halign=Gtk.Align.START, margin_start=28, margin_top=10); box.append(wait)
 
         def show(r):
+            if token != self._search_token:
+                return
+            box.remove(wait)
+            top = getattr(r, "top", None)
+            if top is not None:
+                # Like Apple Music: „Top-Treffer“ – the artist the search means, one click to the artist's page.
+                box.append(Gtk.Label(label=_("Top-Treffer"), xalign=0, css_classes=["section-title"], margin_start=28, margin_top=6, margin_bottom=6))
+                hit = Gtk.Button(css_classes=["flat"], halign=Gtk.Align.START, margin_start=22)
+                row = Gtk.Box(spacing=14); c = Cover(64, 32); c.show(self.server.cover_url(top.cover_id or top.id, 160)); row.append(c)
+                col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
+                col.append(label(top.name, "title")); col.append(label(_("Interpret"), "dim caption")); row.append(col)
+                hit.set_child(row); hit.connect("clicked", lambda w, a=top: self.push(self.artist_page(a.id))); box.append(hit)
             if not (r.artists or r.albums or r.tracks or r.playlists):
                 box.append(Adw.StatusPage(title=_("Keine Treffer"), description=_("Auf deinem Server nichts zu „{q}“.", q=q)))
             if r.tracks:

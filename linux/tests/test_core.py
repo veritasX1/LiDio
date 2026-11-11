@@ -16,6 +16,17 @@ class Lyrics(unittest.TestCase):
 
 
 class Servers(unittest.TestCase):
+    def test_search_means_the_artist(self):
+        """Card bc1257a8 (Olaf: „oasis“ brought 1 of 9 by Oasis): the artist's titles first, then titles only named so."""
+        from lidio.servers import best_artist, rank_tracks, Artist, Track
+        artists = [Artist("a2", "Oasis Of Calm"), Artist("a1", "Oasis")]
+        self.assertEqual("a1", best_artist("oasis", artists).id)
+        self.assertEqual("a2", best_artist("oasis of", [Artist("a2", "Oasis Of Calm")]).id)
+        self.assertIsNone(best_artist("blur", artists))
+        tracks = [Track("t1", "Oasis", "Desert Band"), Track("t2", "Wonderwall", "Oasis"), Track("t3", "Oasis Wonderwall", "Oasis")]
+        self.assertEqual(["t3", "t2", "t1"], [t.id for t in rank_tracks("oasis", tracks)])   # Oasis by Oasis, Oasis, then the namesake
+        self.assertEqual({"t2", "t3"}, {t.id for t in rank_tracks("oasis wonderwall", tracks)[:2]})   # both by Oasis with Wonderwall
+
     def test_emby_track(self):
         t = MediaBrowser._track({"Id": "1", "Name": "Lied", "Artists": ["A", "B"], "Album": "Al", "AlbumId": "9", "RunTimeTicks": 1_850_000_000,
                                   "IndexNumber": 3, "AlbumPrimaryImageTag": "x", "UserData": {"IsFavorite": True}})

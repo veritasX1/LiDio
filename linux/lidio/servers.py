@@ -111,6 +111,42 @@ class SearchResult:
     albums: list = field(default_factory=list)
     tracks: list = field(default_factory=list)
     playlists: list = field(default_factory=list)
+    top: object = None          # card bc1257a8: the artist the search means („oasis“ → Oasis), for „Top-Treffer“
+
+
+def _words(text):
+    import re as _re, unicodedata
+    t = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode().lower()
+    return [w for w in _re.split(r"[^a-z0-9]+", t) if w]
+
+
+def best_artist(query, artists):
+    """The artist the search means: the name equals the query, or starts with it (word by word)."""
+    q = _words(query)
+    if not q:
+        return None
+    for a in artists:
+        if _words(a.name) == q:
+            return a
+    for a in artists:
+        n = _words(a.name)
+        if n[:len(q)] == q:
+            return a
+    return None
+
+
+def rank_tracks(query, tracks):
+    """Like Android's SearchRank (card 2957450e): every query word in artist or title first, artist and title together at the
+    very top; otherwise the server's order stays."""
+    q = set(_words(query))
+    if not q:
+        return tracks
+
+    def score(t):
+        artist, title = set(_words(t.artist)), set(_words(t.title))
+        both = q <= (artist | title) and bool(q & artist) and bool(q & title)
+        return 0 if both else 1 if q <= artist else 2 if q <= (artist | title) else 3
+    return sorted(tracks, key=score)
 
 
 def _request(url, headers=None, data=None, method=None, timeout=20):
@@ -434,12 +470,41 @@ class MediaBrowser:
         return out[:150]
 
     def search(self, query):
-        artists = [self._artist(j) for j in self._get("/Artists/AlbumArtists", UserId=self.user_id, SearchTerm=query, Limit=12,
-                                                       Fields="ProviderIds").get("Items", [])]
-        albums = [self._album(j) for j in self._items(IncludeItemTypes="MusicAlbum", SearchTerm=query, Limit=24, Fields=self.ALBUM_FIELDS)]
-        tracks = [self._track(j) for j in self._items(IncludeItemTypes="Audio", SearchTerm=query, Limit=60, Fields=self.TRACK_FIELDS)]
-        playlists = [p for p in self.playlists() if query.lower() in p.name.lower()]
-        return SearchResult(artists, albums, tracks, playlists)
+        """Card bc1257a8 (Olaf: the search is slow, „oasis“ brought hardly any Oasis): the four questions go out at once (they took
+        0.12–0.22 s each, one after the other), the playlists are kept for a minute instead of loaded per letter, and – Emby's
+        SearchTerm looks at names only – the titles of an artist whose name fits come first, ordered by fit like Android (2957450e)."""
+        from concurrent.futures import ThreadPoolExecutor
+
+        def quiet(f):
+            try:
+                return f()
+            except Exception:      # noqa: BLE001 – one part missing is better than no result
+                return []
+        with ThreadPoolExecutor(4) as pool:
+            fa = pool.submit(quiet, lambda: [self._artist(j) for j in self._get("/Artists/AlbumArtists", UserId=self.user_id, SearchTerm=query,
+                                                                               Limit=12, Fields="ProviderIds").get("Items", [])])
+            fb = pool.submit(quiet, lambda: [self._album(j) for j in self._items(IncludeItemTypes="MusicAlbum", SearchTerm=query, Limit=24,
+                                                                                   Fields=self.ALBUM_FIELDS)])
+            ft = pool.submit(quiet, lambda: [self._track(j) for j in self._items(IncludeItemTypes="Audio", SearchTerm=query, Limit=60,
+                                                                                   Fields=self.TRACK_FIELDS)])
+            fp = pool.submit(quiet, lambda: [p for p in self._playlists_kept() if query.lower() in p.name.lower()])
+            artists = fa.result()
+            top = best_artist(query, artists)
+            own = quiet(lambda: [self._track(j) for j in self._items(IncludeItemTypes="Audio", ArtistIds=top.id, SortBy="PlayCount,SortName",
+                                                                       SortOrder="Descending", Limit=40, Fields=self.TRACK_FIELDS)]) if top else []
+            tracks = rank_tracks(query, own + [t for t in ft.result() if t.id not in {o.id for o in own}])
+            result = SearchResult(artists, fb.result(), tracks, fp.result())
+        result.top = top
+        return result
+
+    def _playlists_kept(self):
+        import time
+        kept = getattr(self, "_kept_playlists", None)
+        if kept and time.monotonic() - kept[0] < 60:
+            return kept[1]
+        lists = self.playlists()
+        self._kept_playlists = (time.monotonic(), lists)
+        return lists
 
     def stream_url(self, track):
         # The universal stream: the original file when GStreamer can play it, else the server converts.
