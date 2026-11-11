@@ -893,7 +893,11 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                     editRows(server, list, drag, hide, ::move, ::remove)
                     return@loading
                 }
-                item { PlayButtons(state, server, tracks) }
+                item {
+                    PlayButtons(state, server, tracks)
+                    // Card ff0a17f0: a playlist from the internet – what the own server has plays from there (looked up once, quietly).
+                    if (server.kind == ServerKind.Web) LaunchedEffect(tracks) { OwnMatches.check(state, server, tracks) }
+                }
                 // Card eea4ee65 (Olaf: „in einem leeren Mixtape kann man keine Lieder hinzufügen“): like Apple Music, every own
                 // playlist has "Musik hinzufügen" – a search over the own library, ＋ adds at once.
                 if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin || server.kind == ServerKind.Navidrome) item {
@@ -907,8 +911,6 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                 // Olaf 05.10.2026: the playlist plays through in its order – server titles and the missing ones that
                 // were found in the internet or loaded onto the phone; the rest is skipped.
                 fun queue(): List<Track> = rows.mapNotNull { r -> if (r is Track) r else MissingHits.known(context, r as String) }
-                // Card ff0a17f0: a playlist from the internet – what the own server has plays from there (looked up once, quietly).
-                if (server.kind == ServerKind.Web) LaunchedEffect(tracks) { OwnMatches.check(state, server, tracks) }
                 itemsIndexed(rows, key = { i, r -> if (r is Track) "$i-${r.id}" else "m$i-$r" }) { _, r ->
                     if (r is Track) TrackRow(state, server, r, remove = if (!editable) null else
                         (if (playlist.mixtape) tr("Aus Mixtape entfernen") else tr("Aus Playlist entfernen")) to { all.indexOfFirst { it === r }.takeIf { it >= 0 }?.let(::remove) }) {
