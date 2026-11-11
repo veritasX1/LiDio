@@ -242,6 +242,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             bp.add_setter(self.inner, "collapsed", True)
             # Michelle 11.11.: lying over the page it had no edge – a fine line and a soft shadow towards the page, only then.
             self.inner.connect("notify::collapsed", lambda v, _p: (self.panel_stack.add_css_class if v.get_collapsed() else self.panel_stack.remove_css_class)("over-page"))
+            self.inner.connect("notify::collapsed", self._side_for_panel)
+            self.inner.connect("notify::show-sidebar", self._side_for_panel)
             self.add_breakpoint(bp)
         except Exception as e:      # noqa: BLE001 – without breakpoints everything simply stays
             print("LiDio: Breakpoint –", e, flush=True)
@@ -294,17 +296,6 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         # The queue/lyrics panel starts below the floating window buttons, like the pages (its "Verlauf" sat under them).
         if hasattr(self, "panel_stack"):
             self.panel_stack.set_margin_top(46 if modern else 0)
-        # The pages that are open take the look's margins, too (Michelle 11.11.).
-        nav = getattr(self, "nav", None)
-        stack = nav.get_navigation_stack() if nav is not None else None
-        for i in range(stack.get_n_items() if stack is not None else 0):
-            child = stack.get_item(i).get_child()
-            if isinstance(child, Gtk.ScrolledWindow):
-                child = child.get_child()
-                if isinstance(child, Gtk.Viewport):
-                    child = child.get_child()
-            if child is not None and hasattr(child, "lidio_look"):
-                self._look_margins(child)
         # Card a9a752f0: Modern – the sidebar leaves the split and floats over the content as glass (the pages keep room on the
         # left, _scroll); it starts below the toolbar, so the window's buttons never cover its search field (Michelle 11.11.).
         side = getattr(self, "side", None)
@@ -354,6 +345,26 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self.capsule.set_visible(False)
 
     # ---------- small helpers ----------
+        # The pages that are open take the look's margins, too (Michelle 11.11.); in a narrow window the sidebar may step aside.
+        if getattr(self, "side", None) is not None:
+            self.side.set_visible(True)        # back first – stepping aside is worked out anew for this look
+        self._side_aside = False
+        if hasattr(self, "inner"):
+            self._side_for_panel()
+        self._relook_pages()
+
+    def _relook_pages(self):
+        nav = getattr(self, "nav", None)
+        stack = nav.get_navigation_stack() if nav is not None else None
+        for i in range(stack.get_n_items() if stack is not None else 0):
+            child = stack.get_item(i).get_child()
+            if isinstance(child, Gtk.ScrolledWindow):
+                child = child.get_child()
+                if isinstance(child, Gtk.Viewport):
+                    child = child.get_child()
+            if child is not None and hasattr(child, "lidio_look"):
+                self._look_margins(child)
+
     def _button(self, icon, tip, cb, toggle=False):
         b = (Gtk.ToggleButton if toggle else Gtk.Button)(icon_name=icon, tooltip_text=tip, css_classes=["flat"], valign=Gtk.Align.CENTER)
         b.update_property([Gtk.AccessibleProperty.LABEL], [tip])
@@ -578,20 +589,36 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                                 "bleed": bleed, "scroll": scroll}
         self._look_margins(child)
 
+    def _side_shown(self):
+        """The glass sidebar floats over the pages (Modern) and is not stepped aside for the queue (narrow window)."""
+        return self.app._setting("modern", True) and not getattr(self, "_side_aside", False)
+
+    def _side_for_panel(self, *_a):
+        """Like Music on the Mac: in a narrow window the sidebar steps aside while the queue or the lyrics are open (Michelle 11.11.:
+        sidebar and queue both over the page left ~400 px of it), and comes back when they close."""
+        aside = self.app._setting("modern", True) and self.inner.get_collapsed() and self.inner.get_show_sidebar()
+        if aside == getattr(self, "_side_aside", False):
+            return
+        self._side_aside = aside
+        self.side.set_visible(not aside)
+        self.capsule.set_margin_start(0 if aside else 244)
+        self._relook_pages()
+
     def _look_margins(self, child):
         modern = self.app._setting("modern", True)
+        side = self._side_shown()
         o = child.lidio_look
         if o["scroll"] or getattr(child, "lidio_top", False):
             child.set_margin_top(max(o["top"], 46) if modern else o["top"])          # card a9a752f0: under the floating toolbar
         if o["scroll"]:
             child.set_margin_bottom(max(o["bottom"], 96) if modern else o["bottom"])  # room for the floating player
         if o["bleed"]:
-            if modern:
+            if side:
                 child.set_margin_start(o["start"]); self.glass_inset(child)
             else:
                 self._glass_uninset(child)
         else:
-            child.set_margin_start(max(o["start"], self.SIDE_ROOM) if modern else o["start"])   # beside the floating glass sidebar
+            child.set_margin_start(max(o["start"], self.SIDE_ROOM) if side else o["start"])   # beside the floating glass sidebar
 
     def _glass_uninset(self, w):
         """Undoes glass_inset (Classic look: the sidebar is beside the page, nothing runs under it)."""
@@ -614,7 +641,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         """Olaf 11.11. („Seitenleiste durchlaufen: ja“), like Music on macOS 27: a shelf that scrolls sideways reaches under the glass
         sidebar – its first tile starts beside it, the next ones pass beneath the glass; headings and text keep their room beside it.
         Called again for what a page adds later (each widget is moved once)."""
-        if not self.app._setting("modern", True) or getattr(w, "glass_inset_done", False):
+        if not self._side_shown() or getattr(w, "glass_inset_done", False):
             return
         if isinstance(w, Gtk.Box) and w.get_orientation() == Gtk.Orientation.VERTICAL and set(w.get_css_classes()) <= {"vertical"}:
             c = w.get_first_child()

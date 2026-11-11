@@ -379,7 +379,8 @@ def step(i=0):
         ch = w.nav.get_visible_page().get_child()
         inner = ch.get_child() if isinstance(ch, Gtk.ScrolledWindow) else ch
         if isinstance(inner, Gtk.Viewport): inner = inner.get_child()
-        print("Seitenabstand links", inner.get_margin_start(), "oben", inner.get_margin_top(), "modern", app._setting("modern", True), flush=True)
+        print("Seitenabstand links", inner.get_margin_start(), "oben", inner.get_margin_top(), "modern", app._setting("modern", True),
+              "Leiste sichtbar", w.side.get_visible(), "Kapsel links", w.capsule.get_margin_start(), flush=True)
     elif s == "quit":
         app.player.stop(); app.quit(); return False
     print("Schritt:", s, flush=True)
