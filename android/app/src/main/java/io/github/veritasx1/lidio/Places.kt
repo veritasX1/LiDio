@@ -58,6 +58,11 @@ fun PlaceSymbols(phone: Place, server: Place, web: Place?, modifier: Modifier = 
     }
 }
 
+/** Michelle 11.11.: the number column is as wide as two digits in the current text size – the titles stay flush from 1 to 99
+ *  like in Apple Music, also at 200 % (before it grew only in the rows from 10 on, and those titles moved right). */
+val NumberColumn: androidx.compose.ui.unit.Dp @Composable get() =
+    with(androidx.compose.ui.platform.LocalDensity.current) { (15f * 1.4f * fontScale).dp }.coerceAtLeast(24.dp)
+
 /** Card 7817570f: the own server's place of an internet title – red once the Lader has put it there (or it is known there),
  *  a ring while the Lader loads it, else [otherwise]. */
 fun serverPlace(context: android.content.Context, webKey: String, otherwise: Have): Place {

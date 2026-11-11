@@ -752,7 +752,7 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
         verticalAlignment = Alignment.CenterVertically) {
         // Michelle 11.11. (200 %): like the server's rows – the number column grows, the three symbols go under the title.
         val big = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
-        if (!showArt) Box(Modifier.widthIn(min = 24.dp), contentAlignment = Alignment.Center) {
+        if (!showArt) Box(Modifier.widthIn(min = NumberColumn), contentAlignment = Alignment.Center) {
             Label("${number ?: ""}", 15f, color = if (dim) ink.tertiary else ink.secondary, tabular = true)
         } else {
             number?.let { Label("$it", 15f, color = ink.secondary, tabular = true, modifier = Modifier.padding(end = 10.dp)) }

@@ -265,7 +265,7 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
         leading = {
             if (showArt) Cover(server.cover(track, 120), Modifier.size(48.dp).graphicsLayer { alpha = if (unavailable) 0.35f else 1f }, 5.dp)
             // Michelle 11.11. (200 %): "10" and up showed only "…" – the column grows with the text.
-            else Box(Modifier.widthIn(min = 24.dp), contentAlignment = Alignment.Center) {
+            else Box(Modifier.widthIn(min = NumberColumn), contentAlignment = Alignment.Center) {
                 if (playing) SymbolIcon(Symbol.SpeakerHigh, ink.tint, 16.dp)
                 else Label("${number ?: ""}", 15f, color = ink.secondary, tabular = true)
             }
