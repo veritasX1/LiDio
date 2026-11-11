@@ -404,7 +404,7 @@ fun LiDioApp(state: AppState) {
             val bottom = chromeHeight(playback.current != null) +
                 androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             val liquid = li.material.rememberLiGlasQuelle()
-            androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze, LocalLiGlas provides liquid, LocalModern provides true, LocalBottomChrome provides bottom) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalHaze provides haze, LocalLiGlas provides liquid.takeIf { LiquidGlass }, LocalModern provides true, LocalBottomChrome provides bottom) {
                 // Card 100fe1a1: the bar changes only after a stretch of scrolling in one direction (48 dp), not on every
                 // 6 px step – a small move back and forth leaves it as it is.
                 val stretch = with(androidx.compose.ui.platform.LocalDensity.current) { 48.dp.toPx() }
@@ -425,7 +425,7 @@ fun LiDioApp(state: AppState) {
                 Box(Modifier.fillMaxSize().then(if (state.nowPlaying) Modifier.clearAndSetSemantics {} else Modifier)
                     .nestedScroll(scroll)) {
                     // The screens are the glass's source; inside them no glass reads it (it would read itself).
-                    Box(Modifier.fillMaxSize().liGlasQuelle(liquid).background(ink.background).then(Modifier.hazeSource(haze))) {
+                    Box(Modifier.fillMaxSize().then(if (LiquidGlass) Modifier.liGlasQuelle(liquid) else Modifier).background(ink.background).then(Modifier.hazeSource(haze))) {
                         androidx.compose.runtime.CompositionLocalProvider(LocalLiGlas provides null) { Screen(state, server, state.stack().lastOrNull()) }
                     }
                     ModernChrome(state, server, Modifier.align(Alignment.BottomCenter))

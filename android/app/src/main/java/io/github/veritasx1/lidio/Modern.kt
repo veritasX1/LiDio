@@ -66,6 +66,8 @@ val LocalModern = compositionLocalOf { false }
 /** Olaf 11.11.: the floating bars are Liquid Glass like the home screen (LiMaterial's Kyant glass: refraction, sheen, shadow). The
  *  screens are its source; null inside the screens themselves, because a glass surface must not read the picture it is part of. */
 val LocalLiGlas = compositionLocalOf<li.material.LiGlasQuelle?> { null }
+/** Off under Robolectric: its frame clock keeps recording the glass's layers of finished tests, and later tests never get idle. */
+val LiquidGlass = android.os.Build.FINGERPRINT != "robolectric"
 
 @Composable
 fun chromePadding() = PaddingValues(bottom = LocalBottomChrome.current)

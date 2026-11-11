@@ -140,7 +140,7 @@ fun PageFrame(state: AppState, modern: Boolean, ground: Color?, trailing: (@Comp
         val page = androidx.compose.runtime.remember { dev.chrisbanes.haze.HazeState() }
         // Olaf 11.11.: the back button and the buttons at the top are Liquid Glass over the page, like the home screen.
         val pageGlass = li.material.rememberLiGlasQuelle()
-        Box(Modifier.fillMaxSize().nestedScroll(scrolled).then(if (blur) Modifier.liGlasQuelle(pageGlass).hazeSource(page) else Modifier)) { content() }
+        Box(Modifier.fillMaxSize().nestedScroll(scrolled).then(if (blur) Modifier.then(if (LiquidGlass) Modifier.liGlasQuelle(pageGlass) else Modifier).hazeSource(page) else Modifier)) { content() }
         // Michelle 0.4.3x: iOS's material is blur plus tint – the bar blurs what runs under it and tints it in the page's colour,
         // so nothing under it stays readable; without Haze (tests) a nearly solid bar.
         val ground = Ink.background
@@ -151,7 +151,7 @@ fun PageFrame(state: AppState, modern: Boolean, ground: Color?, trailing: (@Comp
             .windowInsetsPadding(WindowInsets.statusBars).height(56.dp)) {
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(0.5.dp).background(Ink.separator))
         }
-        androidx.compose.runtime.CompositionLocalProvider(LocalLiGlas provides if (blur) pageGlass else null) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalLiGlas provides if (blur && LiquidGlass) pageGlass else null) {
             NavBar(state, title = if (shown) title else "", clear = true, trailing = trailing)
         }
     }
