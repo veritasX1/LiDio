@@ -75,6 +75,10 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("pegel", false)
         set(value) { prefs.edit().putBoolean("pegel", value).apply() }
     /** Card 437eb092: past 200 % boost the bass goes down by itself – off from the start. */
+    /** Card 483109af: iOS 18's Music Haptics – the beats as vibration. Off from the start. */
+    var musicHaptics: Boolean
+        get() = prefs.getBoolean("musikHaptik", false)
+        set(value) { prefs.edit().putBoolean("musikHaptik", value).apply() }
     var bassTame: Boolean
         get() = prefs.getBoolean("bassAnpassen", false)
         set(value) { prefs.edit().putBoolean("bassAnpassen", value).apply() }

@@ -191,6 +191,12 @@ fun OfflineSettings(state: AppState) {
         // Card 437eb092 (Olaf 14.10.): past 200 % the bass goes down by itself, so the boost has room – switchable, off from the start.
         ListRow(tr("Bass bei hohem Boost anpassen"), tr("Ab 200 % weniger Bass, dafür lauter"), height = 60.dp,
             trailing = { IosSwitch(state.playback.bassTame, tr("Bass bei hohem Boost anpassen")) { state.playback.changeBassTame(it) } })
+        // Card 483109af (iOS 18 Music Haptics): the beats as vibration – for people who hear little, or to feel it.
+        if (MusicHaptics.available(context)) {
+            var haptics by remember { mutableStateOf(settings.musicHaptics) }
+            ListRow(tr("Musik-Haptik"), tr("Das Handy vibriert im Takt der Musik"), height = 60.dp,
+                trailing = { IosSwitch(haptics, tr("Musik-Haptik")) { haptics = it; settings.musicHaptics = it; if (it) MusicHaptics.follow(context) { state.playback.playing } } })
+        }
         // Card 88a28fb0: bass like the old Sony car radios' knob (Off · 1 · 2 · 3) – in iOS a segmented control.
         Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)) {
             Label(tr("Bassverstärkung"), 17f, modifier = Modifier.padding(bottom = 6.dp))

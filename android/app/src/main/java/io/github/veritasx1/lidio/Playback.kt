@@ -64,7 +64,10 @@ class PlaybackService : MediaSessionService() {
         // Winamp on the lock screen (when switched on): screen off while playing → LockActivity over the lock.
         lockReceiver = LockScreen.receiver { player.isPlaying }
         registerReceiver(lockReceiver, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF))
+        // Card 483109af: Music Haptics follows the playing when it is switched on (it stops itself when switched off).
+        MusicHaptics.follow(this) { player.isPlaying }
         player.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) MusicHaptics.follow(this@PlaybackService) { player.isPlaying } }
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                 item?.let { Played.note(this@PlaybackService, it); Offline.keep(this@PlaybackService, it) }
             }

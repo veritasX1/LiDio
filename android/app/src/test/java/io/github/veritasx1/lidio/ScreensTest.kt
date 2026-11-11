@@ -294,6 +294,27 @@ class ScreensTest {
         OwnMatches.found.clear(); OwnMatches.own = null
     }
 
+    /** Card 483109af (iOS 18 Music Haptics): a kick every half second is found as a beat each time; a steady hum and the cymbals'
+     *  hiss are not. */
+    @Test
+    fun beatsAreFoundInTheLowEnd() {
+        val rate = 44100
+        val finder = BeatFinder { rate }
+        val n = (rate * 0.046).toInt()
+        fun window(t: Long): FloatArray = FloatArray(n) { i ->
+            val time = t / 1000.0 - (n - i).toDouble() / rate
+            val sinceKick = time - Math.floor(time / 0.5) * 0.5
+            val kick = if (sinceKick < 0.06) 0.8 * Math.sin(2 * Math.PI * 60 * sinceKick) * (1 - sinceKick / 0.06) else 0.0
+            val hiss = 0.05 * Math.sin(2 * Math.PI * 9000 * time)
+            val hum = 0.03 * Math.sin(2 * Math.PI * 100 * time)
+            (kick + hiss + hum).toFloat()
+        }
+        var beats = 0
+        var t = 0L
+        while (t < 4000) { if (finder.look(window(t), t) != null) beats++; t += 23 }
+        assertTrue("found $beats beats in 4 s at 120 bpm", beats in 6..9)
+    }
+
     /** Card 121e96f0 (Michelle: „-M-“, „“Weird Al”“, „[.que]“, „@“, „*NSYNC“ stood first): like Apple Music, punctuation in
      *  front is passed over, accents count as their letter, digits and signs go under „#“ at the end. */
     @Test
