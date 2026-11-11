@@ -165,7 +165,11 @@ class CatalogTest(unittest.TestCase):
                                 if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
                                     out.setdefault(arg.value, f"{f}:{n.lineno}")
         unesc = lambda t: re.sub(r"\\(.)", lambda m: {"n": "\n", "t": "\t"}.get(m.group(1), m.group(1)), t)
-        for dp, _d, fs in os.walk(os.path.join(root, "android", "app", "src", "main", "java")):
+        # Michelle 11.11. (card a7862b1b): the variants' own code (privat, oeffentlich) shows texts, too.
+        for dp, _d, fs in os.walk(os.path.join(root, "android", "app", "src")):
+            part = os.path.relpath(dp, os.path.join(root, "android", "app", "src")).split(os.sep)[0]
+            if part in ("test", "androidTest"):
+                continue
             for f in fs:
                 if f.endswith(".kt"):
                     src = open(os.path.join(dp, f), encoding="utf-8").read()
