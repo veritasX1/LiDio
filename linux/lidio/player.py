@@ -50,7 +50,9 @@ class Player:
         self.listeners = []
         self.spectrum = [0.0] * 75
         self.playbin = Gst.ElementFactory.make("playbin", "lidio")
-        self.playbin.set_property("flags", 0x02 | 0x10)      # audio + soft volume, no video
+        # audio + soft volume, no video; DOWNLOAD (0x80, card aebf165c): the stream is kept on disk while it plays, so a title from
+        # the internet (fragmented MP4, which qtdemux cannot seek in while it streams) seeks like any other.
+        self.playbin.set_property("flags", 0x02 | 0x10 | 0x80)
         # equalizer → spectrum → sink
         bin_ = Gst.Bin.new("filter")
         # Winamp's own ten bands (card 076b65bd, Richard): equalizer-10bands has fixed centres 30 Hz…15 kHz, so "12K" acted
@@ -254,7 +256,8 @@ class Player:
         self.index = self.order.index(queue_index); self._load()
 
     def seek(self, seconds):
-        self.playbin.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.KEY_UNIT, int(seconds * Gst.SECOND))
+        # ACCURATE, not KEY_UNIT (card aebf165c): WebM/Opus landed about 9 s early; for audio the exact place costs nothing.
+        self.playbin.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE, int(seconds * Gst.SECOND))
         self._changed("position")
 
     # Card 437eb092 (Olaf 14.10.): the boost lets the volume go past 100 % – up to 300 % (≈ +9.5 dB; 200 % felt like less), off
@@ -482,7 +485,7 @@ class Sample:
         self.player, self.playing, self.on_change = player, None, None
         self._paused, self._timer, self._seek, self._error, self._title = False, None, 0, None, ""
         self.bin = Gst.ElementFactory.make("playbin", "lidio-vorhoeren")
-        self.bin.set_property("flags", 0x02 | 0x10)
+        self.bin.set_property("flags", 0x02 | 0x10 | 0x80)
         bus = self.bin.get_bus(); bus.add_signal_watch(); bus.connect("message", self._message)
 
     def toggle(self, server, t, on_error=None):
@@ -529,7 +532,7 @@ class Sample:
         if msg.type == Gst.MessageType.ASYNC_DONE and self._timer is None:
             if self._seek:
                 seek, self._seek = self._seek, 0
-                self.bin.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.KEY_UNIT, int(seek * Gst.SECOND))
+                self.bin.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE, int(seek * Gst.SECOND))
                 return              # the seek ends in another ASYNC_DONE
             self.bin.set_state(Gst.State.PLAYING)
             # The 30 seconds count from the first sound, not from the click (a slow network).
