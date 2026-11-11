@@ -401,14 +401,22 @@ class GlassBox(Gtk.Box):
 
     def __init__(self, source, radius=None, **kw):
         super().__init__(**kw)
-        self.source = source
         self.radius = radius           # None = a capsule (half the height)
         self.dark = False
-        self.paint = Gtk.WidgetPaintable.new(source)
-        self.paint.connect("invalidate-contents", self._behind_changed)
         self.failed = False
+        self.source = self.paint = None
+        if source is not None:
+            self.set_source(source)
         self.tint_alpha = None         # measured from what is behind (None: not yet – the fixed value)
         self._measure_pending = False
+
+    def set_source(self, source):
+        """What the glass shows – may come later than the glass (the sidebar is made before the content, card a9a752f0)."""
+        self.source = source
+        self.paint = Gtk.WidgetPaintable.new(source)
+        self.paint.connect("invalidate-contents", self._behind_changed)
+        self.tint_alpha = None
+        self.queue_draw()
 
     # ---- what is behind: its mean colour, a few times a second at most, only when it changed ----
     def _behind_changed(self, *_a):
@@ -444,7 +452,9 @@ class GlassBox(Gtk.Box):
                 samples.sort(key=_luminance, reverse=self.dark)
                 worst = samples[:max(1, len(samples) // 5)]
                 mean = tuple(sum(c[k] for c in worst) / len(worst) for k in range(3))
-                self.tint_alpha = glass_tint_alpha(mean, self.dark)
+                # Michelle 11.11.: measured 4.5:1 left 4.27:1 on screen – the sheen and the bent edge brighten what the mean
+                # does not see; 5:1 as the aim leaves that room.
+                self.tint_alpha = glass_tint_alpha(mean, self.dark, need=5.0)
                 self.queue_draw()
         except Exception as e:  # noqa: BLE001 – measuring is a nicety; the fixed tint stays
             print("LiDio: Glas-Messung –", e, flush=True)
@@ -523,7 +533,7 @@ class GlassBox(Gtk.Box):
 
     def do_snapshot(self, s):
         x, y, w, h = self._box()
-        if not self.failed and w > 0 and h > 0:
+        if self.paint is not None and not self.failed and w > 0 and h > 0:
             s.save()
             s.translate(Graphene.Point().init(x, y))
             try:

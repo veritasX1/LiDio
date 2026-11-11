@@ -104,6 +104,9 @@ image.missing-x { color: #ff3b30; }
 /* Modern: Music in macOS 26 (Liquid Glass) – the sidebar floats as a glass panel, controls sit in capsules, bigger radii */
 window.modern .side-panel { margin: 8px 0 8px 8px; border-radius: 18px; background: alpha(@window_fg_color, 0.045);
   border: 1px solid alpha(@window_fg_color, 0.07); box-shadow: 0 6px 24px alpha(black, 0.08); }
+/* Card a9a752f0: floating over the content as glass – GlassBox paints it; below the toolbar (54 px), not under the window's buttons. */
+window.modern .side-panel.glass { margin: 54px 0 12px 8px; }
+window.modern .side-panel.glass:not(.no-glass) { background: transparent; border-color: transparent; }
 window.modern .side-panel .navigation-sidebar { background: transparent; }
 window.modern .sidebar-pane, window.modern .sidebar-pane > * { background: transparent; }
 /* Card 694ae781 ("Designbruch bei der Menügestaltung"): the floating sidebar had the split view's straight edge line beside
@@ -115,6 +118,8 @@ window.modern headerbar { background: transparent; box-shadow: none; border-bott
 window.modern headerbar.main-toolbar box.start > button, window.modern headerbar.main-toolbar box.end > button,
 window.modern headerbar.main-toolbar box.start > menubutton > button, window.modern headerbar.main-toolbar box.end > menubutton > button {
   background: alpha(@window_bg_color, 0.55); border-radius: 999px; min-height: 30px; min-width: 30px;
+  box-shadow: inset 0 0.5px 0 alpha(white, 0.55), 0 2px 8px alpha(black, 0.12); border: 1px solid alpha(@window_fg_color, 0.06); }
+window.modern dropdown.glass-chip > button { background: alpha(@window_bg_color, 0.55); border-radius: 999px;
   box-shadow: inset 0 0.5px 0 alpha(white, 0.55), 0 2px 8px alpha(black, 0.12); border: 1px solid alpha(@window_fg_color, 0.06); }
 window.modern headerbar.main-toolbar box.start > button:hover, window.modern headerbar.main-toolbar box.end > button:hover,
 window.modern headerbar.main-toolbar box.end > menubutton > button:hover { background: alpha(@window_bg_color, 0.75); }

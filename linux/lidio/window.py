@@ -117,7 +117,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.next_btn = self._button("media-skip-forward-symbolic", _("Weiter"), lambda *_: self.player.next())
         self.repeat_btn = self._button("media-playlist-repeat-symbolic", _("Wiederholen"), lambda *_: self.player.cycle_repeat(), toggle=True)
         # Michelle 11.11. (483109af): like Android, the chosen speed shows beside play; a click goes back to 1×.
-        self.speed_btn = Gtk.Button(css_classes=["flat", "speed-chip"], visible=False, valign=Gtk.Align.CENTER, tooltip_text=_("Normale Geschwindigkeit"))
+        self.speed_btn = Gtk.Button(label="1×", css_classes=["flat", "speed-chip"], opacity=0, can_target=False, valign=Gtk.Align.CENTER, tooltip_text=_("Normale Geschwindigkeit"))
         self.speed_btn.connect("clicked", lambda *_: self.player.set_rate(1.0))
         for b in (self.shuffle_btn, self.prev_btn, self.play_btn, self.speed_btn, self.next_btn, self.repeat_btn):
             transport.append(b)
@@ -165,7 +165,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         header.pack_end(vol_box)
 
         # ---- sidebar ----
-        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        # Card a9a752f0 (Olaf: too little glass): in the Modern look the sidebar floats as glass over the content (macOS 27).
+        side = GlassBox(None, radius=18, orientation=Gtk.Orientation.VERTICAL); self.side = side
         self.search = Gtk.SearchEntry(placeholder_text=_("Suchen"), margin_start=10, margin_end=10, margin_top=10, margin_bottom=4)
         self.search.connect("search-changed", self._search_changed)
         # Card bc1257a8: Enter searches at once (typing waits for a pause).
@@ -205,12 +206,13 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         sm = Adw.StyleManager.get_default()
         tone = lambda *_a: (self.capsule.remove_css_class("dark" if not sm.get_dark() else "light"),
                             self.capsule.add_css_class("dark" if sm.get_dark() else "light"),
-                            setattr(self.capsule, "dark", sm.get_dark()), self.capsule.queue_draw())
+                            setattr(self.capsule, "dark", sm.get_dark()), self.capsule.queue_draw(),
+                            setattr(self.side, "dark", sm.get_dark()), self.side.queue_draw())
         sm.connect("notify::dark", tone); tone()
         self.content_over = Gtk.Overlay(child=self.faded); self.content_over.add_overlay(self.capsule)
         self.capsule.bind_property("visible", self.edge, "visible", GObject.BindingFlags.SYNC_CREATE)
-        split.set_sidebar(side); split.set_content(self.content_over)
-        side.add_css_class("side-panel")
+        split.set_sidebar(side); split.set_content(self.content_over); self.split = split
+        side.add_css_class("side-panel"); side.set_source(self.faded)
         tv = Adw.ToolbarView(); tv.add_top_bar(header); tv.set_content(split); self.toolbar_view = tv
         # Main view and the full-screen player (click the cover in the middle of the toolbar, Ctrl+Shift+F).
         self.top = Gtk.Stack(transition_type=Gtk.StackTransitionType.SLIDE_UP_DOWN, transition_duration=280)
@@ -244,10 +246,28 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         # whose buttons float as glass capsules; each page keeps room at the top (_scroll).
         if hasattr(self, "toolbar_view"):
             self.toolbar_view.set_extend_content_to_top_edge(modern)
+        # Card a9a752f0: Modern – the sidebar leaves the split and floats over the content as glass (the pages keep room on the
+        # left, _scroll); it starts below the toolbar, so the window's buttons never cover its search field (Michelle 11.11.).
+        side = getattr(self, "side", None)
+        if side is not None:
+            if side.get_parent() is self.content_over:
+                self.content_over.remove_overlay(side)
+            elif side.get_parent() is not None:
+                self.split.set_sidebar(None)
+            # The player capsule centres in the content beside the sidebar, not under it.
+            self.capsule.set_margin_start(244 if modern else 0)
+            if modern:
+                side.set_halign(Gtk.Align.START); side.set_size_request(232, -1)
+                side.add_css_class("glass")
+                self.content_over.add_overlay(side); self.split.set_show_sidebar(False); self.split.set_collapsed(True)
+            else:
+                side.set_halign(Gtk.Align.FILL); side.set_size_request(-1, -1)
+                side.remove_css_class("glass")
+                self.split.set_sidebar(side); self.split.set_collapsed(False); self.split.set_show_sidebar(True)
         if modern:
             for w in movable:
                 self.capsule.append(w)
-            self.lcd.set_size_request(380, -1); self.volume.set_size_request(80, -1)
+            self.lcd.set_size_request(180, -1); self.volume.set_size_request(80, -1)   # a9a752f0: fits beside the glass sidebar at 1024 px (measured)
             self.capsule.set_visible(True)
         else:
             self.header.pack_start(self.transport); self.header.set_title_widget(self.lcd); self.lcd.set_size_request(430, -1)
@@ -412,6 +432,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             PRIVAT_UI.upload_dialog(self)
 
     def _page(self, title, child, tag=None):
+        # Card a9a752f0: a page without its own scrolling (welcome, status pages) also keeps room beside the glass sidebar.
+        if self.app._setting("modern", True) and not isinstance(child, Gtk.ScrolledWindow):
+            child.set_margin_start(max(child.get_margin_start(), 244))
         page = Adw.NavigationPage(title=title, child=child)
         if tag:
             page.set_tag(tag)
@@ -465,6 +488,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         if self.app._setting("modern", True):
             child.set_margin_bottom(max(child.get_margin_bottom(), 96))
             child.set_margin_top(max(child.get_margin_top(), 46))     # card a9a752f0: under the floating toolbar
+            child.set_margin_start(max(child.get_margin_start(), 244))   # … and beside the floating glass sidebar
         s.set_child(child)
         return s
 
@@ -525,6 +549,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             spacer = Gtk.Box(hexpand=True); top.append(spacer)
             choices = [("title", _("Titel")), ("artist", _("Interpret")), ("year", "Erscheinungsjahr"), ("newest", _("Zuletzt hinzugefügt")), ("recent", _("Zuletzt gespielt"))]
             drop = Gtk.DropDown.new_from_strings([c[1] for c in choices]); drop.set_tooltip_text(_("Sortieren nach"))
+            drop.add_css_class("glass-chip")      # card a9a752f0: like the toolbar's buttons
             drop.set_valign(Gtk.Align.CENTER)
 
             def resort(d, _):
@@ -1017,7 +1042,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         if what == "rate":
             r = self.player.rate
             self.speed_btn.set_label(f"{r:g}×".replace(".", ",") if _("Geschwindigkeit") == "Geschwindigkeit" else f"{r:g}×")
-            self.speed_btn.set_visible(r != 1.0)
+            # Michelle 11.11.: hidden it kept no room and the buttons beside jumped – it keeps its place, invisible at 1×.
+            self.speed_btn.set_opacity(0 if r == 1.0 else 1); self.speed_btn.set_can_target(r != 1.0)
             self.play_btn.set_tooltip_text(_("Wiedergabe") + ("" if r == 1.0 else f" · {r:g}×".replace(".", ",")) + " – " + _("Rechtsklick: Geschwindigkeit"))
             return
         if what == "spectrum":

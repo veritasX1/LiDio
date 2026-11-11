@@ -229,6 +229,12 @@ def step(i=0):
         app.player.pause()
     elif s == "volume0":
         app.player.set_volume(0.0); w.volume.set_value(0.0)
+    elif s == "measure":
+        # Card a9a752f0: the capsule's minimum width, part by part (for the glass sidebar layout)
+        c = w.capsule; ch = c.get_first_child(); parts = []
+        while ch is not None:
+            parts.append((type(ch).__name__, ch.measure(Gtk.Orientation.HORIZONTAL, -1)[0])); ch = ch.get_next_sibling()
+        print("Kapsel min", c.measure(Gtk.Orientation.HORIZONTAL, -1)[0], parts, "Fenster", w.get_width(), flush=True)
     elif s == "quit":
         app.player.stop(); app.quit(); return False
     print("Schritt:", s, flush=True)
