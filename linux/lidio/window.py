@@ -294,6 +294,17 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         # The queue/lyrics panel starts below the floating window buttons, like the pages (its "Verlauf" sat under them).
         if hasattr(self, "panel_stack"):
             self.panel_stack.set_margin_top(46 if modern else 0)
+        # The pages that are open take the look's margins, too (Michelle 11.11.).
+        nav = getattr(self, "nav", None)
+        stack = nav.get_navigation_stack() if nav is not None else None
+        for i in range(stack.get_n_items() if stack is not None else 0):
+            child = stack.get_item(i).get_child()
+            if isinstance(child, Gtk.ScrolledWindow):
+                child = child.get_child()
+                if isinstance(child, Gtk.Viewport):
+                    child = child.get_child()
+            if child is not None and hasattr(child, "lidio_look"):
+                self._look_margins(child)
         # Card a9a752f0: Modern – the sidebar leaves the split and floats over the content as glass (the pages keep room on the
         # left, _scroll); it starts below the toolbar, so the window's buttons never cover its search field (Michelle 11.11.).
         side = getattr(self, "side", None)
@@ -499,8 +510,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
 
     def _page(self, title, child, tag=None):
         # Card a9a752f0: a page without its own scrolling (welcome, status pages) also keeps room beside the glass sidebar.
-        if self.app._setting("modern", True) and not isinstance(child, Gtk.ScrolledWindow):
-            child.set_margin_start(max(child.get_margin_start(), 244))
+        if not isinstance(child, Gtk.ScrolledWindow):
+            self._keep_look(child, bleed=False, scroll=False)
         page = Adw.NavigationPage(title=title, child=child)
         if tag:
             page.set_tag(tag)
@@ -551,18 +562,53 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
     def _scroll(self, child, bleed=False):
         """bleed: the page's sideways shelves run on under the glass sidebar (Olaf 11.11.: „ja“) – see glass_inset."""
         s = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
-        # Modern: room below the last row, so the floating player never covers it.
-        if self.app._setting("modern", True):
-            child.set_margin_bottom(max(child.get_margin_bottom(), 96))
-            child.set_margin_top(max(child.get_margin_top(), 46))     # card a9a752f0: under the floating toolbar
-            if bleed:
-                self.glass_inset(child)
-            else:
-                child.set_margin_start(max(child.get_margin_start(), 244))   # … and beside the floating glass sidebar
+        # Modern: room below the last row (floating player), under the toolbar and beside the glass sidebar – see _keep_look.
+        self._keep_look(child, bleed=bleed, scroll=True)
         s.set_child(child)
         return s
 
     SIDE_ROOM = 244
+
+    def _keep_look(self, child, bleed, scroll):
+        """Michelle 11.11.: a page keeps the margins of the look it was made in – switched to Modern, an album page from the Classic
+        look lay under the glass sidebar (and Classic kept a 244 px gap). Its own margins are noted once and set for the look now;
+        apply_look sets them again for every page that is still there."""
+        if not hasattr(child, "lidio_look"):
+            child.lidio_look = {"start": child.get_margin_start(), "top": child.get_margin_top(), "bottom": child.get_margin_bottom(),
+                                "bleed": bleed, "scroll": scroll}
+        self._look_margins(child)
+
+    def _look_margins(self, child):
+        modern = self.app._setting("modern", True)
+        o = child.lidio_look
+        if o["scroll"] or getattr(child, "lidio_top", False):
+            child.set_margin_top(max(o["top"], 46) if modern else o["top"])          # card a9a752f0: under the floating toolbar
+        if o["scroll"]:
+            child.set_margin_bottom(max(o["bottom"], 96) if modern else o["bottom"])  # room for the floating player
+        if o["bleed"]:
+            if modern:
+                child.set_margin_start(o["start"]); self.glass_inset(child)
+            else:
+                self._glass_uninset(child)
+        else:
+            child.set_margin_start(max(o["start"], self.SIDE_ROOM) if modern else o["start"])   # beside the floating glass sidebar
+
+    def _glass_uninset(self, w):
+        """Undoes glass_inset (Classic look: the sidebar is beside the page, nothing runs under it)."""
+        if getattr(w, "glass_inset_done", False):
+            w.glass_inset_done = False
+            if isinstance(w, Gtk.ScrolledWindow) and w.get_policy()[1] == Gtk.PolicyType.NEVER:
+                inner = w.get_child()
+                if isinstance(inner, Gtk.Viewport):
+                    inner = inner.get_child()
+                if inner is not None:
+                    inner.set_margin_start(max(0, inner.get_margin_start() - self.SIDE_ROOM))
+            else:
+                w.set_margin_start(max(0, w.get_margin_start() - self.SIDE_ROOM))
+            return
+        c = w.get_first_child()
+        while c is not None:
+            self._glass_uninset(c); c = c.get_next_sibling()
 
     def glass_inset(self, w):
         """Olaf 11.11. („Seitenleiste durchlaufen: ja“), like Music on macOS 27: a shelf that scrolls sideways reaches under the glass
@@ -854,8 +900,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         moving "Lädt …", the first 200 from "A" on from a small query, the whole list put in where it belongs when it is there."""
         modern = self.app._setting("modern", True)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        if modern:
-            outer.set_margin_top(46); outer.set_margin_start(244)
+        outer.lidio_top = True          # below the floating toolbar in the Modern look (see _page / _look_margins)
         outer.append(Gtk.Label(label=_("Interpreten"), xalign=0, css_classes=["large-title"], margin_start=28, margin_top=20, margin_bottom=8))
         waiting = Gtk.Box(spacing=10, halign=Gtk.Align.START, margin_start=36, margin_top=4, margin_bottom=8)
         waiting.append(Gtk.Spinner(spinning=True)); waiting.append(Gtk.Label(label=_("Lädt Interpreten …"), css_classes=["dim"]))
@@ -968,8 +1013,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         for the rows on screen."""
         modern = self.app._setting("modern", True)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        if modern:
-            outer.set_margin_top(46); outer.set_margin_start(244)
+        outer.lidio_top = True          # below the floating toolbar in the Modern look (see _page / _look_margins)
         outer.append(Gtk.Label(label=_("Titel"), xalign=0, css_classes=["large-title"], margin_start=28, margin_top=20, margin_bottom=8))
         head = Gtk.Box(margin_start=28); outer.append(head)
         store = Gio.ListStore(item_type=TrackItem)

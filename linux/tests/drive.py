@@ -375,6 +375,11 @@ def step(i=0):
         print("Breiten min: Fenster-Inhalt", mw(tv), "Kopf", mw(tv.get_top_bar_style and w.header) if hasattr(w, "header") else None,
               "Split", mw(w.split), "inner", mw(w.inner), "Seite", mw(w.nav), "Leiste", mw(w.queue_panel),
               "collapsed", w.inner.get_collapsed(), "Fenster", w.get_width(), flush=True)
+    elif s == "abstand":
+        ch = w.nav.get_visible_page().get_child()
+        inner = ch.get_child() if isinstance(ch, Gtk.ScrolledWindow) else ch
+        if isinstance(inner, Gtk.Viewport): inner = inner.get_child()
+        print("Seitenabstand links", inner.get_margin_start(), "oben", inner.get_margin_top(), "modern", app._setting("modern", True), flush=True)
     elif s == "quit":
         app.player.stop(); app.quit(); return False
     print("Schritt:", s, flush=True)
