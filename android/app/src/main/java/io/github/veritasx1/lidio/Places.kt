@@ -42,7 +42,8 @@ fun PlaceSymbols(phone: Place, server: Place, web: Place?, modifier: Modifier = 
             val tap = p.onTap?.takeIf { p.have != Have.Yes && p.loading == null }
             Box(Modifier.size(24.dp).clip(CircleShape)
                 // The tappable one is a button of its own with its words ("Auf dieses Telefon laden"); the others say nothing alone.
-                .then(if (tap != null) Modifier.clearAndSetSemantics { contentDescription = p.tapLabel ?: "" }.clickable(role = Role.Button, onClick = tap)
+                // clickable makes it a node of its own (not merged into the row's sentence), so TalkBack and a tap reach it.
+                .then(if (tap != null) Modifier.clickable(role = Role.Button, onClick = tap).semantics { contentDescription = p.tapLabel ?: "" }
                       else Modifier.clearAndSetSemantics { }), contentAlignment = Alignment.Center) {
                 when {
                     p.loading != null && p.loading.isNaN() -> WaitingRing(16.dp)
