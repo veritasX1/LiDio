@@ -652,7 +652,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             h.append(Cover(36, 4))
             col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
             col.append(label(title, "title")); col.append(label(artist, "dim caption")); h.append(col)
-            places = Places(False, False); places.set_first(place_icon("computer-symbolic", False), False); h.append(places)
+            places = Places(False, False); places.set_first(place_icon("lidio-computer-symbolic", False), False); h.append(places)
             row = Gtk.ListBoxRow(child=h, activatable=False); row.set_tooltip_text(_("Fehlt auf dem Server"))
             row.position = int(m.group(1)) if m else None
             rows.append(row)

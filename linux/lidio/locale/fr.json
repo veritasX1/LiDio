@@ -908,5 +908,6 @@
  "{count} Titel fehlen auf dem Server – Server grau": "{count} titres manquent sur le serveur – serveur en gris",
  "wird aufs Handy geladen": "en cours de téléchargement sur le téléphone",
  "weder {first}": "ni {first}",
- " noch {place}": " ni {place}"
+ " noch {place}": " ni {place}",
+ "wird auf diesen Computer geladen": "en cours de téléchargement sur cet ordinateur"
 }

@@ -36,17 +36,17 @@ class Ring(Gtk.DrawingArea):
         cr.arc(w / 2, h / 2, r, -math.pi / 2, -math.pi / 2 + 2 * math.pi * max(0.02, self.progress)); cr.stroke()
 
 
-def places_sentence(computer, server, net="absent"):
+def places_sentence(computer, server, net="absent", loading=False):
     """Card 5f02495f: the three places in words – "Auf diesem Computer und im Netz, nicht auf dem Server" (True/False/None = not
     checked; net None and no net at all are told apart by the caller passing net="absent")."""
-    names = [(computer, _("auf diesem Computer")), (server, _("auf dem Server"))] + ([] if net == "absent" else [(net, _("im Netz"))])
+    names = ([] if loading else [(computer, _("auf diesem Computer"))]) + [(server, _("auf dem Server"))] + ([] if net == "absent" else [(net, _("im Netz"))])
 
     def join(items):
         return items[0] if len(items) == 1 else ", ".join(items[:-1]) + _(" und ") + items[-1]
     yes = [n for h, n in names if h is True]; no = [n for h, n in names if h is False]; unknown = [n for h, n in names if h is None]
     # Michelle 11.11.: several missing ones read "weder … noch …" – "nicht auf diesem Computer und auf dem Server" was misleading.
     neither = [_("nicht {places}", places=no[0])] if len(no) == 1 else [_("weder {first}", first=no[0]) + "".join(_(" noch {place}", place=n) for n in no[1:])] if no else []
-    parts = ([join(yes)] if yes else []) + neither + ([_("{places} nicht geprüft", places=join(unknown))] if unknown else [])
+    parts = ([_("wird auf diesen Computer geladen")] if loading else []) + ([join(yes)] if yes else []) + neither + ([_("{places} nicht geprüft", places=join(unknown))] if unknown else [])
     text = ", ".join(parts)
     return text[:1].upper() + text[1:]
 
@@ -65,8 +65,8 @@ class Places(Gtk.Box):
     def __init__(self, computer, server, net="absent"):
         super().__init__(spacing=2, valign=Gtk.Align.CENTER, css_classes=["places"])
         self.slot = Gtk.Box(valign=Gtk.Align.CENTER); self.append(self.slot)
-        self.server_icon = place_icon("network-server-symbolic", server); self.append(self.server_icon)
-        self.net_icon = None if net == "absent" else place_icon("weather-overcast-symbolic", net)
+        self.server_icon = place_icon("lidio-server-symbolic", server); self.append(self.server_icon)
+        self.net_icon = None if net == "absent" else place_icon("lidio-cloud-symbolic", net)
         if self.net_icon is not None:
             self.append(self.net_icon)
         self.computer, self.server, self.net = computer, server, net
@@ -78,7 +78,7 @@ class Places(Gtk.Box):
         self.slot.append(widget); self.computer = have; self.say()
 
     def say(self):
-        text = places_sentence(self.computer, self.server, self.net)
+        text = places_sentence(self.computer, self.server, self.net, getattr(self, "loading", False))
         self.set_tooltip_text(text)
         self.update_property([Gtk.AccessibleProperty.LABEL], [text])
 
@@ -93,9 +93,9 @@ class Where(Places):
         super().__init__(False, on_server, net)
         self.offline, self.track = offline, track
         self.stack = Gtk.Stack(valign=Gtk.Align.CENTER, transition_type=Gtk.StackTransitionType.CROSSFADE)
-        self.stack.add_named(place_icon("computer-symbolic", True), "local")
+        self.stack.add_named(place_icon("lidio-computer-symbolic", True), "local")
         load = Gtk.Button(css_classes=["flat", "place-button"], tooltip_text=_("Auf diesen Computer laden"))
-        load.set_child(place_icon("computer-symbolic", False))
+        load.set_child(place_icon("lidio-computer-symbolic", False))
         load.update_property([Gtk.AccessibleProperty.LABEL], [_("Auf diesen Computer laden")])
         load.connect("clicked", lambda *_: offline.download([track]))
         self.stack.add_named(load, "server")
@@ -112,8 +112,8 @@ class Where(Places):
             self.stack.set_visible_child_name("ring")
         else:
             self.stack.set_visible_child_name("server")
-        if (s == "local") != (self.computer is True):
-            self.computer = s == "local"; self.say()
+        self.computer, self.loading = s == "local", s in ("loading", "waiting")
+        self.say()
 
 
 class DownloadButton(Gtk.Button):
