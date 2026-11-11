@@ -2,6 +2,7 @@ package io.github.veritasx1.lidio
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Card 7ac89c11: .lrc files read and written, the current line while playing. */
@@ -43,5 +44,16 @@ class LyricsTest {
         val lines = Lyrics.fromSrt(srt)
         assertEquals(listOf(30L, 7_310L, 3_723_500L), lines.map { it.ms })
         assertEquals("Now listen to me baby", lines[1].text)
+    }
+
+    /** Card 75f13efd (Michelle: „Burning Love“ – an embedded text with every time 00:00): untimed, no line lights up. */
+    @Test
+    fun allTimesZeroIsUntimed() {
+        val srt = (1..3).joinToString("\n\n") { "$it\n00:00:00,000 --> 00:00:00,000\nZeile $it" }
+        val lines = Lyrics.fromSrt(srt)
+        assertEquals(false, Lyrics.isTimed(lines))
+        val again = Lyrics.parse(Lyrics.toLrc(lines))
+        assertTrue(again.all { it.ms == null }); assertEquals(listOf("Zeile 1", "Zeile 2", "Zeile 3"), again.map { it.text })
+        assertTrue(Lyrics.isTimed(Lyrics.parse("[00:07.46] Lord Almighty\n[02:44.01] Just a hunk")))
     }
 }

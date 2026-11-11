@@ -29,8 +29,14 @@ object Lyrics {
                 lines += LyricLine(ms, words)
             }
         }
-        return if (lines.any { it.ms != null }) lines.filter { it.ms != null }.sortedBy { it.ms } else lines
+        val timed = lines.filter { it.ms != null }
+        // Card 75f13efd: a text whose times are all the same (an untimed text packed with 00:00) is untimed – no line lights up.
+        if (timed.isNotEmpty() && !isTimed(timed)) return timed.map { LyricLine(null, it.text) }
+        return if (timed.isNotEmpty()) timed.sortedBy { it.ms } else lines
     }
+
+    /** Real times: at least two different ones. */
+    fun isTimed(lines: List<LyricLine>): Boolean = lines.mapNotNull { it.ms }.distinct().size >= 2
 
     /** SubRip ("1 / 00:00:07,310 --> 00:00:14,570 / text") – how Emby hands out a song's .lrc. */
     fun fromSrt(text: String): List<LyricLine> = text.removePrefix("\uFEFF").replace("\r", "").split(Regex("""\n\s*\n""")).mapNotNull { block ->
@@ -62,7 +68,14 @@ object Lyrics {
     fun load(context: Context, server: MusicServer?, track: Track, internet: Boolean): List<LyricLine>? {
         val file = File(dir(context), key(track) + ".lrc")
         val none = File(dir(context), key(track) + ".keine")
-        if (file.exists()) return parse(file.readText()).ifEmpty { null }.also { log("gespeichert", it) }
+        // Kept untimed (0.4.43 kept „Burning Love“ with every time 0) – asked again when a server is there, it may have an .lrc.
+        if (file.exists()) {
+            val text = file.readText()
+            val kept = parse(text).ifEmpty { null }
+            // Only a text that carried times, all the same, is asked again – a plain text stays as it is (no asking each time).
+            val zeroTimed = time.containsMatchIn(text) && kept != null && !isTimed(kept)
+            if (!zeroTimed || server == null) return kept.also { log("gespeichert", it) }
+        }
         if (none.exists() && System.currentTimeMillis() - none.lastModified() < 7 * 24 * 3600_000L && server == null) return null
         // 1. The server already has it (.lrc beside the file, embedded, or uploaded before).
         server?.let { s -> runCatching { s.lyrics(track) }.getOrNull()?.takeIf { it.isNotBlank() }?.let { text ->

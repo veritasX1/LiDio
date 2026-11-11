@@ -353,12 +353,22 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         }
         val item = runCatching { get("/Users/$userId/Items/${track.id}", "Fields" to "MediaStreams,MediaSources") }.getOrNull() ?: return null
         val source = item.arr("MediaSources").objects().firstOrNull() ?: return null
-        val stream = (source.arr("MediaStreams").objects() + item.arr("MediaStreams").objects())
-            .firstOrNull { it.optString("Type") == "Subtitle" || it.optString("Type") == "Lyrics" } ?: return null
-        // Emby hands an .lrc out empty as "Stream.lrc" – as SRT it keeps the times (checked on Olaf's Emby 05.10.2026); plain text as last resort.
-        val stream0 = "$base/Videos/${track.id}/${source.optString("Id")}/Subtitles/${stream.optInt("Index")}/Stream"
-        runCatching { Http.get("$stream0.srt", headers) }.getOrNull()?.let(Lyrics::fromSrt)?.takeIf { it.isNotEmpty() }?.let { return Lyrics.toLrc(it) }
-        return runCatching { Http.get("$stream0.txt", headers) }.getOrNull()?.removePrefix("\uFEFF")?.takeIf { it.isNotBlank() }
+        // Card 75f13efd (Michelle: „Burning Love“ had an embedded text – every SRT time 00:00:00 – and the .lrc beside the file with real
+        // times; LiDio took the first): all text streams, the external .lrc first, and the first one with real times wins.
+        val streams = (source.arr("MediaStreams").objects() + item.arr("MediaStreams").objects())
+            .filter { it.optString("Type") == "Subtitle" || it.optString("Type") == "Lyrics" }.distinctBy { it.optInt("Index") }
+            .sortedByDescending { (if (it.optBoolean("IsExternal")) 2 else 0) + (if (it.optString("Codec").equals("lrc", true)) 1 else 0) }
+        if (streams.isEmpty()) return null
+        var plain: String? = null
+        for (stream in streams) {
+            // Emby hands an .lrc out empty as "Stream.lrc" – as SRT it keeps the times (checked on Olaf's Emby 05.10.2026).
+            val stream0 = "$base/Videos/${track.id}/${source.optString("Id")}/Subtitles/${stream.optInt("Index")}/Stream"
+            val timed = runCatching { Http.get("$stream0.srt", headers) }.getOrNull()?.let(Lyrics::fromSrt)?.takeIf { it.isNotEmpty() }
+            if (timed != null && Lyrics.isTimed(timed)) return Lyrics.toLrc(timed)
+            if (plain == null) plain = timed?.joinToString("\n") { it.text }
+                ?: runCatching { Http.get("$stream0.txt", headers) }.getOrNull()?.removePrefix("\uFEFF")?.takeIf { it.isNotBlank() }
+        }
+        return plain
     }
 
     /** Jellyfin keeps an uploaded text as .lrc beside the file (needs the right to manage lyrics); Emby has no upload. */
