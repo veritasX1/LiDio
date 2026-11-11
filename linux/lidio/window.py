@@ -15,7 +15,7 @@ from .player import REPEAT_OFF, REPEAT_ONE
 from .widgets import Where, Places, place_icon, DownloadButton, LevelMeter, VolumeScale, show_play_state, GlassBox
 from .more import MoreMixin
 from .importui import ImportMixin
-from .i18n import _, ngettext
+from .i18n import _, ngettext, pgettext
 
 try:       # optional extension package – not part of the published source
     if os.environ.get("LIDIO_PRIVAT") != "1":
@@ -793,7 +793,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
 
         if sortable:
             spacer = Gtk.Box(hexpand=True); top.append(spacer)
-            choices = [("title", _("Titel")), ("artist", _("Interpret")), ("year", "Erscheinungsjahr"), ("newest", _("Zuletzt hinzugefügt")), ("recent", _("Zuletzt gespielt"))]
+            choices = [("title", pgettext("Sortierung", "Titel")), ("artist", _("Interpret")), ("year", _("Erscheinungsjahr")), ("newest", _("Zuletzt hinzugefügt")), ("recent", _("Zuletzt gespielt"))]
             drop = Gtk.DropDown.new_from_strings([c[1] for c in choices]); drop.set_tooltip_text(_("Sortieren nach"))
             drop.add_css_class("glass-chip")      # card a9a752f0: like the toolbar's buttons
             drop.set_valign(Gtk.Align.CENTER)

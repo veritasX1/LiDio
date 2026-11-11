@@ -249,7 +249,7 @@ class MoreMixin:
                 self.toast(_("Playlist „{name}“ angelegt", name=name) + (_(" mit {count} Titeln", count=len(tracks)) if tracks else ""))
                 self.reload_playlists(select=p.id)
             run(lambda: self.server.create_playlist(name, tracks), done, self.toast)
-        self._ask_name(_("Neue Playlist"), "", "Anlegen", make)
+        self._ask_name(_("Neue Playlist"), "", _("Anlegen"), make)
 
     def new_mixtape(self, tracks):
         """Card b83d7561: a new Mixtape with these titles – a playlist, marked as Mixtape on the server."""

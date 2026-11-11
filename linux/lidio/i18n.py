@@ -119,6 +119,16 @@ def _(text, **values):
     return translated
 
 
+def pgettext(context, text, **values):
+    """A word whose translation depends on where it stands (Michelle 11.11., card 51ba48b0: the album order „Titel“ is „Title“,
+    the songs are „Songs“). The catalogue key is „context|text“; without one, the plain translation."""
+    key = f"{context}|{text}"
+    if key in _load():
+        translated = _load()[key]
+        return translated.format(**values) if values else translated
+    return _(text, **values)
+
+
 def ngettext(singular, plural, n, **values):
     """Plural: German singular/plural as source, translations by CLDR category."""
     entry = _load().get(plural) or _load().get(singular)

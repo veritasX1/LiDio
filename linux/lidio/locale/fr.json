@@ -1059,5 +1059,14 @@
  "Haze": "Haze",
  "PyGObject, pycairo": "PyGObject, pycairo",
  "Apache-2.0": "Apache-2.0",
- "MIT": "MIT"
+ "MIT": "MIT",
+ "Sortierung|Titel": "Titre",
+ "Erscheinungsjahr": "Année de sortie",
+ "Hören": "Écouter",
+ "Einmal": "Une fois",
+ "ANZEIGE": "AFFICHAGE",
+ "SPEKTRUM": "SPECTRE",
+ "BALKEN": "BARRES",
+ "OSZILLOSKOP": "OSCILLOSCOPE",
+ "Format nicht unterstützt": "format non pris en charge"
 }

@@ -389,7 +389,7 @@ class Application(Adw.Application):
         page = Adw.PreferencesPage(title=_("Allgemein"), icon_name="preferences-system-symbolic")
         look = Adw.PreferencesGroup(title=_("Darstellung"))
         modern = Adw.ComboRow(title=_("Erscheinungsbild"), subtitle=_("Modern: wie Musik in macOS 27 (Glas, große Cover)"),
-                              model=Gtk.StringList.new(["Modern", "Klassisch"]))
+                              model=Gtk.StringList.new([_("Modern"), _("Klassisch")]))
         modern.set_selected(0 if self._setting("modern", True) else 1)
         modern.connect("notify::selected", lambda r, _: (self._set("modern", r.get_selected() == 0), self.window and self.window.apply_look()))
         look.add(modern)

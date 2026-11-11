@@ -520,7 +520,7 @@
  "Seltene Formate wie WMA, APE, WavPack, DSD im Original abspielen": "Plays rare formats such as WMA, APE, WavPack, DSD in their original form",
  "Ton-Formate, die das Telefon selbst nicht kann (AC3, DTS, ALAC …)": "Audio formats the phone can’t play itself (AC3, DTS, ALAC…)",
  "MIDI-Dateien abspielen": "Plays MIDI files",
- "Milkdrop-Visualisierung": "Milkdrop visualization",
+ "Milkdrop-Visualisierung": "Milkdrop visualisation",
  "Wiedergabe im Hintergrund": "Background playback",
  "Glas-Effekt im modernen Erscheinungsbild": "Glass effect in the modern appearance",
  "Oberfläche": "User interface",
@@ -1059,5 +1059,14 @@
  "Haze": "Haze",
  "PyGObject, pycairo": "PyGObject, pycairo",
  "Apache-2.0": "Apache-2.0",
- "MIT": "MIT"
+ "MIT": "MIT",
+ "Sortierung|Titel": "Title",
+ "Erscheinungsjahr": "Release Year",
+ "Hören": "Listen",
+ "Einmal": "Once",
+ "ANZEIGE": "DISPLAY",
+ "SPEKTRUM": "SPECTRUM",
+ "BALKEN": "BARS",
+ "OSZILLOSKOP": "OSCILLOSCOPE",
+ "Format nicht unterstützt": "format not supported"
 }

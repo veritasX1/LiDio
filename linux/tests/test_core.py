@@ -157,6 +157,9 @@ class CatalogTest(unittest.TestCase):
                 if f.endswith(".py"):
                     p = os.path.join(dp, f)
                     for n in ast.walk(ast.parse(open(p, encoding="utf-8").read())):
+                        if (isinstance(n, ast.Call) and getattr(n.func, "id", None) == "pgettext" and len(n.args) >= 2
+                                and all(isinstance(a, ast.Constant) for a in n.args[:2])):
+                            out.setdefault(f"{n.args[0].value}|{n.args[1].value}", f"{f}:{n.lineno}")
                         if isinstance(n, ast.Call) and getattr(n.func, "id", None) in ("_", "ngettext"):
                             for arg in n.args[:2 if n.func.id == "ngettext" else 1]:
                                 if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
@@ -166,6 +169,8 @@ class CatalogTest(unittest.TestCase):
             for f in fs:
                 if f.endswith(".kt"):
                     src = open(os.path.join(dp, f), encoding="utf-8").read()
+                    for m in re.finditer(r'\btrc\(\s*"([^"]*)"\s*,\s*"([^"]*)"', src):
+                        out.setdefault(f"{m.group(1)}|{m.group(2)}", f"{f}:{src.count(chr(10), 0, m.start()) + 1}")
                     for m in self.KT.finditer(src):
                         line = src.count("\n", 0, m.start()) + 1
                         for g in [m.group(2)] + ([m.group(4)] if m.group(1) == "trn" and m.group(4) is not None else []):
