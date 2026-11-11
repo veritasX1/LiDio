@@ -312,6 +312,21 @@ class ScreensTest {
         assertEquals(1000, pages.items.size); assertEquals("T999", pages.items.last())
     }
 
+    /** Card 121e96f0 (Michelle: the first jump took 21–27 s): the guess is off by the names with a sign in front – the exact place
+     *  is found in the page loaded around it, the slow halving is not asked. */
+    @Test
+    fun aGuessIsCorrectedInThePage() = kotlinx.coroutines.runBlocking {
+        val names = listOf("…baby", "¡uno!", "-q-") + (0 until 300).map { "a%03d".format(it) } + (0 until 300).map { "m%03d".format(it) }
+        val pages = Pages<String>(200) { offset, size -> names.drop(offset).take(size) }
+        var slow = 0
+        val at = quickPlace("M", pages, { it }, { 300 /* off by 3 */ }, { slow++; null })
+        assertEquals(names.indexOf("m000"), at); assertEquals(0, slow)
+        // A guess far off: the halving is asked.
+        val far = Pages<String>(200) { offset, size -> names.drop(offset).take(size) }
+        quickPlace("M", far, { it }, { 0 }, { slow++; 303 })
+        assertEquals(1, slow)
+    }
+
     /** Card 483109af (iOS 18 Music Haptics): a kick every half second is found as a beat each time; a steady hum and the cymbals'
      *  hiss are not. */
     @Test

@@ -460,6 +460,7 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
     // Michelle 11.11.: at the very top a pull moves nothing, so no scroll comes – the pull past the start (the user's own finger,
     // nothing the list does by itself) asks for the page before.
     val pullUp = rememberPullUp(pages, list)
+    val jumpJob = remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     // Near the end: the next page.
     LaunchedEffect(list, pages) {
         androidx.compose.runtime.snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
@@ -514,13 +515,16 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
                 for ((l, albums) in albumSections) { if (l == letter) { index = at; break }; at += 1 + (albums.size + 1) / 2 }
                 if (index < 0) null else index + (list.layoutInfo.totalItemsCount - albumSections.sumOf { 1 + (it.second.size + 1) / 2 } - (if (pages.loading || pages.error != null) 1 else 0))
             }, Modifier.align(Alignment.CenterEnd).padding(bottom = LocalBottomChrome.current)) { letter ->
-                scope.launch {
+                // Michelle 11.11.: a tap during a search was lost – the last tap wins, the one before is called off.
+                jumpJob.value?.cancel()
+                jumpJob.value = scope.launch {
                     // Olaf's Emby on a Pi needs a moment for the ~14 looks – it says so at once (laden verschleiern), and a letter found
                     // is kept for this list.
                     val ctx = state.accounts.context; val acc = state.account?.id
                     val known = albumStarts[letter] ?: AzStore.get(ctx, acc, "alben", letter)
                     if (known == null) state.notice = tr("Sucht „{letter}“ …", "letter" to letter)
-                    val at = known ?: withContext(Dispatchers.IO) { server.albumOffset(letter) }?.also { AzStore.put(ctx, acc, "alben", letter, it) }
+                    val at = known ?: quickPlace(letter, pages, { it.sortName ?: it.title }, { server.albumGuess(letter) }, { server.albumOffset(letter) })
+                        ?.also { AzStore.put(ctx, acc, "alben", letter, it) }
                     at?.let { albumStarts[letter] = it }
                     android.util.Log.i("LiDioAZ", "alben buchstabe=$letter ziel=$at geladen=${pages.start}+${pages.items.size}")
                     if (at == null) { state.notice = tr("„{letter}“ ließ sich gerade nicht finden.", "letter" to letter); return@launch }
@@ -544,6 +548,20 @@ fun LazyListScope.pageFooter(pages: Pages<*>) {
         pages.error != null -> item { Failed(pages.error!!) { } }
         pages.loading -> item { Waiting() }
     }
+}
+
+/** Card 121e96f0 (Michelle: the first jump to M took ~21 s, W ~27 s – 15 halving looks on the Pi): one counting question guesses the
+ *  place, the list loads around it at once, and the letter's first entry is looked for in that page – exact, without the halving.
+ *  Only when the boundary is not in the page (the guess far off) the halving follows. Returns the exact place. */
+suspend fun <T> quickPlace(letter: String, pages: Pages<T>, sortName: (T) -> String, guess: () -> Int?, exact: () -> Int?): Int? {
+    val g = withContext(Dispatchers.IO) { guess() }
+    android.util.Log.i("LiDioAZ", "schaetzung buchstabe=$letter ziel~$g")
+    if (g != null) {
+        pages.jump(maxOf(0, g - 60), 200)
+        val i = pages.items.indexOfFirst { !beforeLetter(sortName(it), letter) }
+        if (i > 0 || (i == 0 && pages.start == 0)) return (pages.start + i).also { android.util.Log.i("LiDioAZ", "genau=$it aus der Seite") }
+    }
+    return withContext(Dispatchers.IO) { exact() }
 }
 
 /** The user pulls past the top of a list that starts in the middle (after a jump): the page before comes – once per pull. */
@@ -587,6 +605,7 @@ fun TracksScreen(state: AppState, server: MusicServer) {
     // Michelle 11.11.: at the very top a pull moves nothing, so no scroll comes – the pull past the start (the user's own finger,
     // nothing the list does by itself) asks for the page before.
     val pullUp = rememberPullUp(pages, list)
+    val jumpJob = remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(list, pages) {
         androidx.compose.runtime.snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
@@ -635,13 +654,16 @@ fun TracksScreen(state: AppState, server: MusicServer) {
                 val i = rows.indexOfFirst { it == letter }
                 if (i < 0) null else i + (list.layoutInfo.totalItemsCount - rows.size - (if (pages.loading || pages.error != null) 1 else 0))
             }, Modifier.align(Alignment.CenterEnd).padding(bottom = LocalBottomChrome.current)) { letter ->
-                scope.launch {
+                // Michelle 11.11.: a tap during a search was lost – the last tap wins, the one before is called off.
+                jumpJob.value?.cancel()
+                jumpJob.value = scope.launch {
                     // Michelle 11.11.: once a tap on M moved nothing – a failed search now says so, and a place already loaded is
                     // scrolled to instead of being left silently.
                     val ctx = state.accounts.context; val acc = state.account?.id
                     val known = starts[letter] ?: AzStore.get(ctx, acc, "titel", letter)
                     if (known == null) state.notice = tr("Sucht „{letter}“ …", "letter" to letter)
-                    val at = known ?: withContext(Dispatchers.IO) { server.trackOffset(letter) }?.also { AzStore.put(ctx, acc, "titel", letter, it) }
+                    val at = known ?: quickPlace(letter, pages, { it.sortName ?: it.title }, { server.trackGuess(letter) }, { server.trackOffset(letter) })
+                        ?.also { AzStore.put(ctx, acc, "titel", letter, it) }
                     at?.let { starts[letter] = it }
                     android.util.Log.i("LiDioAZ", "titel buchstabe=$letter ziel=$at geladen=${pages.start}+${pages.items.size}")
                     if (at == null) { state.notice = tr("„{letter}“ ließ sich gerade nicht finden.", "letter" to letter); return@launch }

@@ -55,6 +55,13 @@ object Alpha {
             .groupBy { it.first }.map { (letter, rows) -> letter to rows.map { it.third } }
 }
 
+/** As Emby orders (Michelle's sample 11.11.): does [sortName] stand before the first entry of [letter]? A sign in front stands
+ *  before every letter, otherwise compared without case (Emby's SortName already has no accents or articles). */
+fun beforeLetter(sortName: String, letter: String): Boolean {
+    val name = sortName.lowercase()
+    return name.isEmpty() || !name[0].isLetterOrDigit() || name < letter.lowercase()
+}
+
 /** iOS's index along the right edge: tap or slide over a letter, the list jumps to its section. [firstRow] gives the list
  *  index of a section's first row (null: no such section – the next one that exists is taken). */
 @Composable

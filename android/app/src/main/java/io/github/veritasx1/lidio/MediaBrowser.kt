@@ -222,12 +222,26 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
             val mid = (lo + hi) / 2
             val name = page(mid, 1).arr("Items").objects().firstOrNull()?.let { it.str("SortName") ?: it.str("Name") }?.lowercase() ?: ""
             // As Emby orders: a name starting with a sign („…Baby“, „¡UNO!“) stands before every letter – by code point „…“ is past „z“.
-            val before = name.isEmpty() || !name[0].isLetterOrDigit() || name < want
+            val before = beforeLetter(name, letter)
             if (before) lo = mid + 1 else hi = mid
         }
         android.util.Log.i("LiDioAZ", "suche $type buchstabe=$letter ergebnis=$lo von $total in $steps schritten")
         lo
     }.getOrNull()
+
+    /** Card 121e96f0: a quick guess where a letter starts – one counting question (Limit 0); off by the few names that begin with a
+     *  sign. Corrected on the phone in the loaded page. */
+    private fun guess(type: String, letter: String): Int? = if (letter == Alpha.OTHER) 0 else runCatching {
+        get("/Users/$userId/Items", "Recursive" to true, "IncludeItemTypes" to type, GUESS_PARAM to letter, "Limit" to 0,
+            "EnableImages" to false, "EnableUserData" to false).optInt("TotalRecordCount", -1).takeIf { it >= 0 }
+            ?.let { n -> if (GUESS_PARAM == "NameLessThan") n else total(type)?.minus(n) }
+    }.getOrNull()
+    private fun total(type: String): Int? = runCatching {
+        get("/Users/$userId/Items", "Recursive" to true, "IncludeItemTypes" to type, "Limit" to 0, "EnableImages" to false, "EnableUserData" to false)
+            .optInt("TotalRecordCount", -1).takeIf { it >= 0 }
+    }.getOrNull()
+    override fun albumGuess(letter: String): Int? = guess("MusicAlbum", letter)
+    override fun trackGuess(letter: String): Int? = guess("Audio", letter)
 
     override fun albumOffset(letter: String): Int? = firstAtOrAfter("MusicAlbum", letter)
     override fun trackOffset(letter: String): Int? = firstAtOrAfter("Audio", letter)
@@ -512,6 +526,8 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
 
     companion object {
         /** Album lists need no title counts, paths or media data – with them Emby took 6.7 s for 826 albums, without 0.2 s (05.10.2026). */
+        /** Which counting question guesses best – set after Michelle's measurement on Olaf's Emby (11.11.). */
+        const val GUESS_PARAM = "NameLessThan"
         const val ALBUM_FIELDS = "ProductionYear,Genres,AlbumArtist,AlbumArtists,DateCreated,SortName"
         private val DISC_FOLDER = Regex("(?i)(cd|disc|disk|teil|part)[ ._-]*\\d+")
         const val FIELDS = "ChildCount,Genres,ProductionYear,Path,MediaSources,DateCreated,AlbumArtist,AlbumArtists,Artists"

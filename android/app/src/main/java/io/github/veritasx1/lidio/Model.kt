@@ -218,6 +218,9 @@ interface MusicServer {
     fun trackOffset(letter: String): Int? = null
     /** Card 121e96f0: the same for the albums in alphabetical order. */
     fun albumOffset(letter: String): Int? = null
+    /** Card 121e96f0: a quick guess of [trackOffset]/[albumOffset] – one question, corrected on the phone. */
+    fun trackGuess(letter: String): Int? = null
+    fun albumGuess(letter: String): Int? = null
     fun playlists(): List<Playlist>
     fun playlist(id: String): Pair<Playlist, List<Track>>
     fun search(query: String): SearchResult
