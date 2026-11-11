@@ -59,6 +59,11 @@ def installed_version():
 
 class Application(Adw.Application):
     def __init__(self):
+        # Michelle 11.11. (card a56f517d): with a language chosen in LiDio, libadwaita's own texts („Einstellungen durchsuchen“)
+        # stayed in the system's language – GNOME's catalogues follow LANGUAGE, set before GTK translates anything.
+        from . import i18n
+        if i18n.language() != i18n.system_language():
+            os.environ["LANGUAGE"] = i18n.language()
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_OPEN)
         self._pending_share = None
         self.player = Player()
