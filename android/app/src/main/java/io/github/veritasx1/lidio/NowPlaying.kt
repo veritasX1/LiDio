@@ -183,8 +183,10 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
         }
         if (choosingSpeed) MenuSheet(tr("Geschwindigkeit"), null, { choosingSpeed = false }) {
             val speeds = listOf(1f, 1.25f, 1.5f, 2f)
+            // Michelle 11.11.: a ▶ after each step looked like a play button – like the sort menu, only the chosen one has a tick.
             speeds.forEachIndexed { i, v ->
-                MenuRow(speedLabel(v), if (playback.speed == v) Symbol.Check else Symbol.Play, last = i == speeds.lastIndex) { playback.changeSpeed(v); choosingSpeed = false }
+                ListRow(speedLabel(v), separator = i < speeds.lastIndex, onClick = { playback.changeSpeed(v); choosingSpeed = false },
+                    trailing = { if (playback.speed == v) SymbolIcon(Symbol.Check, Ink.tint, 16.dp, weight = 2.4f) })
             }
         }
 

@@ -307,8 +307,11 @@ private fun ModernTab(state: AppState, tab: Tab, modifier: Modifier) {
         .background(if (on) (if (ink.dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.06f)) else Color.Transparent)
         .clickable(role = Role.Tab) { select(state, tab) }.semantics { contentDescription = tab.label },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        SymbolIcon(tab.symbol, if (on) ink.tint else ink.label, 24.dp, filled = on)
-        Label(tab.label, 10f, 600, if (on) ink.tint else ink.label, Modifier.padding(top = 2.dp))
+        // Michelle 11.11. (e10b7a49): the chosen tab's red on the light glass's selection had 2.2:1 – on light glass a deeper red
+        // (#B8003A, about 5:1 on light grey), on dark glass LiDio's own (13.6:1 measured).
+        val chosen = if (ink.dark) ink.tint else Color(0xFFB8003A)
+        SymbolIcon(tab.symbol, if (on) chosen else ink.label, 24.dp, filled = on)
+        Label(tab.label, 10f, 600, if (on) chosen else ink.label, Modifier.padding(top = 2.dp))
     }
 }
 
