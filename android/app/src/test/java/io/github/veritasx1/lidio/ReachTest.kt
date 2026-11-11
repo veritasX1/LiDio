@@ -18,6 +18,6 @@ class ReachTest {
     @Test
     fun addressesCompareLikeTheStreams() {
         assertEquals("http://192.0.2.20:8096", Reach.normal(" 192.0.2.20:8096/ "))
-        assertEquals("https://exampleserver.lisoftware.de", Reach.normal("https://exampleserver.lisoftware.de/"))
+        assertEquals("https://music.example.org", Reach.normal("https://music.example.org/"))
     }
 }
