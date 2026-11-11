@@ -106,7 +106,7 @@ fun ImportScreen(state: AppState, server: MusicServer, initial: List<Wanted> = e
             withContext(Dispatchers.IO) {
                 missing.forEach { (index, r) ->
                     val hit = runCatching { engine.search(WebSource.Music, listOf(r.wanted.artist, r.wanted.title).filter { it.isNotEmpty() }.joinToString(" "), 1).firstOrNull() }.getOrNull()
-                    if (hit != null && runCatching { Lader.load(account, state.address, hit, playlist.id, r.wanted.toString(), ladderPlace(index)) }.isSuccess) asked++
+                    if (hit != null && runCatching { Lader.load(account, state.address, hit, playlist.id, missingLine(index, r.wanted), ladderPlace(index)) }.getOrDefault(false)) asked++
                     withContext(Dispatchers.Main) { takingOver = tr("Sucht fehlende Titel … {done} von {total}", "done" to asked, "total" to missing.size) }
                 }
             }

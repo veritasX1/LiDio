@@ -468,6 +468,12 @@ class ScreensTest {
         Lader.jobs[key] = "fertig" to ""
         assertEquals(Have.Yes, serverPlace(context, key, Have.No, remembered = false).have)
         Lader.jobs.remove(key)
+        // Michelle 11.11.: a title once done may go to the Lader again (deleted since, or wanted in another playlist) – only a job
+        // on its way blocks a second one.
+        Lader.jobs[key] = "laden" to ""; assertTrue(Lader.running(key))
+        Lader.jobs[key] = "fertig" to ""; assertFalse(Lader.running(key))
+        Lader.jobs[key] = "fehler" to "x"; assertFalse(Lader.running(key))
+        Lader.jobs.remove(key)
         val line = missingLine(0, Wanted("Get Busy", "Sean Paul"))
         assertEquals(1, MissingNote.position(line)); assertEquals("Sean Paul", MissingNote.wanted(line).artist)
     }
