@@ -447,10 +447,11 @@ object OwnMatches {
         scope.launch(Dispatchers.IO) {
             runCatching {
                 val own = ownServer(state) ?: return@runCatching
-                Matcher.run(own, hits.map { Wanted(it.title, it.artist, it.album ?: "", it.duration) }) { i, r ->
+                // Quiet, in the background: two at a time – nobody waits for it, and the server is a small Pi.
+                Matcher.run(own, hits.map { Wanted(it.title, it.artist, it.album ?: "", it.duration) }, parallel = 2, each = { i, r ->
                     val track = r.track?.takeIf { r.match == Match.Found }
                     main.post { if (track != null) found[hits[i].key] = track; checked[hits[i].key] = true }
-                }
+                })
             }
             synchronized(running) { running.remove(batch) }
         }
