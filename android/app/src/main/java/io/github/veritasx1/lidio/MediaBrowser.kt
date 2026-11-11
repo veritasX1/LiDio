@@ -208,6 +208,11 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     override fun tracks(size: Int, offset: Int): List<Track> =
         items("IncludeItemTypes" to "Audio", "SortBy" to "SortName", "Limit" to size, "StartIndex" to offset).map(::track)
 
+    override fun albumOffset(letter: String): Int? = if (letter == Alpha.OTHER) 0 else runCatching {
+        get("/Users/$userId/Items", "Recursive" to true, "IncludeItemTypes" to "MusicAlbum", "NameLessThan" to letter, "Limit" to 0,
+            "EnableImages" to false, "EnableUserData" to false).optInt("TotalRecordCount", -1).takeIf { it >= 0 }
+    }.getOrNull()
+
     /** Card 121e96f0: how many titles sort before [letter] – one question with no items (Limit 0), Emby counts. */
     override fun trackOffset(letter: String): Int? = if (letter == Alpha.OTHER) 0 else runCatching {
         get("/Users/$userId/Items", "Recursive" to true, "IncludeItemTypes" to "Audio", "NameLessThan" to letter, "Limit" to 0,

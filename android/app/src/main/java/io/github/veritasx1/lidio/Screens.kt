@@ -473,11 +473,30 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
                     trailing = { if (o == order) SymbolIcon(Symbol.Check, Ink.tint, 16.dp, weight = 2.4f) })
             }
         }
-        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = chromePadding()) {
-            largeTitle(tr("Alben"), topInset = false)
-            item { Label(order.label, 13f, color = Ink.secondary, modifier = Modifier.padding(horizontal = 16.dp)) }
-            albumGrid(state, server, pages.items)
-            pageFooter(pages)
+        // Card 121e96f0: in alphabetical order the A–Z index on the right; a letter not loaded yet is asked of the server.
+        val canJump = order == AlbumOrder.Alphabetical && (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin)
+        val scope = rememberCoroutineScope()
+        LaunchedEffect(list, pages) {
+            androidx.compose.runtime.snapshotFlow { list.firstVisibleItemIndex }.collect { first -> if (first <= 2 && pages.start > 0) pages.less() }
+        }
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize().padding(end = if (canJump) 18.dp else 0.dp), state = list, contentPadding = chromePadding()) {
+                largeTitle(tr("Alben"), topInset = false)
+                item { Label(order.label, 13f, color = Ink.secondary, modifier = Modifier.padding(horizontal = 16.dp)) }
+                albumGrid(state, server, pages.items)
+                pageFooter(pages)
+            }
+            if (canJump && pages.items.isNotEmpty()) AlphaIndex(list, { letter ->
+                val i = pages.items.indexOfFirst { Alpha.section(it.title) == letter }
+                val rows = (pages.items.size + 1) / 2
+                if (i < 0) null else i / 2 + (list.layoutInfo.totalItemsCount - rows - (if (pages.loading || pages.error != null) 1 else 0))
+            }, Modifier.align(Alignment.CenterEnd).padding(bottom = LocalBottomChrome.current)) { letter ->
+                scope.launch {
+                    val at = withContext(Dispatchers.IO) { server.albumOffset(letter) } ?: return@launch
+                    pages.jump(at)
+                    list.scrollToItem(2)
+                }
+            }
         }
     }
 }
