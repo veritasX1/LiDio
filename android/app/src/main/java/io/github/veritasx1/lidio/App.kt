@@ -428,7 +428,12 @@ fun LiDioApp(state: AppState) {
                     Box(Modifier.fillMaxSize().then(if (LiquidGlass) Modifier.liGlasQuelle(liquid) else Modifier).background(ink.background).then(Modifier.hazeSource(haze))) {
                         androidx.compose.runtime.CompositionLocalProvider(LocalLiGlas provides null) { Screen(state, server, state.stack().lastOrNull()) }
                     }
-                    ModernChrome(state, server, Modifier.align(Alignment.BottomCenter))
+                    // Michelle 11.11. (card e10b7a49): over a dark cover page the bars' black writing had 3.1:1 – like iOS the glass
+                    // turns dark with light writing while a page in the cover's colour lies under it (the same sign the status bar uses).
+                    androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides
+                        if (StatusBar.covers > 0 && !LocalBasePalette.current.dark) DarkPalette else LocalPalette.current) {
+                        ModernChrome(state, server, Modifier.align(Alignment.BottomCenter))
+                    }
                 }
             }
         } else Column(Modifier.fillMaxSize().then(if (state.nowPlaying) Modifier.clearAndSetSemantics {} else Modifier)) {
