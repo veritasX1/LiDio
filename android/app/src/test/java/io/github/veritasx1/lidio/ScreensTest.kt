@@ -19,6 +19,8 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertTouchWidthIsEqualTo
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -289,6 +291,18 @@ class ScreensTest {
         assertEquals(server.tracks.first(), queue[0])
         assertTrue(queue[1].path!!.startsWith("https://"))
         OwnMatches.found.clear(); OwnMatches.own = null
+    }
+
+    /** Card cb121663: the symbols small in front of the artist line – the grey phone is still a full-size target (≥ 44 pt). */
+    @Test
+    fun theSmallPhoneIsStillEasyToHit() {
+        var tapped = 0
+        compose.setContent { LiDioTheme(dark = true) {
+            PlaceSymbols(Place(Have.No, onTap = { tapped++ }, tapLabel = "Auf dieses Telefon laden"), Place(Have.Yes), Place(Have.Unknown), compact = true)
+        } }
+        compose.onNodeWithContentDescription("Auf dieses Telefon laden").assertTouchWidthIsEqualTo(48.dp).assertTouchHeightIsEqualTo(48.dp).performClick()
+        compose.waitForIdle()
+        assertEquals(1, tapped)
     }
 
     /** Card 7817570f (Olaf: after ↓ the server symbol stayed grey, though the Lader had put the title there): the server's place

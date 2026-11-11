@@ -33,16 +33,19 @@ class Place(val have: Have, val loading: Float? = null, val onTap: (() -> Unit)?
  *  what is not grey. A tap on a grey one loads it there; while it loads, its ring stands in the symbol's place. The row says it
  *  in words too, not only by colour. [web] null: no internet symbol at all (LiDio öffentlich has no internet source). */
 @Composable
-fun PlaceSymbols(phone: Place, server: Place, web: Place?, modifier: Modifier = Modifier) {
+fun PlaceSymbols(phone: Place, server: Place, web: Place?, modifier: Modifier = Modifier,
+                 /** Card cb121663: small, in front of the artist line – the title keeps its room. The grey phone stays easy to hit:
+                  *  Compose widens a small button's touch area to 48 dp by itself. */
+                 compact: Boolean = false) {
     val red = LiRed
     val grey = Ink.tertiary
     // Michelle 11.11. (200 %): the symbols grow with the text, like SF Symbols with Dynamic Type – up to twice the size.
-    val grow = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 2f)
+    val grow = if (compact) 12f / 14f else androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 2f)
     Row(modifier.semantics(mergeDescendants = true) { contentDescription = placesSentence(phone.have, server.have, web?.have, phone.loading != null) },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 1.dp)) {
         listOfNotNull(phone to Symbol.Phone, server to Symbol.Server, web?.let { it to Symbol.Cloud }).forEach { (p, symbol) ->
             val tap = p.onTap?.takeIf { p.have != Have.Yes && p.loading == null }
-            Box(Modifier.size(24.dp * grow).clip(CircleShape)
+            Box(Modifier.size(if (compact) 14.dp else 24.dp * grow).clip(CircleShape)
                 // The tappable one is a button of its own with its words ("Auf dieses Telefon laden"); the others say nothing alone.
                 // clickable makes it a node of its own (not merged into the row's sentence), so TalkBack and a tap reach it.
                 .then(if (tap != null) Modifier.clickable(role = Role.Button, onClick = tap).semantics { contentDescription = p.tapLabel ?: "" }

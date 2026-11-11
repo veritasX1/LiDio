@@ -133,7 +133,9 @@ fun ListRow(title: String, subtitle: String? = null, onClick: (() -> Unit)? = nu
             /** Card 0aaed7d3: menu rows break into a second line like iOS instead of being cut off ("Zum Mixtape hinzufüg…"). */
             titleLines: Int = 1,
             /** Card 5f02495f (Michelle, 200 %): what stands at the end in normal sizes goes under the title in very large ones. */
-            below: (@Composable () -> Unit)? = null) {
+            below: (@Composable () -> Unit)? = null,
+            /** Card cb121663 (Olaf: titles cut off too much): small things in front of the subtitle, like Apple Music's "E". */
+            subtitlePrefix: (@Composable () -> Unit)? = null) {
     val ink = Ink
     Row(modifier.fillMaxWidth().then(if (onClick != null) Modifier.combinedClickable(role = Role.Button, onClick = onClick,
             onLongClick = onLongClick, onLongClickLabel = if (onLongClick != null) tr("Mehr") else null) else Modifier)
@@ -145,7 +147,9 @@ fun ListRow(title: String, subtitle: String? = null, onClick: (() -> Unit)? = nu
                 Column(Modifier.weight(1f).then(if (titleLines > 1 && trailing != null) Modifier.padding(end = 8.dp) else Modifier)) {
                     // The "…" of a menu entry stays with its last word when the line breaks.
                     Label(if (titleLines > 1) title.replace(" …", "\u00A0…") else title, color = titleColor, lines = titleLines)
-                    subtitle?.let {
+                    if (subtitlePrefix != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                        subtitlePrefix(); subtitle?.let { Box(Modifier.width(5.dp)); Label(it, 13f, color = ink.secondary) }
+                    } else subtitle?.let {
                         if (subtitleSymbol == null) Label(it, 13f, color = ink.secondary)
                         else Row(verticalAlignment = Alignment.CenterVertically) {
                             SymbolIcon(subtitleSymbol, ink.secondary, 14.dp); Box(Modifier.width(4.dp)); Label(it, 13f, color = ink.secondary)

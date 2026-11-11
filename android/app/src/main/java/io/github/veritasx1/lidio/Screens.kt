@@ -223,7 +223,7 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
     // Michelle 11.11. (200 %): in very large text the three symbols go under the title and the title may take two lines.
     val big = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
     val context = androidx.compose.ui.platform.LocalContext.current
-    val places: @Composable () -> Unit = {
+    val places: @Composable (compact: Boolean) -> Unit = { compactPlaces ->
             // Card 2aaf09ce: loading → a filling ring, waiting → a still dotted ring, loaded → the small arrow.
             val key = state.account?.let { Offline.downloadKey(it.id, track) }
             Offline.revision.intValue   // card 8df487e8: redraw when a download is removed
@@ -254,7 +254,7 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
                             tapLabel = tr("Auf dieses Telefon laden")),
                         if (hitKey != null && onServer != Have.Yes) serverPlace(context, hitKey, onServer) else Place(onServer),
                         if (Variant.PRIVATE) Place(onWeb) else null,
-                        Modifier.padding(end = 6.dp))
+                        compact = compactPlaces)
                 }
             }
     }
@@ -270,10 +270,12 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
                 else Label("${number ?: ""}", 15f, color = ink.secondary, tabular = true)
             }
         },
-        below = if (big) ({ Box(Modifier.padding(top = 4.dp)) { places() } }) else null,
+        below = if (big) ({ Box(Modifier.padding(top = 4.dp)) { places(false) } }) else null,
+        // Card cb121663 (Olaf: „titel … zu stark abgeschnitten“): the symbols small in front of the artist; in lists with covers
+        // (playlists, the internet's lists) no length either – like Apple Music. Album pages keep it.
+        subtitlePrefix = if (!big) ({ places(true) }) else null,
         trailing = {
-            if (!big) places()
-            if (track.duration > 0 && !big) Label(duration(track.duration), 13f, color = ink.secondary, tabular = true)
+            if (track.duration > 0 && !big && !showArt) Label(duration(track.duration), 13f, color = ink.secondary, tabular = true)
             // From the internet: tap plays (streamed), ↓ loads it into "Aus dem Netz" (card 6c9ba022).
             if (server.kind == ServerKind.Web && !unavailable) Box(Modifier.padding(start = 4.dp)) { WebLoadButton(track.asHit(server), state) }
         })

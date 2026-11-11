@@ -766,20 +766,24 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
         val nowhere = !onPhone && (web == null || MissingHits.nothing(line) || failed)
         // Card 5f02495f: phone · server · internet – missing here means: not on the server; the internet is grey when nothing
         // is to be had there (nothing found, loading failed) and unknown until the search has answered.
-        val places: @Composable (Modifier) -> Unit = { modifier ->
+        val places: @Composable (Modifier, Boolean) -> Unit = { modifier, compact ->
             PlaceSymbols(Place(if (onPhone) Have.Yes else Have.No), found?.let { t -> web?.let { w -> serverPlace(context, t.asHit(w).key, Have.No) } } ?: Place(Have.No),
                 if (web == null) null else Place(if (nowhere) Have.No else if (found != null || onPhone) Have.Yes else Have.Unknown),
-                modifier)
+                modifier, compact = compact)
         }
         Column(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
             val playing = found?.id != null && state.playback.current?.id == found?.id
             Label(wanted.title, 17f, color = if (playing) ink.tint else if (dim) ink.tertiary else ink.label, lines = if (big) 2 else 1)
-            wanted.artist.ifEmpty { found?.artist ?: "" }.takeIf { it.isNotEmpty() && (albumArtist == null || !it.equals(albumArtist, true)) }
-                ?.let { Label(it, 13f, color = if (dim) ink.tertiary else ink.secondary) }
-            if (big) places(Modifier.padding(top = 4.dp))
+            val artist = wanted.artist.ifEmpty { found?.artist ?: "" }.takeIf { it.isNotEmpty() && (albumArtist == null || !it.equals(albumArtist, true)) }
+            // Card cb121663 (Olaf: titles cut off too much): the symbols small in front of the artist line, like Apple Music.
+            if (big) { artist?.let { Label(it, 13f, color = if (dim) ink.tertiary else ink.secondary) }; places(Modifier.padding(top = 4.dp), false) }
+            else Row(verticalAlignment = Alignment.CenterVertically) {
+                places(Modifier, true)
+                artist?.let { Box(Modifier.width(5.dp)); Label(it, 13f, color = if (dim) ink.tertiary else ink.secondary) }
+            }
         }
-        if (!big) places(Modifier.padding(end = 6.dp))
-        found?.duration?.takeIf { it > 0 && !big }?.let { Label(duration(it), 13f, color = if (dim) ink.tertiary else ink.secondary, tabular = true, modifier = Modifier.padding(end = 4.dp)) }
+        // In lists with covers (playlists, the internet's lists) no length – album pages keep it (card cb121663).
+        found?.duration?.takeIf { it > 0 && !big && !showArt }?.let { Label(duration(it), 13f, color = if (dim) ink.tertiary else ink.secondary, tabular = true, modifier = Modifier.padding(end = 4.dp)) }
         if (web != null && !onPhone) {
             val hit = found?.asHit(web)
             if (hit != null) WebLoadButton(hit, state, playlistId, line, MissingNote.position(line))
