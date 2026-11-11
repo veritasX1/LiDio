@@ -78,6 +78,17 @@ const val GreyOnGlass = 0.8f
 /** The palette for writing on the bars' glass: the grey second line stronger (GreyOnGlass). */
 fun Palette.onGlass() = copy(secondary = (if (dark) Color(0xFFEBEBF5) else Color(0xFF3C3C43)).copy(alpha = GreyOnGlass))
 
+/** Olaf 11.11.: light ↔ dark glass glides instead of jumping – 0 light, 1 dark, in between while it changes (-1: as Ink says). */
+val LocalGlassMix = compositionLocalOf { -1f }
+
+/** Two palettes mixed – for the glass's light ↔ dark glide. */
+fun mixPalettes(a: Palette, b: Palette, f: Float): Palette {
+    fun c(x: Color, y: Color) = androidx.compose.ui.graphics.lerp(x, y, f)
+    return Palette(f >= 0.5f, c(a.background, b.background), c(a.grouped, b.grouped), c(a.card, b.card), c(a.elevated, b.elevated),
+        c(a.label, b.label), c(a.secondary, b.secondary), c(a.tertiary, b.tertiary), c(a.separator, b.separator), c(a.fill, b.fill),
+        c(a.tint, b.tint), c(a.bar, b.bar))
+}
+
 /** Card e10b7a49: how strongly the floating bars' glass is tinted (0 = the usual). */
 val LocalGlassTint = compositionLocalOf { 0f }
 
@@ -92,7 +103,9 @@ object GlassTone {
     suspend fun follow(source: li.material.LiGlasQuelle, themeDark: Boolean, chromePx: () -> Float) {
         var last = -1
         while (true) {
-            kotlinx.coroutines.delay(700)
+            // Olaf 11.11. („das dunkle schaltet spät um … wirkt eher wie ein fehler“): 0.7 s was too slow – every 0.2 s, and the
+            // change itself glides (App: 250 ms), like iOS.
+            kotlinx.coroutines.delay(200)
             val n = source.aufnahmen
             if (n == last) continue
             last = n
@@ -172,7 +185,8 @@ fun Modifier.glass(shape: Shape, elevation: Dp = 12.dp, blur: Boolean = true): M
     if (liquid != null && blur) {
         // Kyant's glass brings its own shadow, sheen and rim; the tint is lighter, the refraction shows through it.
         val strong = LocalGlassTint.current   // card e10b7a49: as strong as the writing on it needs (GlassTone), at least the usual
-        val light = if (ink.dark) Color(0xFF2C2C2E).copy(alpha = maxOf(0.30f, strong)) else Color.White.copy(alpha = maxOf(0.35f, strong))
+        val mix = LocalGlassMix.current.let { if (it < 0f) (if (ink.dark) 1f else 0f) else it }
+        val light = androidx.compose.ui.graphics.lerp(Color.White.copy(alpha = maxOf(0.35f, strong)), Color(0xFF2C2C2E).copy(alpha = maxOf(0.30f, strong)), mix)
         return this.liGlasKyant(liquid, shape, li.material.LiGlasKyant.IOS27_KLEIN, light.toArgb()).clip(shape)
     }
     return this.shadow(elevation, shape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f))
@@ -310,7 +324,8 @@ private fun ModernTab(state: AppState, tab: Tab, modifier: Modifier) {
         // Michelle 11.11. (e10b7a49): the chosen tab's red on the light glass's selection had 2.2:1 – on light glass a deeper red
         // (#B8003A, about 5:1 on light grey), on dark glass LiDio's own (13.6:1 measured).
         // … and on dark glass (Michelle: „Start“ #FF375F on the selection ~(88,74,68) had 2.4:1) a lighter pink, #FFA3B5 (~4.7:1).
-        val chosen = if (ink.dark) Color(0xFFFFA3B5) else Color(0xFFB8003A)
+        val chosen = LocalGlassMix.current.let { m -> if (m < 0f) (if (ink.dark) Color(0xFFFFA3B5) else Color(0xFFB8003A))
+            else androidx.compose.ui.graphics.lerp(Color(0xFFB8003A), Color(0xFFFFA3B5), m) }
         SymbolIcon(tab.symbol, if (on) chosen else ink.label, 24.dp, filled = on)
         Label(tab.label, 10f, 600, if (on) chosen else ink.label, Modifier.padding(top = 2.dp))
     }

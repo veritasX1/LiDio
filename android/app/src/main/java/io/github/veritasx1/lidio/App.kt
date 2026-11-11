@@ -435,9 +435,13 @@ fun LiDioApp(state: AppState) {
                     val chromeDp = chromeHeight(state.playback.current != null) + 24.dp
                     val chromePx = with(androidx.compose.ui.platform.LocalDensity.current) { chromeDp.toPx() }
                     if (LiquidGlass) LaunchedEffect(liquid, baseDark) { GlassTone.follow(liquid, baseDark) { chromePx } }
+                    // Olaf 11.11.: the change glides over 250 ms instead of jumping in one frame.
+                    val glassDark = GlassTone.dark ?: baseDark
+                    val mix by androidx.compose.animation.core.animateFloatAsState(if (glassDark) 1f else 0f, androidx.compose.animation.core.tween(250), label = "Glas hell/dunkel")
+                    val tint by androidx.compose.animation.core.animateFloatAsState(GlassTone.tint, androidx.compose.animation.core.tween(250), label = "Glas-Tönung")
                     androidx.compose.runtime.CompositionLocalProvider(
-                        LocalPalette provides (if (GlassTone.dark == true && !baseDark) DarkPalette else if (GlassTone.dark == false && baseDark) LightPalette else LocalPalette.current).onGlass(),
-                        LocalGlassTint provides GlassTone.tint) {
+                        LocalPalette provides mixPalettes(LightPalette.onGlass(), DarkPalette.onGlass(), mix),
+                        LocalGlassTint provides tint, LocalGlassMix provides mix) {
                         ModernChrome(state, server, Modifier.align(Alignment.BottomCenter))
                     }
                 }

@@ -7,7 +7,7 @@ data class Artist(val id: String, val name: String, val albumCount: Int = 0, val
 
 data class Album(val id: String, val title: String, val artist: String, val artistId: String? = null, val year: Int? = null,
                  val coverId: String? = null, val trackCount: Int = 0, val duration: Int = 0, val genre: String? = null,
-                 val compilation: Boolean = false)
+                 val compilation: Boolean = false, val sortName: String? = null)
 
 data class Track(val id: String, val title: String, val artist: String, val album: String, val albumId: String? = null,
                  val duration: Int = 0, val number: Int? = null, val disc: Int? = null, val year: Int? = null,
@@ -19,7 +19,10 @@ data class Track(val id: String, val title: String, val artist: String, val albu
                  /** Marked as a favourite on the server (the ★ in Now Playing); null = not known. */
                  val favorite: Boolean? = null,
                  /** The source says it cannot be played (e.g. removed, not in this country): shown grey, skipped. */
-                 val unavailable: Boolean = false)
+                 val unavailable: Boolean = false,
+                 /** Card 121e96f0 (Michelle: „The Middle“ under a heading „T“ amid the M's): the server's sort name (Emby leaves out
+                  *  articles, flattens accents) – the A–Z headings follow it like the order does. */
+                 val sortName: String? = null)
 
 data class Playlist(val id: String, val name: String, val trackCount: Int = 0, val duration: Int = 0, val coverId: String? = null,
                     /** Titles the playlist should have but the server lacks ("Interpret – Titel"), from its description. */

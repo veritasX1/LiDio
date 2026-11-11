@@ -206,7 +206,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     }
 
     override fun tracks(size: Int, offset: Int): List<Track> =
-        items("IncludeItemTypes" to "Audio", "SortBy" to "SortName", "Limit" to size, "StartIndex" to offset).map(::track)
+        items("IncludeItemTypes" to "Audio", "SortBy" to "SortName", "Limit" to size, "StartIndex" to offset, "Fields" to "$FIELDS,SortName").map(::track)
 
     /** Card 121e96f0 (Michelle: M landed at „…Baby One More Time“ – NameLessThan counts by the name, the list is in SortName
      *  order): the place is searched in the sorted list itself, halving – each look is one item, about 13 for 37 000. */
@@ -359,7 +359,8 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         return Album(j.id(), j.str("Name") ?: tr("Unbekanntes Album"), j.str("AlbumArtist") ?: artist?.str("Name") ?: tr("Unbekannt"),
             artist?.str("Id"), j.int("ProductionYear"), if (j.obj("ImageTags")?.has("Primary") == true) j.id() else null,
             (j.int("ChildCount") ?: 0), ticks(j), j.arr("Genres")?.optString(0)?.takeIf { it.isNotEmpty() },
-            (j.str("AlbumArtist") ?: "").equals("Various Artists", true) || (j.str("AlbumArtist") ?: "").equals("Verschiedene Interpreten", true))
+            (j.str("AlbumArtist") ?: "").equals("Various Artists", true) || (j.str("AlbumArtist") ?: "").equals("Verschiedene Interpreten", true),
+            j.str("SortName"))
     }
 
     private fun track(j: JSONObject): Track {
@@ -373,7 +374,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         return Track(j.id(), j.str("Name") ?: tr("Unbekannt"), artists.joinToString(", ").ifEmpty { j.str("AlbumArtist") ?: tr("Unbekannt") },
             j.str("Album") ?: "", j.str("AlbumId"), ticks(j), j.int("IndexNumber"), j.int("ParentIndexNumber"), j.int("ProductionYear"),
             cover, j.str("Path"), source?.long("Size") ?: 0, j.str("Container"),
-            favorite = j.obj("UserData")?.optBoolean("IsFavorite"))
+            favorite = j.obj("UserData")?.optBoolean("IsFavorite"), sortName = j.str("SortName"))
     }
 
     override fun setFavorite(track: Track, on: Boolean): Boolean = runCatching {
@@ -509,7 +510,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
 
     companion object {
         /** Album lists need no title counts, paths or media data – with them Emby took 6.7 s for 826 albums, without 0.2 s (05.10.2026). */
-        const val ALBUM_FIELDS = "ProductionYear,Genres,AlbumArtist,AlbumArtists,DateCreated"
+        const val ALBUM_FIELDS = "ProductionYear,Genres,AlbumArtist,AlbumArtists,DateCreated,SortName"
         private val DISC_FOLDER = Regex("(?i)(cd|disc|disk|teil|part)[ ._-]*\\d+")
         const val FIELDS = "ChildCount,Genres,ProductionYear,Path,MediaSources,DateCreated,AlbumArtist,AlbumArtists,Artists"
         /** MusicBrainz's and Discogs' "Various Artists". */

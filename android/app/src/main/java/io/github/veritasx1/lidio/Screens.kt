@@ -479,7 +479,7 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
         val albumSections = remember(pages.items) {
             val out = ArrayList<Pair<String, MutableList<Album>>>()
             for (a in pages.items) {
-                val l = Alpha.serverSection(a.title)
+                val l = Alpha.serverSection(a.sortName ?: a.title)
                 val last = out.lastOrNull()
                 if (last == null || (l != last.first && Alpha.SERVER_ORDER.indexOf(l) > Alpha.SERVER_ORDER.indexOf(last.first))) out += l to mutableListOf(a)
                 else last.second += a
@@ -577,7 +577,7 @@ fun TracksScreen(state: AppState, server: MusicServer) {
         val out = ArrayList<Any>(pages.items.size + 30)
         var current = ""
         for (t in pages.items) {
-            val letter = Alpha.serverSection(t.title)
+            val letter = Alpha.serverSection(t.sortName ?: t.title)
             if (current.isEmpty() || (letter != current && Alpha.SERVER_ORDER.indexOf(letter) > Alpha.SERVER_ORDER.indexOf(current))) { out += letter; current = letter }
             out += t
         }
