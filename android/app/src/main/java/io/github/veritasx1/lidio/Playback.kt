@@ -112,6 +112,9 @@ class Playback(private val context: Context) {
     var current by mutableStateOf<Track?>(null)
         private set
     var playing by mutableStateOf(false)
+    /** Card 483109af (iOS: voice messages 1×–2× by a long press on play – for spoken word and podcasts): the playing speed; the
+     *  pitch stays (Media3 keeps it). Back to 1× with a tap on the small „1,5×“ under the buttons. */
+    var speed by mutableStateOf(1f)
         private set
     var buffering by mutableStateOf(false)
         private set
@@ -353,6 +356,7 @@ class Playback(private val context: Context) {
         refresh()
     }
 
+    fun setSpeed(value: Float) { speed = value; controller?.setPlaybackSpeed(value) }
     fun toggle() { controller?.run { if (isPlaying) pause() else { if (playbackState == Player.STATE_IDLE) prepare(); play() } }; refresh() }
     fun next() { controller?.run { seekToNextMediaItem(); expectSound(this) }; refresh() }
     /** Back: to the start of the title, or – within the first 3 seconds – to the one before (iPhone behaviour). */

@@ -909,5 +909,7 @@
  "wird aufs Handy geladen": "en cours de téléchargement sur le téléphone",
  "weder {first}": "ni {first}",
  " noch {place}": " ni {place}",
- "wird auf diesen Computer geladen": "en cours de téléchargement sur cet ordinateur"
+ "wird auf diesen Computer geladen": "en cours de téléchargement sur cet ordinateur",
+ "Geschwindigkeit": "Vitesse",
+ "Normale Geschwindigkeit": "Vitesse normale"
 }

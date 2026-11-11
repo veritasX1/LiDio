@@ -294,6 +294,15 @@ class ScreensTest {
         OwnMatches.found.clear(); OwnMatches.own = null
     }
 
+    /** Card 483109af (iOS: 1×–2× by a long press on play): the speed reads with the language's decimal sign. */
+    @Test
+    fun speedsReadLikeTheLanguage() {
+        val before = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale.GERMANY)
+        assertEquals(listOf("1×", "1,25×", "1,5×", "2×"), listOf(1f, 1.25f, 1.5f, 2f).map { speedLabel(it) })
+        java.util.Locale.setDefault(before)
+    }
+
     /** Card e10b7a49 (Michelle: start page, dark cover „Russian Trance“ beside light ones – „Mediathek“ 3.1:1): the bars' glass
      *  picks light or dark glass and a tint so the writing keeps 4.5:1 over the worst fifth of what lies behind. */
     @Test

@@ -909,5 +909,7 @@
  "wird aufs Handy geladen": "being loaded onto the phone",
  "weder {first}": "neither {first}",
  " noch {place}": " nor {place}",
- "wird auf diesen Computer geladen": "being loaded onto this computer"
+ "wird auf diesen Computer geladen": "being loaded onto this computer",
+ "Geschwindigkeit": "Speed",
+ "Normale Geschwindigkeit": "Normal Speed"
 }

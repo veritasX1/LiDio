@@ -167,12 +167,25 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
             Label("-" + duration(((length - fraction * length) / 1000).toInt().coerceAtLeast(0)), 12f, 500, soft, tabular = true)
         }
 
+        var choosingSpeed by remember { mutableStateOf(false) }
         Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             Big(Symbol.Backward, tr("Zurück"), 40.dp) { playback.previous() }
             PlayOrLoading(playback, white, 72.dp, 40.dp) {
-                Big(if (playback.playing) Symbol.Pause else Symbol.Play, if (playback.playing) tr("Pause") else tr("Wiedergabe"), 52.dp) { playback.toggle() }
+                Big(if (playback.playing) Symbol.Pause else Symbol.Play, if (playback.playing) tr("Pause") else tr("Wiedergabe"), 52.dp,
+                    onLongClick = { choosingSpeed = true }, longLabel = tr("Geschwindigkeit")) { playback.toggle() }
             }
             Big(Symbol.Forward, tr("Weiter"), 40.dp) { playback.next() }
+        }
+        // Card 483109af: not at 1× – the speed stands small under the buttons; a tap goes back to 1×.
+        if (playback.speed != 1f) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Label(speedLabel(playback.speed), 13f, 600, white, Modifier.clip(CircleShape).clickable(role = Role.Button, onClickLabel = tr("Normale Geschwindigkeit")) { playback.setSpeed(1f) }
+                .padding(horizontal = 12.dp, vertical = 4.dp), tabular = true)
+        }
+        if (choosingSpeed) MenuSheet(tr("Geschwindigkeit"), null, { choosingSpeed = false }) {
+            val speeds = listOf(1f, 1.25f, 1.5f, 2f)
+            speeds.forEachIndexed { i, v ->
+                MenuRow(speedLabel(v), if (playback.speed == v) Symbol.Check else Symbol.Play, last = i == speeds.lastIndex) { playback.setSpeed(v); choosingSpeed = false }
+            }
         }
 
         // Card 437eb092: with the boost the slider goes to 300 %; the red part glows while the sound really overdrives
@@ -281,10 +294,14 @@ private fun ToneButton(state: AppState, white: Color, soft: Color, level: Int, s
 }
 
 @Composable
-private fun Big(symbol: Symbol, label: String, size: Dp, onClick: () -> Unit) {
-    Box(Modifier.size(size + 24.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+private fun Big(symbol: Symbol, label: String, size: Dp, onLongClick: (() -> Unit)? = null, longLabel: String? = null, onClick: () -> Unit) {
+    Box(Modifier.size(size + 24.dp).clip(CircleShape).combinedClickable(role = Role.Button, onClickLabel = label, onClick = onClick,
+            onLongClick = onLongClick, onLongClickLabel = longLabel)
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) { SymbolIcon(symbol, Color.White, size) }
 }
+
+/** „1×“, „1,25×“, „1,5×“, „2×“ – with the decimal sign of the language. */
+fun speedLabel(v: Float): String = java.text.DecimalFormat("0.##", java.text.DecimalFormatSymbols(java.util.Locale.getDefault())).format(v) + "×"
 
 /** Card 6a4d3294: where the "•••" menu goes – its bottom-right at the button (as before), pushed back inside the window. */
 internal fun menuPlace(anchor: androidx.compose.ui.unit.IntRect, window: androidx.compose.ui.unit.IntSize, size: androidx.compose.ui.unit.IntSize, room: Int) =
