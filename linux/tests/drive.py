@@ -368,6 +368,13 @@ def step(i=0):
             n += 1
         print("Warteschlange", "Verlauf" if w.history_tab.get_active() else "Als Nächstes", n, "Zeilen; Zufall", w.q_shuffle_btn.get_active(),
               "= Kapsel", w.shuffle_btn.get_active(), flush=True)
+    elif s == "widths":
+        # Which part asks for more room than the window has (classic look with the queue open, 11.11.)
+        def mw(x): return x.measure(Gtk.Orientation.HORIZONTAL, -1)[0] if x is not None else None
+        tv = getattr(w, "toolbar_view", None)
+        print("Breiten min: Fenster-Inhalt", mw(tv), "Kopf", mw(tv.get_top_bar_style and w.header) if hasattr(w, "header") else None,
+              "Split", mw(w.split), "inner", mw(w.inner), "Seite", mw(w.nav), "Leiste", mw(w.queue_panel),
+              "collapsed", w.inner.get_collapsed(), "Fenster", w.get_width(), flush=True)
     elif s == "quit":
         app.player.stop(); app.quit(); return False
     print("Schritt:", s, flush=True)
