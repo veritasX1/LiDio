@@ -16,6 +16,42 @@ def _label(text, css=None):
     return label(text, css)
 
 
+class GenresKept:
+    """The genre tiles of a server, kept on disk (card f2c5617f): ~/.cache/lidio/genres-<server>.json, fresh for a day."""
+    DAY = 24 * 3600
+
+    @staticmethod
+    def _path(server):
+        import hashlib, os
+        who = f"{type(server).__name__}|{getattr(server, 'base', getattr(server, 'address', ''))}|{getattr(server, 'user_id', '')}"
+        base = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "lidio")
+        return os.path.join(base, "genres-" + hashlib.md5(who.encode()).hexdigest()[:12] + ".json")
+
+    @classmethod
+    def read(cls, server):
+        """(genres or None, fresh)."""
+        import json, os, time
+        from .servers import Genre
+        try:
+            with open(cls._path(server), encoding="utf-8") as f:
+                d = json.load(f)
+            return [Genre(g["id"], g["name"]) for g in d["genres"]], time.time() - d["at"] < cls.DAY
+        except (OSError, ValueError, KeyError, TypeError):
+            return None, False
+
+    @classmethod
+    def write(cls, server, genres):
+        import json, os, time
+        p = cls._path(server)
+        try:
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p + ".teil", "w", encoding="utf-8") as f:
+                json.dump({"at": time.time(), "genres": [{"id": g.id, "name": g.name} for g in genres]}, f, ensure_ascii=False)
+            os.replace(p + ".teil", p)
+        except OSError:
+            pass
+
+
 class MoreMixin:
     # ---------- actions for the context menus ----------
     def _install_actions(self):
@@ -737,7 +773,17 @@ class MoreMixin:
             if not genres:
                 box.append(Adw.StatusPage(title=_("Keine Genres"), description=_("Dein Server kennt für die Musik noch keine Genres.")))
         from . import genres as genre_names
-        run(lambda: genre_names.shown(self.server.genres()), show, self.toast)
+        # Olaf 11.11. (card f2c5617f, as on Android): the genres load once – kept on disk, shown at once, asked again at most once a day.
+        kept, fresh = GenresKept.read(self.server)
+        if kept is not None:
+            show(kept)
+        if not fresh:
+            def got(genres):
+                GenresKept.write(server, genres)
+                if kept is None:
+                    show(genres)
+            server = self.server
+            run(lambda: genre_names.shown(server.genres()), got, (lambda m: None) if kept is not None else self.toast)
         return self._page(_("Genres"), self._scroll(box))
 
     def genre_name(self, name):

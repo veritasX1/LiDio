@@ -97,6 +97,25 @@ class LyricsStreamsTest(unittest.TestCase):
         self.assertEqual([(None, "a"), (None, "b")], lyrics.parse("[00:00.00] a\n[00:00.00] b"))   # all 00:00 → plain lines
 
 
+class GenresKeptTest(unittest.TestCase):
+    """Card f2c5617f on Ubuntu (Olaf: „nicht jedes mal neu“): the genres are kept and fresh for a day, per server."""
+    def test_kept_for_a_day(self):
+        import os, json, tempfile, time
+        from unittest import mock
+        from lidio.more import GenresKept
+        from lidio.servers import Genre
+        class S: base, user_id = "http://test/emby", "u1"
+        class T: base, user_id = "http://other/emby", "u1"
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"XDG_CACHE_HOME": d}):
+            self.assertEqual((None, False), GenresKept.read(S()))
+            GenresKept.write(S(), [Genre("g1", "Rock"), Genre("g2", "Pop")])
+            got, fresh = GenresKept.read(S())
+            self.assertEqual(["Rock", "Pop"], [g.name for g in got]); self.assertTrue(fresh)
+            self.assertEqual((None, False), GenresKept.read(T()))          # another server keeps its own
+            p = GenresKept._path(S()); data = json.load(open(p)); data["at"] = time.time() - 25 * 3600; json.dump(data, open(p, "w"))
+            self.assertFalse(GenresKept.read(S())[1])                       # older than a day: shown, but asked again
+
+
 class ForeignPlaylistTest(unittest.TestCase):
     """Card 7efa5c90 (Olaf 11.11.): Emby's 403 on /Users/ItemAccess means another account made the playlist – LiDio offers a copy."""
     def test_403_is_not_yours(self):
