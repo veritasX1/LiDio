@@ -967,5 +967,6 @@
  "Tippe auf einem Album oder einer Playlist auf den Pfeil.": "Touchez la flèche sur un album ou une playlist.",
  "Noch nichts gehört": "Rien d’écouté pour l’instant",
  "Keine Titel": "Aucun titre",
- "Was du vom Server hörst, legt LiDio auch auf diesem Computer ab (unter „Geladen“) – höchstens 2 GB, das älteste Gehörte geht zuerst.": "Ce que vous écoutez depuis le serveur est aussi conservé sur cet ordinateur (sous « Téléchargés ») – 2 Go au plus, les plus anciens écoutés partent d’abord."
+ "Was du vom Server hörst, legt LiDio auch auf diesem Computer ab (unter „Geladen“) – höchstens 2 GB, das älteste Gehörte geht zuerst.": "Ce que vous écoutez depuis le serveur est aussi conservé sur cet ordinateur (sous « Téléchargés ») – 2 Go au plus, les plus anciens écoutés partent d’abord.",
+ "In deinen Ordnern nichts zu „{q}“.": "Rien pour « {q} » dans vos dossiers."
 }

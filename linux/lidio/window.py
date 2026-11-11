@@ -1338,7 +1338,10 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 col.append(label(top.name, "title")); col.append(label(_("Interpret"), "dim caption")); row.append(col)
                 hit.set_child(row); hit.connect("clicked", lambda w, a=top: self.push(self.artist_page(a.id))); box.append(hit)
             if not (r.artists or r.albums or r.tracks or r.playlists):
-                box.append(Adw.StatusPage(title=_("Keine Treffer"), description=_("Auf deinem Server nichts zu „{q}“.", q=q)))
+                # Michelle 11.11.: a magnifier like the other empty pages (Music too); a folder is not „dein Server“.
+                where = (_("In deinen Ordnern nichts zu „{q}“.", q=q) if getattr(self.server, "kind", "") == "local"
+                         else _("Auf deinem Server nichts zu „{q}“.", q=q))
+                box.append(Adw.StatusPage(icon_name="system-search-symbolic", title=_("Keine Treffer"), description=where))
             if r.tracks:
                 box.append(Gtk.Label(label=_("Titel"), xalign=0, css_classes=["section-title"], margin_start=28, margin_top=10, margin_bottom=6))
                 box.append(self.track_list(r.tracks[:12], show_art=True))
