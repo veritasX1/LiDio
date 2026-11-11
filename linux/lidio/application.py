@@ -15,6 +15,9 @@ from .i18n import _
 
 # An optional extension runs as an app of its own: own launcher, own window, own dock icon.
 PRIVATE = os.environ.get("LIDIO_PRIVAT") == "1" and os.path.isdir(os.path.join(os.path.dirname(__file__), "privat"))
+# Card f9abf103 (Michelle 11.11., privacy): lyrics from the internet (LRCLIB) ask a stranger what one listens to – like Android
+# (Settings.kt: Variant.PRIVATE) on only in LiDio privat, off in the public one until switched on.
+LYRICS_ONLINE_DEFAULT = PRIVATE
 APP_ID = "io.github.veritasx1.LiDio" + (".Privat" if PRIVATE else "")
 APP_NAME = _("LiDio privat") if PRIVATE else "LiDio"
 
@@ -64,7 +67,7 @@ class Application(Adw.Application):
                 a = Gio.SimpleAction.new(name, None); a.connect("activate", cb); self.add_action(a)
             if keys:
                 self.set_accels_for_action(f"app.{name}", keys)
-        online = Gio.SimpleAction.new_stateful("lyrics-online", None, GLib.Variant("b", self._setting("liedtexteNetz", True)))
+        online = Gio.SimpleAction.new_stateful("lyrics-online", None, GLib.Variant("b", self._setting("liedtexteNetz", LYRICS_ONLINE_DEFAULT)))
         online.connect("change-state", lambda a, v: (a.set_state(v), self._set("liedtexteNetz", v.unpack())))
         self.add_action(online)
 
@@ -264,7 +267,7 @@ class Application(Adw.Application):
         t, server = self.player.current, self.player.server
         if not (t and server and self.window):
             self.window and self.window.show_lyrics([]); return
-        online = self._setting("liedtexteNetz", True)
+        online = self._setting("liedtexteNetz", LYRICS_ONLINE_DEFAULT)
 
         def work():
             lines = lyrics.load(server, t, online)
@@ -361,7 +364,7 @@ class Application(Adw.Application):
         d = Adw.PreferencesDialog(title=_("Einstellungen"))
         page = Adw.PreferencesPage(title="Allgemein", icon_name="preferences-system-symbolic")
         look = Adw.PreferencesGroup(title=_("Darstellung"))
-        modern = Adw.ComboRow(title=_("Erscheinungsbild"), subtitle=_("Modern: wie Musik in macOS 26 (Glas, große Cover)"),
+        modern = Adw.ComboRow(title=_("Erscheinungsbild"), subtitle=_("Modern: wie Musik in macOS 27 (Glas, große Cover)"),
                               model=Gtk.StringList.new(["Modern", "Klassisch"]))
         modern.set_selected(0 if self._setting("modern", True) else 1)
         modern.connect("notify::selected", lambda r, _: (self._set("modern", r.get_selected() == 0), self.window and self.window.apply_look()))
@@ -462,7 +465,7 @@ class Application(Adw.Application):
         page.add(play)
         lyr = Adw.PreferencesGroup(title="Liedtexte")
         net = Adw.SwitchRow(title=_("Liedtexte aus dem Netz"), subtitle=_("Fehlt einer auf dem Server, fragt LiDio lrclib.net (nur Titel und Interpret)."),
-                            active=self._setting("liedtexteNetz", True))
+                            active=self._setting("liedtexteNetz", LYRICS_ONLINE_DEFAULT))
         net.connect("notify::active", lambda r, _: (self._set("liedtexteNetz", r.get_active()), self.lookup_action("lyrics-online").set_state(GLib.Variant("b", r.get_active()))))
         lyr.add(net); page.add(lyr)
         sp = Adw.PreferencesGroup(title=_("Spotify-Playlists (optional)"),

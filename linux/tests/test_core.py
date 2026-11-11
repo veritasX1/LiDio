@@ -134,6 +134,13 @@ class PluralTest(unittest.TestCase):
         self.assertEqual(["1 titre, 1 minute", "2 titres, 50 minutes"], run("fr")[:2])
 
 
+class PrivacyTest(unittest.TestCase):
+    """Card f9abf103: lyrics from the internet are on from the start only in LiDio privat – as on Android."""
+    def test_lyrics_online_follows_the_variant(self):
+        from lidio import application
+        self.assertEqual(application.PRIVATE, application.LYRICS_ONLINE_DEFAULT)
+
+
 class ForeignPlaylistTest(unittest.TestCase):
     """Card 7efa5c90 (Olaf 11.11.): Emby's 403 on /Users/ItemAccess means another account made the playlist – LiDio offers a copy."""
     def test_403_is_not_yours(self):
