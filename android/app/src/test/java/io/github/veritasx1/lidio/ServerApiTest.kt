@@ -184,6 +184,28 @@ class ServerApiTest {
         assertTrue(Formats.playable("Opus") && Formats.playable(null) && !Formats.playable("dsf"))
     }
 
+    /** Card 121e96f0 (Michelle: M landed at „…Baby One More Time“): the A–Z place is searched in the list as Emby sorts it –
+     *  signs first, then digits, then letters – and lands on the first album of the letter. */
+    @Test
+    fun embyLetterPlaceInTheSortedList() {
+        val names = listOf("…Baby One More Time", "¡UNO!", "-Q-", "!I'll Be Back!", "1999", "Abba Gold", "Bad", "Lucia", "Madonna", "Mötley",
+            "Nevermind", "Thriller", "Zaz")
+        http.close()
+        http = TinyHttp { path ->
+            if (!path.contains("/Items")) null else {
+                val q = path.substringAfter('?').split('&').associate { it.substringBefore('=') to it.substringAfter('=', "") }
+                val start = q["StartIndex"]?.toIntOrNull() ?: 0; val limit = q["Limit"]?.toIntOrNull() ?: names.size
+                val items = names.drop(start).take(limit).joinToString(",") { """{"Id":"${it.hashCode()}","Name":"$it","SortName":"${it.lowercase()}"}""" }
+                """{"Items":[$items],"TotalRecordCount":${names.size}}"""
+            }
+        }
+        val emby = MediaBrowserServer(ServerKind.Emby, base, "u1", "tok-1", "geraet-1")
+        assertEquals(names.indexOf("Madonna"), emby.albumOffset("M"))
+        assertEquals(names.indexOf("Abba Gold"), emby.albumOffset("A"))
+        assertEquals(names.indexOf("Zaz"), emby.albumOffset("Z"))
+        assertEquals(0, emby.albumOffset(Alpha.OTHER))
+    }
+
     @Test
     fun embyArtistListWithoutTitleCounts() {
         // Card 1bf8600b: ChildCount made Emby's list of thousands take ~15 s; the pictures stay.
