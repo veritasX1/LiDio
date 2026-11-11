@@ -178,13 +178,13 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
         }
         // Card 483109af: not at 1× – the speed stands small under the buttons; a tap goes back to 1×.
         if (playback.speed != 1f) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Label(speedLabel(playback.speed), 13f, 600, white, Modifier.clip(CircleShape).clickable(role = Role.Button, onClickLabel = tr("Normale Geschwindigkeit")) { playback.setSpeed(1f) }
+            Label(speedLabel(playback.speed), 13f, 600, white, Modifier.clip(CircleShape).clickable(role = Role.Button, onClickLabel = tr("Normale Geschwindigkeit")) { playback.changeSpeed(1f) }
                 .padding(horizontal = 12.dp, vertical = 4.dp), tabular = true)
         }
         if (choosingSpeed) MenuSheet(tr("Geschwindigkeit"), null, { choosingSpeed = false }) {
             val speeds = listOf(1f, 1.25f, 1.5f, 2f)
             speeds.forEachIndexed { i, v ->
-                MenuRow(speedLabel(v), if (playback.speed == v) Symbol.Check else Symbol.Play, last = i == speeds.lastIndex) { playback.setSpeed(v); choosingSpeed = false }
+                MenuRow(speedLabel(v), if (playback.speed == v) Symbol.Check else Symbol.Play, last = i == speeds.lastIndex) { playback.changeSpeed(v); choosingSpeed = false }
             }
         }
 
