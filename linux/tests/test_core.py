@@ -191,6 +191,14 @@ class CatalogTest(unittest.TestCase):
             self.assertTrue(cat["Anmeldung abgelehnt – Benutzername oder Passwort stimmen nicht."].startswith(cat["Anmeldung abgelehnt"]))
 
 
+class VersionTest(unittest.TestCase):
+    """Michelle 11.11.: „Über LiDio“ names the state it runs from, not a number fixed in the code."""
+    def test_from_git(self):
+        import re
+        from lidio.application import installed_version
+        self.assertRegex(installed_version(), r"^\d{4}-\d{2}-\d{2} \([0-9a-f]{7,}\)$|^unbekannt$")
+
+
 class ForeignPlaylistTest(unittest.TestCase):
     """Card 7efa5c90 (Olaf 11.11.): Emby's 403 on /Users/ItemAccess means another account made the playlist – LiDio offers a copy."""
     def test_403_is_not_yours(self):

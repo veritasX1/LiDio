@@ -38,6 +38,25 @@ def boost_warning():
              "Ab der Marke bei 100 % wird er rot. Schone deine Ohren und deine Lautsprecher.")
 
 
+def installed_version():
+    """Michelle 11.11.: „Über LiDio“ said 0.4.2b, fixed in the code – a bug report named the wrong state. The state it runs from:
+    the commit's short id and day (git), else the version file a package may bring, else „unbekannt“."""
+    import subprocess
+    here = os.path.dirname(os.path.abspath(__file__))
+    try:
+        out = subprocess.run(["git", "-C", here, "log", "-1", "--format=%h %cs"], capture_output=True, text=True, timeout=3)
+        if out.returncode == 0 and out.stdout.strip():
+            commit, day = out.stdout.split()
+            return f"{day} ({commit})"
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    try:
+        with open(os.path.join(here, "VERSION"), encoding="utf-8") as f:
+            return f.read().strip() or _("unbekannt")
+    except OSError:
+        return _("unbekannt")
+
+
 class Application(Adw.Application):
     def __init__(self):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_OPEN)
@@ -486,7 +505,7 @@ class Application(Adw.Application):
         d.present(self.window)
 
     def about(self):
-        a = Adw.AboutDialog(application_name=APP_NAME, application_icon=APP_ID, version="0.4.2b", developer_name="LiSoftware",
+        a = Adw.AboutDialog(application_name=APP_NAME, application_icon=APP_ID, version=installed_version(), developer_name="LiSoftware",
                             license_type=Gtk.License.GPL_3_0, comments=_("Deine Musik vom eigenen Server – wie Musik auf dem Mac, ohne Abo."),
                             website="https://lisoftware.de/lidio/")
         a.set_copyright("© 2026 LiSoftware")
