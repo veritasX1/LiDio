@@ -28,7 +28,7 @@ object Keep {
 
     /** The own server has this title from the internet now (the LiDio-Lader finished it). */
     fun onServer(context: Context, webKey: String) { prefs(context).edit().putBoolean("server:$webKey", true).apply() }
-    private fun isOnServer(context: Context, webKey: String) = prefs(context).getBoolean("server:$webKey", false)
+    fun isOnServer(context: Context, webKey: String) = prefs(context).getBoolean("server:$webKey", false)
 
     /** Blocking – off the main thread. Returns how many titles left the phone. */
     fun tidy(context: Context, account: String, server: MusicServer, force: Boolean = false): Int {

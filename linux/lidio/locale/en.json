@@ -895,5 +895,12 @@
  "Anmeldung abgelaufen – melde dich in den Einstellungen neu an.": "Sign-in expired – sign in again in Settings.",
  "Alle {size} aufs Telefon laden": "Load All {size} onto the Phone",
  "Auf den Server übernehmen": "Add to Server",
- "„Auf den Server übernehmen“ legt die Playlist in dieser Reihenfolge und mit Bild auf deinem Server an und lädt fehlende Titel über den LiDio-Lader in deine Mediathek – und aufs Telefon.": "“Add to Server” creates the playlist on your server in this order and with its picture, and loads missing songs into your library via the LiDio-Lader – and onto the phone."
+ "„Auf den Server übernehmen“ legt die Playlist in dieser Reihenfolge und mit Bild auf deinem Server an und lädt fehlende Titel über den LiDio-Lader in deine Mediathek – und aufs Telefon.": "“Add to Server” creates the playlist on your server in this order and with its picture, and loads missing songs into your library via the LiDio-Lader – and onto the phone.",
+ "auf dem Handy": "on the phone",
+ "auf dem Server": "on the server",
+ "im Netz": "on the internet",
+ " und ": " and ",
+ "nicht {places}": "not {places}",
+ "{places} nicht geprüft": "{places} not checked",
+ " – Server grau, mit ↓ zum Laden": " – server grey, ↓ to load"
 }

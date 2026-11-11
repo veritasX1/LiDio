@@ -156,7 +156,7 @@ fun WebLoadButton(hit: WebHit, state: AppState? = null, playlistId: String? = nu
         }
     }.semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
         when (job?.state) {
-            null -> SymbolIcon(Symbol.Downloaded, ink.tint, 26.dp)
+            null -> SymbolIcon(Symbol.Downloaded, LiRed, 26.dp)
             WebJob.State.Done -> SymbolIcon(Symbol.Check, ink.secondary, 18.dp, weight = 2.4f)
             WebJob.State.Failed -> Label("!", 20f, 700, Red)
             WebJob.State.Waiting -> WaitingRing()
@@ -409,7 +409,7 @@ fun WebListButton(hits: List<WebHit>, state: AppState? = null, playlist: String?
             search != null -> ProgressRing(search.first.toFloat() / search.second.coerceAtLeast(1), ink.tint)
             hits.isNotEmpty() && done == hits.size -> SymbolIcon(Symbol.Check, ink.secondary, 18.dp, weight = 2.4f)
             busy -> ProgressRing(done.toFloat() / hits.size.coerceAtLeast(1), ink.tint)
-            else -> SymbolIcon(Symbol.Downloaded, ink.tint, 26.dp)
+            else -> SymbolIcon(Symbol.Downloaded, LiRed, 26.dp)
         }
     }
 }
@@ -615,7 +615,7 @@ fun MissingHeader(state: AppState, missing: List<String>) {
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Label("${missing.size} " + (if (missing.size == 1) tr("Titel fehlt") else tr("Titel fehlen")) + tr(" auf dem Server") +
-            if (Variant.PRIVATE) tr(" – grau, mit ↓ zum Laden") else tr(" – grau"), 13f, color = Ink.secondary, lines = 2, modifier = Modifier.weight(1f))
+            if (Variant.PRIVATE) tr(" – Server grau, mit ↓ zum Laden") else tr(" – grau"), 13f, color = Ink.secondary, lines = 2, modifier = Modifier.weight(1f))
         // Michelle 11.11.: "In der Warteschlange" stayed for good, though both titles were loaded long since – once queued, the
         // label follows the downloads themselves: how many are loaded, then "Geladen".
         val shown = if (asking != QUEUED) asking ?: tr("Alle laden") else {
@@ -624,7 +624,7 @@ fun MissingHeader(state: AppState, missing: List<String>) {
             val done = states.count { it == WebJob.State.Done }
             if (states.isNotEmpty() && done == states.size) tr("Geladen") else tr("{done} von {total} geladen", "done" to done, "total" to missing.size)
         }
-        if (Variant.PRIVATE) Label(shown, 15f, 400, Ink.tint, Modifier.clickable(role = Role.Button, enabled = asking == null) {
+        if (Variant.PRIVATE) Label(shown, 15f, 400, LiRed, Modifier.clickable(role = Role.Button, enabled = asking == null) {
             asking = tr("Sucht …")
             WebDownloads.addSearched(context, missing.map(MissingNote::wanted)) { done, total -> asking = if (done < total) "$done/$total" else QUEUED }
         }.padding(start = 12.dp))
@@ -716,16 +716,18 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
         // Nothing found at the music source, or loading failed (e.g. blocked in Germany).
         val failed = found?.let { t -> web?.let { w -> WebDownloads.jobFor(t.asHit(w).key)?.state == WebJob.State.Failed } } == true
         val nowhere = !onPhone && (web == null || MissingHits.nothing(line) || failed)
-        if (onPhone) SymbolIcon(Symbol.Phone, ink.secondary, 14.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = tr("Auf diesem Telefon") })
-        else SymbolIcon(if (nowhere) Symbol.CloudOff else Symbol.Cloud, ink.tertiary, 15.dp, modifier = Modifier.padding(end = 8.dp)
-            .semantics { contentDescription = if (nowhere) tr("Nirgends zu bekommen") else tr("Nicht auf dem Server – im Internet") })
+        // Card 5f02495f: phone · server · internet – missing here means: not on the server; the internet is grey when nothing
+        // is to be had there (nothing found, loading failed) and unknown until the search has answered.
+        PlaceSymbols(Place(if (onPhone) Have.Yes else Have.No), Place(Have.No),
+            if (web == null) null else Place(if (nowhere) Have.No else if (found != null || onPhone) Have.Yes else Have.Unknown),
+            Modifier.padding(end = 6.dp))
         found?.duration?.takeIf { it > 0 }?.let { Label(duration(it), 13f, color = if (dim) ink.tertiary else ink.secondary, tabular = true, modifier = Modifier.padding(end = 4.dp)) }
         if (web != null && !onPhone) {
             val hit = found?.asHit(web)
             if (hit != null) WebLoadButton(hit, state, playlistId, line, MissingNote.position(line))
             else if (!MissingHits.nothing(line)) Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) {
                     scope.launch { withContext(Dispatchers.IO) { MissingHits.find(context, line) }?.let { t -> found = t; WebDownloads.add(context, listOf(t.asHit(web))) } } }
-                .semantics { contentDescription = tr("Aus dem Netz laden") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Downloaded, ink.tint, 26.dp) }
+                .semantics { contentDescription = tr("Aus dem Netz laden") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Downloaded, LiRed, 26.dp) }
         }
     }
     // Like the album's own rows: the hairline from the title on.

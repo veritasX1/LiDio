@@ -176,7 +176,8 @@ fun RemoteScreen(state: AppState, server: MusicServer, route: Route.RemotePage) 
                         }
                     },
                     trailing = {
-                        SymbolIcon(Symbol.Cloud, ink.tertiary, 15.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = tr("Im Internet") })
+                        // Card 5f02495f: not on the server (that is why it is listed here), not on the phone; LiDio öffentlich has no internet.
+                        PlaceSymbols(Place(Have.No), Place(Have.No), if (Variant.PRIVATE) Place(Have.Unknown) else null, Modifier.padding(end = 6.dp))
                         if (w.seconds > 0) Label(duration(w.seconds), 13f, color = ink.secondary, tabular = true)
                     }) }
             }

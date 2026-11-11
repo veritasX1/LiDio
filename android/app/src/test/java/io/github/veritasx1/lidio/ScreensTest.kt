@@ -259,7 +259,7 @@ class ScreensTest {
         val state = AppState(accounts, Playback(context)) { emby }.apply { probe = { _, _ -> true }; modern = false }
         compose.setContent { LiDioTheme(dark = false) { PlaylistScreen(state, emby, Route.PlaylistPage("m1", "Testkassette")) } }
         compose.waitUntil(3000) { compose.onAllNodesWithText("Bearbeiten").fetchSemanticsNodes().isNotEmpty() }
-        compose.onAllNodesWithContentDescription("Auf diesem Telefon").assertCountEquals(1)
+        compose.onAllNodesWithContentDescription("Auf dem Handy und auf dem Server", substring = true).assertCountEquals(1)
         compose.onNodeWithText("Bearbeiten").performClick()
         compose.onNodeWithContentDescription("„${five[1].title}“ entfernen").performClick()
         compose.onNodeWithText("Entfernen").performClick()
@@ -269,8 +269,31 @@ class ScreensTest {
         emby.addToPlaylist("m1", listOf(five[1]))   // "Musik hinzufügen" puts it in again
         compose.runOnUiThread { LoadCache.clear(); state.generation++ }
         compose.waitUntil(3000) { compose.onAllNodesWithText(five[1].title).fetchSemanticsNodes().isNotEmpty() }
-        compose.onAllNodesWithContentDescription("Auf diesem Telefon").assertCountEquals(1)
+        compose.onAllNodesWithContentDescription("Auf dem Handy und auf dem Server", substring = true).assertCountEquals(1)
         Index.remove(context, key)
+    }
+
+    /** Card 5f02495f (Olaf 11.11.): three symbols, said in words – red/grey alone is not enough for TalkBack. */
+    @Test
+    fun threePlacesInWords() {
+        assertEquals("Auf dem Handy und im Netz, nicht auf dem Server", placesSentence(Have.Yes, Have.No, Have.Yes))
+        assertEquals("Auf dem Server, nicht auf dem Handy, im Netz nicht geprüft", placesSentence(Have.No, Have.Yes, Have.Unknown))
+        assertEquals("Nicht auf dem Handy und auf dem Server", placesSentence(Have.No, Have.No, null))
+    }
+
+    /** Card 5f02495f: a server title not on the phone – grey phone; a tap loads it, and its ring stands in the phone's place. */
+    @Test
+    fun aGreyPhoneLoadsOntoThePhone() {
+        var tapped = 0
+        var live by mutableStateOf<Float?>(null)
+        compose.setContent { LiDioTheme(dark = true) {
+            PlaceSymbols(Place(Have.No, live, onTap = { tapped++; live = Float.NaN }, tapLabel = "Auf dieses Telefon laden"), Place(Have.Yes), Place(Have.Unknown))
+        } }
+        compose.onNodeWithContentDescription("Auf dem Server, nicht auf dem Handy, im Netz nicht geprüft").assertExists()
+        compose.onNodeWithContentDescription("Auf dieses Telefon laden").performClick()
+        compose.waitForIdle()
+        assertEquals(1, tapped)
+        compose.onAllNodesWithContentDescription("Auf dieses Telefon laden").assertCountEquals(0)   // loading: no second download
     }
 
     /** Card d1799111: on an own playlist the title's menu ends in red with "Aus Playlist entfernen". */

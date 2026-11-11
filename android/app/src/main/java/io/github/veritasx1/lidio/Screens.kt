@@ -233,28 +233,30 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
             // Card 2aaf09ce: loading → a filling ring, waiting → a still dotted ring, loaded → the small arrow.
             val key = state.account?.let { Offline.downloadKey(it.id, track) }
             Offline.revision.intValue   // card 8df487e8: redraw when a download is removed
+            // Card 5f02495f (Olaf 11.11.2026): always three symbols – phone · server · internet, red where the title is, grey where
+            // not. Only what LiDio knows already; nothing is asked per row. A grey phone loads it onto this phone, the ring shows there.
             when {
                 unavailable -> {}
                 // Card 567ef35c: this title is being fetched – spinning until its first sound, "!" with the reason if that failed.
                 RowLoading(state.playback, track, ink.secondary, 16.dp) -> Box(Modifier.padding(end = 4.dp))
-                // From the internet but loaded onto this phone: the phone, not the cloud (card 66bd0f1b).
-                server.kind == ServerKind.Web && WebDownloads.fileFor(track) != null ->
-                    SymbolIcon(Symbol.Phone, ink.secondary, 14.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = tr("Auf diesem Telefon") })
-                // Neither on the server nor on the phone – out in the internet: a cloud (Olaf 05.10.2026).
-                server.kind == ServerKind.Web ->
-                    SymbolIcon(Symbol.Cloud, ink.tertiary, 15.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = tr("Im Internet") })
-                key != null && key in Offline.live -> Box(Modifier.padding(end = 8.dp)) {
-                    val p = Offline.live[key]
-                    if (p == null) WaitingRing(18.dp) else ProgressRing(p, ink.tint, 18.dp)
-                }
-                // Olaf 05.10.2026: where the title is – a small phone (on this phone: loaded, heard, own folders) or a small server.
-                server.kind == ServerKind.Local || state.account?.let { Offline.stored(context, it.id, track) } != null || WebDownloads.copyOf(track) != null ->
-                    SymbolIcon(Symbol.Phone, ink.secondary, 14.dp, modifier = Modifier.padding(end = 8.dp).semantics { contentDescription = tr("Auf diesem Telefon") })
-                // On the server: tap loads this one title onto the phone (Olaf 05.10.2026: single songs, not only whole playlists).
-                else -> Box(Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = tr("Auf dieses Telefon laden")) {
-                        state.account?.let { a -> Offline.download(context, a.id, server, listOf(track)) } }
-                    .semantics { contentDescription = tr("Auf deinem Server – antippen lädt aufs Telefon") }, contentAlignment = Alignment.Center) {
-                    SymbolIcon(Symbol.Server, ink.tertiary, 14.dp)
+                else -> {
+                    val web = server.kind == ServerKind.Web
+                    val hitKey = if (web) track.asHit(server).key else null
+                    val onPhone = server.kind == ServerKind.Local || (web && WebDownloads.fileFor(track) != null) || WebDownloads.copyOf(track) != null ||
+                        (!web && state.account?.let { Offline.stored(context, it.id, track) } != null)
+                    val live = if (!web && key != null && key in Offline.live) (Offline.live[key] ?: Float.NaN) else null
+                    val onServer = when {
+                        !web && server.kind != ServerKind.Local -> Have.Yes
+                        hitKey != null && (Keep.isOnServer(context, hitKey) || OwnCopy.of(context, hitKey) != null) -> Have.Yes
+                        else -> Have.Unknown
+                    }
+                    val onWeb = if (web) Have.Yes else Have.Unknown
+                    PlaceSymbols(
+                        Place(if (onPhone) Have.Yes else Have.No, live,
+                            onTap = if (!web) ({ state.account?.let { a -> Offline.download(context, a.id, server, listOf(track)) }; Unit }) else null,
+                            tapLabel = tr("Auf dieses Telefon laden")),
+                        Place(onServer), if (Variant.PRIVATE) Place(onWeb) else null,
+                        Modifier.padding(end = 6.dp))
                 }
             }
             if (track.duration > 0) Label(duration(track.duration), 13f, color = ink.secondary, tabular = true)

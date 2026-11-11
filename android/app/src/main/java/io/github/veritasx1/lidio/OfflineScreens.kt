@@ -93,7 +93,7 @@ fun DownloadButton(state: AppState, server: MusicServer, tracks: List<Track>, na
         when {
             complete -> SymbolIcon(Symbol.Check, ink.tint, 20.dp, weight = 2.6f)
             running > 0 || done > 0 -> Label("$done/$total", 12f, 600, ink.tint, tabular = true)
-            else -> SymbolIcon(Symbol.Downloaded, ink.tint, 24.dp)
+            else -> SymbolIcon(Symbol.Downloaded, LiRed, 24.dp)
         }
     }
     if (asking) Ask(if (complete) tr("Geladene Titel entfernen?") else tr("Laden abbrechen?"),

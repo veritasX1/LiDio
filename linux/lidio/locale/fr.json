@@ -895,5 +895,12 @@
  "Anmeldung abgelaufen – melde dich in den Einstellungen neu an.": "Connexion expirée – reconnecte-toi dans les réglages.",
  "Alle {size} aufs Telefon laden": "Charger les {size} sur le téléphone",
  "Auf den Server übernehmen": "Reprendre sur le serveur",
- "„Auf den Server übernehmen“ legt die Playlist in dieser Reihenfolge und mit Bild auf deinem Server an und lädt fehlende Titel über den LiDio-Lader in deine Mediathek – und aufs Telefon.": "« Reprendre sur le serveur » crée la playlist sur ton serveur dans cet ordre et avec son image, et charge les titres manquants dans ta bibliothèque via le LiDio-Lader – et sur le téléphone."
+ "„Auf den Server übernehmen“ legt die Playlist in dieser Reihenfolge und mit Bild auf deinem Server an und lädt fehlende Titel über den LiDio-Lader in deine Mediathek – und aufs Telefon.": "« Reprendre sur le serveur » crée la playlist sur ton serveur dans cet ordre et avec son image, et charge les titres manquants dans ta bibliothèque via le LiDio-Lader – et sur le téléphone.",
+ "auf dem Handy": "sur le téléphone",
+ "auf dem Server": "sur le serveur",
+ "im Netz": "sur internet",
+ " und ": " et ",
+ "nicht {places}": "pas {places}",
+ "{places} nicht geprüft": "{places} non vérifié",
+ " – Server grau, mit ↓ zum Laden": " – serveur en gris, ↓ pour télécharger"
 }
