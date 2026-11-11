@@ -274,6 +274,7 @@ class WinampWindow(Gtk.Window):
         scroll.connect("scroll", self._scrolled)
         self.area.add_controller(scroll)
         self.player.listeners.append(self._changed)
+        self.player.want_spectrum(True)      # the analyzer draws it (card de2337ad: posted only while asked for)
         # Drawn in step with the screen (GTK's frame clock), up to 60 frames a second while music plays.
         self._last_frame = 0
         self._frame = self.area.add_tick_callback(self._tick)
@@ -314,6 +315,7 @@ class WinampWindow(Gtk.Window):
             self.player.listeners.remove(self._changed)
         self.area.remove_tick_callback(self._frame); GLib.source_remove(self._scroll)
         self.player.want_wave = False
+        self.player.want_spectrum(False)
         self._save()
         return False
 

@@ -199,6 +199,21 @@ class VersionTest(unittest.TestCase):
         self.assertRegex(installed_version(), r"^\d{4}-\d{2}-\d{2} \([0-9a-f]{7,}\)$|^unbekannt$")
 
 
+class QuietPlayerTest(unittest.TestCase):
+    """Michelle 11.11. (card de2337ad): level and spectrum messages cost ~5 % CPU while playing – only while something shows them."""
+    def test_messages_only_when_wanted(self):
+        from lidio.player import Player
+        p = Player()
+        posts = lambda: (p.level_el.get_property("post-messages"), p.spectrum_el.get_property("post-messages"))
+        self.assertEqual((False, False), posts())               # from the start nobody looks
+        p.set_meter(True); self.assertEqual((True, False), posts())
+        p.set_meter(False); p.set_boost(True); self.assertEqual((True, False), posts())   # the boost's glow needs the peak
+        p.set_boost(False)
+        p.want_spectrum(True); p.want_spectrum(True); p.want_spectrum(False)
+        self.assertEqual((False, True), posts())                # one Winamp window still open
+        p.want_spectrum(False); self.assertEqual((False, False), posts())
+
+
 class ForeignPlaylistTest(unittest.TestCase):
     """Card 7efa5c90 (Olaf 11.11.): Emby's 403 on /Users/ItemAccess means another account made the playlist – LiDio offers a copy."""
     def test_403_is_not_yours(self):

@@ -92,11 +92,13 @@ class Player:
         self.limiter.set_property("enabled", False)
         # The peak (card 437eb092): for the level meter under the volume slider and the glow when the sound really overdrives.
         meter = Gst.ElementFactory.make("level", "pegel")
-        meter.set_property("interval", 33_333_333); meter.set_property("post-messages", True)
+        meter.set_property("interval", 33_333_333); meter.set_property("post-messages", False)
+        self.level_el = meter
         spec = Gst.ElementFactory.make("spectrum", "spectrum")
         spec.set_property("bands", 75); spec.set_property("interval", 16_666_667)   # 60 values a second, for a smooth analyzer
         spec.set_property("threshold", -80)
-        spec.set_property("post-messages", True); spec.set_property("message-magnitude", True)
+        spec.set_property("post-messages", False); spec.set_property("message-magnitude", True)
+        self.spectrum_el = spec
         for e in (self.eq, conv, caps, self.bass_eq, self.bass_room, self.pan, self.boost_gain, meter, self.limiter, spec):
             bin_.add(e)
         self.eq.link(conv); conv.link(caps); caps.link(self.bass_eq); self.bass_eq.link(self.bass_room)
@@ -297,7 +299,7 @@ class Player:
         return self.BOOST_MAX if self.boost else 1.0
 
     def set_boost(self, on):
-        self.boost = bool(on)
+        self.boost = bool(on); self._listen()
         if not self.boost and self.volume() > 1.0:
             self.boost_gain.set_property("volume", 1.0); self._changed("volume")
         self._bass_room()
@@ -326,7 +328,21 @@ class Player:
         self.limiter.set_property("enabled", self.boost and (v > 1.0 or db > 0.0))
 
     def set_meter(self, on):
-        self.meter = bool(on); self._changed("meter")
+        self.meter = bool(on); self._listen(); self._changed("meter")
+
+    def want_spectrum(self, on):
+        """A window that draws the spectrum (Winamp's analyzer) asks for it while it is open."""
+        self._spectrum_users = max(0, getattr(self, "_spectrum_users", 0) + (1 if on else -1))
+        self._listen()
+
+    def _listen(self):
+        """Michelle 11.11. (card de2337ad): level and spectrum posted 90 messages a second, read through to_string() and a regex –
+        ~5 % of the CPU while playing, window closed, nobody looking. They are posted only while something shows them: the level for
+        the meter and the boost's glow, the spectrum for an open Winamp window."""
+        if getattr(self, "level_el", None) is not None:
+            self.level_el.set_property("post-messages", bool(self.meter or self.boost))
+        if getattr(self, "spectrum_el", None) is not None:
+            self.spectrum_el.set_property("post-messages", getattr(self, "_spectrum_users", 0) > 0)
 
     def set_volume(self, v):
         v = max(0.0, min(self.max_volume, v))
