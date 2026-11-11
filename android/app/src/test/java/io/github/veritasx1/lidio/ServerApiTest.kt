@@ -329,4 +329,18 @@ class ServerApiTest {
         assertTrue(asked.any { it.contains("ParentId=t1") })   // the album search's answer, here the same canned list
         assertFalse(asked.any { it.contains("/Artists/AlbumArtists") })
     }
+
+    /** Card 7efa5c90 (Olaf 11.11.): Emby says 403 for a playlist another account made – that is "not yours", which LiDio offers
+     *  to copy, not "this server cannot share" (and not a wrong password). Its own playlist still reads the people as before. */
+    @Test
+    fun aPlaylistOfAnotherAccountIsNotYours() {
+        answers["/Users/ItemAccess"] = "status:403:Dir wurde kein Zugriff gewährt"
+        val server = MediaBrowserServer(ServerKind.Emby, base, "u1", "tok-1", "geraet-1")
+        val s = server.sharing("pl9")!!
+        assertTrue(s.foreign); assertFalse(s.canManage)
+        answers["/Users/ItemAccess"] = """{"Items":[{"Id":"u1","Name":"Olaf","UserItemShareLevel":"ManageDelete"},{"Id":"u2","Name":"Testperson","UserItemShareLevel":"None"}],"TotalRecordCount":2}"""
+        val own = server.sharing("pl1")!!
+        assertFalse(own.foreign); assertTrue(own.canManage); assertEquals(listOf("none"), own.users.map { it.level })
+        assertEquals("edc1d71b: the Lader counts from 1", 1, ladderPlace(0))
+    }
 }

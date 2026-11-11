@@ -36,8 +36,8 @@ object Http {
                 connection.outputStream.use { it.write(body.toByteArray()) }
             }
             val code = connection.responseCode
-            if (code == 401 || code == 403) throw ServerError(tr("Anmeldung abgelehnt – Benutzername oder Passwort stimmen nicht."))
-            if (code !in 200..299) throw ServerError(tr("Der Server antwortet mit Fehler {code}.", "code" to code))
+            if (code == 401 || code == 403) throw ServerError(tr("Anmeldung abgelehnt – Benutzername oder Passwort stimmen nicht."), status = code)
+            if (code !in 200..299) throw ServerError(tr("Der Server antwortet mit Fehler {code}.", "code" to code), status = code)
             return connection.inputStream.bufferedReader().use { it.readText() }
         } catch (e: ServerError) {
             throw e

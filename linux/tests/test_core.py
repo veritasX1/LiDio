@@ -70,6 +70,26 @@ class Servers(unittest.TestCase):
         self.assertNotIn("pw", s.stream_url(Track("1", "t", "a")))      # salted token, never the password
 
 
+class ForeignPlaylistTest(unittest.TestCase):
+    """Card 7efa5c90 (Olaf 11.11.): Emby's 403 on /Users/ItemAccess means another account made the playlist – LiDio offers a copy."""
+    def test_403_is_not_yours(self):
+        from lidio import servers
+        s = servers.MediaBrowser("emby", "http://127.0.0.1:9", "u1", "tok")
+        def no(path, **_p):
+            raise servers.ServerError("Anmeldung abgelehnt", 403)
+        s._get = no
+        r = s.sharing("pl9")
+        self.assertTrue(r.foreign); self.assertFalse(r.can_manage)
+        s._get = lambda path, **_p: {"Items": [{"Id": "u1", "UserItemShareLevel": "ManageDelete"}, {"Id": "u2", "Name": "Testperson", "UserItemShareLevel": "Read"}]}
+        r = s.sharing("pl1")
+        self.assertFalse(r.foreign); self.assertTrue(r.can_manage); self.assertEqual(["read"], [u.level for u in r.users])
+        def other(path, **_p):
+            raise servers.ServerError("Fehler 500", 500)
+        s._get = other
+        with self.assertRaises(servers.ServerError):
+            s.sharing("pl2")
+
+
 class Queue(unittest.TestCase):
     def test_order(self):
         from lidio.player import Player

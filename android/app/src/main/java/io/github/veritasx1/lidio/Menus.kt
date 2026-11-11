@@ -331,18 +331,42 @@ fun PinnedGrid(state: AppState, server: MusicServer) {
 /** Card f3cba42b: "Freigeben" – a playlist stays private unless shared: with everyone on this server or with chosen people,
  *  each to listen ("Hören") or also to change it ("Bearbeiten"), as far as the server can (Navidrome: only everyone). */
 @Composable
-fun ShareSheet(state: AppState, server: MusicServer, playlist: Playlist, onClose: () -> Unit) {
+fun ShareSheet(state: AppState, server: MusicServer, original: Playlist, onClose: () -> Unit) {
+    // Card 7efa5c90: after "Als eigene Kopie anlegen" the sheet goes on with the copy.
+    var playlist by remember(original.id) { mutableStateOf(original) }
+    ShareSheetFor(state, server, playlist, { playlist = it }, onClose)
+}
+
+@Composable
+private fun ShareSheetFor(state: AppState, server: MusicServer, playlist: Playlist, onCopy: (Playlist) -> Unit, onClose: () -> Unit) {
     val ink = Ink
     val scope = rememberCoroutineScope()
+    var copying by remember { mutableStateOf(false) }
     val (load, _) = rememberLoad(server, playlist.id, "freigabe") { server.sharing(playlist.id) ?: throw ServerError(tr("Dieser Server kann Playlists nicht freigeben.")) }
-    var everyone by remember { mutableStateOf<Boolean?>(null) }
-    val levels = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    var everyone by remember(playlist.id) { mutableStateOf<Boolean?>(null) }
+    val levels = remember(playlist.id) { androidx.compose.runtime.mutableStateMapOf<String, String>() }
     val s = load.value
     if (s != null && everyone == null) { everyone = s.everyone; s.users.forEach { levels[it.id] = it.level } }
     MenuSheet(tr("„{name}“ freigeben", "name" to playlist.name), tr("Ohne Freigabe ist die Playlist nur für dich."), onClose) {
         when {
             load.loading -> Label(tr("Wird geladen …"), 15f, color = ink.secondary, modifier = Modifier.padding(16.dp))
             load.error != null -> Label(load.error, 15f, color = ink.secondary, lines = 3, modifier = Modifier.padding(16.dp))
+            // Olaf 11.11. ("an Erika freigeben … nicht möglich"): another account made it – Emby lets only its maker share it,
+            // even an administrator. A copy of one's own can be shared at once, like "Zur Mediathek hinzufügen" in Apple Music.
+            s != null && s.foreign -> {
+                Label(tr("Diese Playlist hat ein anderes Konto angelegt – freigeben kann sie nur, wer sie angelegt hat. Eine eigene Kopie kannst du sofort freigeben."),
+                    15f, color = ink.secondary, lines = 4, modifier = Modifier.padding(16.dp))
+                MenuRow(if (copying) tr("Kopie wird angelegt …") else tr("Als eigene Kopie anlegen und freigeben"), Symbol.Share, last = true, color = ink.tint) {
+                    if (copying) return@MenuRow
+                    copying = true
+                    scope.launch {
+                        val copy = withContext(Dispatchers.IO) { runCatching { server.createPlaylist(playlist.name, server.playlist(playlist.id).second) }.getOrNull() }
+                        copying = false
+                        if (copy == null) state.notice = tr("Die Kopie ließ sich nicht anlegen.")
+                        else { LoadCache.clear(); state.notice = tr("„{name}“ ist jetzt deine eigene Playlist.", "name" to copy.name); onCopy(copy) }
+                    }
+                }
+            }
             s != null && !s.canManage -> Label(tr("Diese Playlist gehört jemand anderem – freigeben kann nur, wer sie angelegt hat."), 15f,
                 color = ink.secondary, lines = 3, modifier = Modifier.padding(16.dp))
             s != null -> {

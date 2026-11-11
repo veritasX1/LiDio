@@ -24,10 +24,13 @@ class TinyHttp(private val answer: (path: String) -> String?) {
                         while (true) { val line = input.readLine() ?: break; if (line.isEmpty()) break; line.split(": ", limit = 2).let { if (it.size == 2) headers[it[0]] = it[1] } }
                         headers.entries.firstOrNull { it.key.equals("Content-Length", true) }?.value?.toIntOrNull()?.let { n -> repeat(n) { input.read() } }
                         seen += String(target.toByteArray(Charsets.ISO_8859_1), Charsets.UTF_8) to headers
-                        val body = answer(target.substringBefore('?'))
+                        val raw = answer(target.substringBefore('?'))
+                        // "status:403:…" answers with that status (card 7efa5c90: Emby's "not yours").
+                        val status = raw?.let { Regex("""^status:(\d{3}):""").find(it)?.groupValues?.get(1)?.toInt() }
+                        val body = if (status != null) raw!!.substringAfter(':').substringAfter(':') else raw
                         val bytes = body?.let { if (it.startsWith("base64:")) java.util.Base64.getDecoder().decode(it.removePrefix("base64:")) else it.toByteArray() } ?: "{}".toByteArray()
                         val out = c.getOutputStream()
-                        out.write("HTTP/1.1 ${if (body == null) "404 Not Found" else "200 OK"}\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray())
+                        out.write("HTTP/1.1 ${status?.let { "$it Status" } ?: if (body == null) "404 Not Found" else "200 OK"}\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray())
                         out.write(bytes); out.flush()
                     }
                 }

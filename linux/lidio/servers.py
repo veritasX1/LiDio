@@ -9,7 +9,10 @@ CLIENT, VERSION = "LiDio", "0.1"
 
 
 class ServerError(Exception):
-    pass
+    """status: the HTTP status when the server said no (card 7efa5c90: 403 on a playlist means "not yours")."""
+    def __init__(self, message="", status=0):
+        super().__init__(message)
+        self.status = status
 
 
 @dataclass
@@ -76,6 +79,7 @@ class Sharing:
     everyone: bool
     per_user: bool
     can_manage: bool = True
+    foreign: bool = False   # card 7efa5c90: another account made it – only its maker may share it (Emby: 403)
 
 
 class MissingNote:
@@ -159,8 +163,8 @@ def _request(url, headers=None, data=None, method=None, timeout=20):
             return json.loads(raw) if raw[:1] in (b"{", b"[") else raw
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
-            raise ServerError(_("Anmeldung abgelehnt – Benutzername oder Passwort stimmen nicht.")) from e
-        raise ServerError(_("Der Server antwortet mit Fehler {code}.", code=e.code)) from e
+            raise ServerError(_("Anmeldung abgelehnt – Benutzername oder Passwort stimmen nicht."), e.code) from e
+        raise ServerError(_("Der Server antwortet mit Fehler {code}.", code=e.code), e.code) from e
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         raise ServerError(_("Der Server ist nicht erreichbar.")) from e
 
@@ -387,7 +391,13 @@ class MediaBrowser:
     def sharing(self, playlist_id):
         """Emby 4.9: access per item; Jellyfin 10.9: the playlist's Shares + OpenAccess."""
         if self.kind == "emby":
-            everyone = self._get("/Users/ItemAccess", ItemId=playlist_id).get("Items", [])
+            # Olaf 11.11. ("an Erika … nicht möglich"): Emby answers 403 when another account made the playlist, even to an admin.
+            try:
+                everyone = self._get("/Users/ItemAccess", ItemId=playlist_id).get("Items", [])
+            except ServerError as e:
+                if e.status == 403:
+                    return Sharing([], False, True, False, foreign=True)
+                raise
             me = next((u.get("UserItemShareLevel") for u in everyone if u.get("Id") == self.user_id), "None") or "None"
             users = [ShareUser(u["Id"], u.get("Name") or "?", {"Read": "read", "None": "none", "": "none"}.get(u.get("UserItemShareLevel") or "", "write"))
                      for u in everyone if u.get("Id") != self.user_id]

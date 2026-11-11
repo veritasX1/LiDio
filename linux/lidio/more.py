@@ -517,6 +517,19 @@ class MoreMixin:
         def show(s):
             if s is None:
                 page.add(Adw.PreferencesGroup(description=_("Dieser Server erlaubt keine Freigabe von Playlists."))); return
+            if s.foreign:
+                # Card 7efa5c90: a copy of one's own can be shared at once (like "Zur Mediathek hinzufügen" in Apple Music).
+                fg = Adw.PreferencesGroup(title=f"„{p.name}“", description=_("Diese Playlist hat ein anderes Konto angelegt – freigeben kann sie nur, wer sie angelegt hat. Eine eigene Kopie kannst du sofort freigeben."))
+                copy = Gtk.Button(label=_("Als eigene Kopie anlegen und freigeben"), css_classes=["suggested-action", "pill"], halign=Gtk.Align.CENTER, margin_top=12)
+                fg.add(copy); page.add(fg)
+
+                def make(*_a):
+                    copy.set_sensitive(False); copy.set_label(_("Kopie wird angelegt …"))
+                    run(lambda: self.server.create_playlist(p.name, self.server.playlist(p.id)[1]),
+                        lambda c: (d.close(), self.toast(_("„{name}“ ist jetzt deine eigene Playlist.", name=c.name)), self.share_dialog(c)),
+                        lambda m: (copy.set_sensitive(True), copy.set_label(_("Als eigene Kopie anlegen und freigeben")), self.toast(m)))
+                copy.connect("clicked", make)
+                return
             g = Adw.PreferencesGroup(title=f"„{p.name}“", description=_("Wer auf diesem Server die Playlist sehen darf. Mehr nicht – nichts verlässt deinen Server."))
             everyone = Adw.SwitchRow(title=_("Für alle auf diesem Server"), subtitle=_("Alle dürfen zuhören"), active=s.everyone)
             g.add(everyone); page.add(g)

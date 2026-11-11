@@ -62,7 +62,9 @@ object MissingNote {
 /** Card f3cba42b: who may use a playlist. level: "none", "read" (listen), "write" (also change it). */
 data class ShareUser(val id: String, val name: String, val level: String)
 /** What a server can share: per user (Emby, Jellyfin) and/or "everyone on this server" (all three). */
-data class Sharing(val users: List<ShareUser>, val everyone: Boolean, val perUser: Boolean, val canManage: Boolean = true)
+data class Sharing(val users: List<ShareUser>, val everyone: Boolean, val perUser: Boolean, val canManage: Boolean = true,
+                   /** Card 7efa5c90 (Olaf 11.11.): another account made it – the server lets only its maker share it (Emby: 403). */
+                   val foreign: Boolean = false)
 
 /** An artist's page like Apple Music's: the picture, the top titles, albums, singles & EPs, playlists, the text about them and
  *  similar artists – each from the source's own data (nothing is looked up elsewhere). */
@@ -305,7 +307,8 @@ enum class ServerKind(val label: String) { Navidrome("Navidrome"), Jellyfin("Jel
     /** The web source as a source of its own (cards 6c9ba022, d1f83bf9) – only where the variant has one. */
     Web(Variant.MUSIC) }
 
-class ServerError(message: String, cause: Throwable? = null) : Exception(message, cause)
+/** [status]: the HTTP status when the server said no (card 7efa5c90: 403 on a playlist is "not yours", not a wrong password). */
+class ServerError(message: String, cause: Throwable? = null, val status: Int = 0) : Exception(message, cause)
 
 /** "3:07" or "1:02:45". */
 fun duration(seconds: Int): String {

@@ -456,7 +456,10 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     /** Emby 4.9: per-item access (None/Read/Write/Manage…); Jellyfin 10.9: the playlist's Shares + OpenAccess. */
     override fun sharing(playlistId: String): Sharing? = runCatching {
         if (kind == ServerKind.Emby) {
-            val all = get("/Users/ItemAccess", "ItemId" to playlistId).arr("Items").objects()
+            // Card 7efa5c90 (Olaf 11.11.: "an Erika freigeben … nicht möglich"): Emby answers 403 when another account made the
+            // playlist – even to an administrator. That is "not yours", not "the server cannot share".
+            val all = try { get("/Users/ItemAccess", "ItemId" to playlistId).arr("Items").objects() }
+                catch (e: ServerError) { if (e.status == 403) return@runCatching Sharing(emptyList(), false, true, canManage = false, foreign = true) else throw e }
             val me = all.firstOrNull { it.id() == userId }?.optString("UserItemShareLevel") ?: "None"
             val users = all.filter { it.id() != userId }.map { u ->
                 ShareUser(u.id(), u.str("Name") ?: "?", when (u.optString("UserItemShareLevel")) { "Read" -> "read"; "None", "" -> "none"; else -> "write" })
