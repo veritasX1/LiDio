@@ -179,7 +179,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
 
         # ---- sidebar ----
         # Card a9a752f0 (Olaf: too little glass): in the Modern look the sidebar floats as glass over the content (macOS 27).
-        side = GlassBox(None, radius=18, lens=False, orientation=Gtk.Orientation.VERTICAL); self.side = side
+        side = GlassBox(None, radius=18, lens=False, blur=24.0, least_tint=0.62, orientation=Gtk.Orientation.VERTICAL); self.side = side
         self.search = Gtk.SearchEntry(placeholder_text=_("Suchen"), margin_start=10, margin_end=10, margin_top=10, margin_bottom=4)
         self.search.connect("search-changed", self._search_changed)
         # Card bc1257a8: Enter searches at once (typing waits for a pause).
@@ -533,15 +533,42 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
     def push(self, page):
         self.nav.push(page)
 
-    def _scroll(self, child):
+    def _scroll(self, child, bleed=False):
+        """bleed: the page's sideways shelves run on under the glass sidebar (Olaf 11.11.: „ja“) – see glass_inset."""
         s = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
         # Modern: room below the last row, so the floating player never covers it.
         if self.app._setting("modern", True):
             child.set_margin_bottom(max(child.get_margin_bottom(), 96))
             child.set_margin_top(max(child.get_margin_top(), 46))     # card a9a752f0: under the floating toolbar
-            child.set_margin_start(max(child.get_margin_start(), 244))   # … and beside the floating glass sidebar
+            if bleed:
+                self.glass_inset(child)
+            else:
+                child.set_margin_start(max(child.get_margin_start(), 244))   # … and beside the floating glass sidebar
         s.set_child(child)
         return s
+
+    SIDE_ROOM = 244
+
+    def glass_inset(self, w):
+        """Olaf 11.11. („Seitenleiste durchlaufen: ja“), like Music on macOS 27: a shelf that scrolls sideways reaches under the glass
+        sidebar – its first tile starts beside it, the next ones pass beneath the glass; headings and text keep their room beside it.
+        Called again for what a page adds later (each widget is moved once)."""
+        if not self.app._setting("modern", True) or getattr(w, "glass_inset_done", False):
+            return
+        if isinstance(w, Gtk.Box) and w.get_orientation() == Gtk.Orientation.VERTICAL and set(w.get_css_classes()) <= {"vertical"}:
+            c = w.get_first_child()
+            while c is not None:
+                self.glass_inset(c); c = c.get_next_sibling()
+            return          # a plain column: what comes into it later is moved when the page asks again
+        w.glass_inset_done = True
+        if isinstance(w, Gtk.ScrolledWindow) and w.get_policy()[1] == Gtk.PolicyType.NEVER:
+            inner = w.get_child()
+            if isinstance(inner, Gtk.Viewport):
+                inner = inner.get_child()
+            if inner is not None:
+                inner.set_margin_start(inner.get_margin_start() + self.SIDE_ROOM)
+            return
+        w.set_margin_start(w.get_margin_start() + self.SIDE_ROOM)
 
     def _loading(self):
         return Adw.StatusPage(title=_("Wird geladen …"))

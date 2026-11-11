@@ -24,7 +24,12 @@ def shot(name):
     paintable.snapshot(snap, width, height)
     node = snap.to_node()
     if node:
-        tex = w.get_renderer().render_texture(node, Graphene.Rect().init(0, 0, width, height))
+        # Broadway's own renderer leaves blur out – the Cairo renderer draws every node as the real screen does.
+        from gi.repository import Gsk, Gdk
+        r = Gsk.CairoRenderer()
+        r.realize_for_display(Gdk.Display.get_default())
+        tex = r.render_texture(node, Graphene.Rect().init(0, 0, width, height))
+        r.unrealize()
         tex.save_to_png(os.path.join(out, name + ".png"))
         print("Bild:", name, flush=True)
 
@@ -241,6 +246,33 @@ def step(i=0):
     elif s == "gaps":
         names = [("Weiter", w.next_btn), ("Tempo", w.speed_slot), ("Wiederholen", w.repeat_btn)]
         print("Lage", [(n, round(b.compute_bounds(w)[1].get_x()), b.get_width()) for n, b in names], flush=True)
+    elif s.startswith("shelf:"):
+        # Olaf 11.11. ("Seitenleiste durchlaufen: ja"): the first sideways shelf on the page – scrolled by <px>, then where its tiles
+        # and the page's heading are (x in the window) and whether the glass sidebar lies over them.
+        found = []
+        def find(wd):
+            if isinstance(wd, Gtk.ScrolledWindow) and wd.get_policy()[1] == Gtk.PolicyType.NEVER and wd.get_mapped():
+                found.append(wd); return
+            c = wd.get_first_child()
+            while c is not None:
+                find(c); c = c.get_next_sibling()
+        find(w.nav.get_visible_page())
+        # the longest shelf – the one that really scrolls
+        sh = max(found, key=lambda x: x.get_hadjustment().get_upper(), default=None)
+        if sh is None:
+            print("Regal: keins", flush=True)
+        else:
+            sh.get_hadjustment().set_value(float(arg))
+            def report():
+                inner = sh.get_child().get_child()
+                xs = []
+                c = inner.get_first_child()
+                while c is not None:
+                    xs.append(round(c.compute_bounds(w)[1].get_x())); c = c.get_next_sibling()
+                side = w.side.compute_bounds(w)[1]
+                print("Regal x", round(sh.compute_bounds(w)[1].get_x()), "Kacheln", xs[:5], "Leiste bis", round(side.get_x() + side.get_width()), flush=True)
+                return False
+            GLib.timeout_add(300, report)
     elif s == "quit":
         app.player.stop(); app.quit(); return False
     print("Schritt:", s, flush=True)

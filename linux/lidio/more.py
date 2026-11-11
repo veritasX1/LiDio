@@ -576,12 +576,13 @@ class MoreMixin:
                 if items:
                     heading(slots[key], title)
                     slots[key].append(shelf([self.album_tile(a) for a in items]))
+                    self.glass_inset(slots[key])
 
             def failed(text):
                 # Michelle 10.11.: Start stayed empty with a refused sign-in – a banner at the top says why (a status page did not
                 # fit the shelf's height).
                 if key == "recent":
-                    slots[key].append(self.problem_banner(text))
+                    slots[key].append(self.problem_banner(text)); self.glass_inset(slots[key])
                 self.toast(text)
             run(lambda: self.server.albums(key, 20), show, failed)
         albums("recent", _("Zuletzt gespielt"))
@@ -591,7 +592,7 @@ class MoreMixin:
         albums("newest", _("Neu hinzugefügt"))
         albums("frequent", _("Oft gehört"))
         box.append(Gtk.Box(height_request=30))
-        return self._page(_("Start"), self._scroll(box))
+        return self._page(_("Start"), self._scroll(box, bleed=True))
 
     def new_page(self):
         """Card bb728258: "Neu" like Music on macOS 26 – wide picture cards on top (eyebrow, title, artist), "Neueste Titel" as a grid
@@ -626,7 +627,7 @@ class MoreMixin:
             for a in albums[:8]:
                 row.append(card(a))
             sc = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER, hscrollbar_policy=Gtk.PolicyType.AUTOMATIC, min_content_height=290)
-            sc.set_child(row); hero.append(sc)
+            sc.set_child(row); hero.append(sc); self.glass_inset(hero)
             # "Neueste Titel": the first titles of the newest albums, four rows per column like Music's grid.
             run(lambda: [t for a in albums[:6] for t in self.server.album(a.id)[1][:3]][:16], show_songs)
 
@@ -649,15 +650,15 @@ class MoreMixin:
             for i, t in enumerate(tracks):
                 grid.attach(song_row(t, tracks), i // 4, i % 4, 1, 1)
             sc = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER, hscrollbar_policy=Gtk.PolicyType.AUTOMATIC, min_content_height=210)
-            sc.set_child(grid); songs.append(sc)
+            sc.set_child(grid); songs.append(sc); self.glass_inset(songs)
 
         def show_added(albums):
             if albums:
                 heading(added, _("Neu hinzugefügt"))
-                added.append(shelf([self.album_tile(a) for a in albums]))
+                added.append(shelf([self.album_tile(a) for a in albums])); self.glass_inset(added)
         run(lambda: self.server.albums("year", 12), show_hero)
         run(lambda: self.server.albums("newest", 20), show_added)
-        return self._page(_("Neu"), self._scroll(box))
+        return self._page(_("Neu"), self._scroll(box, bleed=True))
 
     def _mix_tile(self, title, sub, kind, css):
         b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, width_request=180)

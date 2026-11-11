@@ -416,8 +416,13 @@ class GlassBox(Gtk.Box):
     # Michelle 11.11. (headless, hell/dunkel): σ 2.5 let cover edges run through like a clear window – Kit 27: large 16, small 6.
     BLUR = 10.0
 
-    def __init__(self, source, radius=None, lens=True, **kw):
+    def __init__(self, source, radius=None, lens=True, blur=None, least_tint=None, **kw):
         super().__init__(**kw)
+        # Olaf 11.11. („Seitenleiste durchlaufen: ja“): the sidebar has shelves passing beneath it – their writing must not cross
+        # the sidebar's own, so it is blurred more and tinted at least [least_tint] (the capsule stays nearly clear).
+        if blur is not None:
+            self.BLUR = blur
+        self.least_tint = least_tint
         self.radius = radius           # None = a capsule (half the height)
         # Olaf 11.11. („der inhalt hängt beim scrollen hinterher“): the bent band draws the whole content again per frame – only where
         # it shows (the capsule, top and bottom); the tall sidebar goes without.
@@ -494,7 +499,7 @@ class GlassBox(Gtk.Box):
                 mean = tuple(sum(c[k] for c in worst) / len(worst) for k in range(3))
                 # Michelle 11.11.: measured 4.5:1 left 4.27:1 on screen – the sheen and the bent edge brighten what the mean
                 # does not see; 5:1 as the aim leaves that room.
-                self.tint_alpha = glass_tint_alpha(mean, self.dark, need=5.0)
+                self.tint_alpha = max(glass_tint_alpha(mean, self.dark, need=5.0), self.least_tint or 0)
                 self.queue_draw()
         except Exception as e:  # noqa: BLE001 – measuring is a nicety; the fixed tint stays
             print("LiDio: Glas-Messung –", e, flush=True)
@@ -554,7 +559,7 @@ class GlassBox(Gtk.Box):
             s.pop()
         s.pop(); s.pop()
         # The tint: as light/dark as needed for 4.5:1 over what is behind (measured), else the old fixed value.
-        a = self.tint_alpha if self.tint_alpha is not None else (0.55 if self.dark else 0.6)   # until the first measurement
+        a = max(self.tint_alpha if self.tint_alpha is not None else (0.55 if self.dark else 0.6), self.least_tint or 0)   # until the first measurement
         tint = Gdk.RGBA(); tint.parse(f"rgba(44,44,46,{a:.3f})" if self.dark else f"rgba(255,255,255,{a:.3f})")
         s.append_color(tint, rect)
         self._sheen_and_edge(s, rect, rr, h)
