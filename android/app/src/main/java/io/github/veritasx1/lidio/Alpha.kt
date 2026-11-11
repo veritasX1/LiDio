@@ -104,12 +104,13 @@ object AzStore {
     private const val WEEK = 7L * 24 * 3600 * 1000
     private fun prefs(context: android.content.Context) = context.getSharedPreferences("a-bis-z", android.content.Context.MODE_PRIVATE)
     fun get(context: android.content.Context, account: String?, list: String, letter: String): Int? {
-        val p = prefs(context); val k = "$account:$list:$letter"
+        // v2: 0.4.41 kept places „corrected“ one row too early (Michelle 11.11.) – those are not used any more.
+        val p = prefs(context); val k = "v2:$account:$list:$letter"
         val at = p.getLong("$k:zeit", 0)
         return if (System.currentTimeMillis() - at < WEEK && p.contains(k)) p.getInt(k, 0) else null
     }
     fun put(context: android.content.Context, account: String?, list: String, letter: String, offset: Int) {
-        val k = "$account:$list:$letter"
+        val k = "v2:$account:$list:$letter"
         prefs(context).edit().putInt(k, offset).putLong("$k:zeit", System.currentTimeMillis()).apply()
     }
 }

@@ -75,6 +75,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.first
 
 // ---------- building blocks ----------
@@ -461,6 +462,9 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
     // nothing the list does by itself) asks for the page before.
     val pullUp = rememberPullUp(pages, list)
     val jumpJob = remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    // Michelle 11.11.: M, then W 0.3 s later – M won. Only the letter last asked for may move the list, one jump at a time.
+    val wanted = remember { mutableStateOf("") }
+    val jumpLock = remember { kotlinx.coroutines.sync.Mutex() }
     // Near the end: the next page.
     LaunchedEffect(list, pages) {
         androidx.compose.runtime.snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
@@ -516,7 +520,7 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
                 if (index < 0) null else index + (list.layoutInfo.totalItemsCount - albumSections.sumOf { 1 + (it.second.size + 1) / 2 } - (if (pages.loading || pages.error != null) 1 else 0))
             }, Modifier.align(Alignment.CenterEnd).padding(bottom = LocalBottomChrome.current)) { letter ->
                 // Michelle 11.11.: a tap during a search was lost – the last tap wins, the one before is called off.
-                jumpJob.value?.cancel()
+                jumpJob.value?.cancel(); wanted.value = letter
                 jumpJob.value = scope.launch {
                     // Olaf's Emby on a Pi needs a moment for the ~14 looks – it says so at once (laden verschleiern), and a letter found
                     // is kept for this list.
@@ -528,6 +532,7 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
                     at?.let { albumStarts[letter] = it }
                     android.util.Log.i("LiDioAZ", "alben buchstabe=$letter ziel=$at geladen=${pages.start}+${pages.items.size}")
                     if (at == null) { state.notice = tr("„{letter}“ ließ sich gerade nicht finden.", "letter" to letter); return@launch }
+                    if (wanted.value != letter) return@launch
                     if (at - pages.start in pages.items.indices) {
                         // Already loaded: to the heading of the album's letter section.
                         var index = 0
@@ -535,8 +540,11 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
                         list.scrollToItem(index + (list.layoutInfo.totalItemsCount - albumSections.sumOf { 1 + (it.second.size + 1) / 2 } - (if (pages.loading || pages.error != null) 1 else 0)))
                         return@launch
                     }
-                    pages.jump(at)
-                    list.scrollToItem(2)
+                    jumpLock.withLock {
+                        if (wanted.value != letter) return@launch
+                        pages.jump(at)
+                        if (wanted.value == letter) list.scrollToItem(2)
+                    }
                 }
             }
         }
@@ -553,15 +561,13 @@ fun LazyListScope.pageFooter(pages: Pages<*>) {
 /** Card 121e96f0 (Michelle: the first jump to M took ~21 s, W ~27 s – 15 halving looks on the Pi): one counting question guesses the
  *  place, the list loads around it at once, and the letter's first entry is looked for in that page – exact, without the halving.
  *  Only when the boundary is not in the page (the guess far off) the halving follows. Returns the exact place. */
+@Suppress("UNUSED_PARAMETER")
 suspend fun <T> quickPlace(letter: String, pages: Pages<T>, sortName: (T) -> String, guess: () -> Int?, exact: () -> Int?): Int? {
+    // Michelle 11.11.: the counting question was exact in every measurement (titles M, W, K; albums M), while correcting it in the
+    // page made it worse (Emby orders within a letter its own way) – the count is taken as it is; the halving only when it fails.
     val g = withContext(Dispatchers.IO) { guess() }
-    android.util.Log.i("LiDioAZ", "schaetzung buchstabe=$letter ziel~$g")
-    if (g != null) {
-        pages.jump(maxOf(0, g - 60), 200)
-        val i = pages.items.indexOfFirst { !beforeLetter(sortName(it), letter) }
-        if (i > 0 || (i == 0 && pages.start == 0)) return (pages.start + i).also { android.util.Log.i("LiDioAZ", "genau=$it aus der Seite") }
-    }
-    return withContext(Dispatchers.IO) { exact() }
+    android.util.Log.i("LiDioAZ", "zaehlung buchstabe=$letter ziel=$g")
+    return g ?: withContext(Dispatchers.IO) { exact() }
 }
 
 /** The user pulls past the top of a list that starts in the middle (after a jump): the page before comes – once per pull. */
@@ -606,6 +612,9 @@ fun TracksScreen(state: AppState, server: MusicServer) {
     // nothing the list does by itself) asks for the page before.
     val pullUp = rememberPullUp(pages, list)
     val jumpJob = remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    // Michelle 11.11.: M, then W 0.3 s later – M won. Only the letter last asked for may move the list, one jump at a time.
+    val wanted = remember { mutableStateOf("") }
+    val jumpLock = remember { kotlinx.coroutines.sync.Mutex() }
     val scope = rememberCoroutineScope()
     LaunchedEffect(list, pages) {
         androidx.compose.runtime.snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
@@ -655,7 +664,7 @@ fun TracksScreen(state: AppState, server: MusicServer) {
                 if (i < 0) null else i + (list.layoutInfo.totalItemsCount - rows.size - (if (pages.loading || pages.error != null) 1 else 0))
             }, Modifier.align(Alignment.CenterEnd).padding(bottom = LocalBottomChrome.current)) { letter ->
                 // Michelle 11.11.: a tap during a search was lost – the last tap wins, the one before is called off.
-                jumpJob.value?.cancel()
+                jumpJob.value?.cancel(); wanted.value = letter
                 jumpJob.value = scope.launch {
                     // Michelle 11.11.: once a tap on M moved nothing – a failed search now says so, and a place already loaded is
                     // scrolled to instead of being left silently.
@@ -667,6 +676,7 @@ fun TracksScreen(state: AppState, server: MusicServer) {
                     at?.let { starts[letter] = it }
                     android.util.Log.i("LiDioAZ", "titel buchstabe=$letter ziel=$at geladen=${pages.start}+${pages.items.size}")
                     if (at == null) { state.notice = tr("„{letter}“ ließ sich gerade nicht finden.", "letter" to letter); return@launch }
+                    if (wanted.value != letter) return@launch
                     val loaded = at - pages.start
                     if (loaded in pages.items.indices) {
                         val track = pages.items[loaded]
@@ -674,8 +684,11 @@ fun TracksScreen(state: AppState, server: MusicServer) {
                         if (i >= 0) list.scrollToItem(i + (list.layoutInfo.totalItemsCount - rows.size - (if (pages.loading || pages.error != null) 1 else 0)))
                         return@launch
                     }
-                    pages.jump(at)
-                    list.scrollToItem(2)
+                    jumpLock.withLock {
+                        if (wanted.value != letter) return@launch
+                        pages.jump(at)
+                        if (wanted.value == letter) list.scrollToItem(2)
+                    }
                 }
             }
         }

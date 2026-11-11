@@ -640,6 +640,7 @@ class Pages<T>(private val pageSize: Int, private val fetch: (offset: Int, size:
             val first = withContext(Dispatchers.IO) { fetch(offset, size) }
             items = first
             if (first.size < size) done = true
+        } catch (e: kotlinx.coroutines.CancellationException) { loading = false; throw e   // a newer jump took over
         } catch (e: ServerError) { error = e.message } catch (e: Exception) { error = tr("Unerwartete Antwort vom Server.") }
         loading = false
     }
