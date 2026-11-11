@@ -293,6 +293,7 @@ private fun ToneButton(state: AppState, white: Color, soft: Color, level: Int, s
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun Big(symbol: Symbol, label: String, size: Dp, onLongClick: (() -> Unit)? = null, longLabel: String? = null, onClick: () -> Unit) {
     Box(Modifier.size(size + 24.dp).clip(CircleShape).combinedClickable(role = Role.Button, onClickLabel = label, onClick = onClick,
