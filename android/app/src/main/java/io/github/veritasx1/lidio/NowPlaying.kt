@@ -1,5 +1,7 @@
 package io.github.veritasx1.lidio
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.selection.toggleable
 import io.github.veritasx1.lidio.i18n.tr
 
 import androidx.compose.animation.core.animateDpAsState
@@ -412,6 +414,7 @@ private fun LyricsView(lines: List<LyricLine>, position: Long, modifier: Modifie
 /** The queue like Music on iOS (card 81b01b4a): "Verlauf" above (scroll up), "Als Nächstes", then what Autoplay added.
  *  ≡ on the right drags a title to another place; swiping a title to the left removes it. */
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun QueueView(playback: Playback, server: MusicServer, modifier: Modifier) {
     val white = Color.White
     val soft = Color.White.copy(alpha = 0.55f)
@@ -468,12 +471,14 @@ private fun QueueView(playback: Playback, server: MusicServer, modifier: Modifie
     }
     LazyColumn(modifier.fillMaxWidth(), state = list) {
         if (history.isNotEmpty()) {
-            item { Label(tr("Verlauf"), 17f, 700, white, Modifier.padding(top = 4.dp, bottom = 6.dp)) }
+            // Michelle 11.11.: the heading went out of sight while its rows were still there – it sticks on top like in Music.
+            stickyHeader(key = "verlauf") { VerlaufHeading(white) }
             items(history, key = { "h${it.index}-${it.value.id}" }) { (i, t) -> row(i, t, dim = true, movable = false) }
         } else if (heard.isNotEmpty()) {
             // Michelle 11.11. (3391e845): at the start of a list there was no history – like Apple Music, what was heard last (a tap
             // plays it). Scrolled up to see it; the list opens at „Als Nächstes“.
-            item { Label(tr("Verlauf"), 17f, 700, white, Modifier.padding(top = 4.dp, bottom = 6.dp)) }
+            // Michelle 11.11.: the heading went out of sight while its rows were still there – it sticks on top like in Music.
+            stickyHeader(key = "verlauf") { VerlaufHeading(white) }
             items(heard, key = { "z-${it.id}" }) { t ->
                 Row(Modifier.fillMaxWidth().height(60.dp).clickable { playback.play(server, listOf(t)) }
                     .semantics { contentDescription = tr("{title} von {artist}", "title" to t.title, "artist" to t.artist) },
@@ -507,13 +512,21 @@ private fun QueueView(playback: Playback, server: MusicServer, modifier: Modifie
     }
 }
 
+/** „Verlauf“ above the played titles – a heading for TalkBack, sticking on top while its rows show. */
+@Composable
+private fun VerlaufHeading(white: Color) {
+    Label(tr("Verlauf"), 17f, 700, white, Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.35f)).padding(top = 4.dp, bottom = 6.dp)
+        .semantics { heading() })
+}
+
 /** A capsule beside „Als Nächstes“: on = white with the symbol dark, off = a light glass with the symbol white (Apple Music). */
 @Composable
 private fun QueueCapsule(symbol: Symbol, label: String, on: Boolean, onClick: () -> Unit) {
     Box(Modifier.padding(start = 8.dp).size(48.dp, 32.dp).clip(RoundedCornerShape(16.dp))
         .background(if (on) Color.White else Color.White.copy(alpha = 0.16f))
-        .clickable(role = Role.Switch, onClick = onClick)
-        .semantics { contentDescription = label; stateDescription = if (on) tr("Ein") else tr("Aus") }, contentAlignment = Alignment.Center) {
+        // Michelle 11.11. (3391e845): TalkBack/uiautomator saw no state – toggleable makes it checkable/checked like a switch.
+        .toggleable(value = on, role = Role.Switch, onValueChange = { onClick() })
+        .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         SymbolIcon(symbol, if (on) Color(0xFF1C1C1E) else Color.White, 18.dp, weight = 2.2f)
     }
 }
