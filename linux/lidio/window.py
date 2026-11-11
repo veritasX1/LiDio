@@ -907,8 +907,6 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                     box.append(b)
             box.append(Gtk.Box(height_request=30))
         run(lambda: self.server.search(q), show, self.toast)
-        self.sidebar.unselect_all()
-        self.nav.replace([self._page(_("Suchen"), self._scroll(box))])
 
     # ---------- queue & lyrics panel ----------
     def _queue_panel(self):
