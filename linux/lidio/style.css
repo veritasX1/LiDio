@@ -108,6 +108,8 @@ window.modern .side-panel { margin: 8px 0 8px 8px; border-radius: 18px; backgrou
   border: 1px solid alpha(@window_fg_color, 0.07); box-shadow: 0 6px 24px alpha(black, 0.08); }
 /* Card a9a752f0: floating over the content as glass – GlassBox paints it; below the toolbar (54 px), not under the window's buttons. */
 window.modern .side-panel.glass { margin: 54px 0 12px 8px; }
+/* Card 80ec836d: narrow, the capsule runs under the sidebar's place – the sidebar ends 8 px above it (capsule ~58 px + 14 px). */
+window.modern .side-panel.glass.above-capsule { margin-bottom: 7.8rem; }   /* until measured, as above */
 window.modern .side-panel.glass:not(.no-glass) { background: transparent; border-color: transparent; }
 window.modern .side-panel .navigation-sidebar { background: transparent; }
 window.modern .sidebar-pane, window.modern .sidebar-pane > * { background: transparent; }
@@ -212,4 +214,4 @@ popover.boost-pct.over label { color: #2a0b0b; }
 
 /* Michelle 11.11. (card b1ebba39): while the player capsule floats at the bottom, a toast stands above it, not under its glass.
    Capsule ~81 px + its 14 px margin + a gap; in rem it grows with the text like the capsule. */
-toastoverlay.over-capsule > toast { margin-bottom: 6.6rem; }
+toastoverlay.over-capsule > toast { margin-bottom: 7.8rem; }   /* until measured – window.py _keep_clear_of_capsule sets the px */

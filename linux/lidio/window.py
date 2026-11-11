@@ -243,6 +243,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.toasts = Adw.ToastOverlay(child=self.content_over)
         keep_clear = lambda *_a: (self.toasts.add_css_class if self.capsule.get_visible() else self.toasts.remove_css_class)("over-capsule")
         self.capsule.connect("notify::visible", keep_clear); keep_clear()
+        GLib.idle_add(lambda: self._keep_clear_of_capsule() and False)
         # Michelle 11.11.: at 1024 px the progress bar stayed ~80 px – narrow windows leave shuffle and repeat out of the capsule (they
         # stay in the menu and on the keyboard), so the bar gets its room, like Apple's compact player.
         try:
@@ -259,6 +260,16 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self.inner.connect("notify::collapsed", self._side_for_panel)
             self.inner.connect("notify::show-sidebar", self._side_for_panel)
             self.add_breakpoint(bp)
+            # Michelle 11.11. (card 80ec836d): below ~1000 px the capsule beside the sidebar had less room than its own minimum – the
+            # progress bar shrank to 10 px. Narrower still, the capsule takes the whole width and the sidebar ends above it (Music's
+            # compact layout). Adw uses the last matching breakpoint, so this one carries the wider one's setters, too.
+            narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 1000sp"))
+            narrow.add_setter(self.shuffle_btn, "visible", False)
+            narrow.add_setter(self.repeat_btn, "visible", False)
+            narrow.add_setter(self.inner, "collapsed", True)
+            narrow.connect("apply", lambda *_a: (setattr(self, "_narrow", True), self._place_capsule()))
+            narrow.connect("unapply", lambda *_a: (setattr(self, "_narrow", False), self._place_capsule()))
+            self.add_breakpoint(narrow)
         except Exception as e:      # noqa: BLE001 – without breakpoints everything simply stays
             print("LiDio: Breakpoint –", e, flush=True)
         split.set_sidebar(side); split.set_content(self.toasts); self.split = split
@@ -321,7 +332,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             elif side.get_parent() is not None:
                 self.split.set_sidebar(None)
             # The player capsule centres in the content beside the sidebar, not under it.
-            self.capsule.set_margin_start(self.SIDE_ROOM if modern else 0)
+            self._place_capsule()
             if modern:
                 side.set_halign(Gtk.Align.START); side.set_size_request(self.SIDE_ROOM - 12, -1)
                 side.add_css_class("glass")
@@ -647,6 +658,17 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         """The glass sidebar floats over the pages (Modern) and is not stepped aside for the queue (narrow window)."""
         return self.app._setting("modern", True) and not getattr(self, "_side_aside", False)
 
+    def _place_capsule(self):
+        """Beside the floating sidebar, or – in a narrow window (card 80ec836d) or with the sidebar stepped aside – across the whole
+        width, the sidebar then ending above it."""
+        modern = self.app._setting("modern", True)
+        narrow = getattr(self, "_narrow", False)
+        beside = modern and not narrow and not getattr(self, "_side_aside", False)
+        self.capsule.set_margin_start(self.SIDE_ROOM if beside else (16 if modern else 0))
+        side = getattr(self, "side", None)
+        if side is not None:
+            (side.add_css_class if modern and narrow else side.remove_css_class)("above-capsule")
+
     def _side_for_panel(self, *_a):
         """Like Music on the Mac: in a narrow window the sidebar steps aside while the queue or the lyrics are open (Michelle 11.11.:
         sidebar and queue both over the page left ~400 px of it), and comes back when they close."""
@@ -655,7 +677,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             return
         self._side_aside = aside
         self.side.set_visible(not aside)
-        self.capsule.set_margin_start(0 if aside else self.SIDE_ROOM)
+        self._place_capsule()
         self._relook_pages()
 
     def _look_margins(self, child):
@@ -1538,7 +1560,25 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             else:
                 r.remove_css_class("playing")
 
+    def _keep_clear_of_capsule(self):
+        """Toasts and the narrow sidebar end 8 px above the capsule, whatever its height (big text, 200 %) – measured, not guessed
+        (Michelle 11.11.: with a fixed rem the toast left 3 px; GTK's rem is 13⅓ px)."""
+        h = 0
+        if self.capsule.get_visible() and self.capsule.get_mapped():
+            # get_height() leaves out padding and border – the capsule's drawn top, as the toast layer sees it, counts.
+            ok, b = self.capsule.compute_bounds(self.toasts)
+            if ok and b.get_height() > 0:
+                h = round(self.toasts.get_height() - b.get_y()) + 8
+        if h and h != getattr(self, "_clear_h", 0):
+            self._clear_h = h
+            if getattr(self, "_clear_css", None) is None:
+                self._clear_css = Gtk.CssProvider()
+                Gtk.StyleContext.add_provider_for_display(self.get_display(), self._clear_css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+            self._clear_css.load_from_string(f"toastoverlay.over-capsule > toast {{ margin-bottom: {h}px; }}\n"
+                                             f"window.modern .side-panel.glass.above-capsule {{ margin-bottom: {h}px; }}")
+
     def _tick(self):
+        self._keep_clear_of_capsule()
         p = self.player
         if self.now and self.top.get_visible_child_name() == "now":
             self.now.tick()

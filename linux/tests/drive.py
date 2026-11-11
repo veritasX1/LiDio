@@ -375,6 +375,20 @@ def step(i=0):
         print("Breiten min: Fenster-Inhalt", mw(tv), "Kopf", mw(tv.get_top_bar_style and w.header) if hasattr(w, "header") else None,
               "Split", mw(w.split), "inner", mw(w.inner), "Seite", mw(w.nav), "Leiste", mw(w.queue_panel),
               "collapsed", w.inner.get_collapsed(), "Fenster", w.get_width(), flush=True)
+    elif s == "kapsel":
+        # Card 80ec836d: which part of the player capsule asks for how much width (narrow windows)
+        def mw(x): return x.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+        def walk(x, depth):
+            c = x.get_first_child()
+            while c is not None:
+                if c.get_visible():
+                    print("  " * depth, type(c).__name__, ".".join(c.get_css_classes()), "min", mw(c), "hat", c.get_width(), flush=True)
+                    if depth < 3:
+                        walk(c, depth + 1)
+                c = c.get_next_sibling()
+        print("Kapsel min", mw(w.capsule), "hat", w.capsule.get_width(), "links", w.capsule.get_margin_start(), "Fenster", w.get_width(),
+              "Leiste", w.progress.get_width(), flush=True)
+        walk(w.capsule, 1)
     elif s == "abstand":
         ch = w.nav.get_visible_page().get_child()
         inner = ch.get_child() if isinstance(ch, Gtk.ScrolledWindow) else ch
@@ -416,7 +430,8 @@ def step(i=0):
             ok, b = x.compute_bounds(w) if x is not None else (False, None)
             return (round(b.get_y()), round(b.get_y() + b.get_height())) if ok else None
         tb, cb = box(t), box(w.capsule) if w.capsule.get_visible() else None
-        print("Toast", tb, "Kapsel", cb, "frei" if not tb or not cb or tb[1] <= cb[0] else "ÜBERDECKT", flush=True)
+        print("Toast", tb, "Kapsel", cb, "frei" if not tb or not cb or tb[1] <= cb[0] else "ÜBERDECKT",
+              "Abstand", getattr(w, "_clear_h", None), "Klassen", w.toasts.get_css_classes(), "Ebene", w.toasts.get_height(), flush=True)
     elif s.startswith("action:"):
         # Card 3a4fde69: an app action as its shortcut would (close-window, new-playlist, volume-up/down, show-current)
         app.activate_action(arg, None)
