@@ -509,7 +509,15 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
                 if (index < 0) null else index + (list.layoutInfo.totalItemsCount - albumSections.sumOf { 1 + (it.second.size + 1) / 2 } - (if (pages.loading || pages.error != null) 1 else 0))
             }, Modifier.align(Alignment.CenterEnd).padding(bottom = LocalBottomChrome.current)) { letter ->
                 scope.launch {
-                    val at = withContext(Dispatchers.IO) { server.albumOffset(letter) } ?: return@launch
+                    val at = withContext(Dispatchers.IO) { server.albumOffset(letter) }
+                    if (at == null) { state.notice = tr("„{letter}“ ließ sich gerade nicht finden.", "letter" to letter); return@launch }
+                    if (at - pages.start in pages.items.indices) {
+                        // Already loaded: to the heading of the album's letter section.
+                        var index = 0
+                        for ((l, albums) in albumSections) { if (albums.any { it === pages.items[at - pages.start] }) break; index += 1 + (albums.size + 1) / 2 }
+                        list.scrollToItem(index + (list.layoutInfo.totalItemsCount - albumSections.sumOf { 1 + (it.second.size + 1) / 2 } - (if (pages.loading || pages.error != null) 1 else 0)))
+                        return@launch
+                    }
                     pages.jump(at)
                     list.scrollToItem(2)
                 }
@@ -599,7 +607,17 @@ fun TracksScreen(state: AppState, server: MusicServer) {
                 if (i < 0) null else i + (list.layoutInfo.totalItemsCount - rows.size - (if (pages.loading || pages.error != null) 1 else 0))
             }, Modifier.align(Alignment.CenterEnd).padding(bottom = LocalBottomChrome.current)) { letter ->
                 scope.launch {
-                    val at = starts[letter] ?: withContext(Dispatchers.IO) { server.trackOffset(letter) }?.also { starts[letter] = it } ?: return@launch
+                    // Michelle 11.11.: once a tap on M moved nothing – a failed search now says so, and a place already loaded is
+                    // scrolled to instead of being left silently.
+                    val at = starts[letter] ?: withContext(Dispatchers.IO) { server.trackOffset(letter) }?.also { starts[letter] = it }
+                    if (at == null) { state.notice = tr("„{letter}“ ließ sich gerade nicht finden.", "letter" to letter); return@launch }
+                    val loaded = at - pages.start
+                    if (loaded in pages.items.indices) {
+                        val track = pages.items[loaded]
+                        val i = rows.indexOfFirst { it === track }
+                        if (i >= 0) list.scrollToItem(i + (list.layoutInfo.totalItemsCount - rows.size - (if (pages.loading || pages.error != null) 1 else 0)))
+                        return@launch
+                    }
                     pages.jump(at)
                     list.scrollToItem(2)
                 }
