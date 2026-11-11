@@ -142,6 +142,22 @@ class ScreensTest {
     /** Card baed7aed (Olaf 10.11.: „eigenen knopf“): the ↓ of a playlist from the internet offers "onto the phone" and, as its own
      *  button, "Auf den Server übernehmen" – no switch; onto the phone makes nothing on the server. */
     @Test
+    fun aTitleFromTheOwnServerShowsItsDownload() {
+        // Olaf 11.11.: after "Alle laden" the titles the server had still showed ↓ – they came onto the phone from the server.
+        val fake = FakeServer()
+        val hit = fake.tracks.first().let { WebHit("https://example.invalid/${it.id}", it.title, it.artist, it.album, it.duration, null) }
+        val key = Offline.downloadKey("test", fake.tracks.first())
+        OwnCopy.remember(context, hit.key, key)
+        compose.setContent { LiDioTheme(dark = true) { WebLoadButton(hit) } }
+        compose.onNodeWithContentDescription("Laden").assertExists()     // remembered, but not on the phone (yet): ↓ as before
+        compose.runOnUiThread { Offline.live[key] = 0.4f }
+        compose.onNodeWithContentDescription("Wird vom Server geladen").assertExists()
+        compose.runOnUiThread { Offline.live.remove(key); Index.add(context, key, Index.encode(fake.tracks.first()).toString(), Index.DOWNLOADED); Offline.revision.intValue++ }
+        compose.onNodeWithContentDescription("Geladen").assertExists()
+        compose.runOnUiThread { Index.remove(context, key) }
+    }
+
+    @Test
     fun aNetPlaylistGoesOntoThePhoneOnly() {
         val fake = FakeServer()
         val accounts = Accounts(context)

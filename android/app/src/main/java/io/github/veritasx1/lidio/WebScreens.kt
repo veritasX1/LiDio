@@ -78,6 +78,19 @@ fun WebLoadButton(hit: WebHit, state: AppState? = null, playlistId: String? = nu
     var asking by remember { mutableStateOf(false) }
     var laderThere by remember { mutableStateOf<Boolean?>(null) }
     val server = Lader.jobs[hit.key]
+    // Olaf 11.11.: after "Alle laden" titles still showed ↓ – those the own server had come onto the phone from there, not from the
+    // internet, so the internet's queue knew nothing of them. Their row now shows that download (ring, then ✓) like any other.
+    val copy = if (job == null) OwnCopy.of(context, hit.key) else null
+    if (copy != null) {
+        Offline.revision.intValue
+        val loading = copy in Offline.live
+        if (loading || Index.entry(context, copy) != null) {
+            Box(Modifier.size(36.dp).semantics { contentDescription = if (loading) tr("Wird vom Server geladen") else tr("Geladen") }, contentAlignment = Alignment.Center) {
+                if (loading) ProgressRing(Offline.live[copy], ink.tint) else SymbolIcon(Symbol.Check, ink.secondary, 18.dp, weight = 2.4f)
+            }
+            return
+        }
+    }
     // The phone's own copy comes first (it plays at once); the server's state shows only when there is no phone job.
     if (server != null && job == null) {
         val (st, note) = server
@@ -404,6 +417,13 @@ fun WebListButton(hits: List<WebHit>, state: AppState? = null, playlist: String?
 /** Card 55744d14: a whole playlist from the internet onto the phone and the own server, optionally as a playlist there. What the
  *  server has comes from the server (no second copy); what it lacks comes from the internet onto the phone and – through the
  *  LiDio-Lader – into the library, at its place in the new playlist. Runs in the background; short notes at the top. */
+/** A title from the internet that came onto the phone from the own server instead: its download's key, per internet key. */
+object OwnCopy {
+    private fun prefs(context: android.content.Context) = context.getSharedPreferences("eigene-kopie", android.content.Context.MODE_PRIVATE)
+    fun remember(context: android.content.Context, webKey: String, downloadKey: String) { prefs(context).edit().putString(webKey, downloadKey).apply() }
+    fun of(context: android.content.Context, webKey: String): String? = prefs(context).getString(webKey, null)
+}
+
 object ListToServer {
     private val scope = kotlinx.coroutines.MainScope()
     /** Card 492deb31: the playlists whose titles are being looked up on the server – titles checked, of all – for the ↓ ring. */
@@ -427,7 +447,8 @@ object ListToServer {
                     val results = Matcher.run(own, hits.map { Wanted(it.title, it.artist, it.album ?: "", it.duration) },
                         progress = { n -> main.post { if (name in searching) searching[name] = n to hits.size } }) { i, r ->
                         val track = r.track?.takeIf { r.match == Match.Found }
-                        if (track != null) Offline.download(context, account.id, own, listOf(track)) else WebDownloads.add(context, listOf(hits[i]))
+                        if (track != null) { OwnCopy.remember(context, hits[i].key, Offline.downloadKey(account.id, track)); Offline.download(context, account.id, own, listOf(track)) }
+                        else WebDownloads.add(context, listOf(hits[i]))
                     }
                     val found = results.mapIndexedNotNull { i, r -> r.track?.takeIf { r.match == Match.Found }?.let { i to it } }
                     val missing = hits.indices.filter { i -> found.none { it.first == i } }

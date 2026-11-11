@@ -538,6 +538,7 @@
  "Wird aktualisiert …": "Updating…",
  "Wird angelegt …": "Creating…",
  "Wird auf den Server geladen": "Uploading to the server",
+ "Wird vom Server geladen": "Loading from the server",
  "Wird geladen – antippen bricht ab": "Downloading – tap to cancel",
  "Wird geladen – {there} von {total}. Klicken zum Stoppen.": "Downloading – {there} of {total}. Click to stop.",
  "Wird geladen …": "Loading…",
