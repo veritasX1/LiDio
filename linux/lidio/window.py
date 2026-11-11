@@ -240,6 +240,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             # The queue/lyrics panel beside a page needed more than 1024 px (album page ~860 + panel 280) – the window's content was
             # pushed out to the right, capsule included. Narrow, it lies over the page instead, like Music on the Mac.
             bp.add_setter(self.inner, "collapsed", True)
+            # Michelle 11.11.: lying over the page it had no edge – a fine line and a soft shadow towards the page, only then.
+            self.inner.connect("notify::collapsed", lambda v, _p: (self.panel_stack.add_css_class if v.get_collapsed() else self.panel_stack.remove_css_class)("over-page"))
             self.add_breakpoint(bp)
         except Exception as e:      # noqa: BLE001 – without breakpoints everything simply stays
             print("LiDio: Breakpoint –", e, flush=True)

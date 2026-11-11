@@ -199,3 +199,9 @@ popover.boost-pct.over label { color: #2a0b0b; }
 .np-bass.np-on { background: alpha(white, 0.25); }
 .np-bass { color: white; }
 .np-notice { padding: 8px 16px; border-radius: 999px; font-weight: 600; }
+
+/* Michelle 11.11.: the queue/lyrics panel over the page in narrow windows (like Music's inspector) – an edge and a shadow */
+.over-page {
+  background-color: @window_bg_color;
+  box-shadow: inset 1px 0 0 alpha(@borders, 1), -10px 0 28px -6px alpha(black, 0.45);
+}
