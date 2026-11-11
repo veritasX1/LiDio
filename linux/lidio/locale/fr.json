@@ -941,5 +941,9 @@
  "Alle {n} zeigen": "Tout afficher ({n})",
  "Auf deinem Server": "Sur ton serveur",
  "Ein": "Activé",
- "Playlist wird noch geladen …": "La playlist se charge encore …"
+ "Playlist wird noch geladen …": "La playlist se charge encore …",
+ "Noch keine Lieblingstitel": "Aucun titre favori pour l’instant",
+ "Klicke bei einem Titel auf den Stern ☆ – deine Lieblingstitel sammeln sich hier und im Lieblings-Mix.": "Cliquez sur l’étoile ☆ d’un titre – vos titres favoris se réunissent ici et dans le Mix favoris.",
+ "Noch keine Mixtapes": "Aucune mixtape pour l’instant",
+ "„+“ oben legt eins an, oder eine Playlist über ••• → „Als Mixtape führen“.": "« + » en haut en crée une, ou une playlist via ••• → « Garder comme mixtape »."
 }

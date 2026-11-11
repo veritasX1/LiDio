@@ -562,7 +562,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         elif key == "tracks":
             page = self.all_tracks_page()
         elif key == "favorites":
-            page = self.tracks_page(_("Lieblingstitel"), self.server.favorites)
+            page = self.tracks_page(_("Lieblingstitel"), self.server.favorites,
+                                    ("starred-symbolic", _("Noch keine Lieblingstitel"),
+                                     _("Klicke bei einem Titel auf den Stern ☆ – deine Lieblingstitel sammeln sich hier und im Lieblings-Mix.")))
         else:
             return
         self.nav.replace([page])
@@ -1023,11 +1025,17 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         run(lambda: artist_with_shared(self.server, artist_id), show, self.toast)
         return page
 
-    def tracks_page(self, title, load):
+    def tracks_page(self, title, load, empty=None):
+        """empty: (icon, heading, text) for a page without titles – Michelle 11.11. (card 77d30692): „Lieblingstitel“ showed only
+        „Wiedergabe“ and „Zufall“ that could play nothing; like „Geladen“ it says what belongs here and how it gets there."""
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         box.append(Gtk.Label(label=title, xalign=0, css_classes=["large-title"], margin_start=28, margin_top=20, margin_bottom=8))
 
         def show(tracks):
+            if not tracks and empty:
+                icon, heading, text = empty
+                box.append(Adw.StatusPage(icon_name=icon, title=heading, description=text))
+                return
             box.append(self._wrap(self._play_buttons(tracks)))
             box.append(self.track_list(tracks, show_art=True))
         run(load, show, self.toast)

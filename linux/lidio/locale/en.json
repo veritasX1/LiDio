@@ -941,5 +941,9 @@
  "Alle {n} zeigen": "Show All {n}",
  "Auf deinem Server": "On Your Server",
  "Ein": "On",
- "Playlist wird noch geladen …": "Playlist is still loading …"
+ "Playlist wird noch geladen …": "Playlist is still loading …",
+ "Noch keine Lieblingstitel": "No Favourite Songs Yet",
+ "Klicke bei einem Titel auf den Stern ☆ – deine Lieblingstitel sammeln sich hier und im Lieblings-Mix.": "Click the star ☆ on a song – your favourite songs gather here and in the Favourites Mix.",
+ "Noch keine Mixtapes": "No Mixtapes Yet",
+ "„+“ oben legt eins an, oder eine Playlist über ••• → „Als Mixtape führen“.": "“+” above makes one, or a playlist via ••• → “Keep as Mixtape”."
 }

@@ -310,8 +310,9 @@ class MoreMixin:
         box.append(lst)
         mixtapes = [p for p in self._playlists if getattr(p, "mixtape", False)]
         if not mixtapes:
-            box.append(Gtk.Label(label=_("Noch keine Mixtapes. „+“ legt eins an, oder eine Playlist über ••• → „Als Mixtape führen“."),
-                                 wrap=True, xalign=0, css_classes=["dim"], margin_start=28, margin_top=8))
+            # Card 77d30692: like „Geladen“ – symbol, heading, how one comes about.
+            box.append(Adw.StatusPage(icon_name="lidio-cassette-symbolic", title=_("Noch keine Mixtapes"),
+                                      description=_("„+“ oben legt eins an, oder eine Playlist über ••• → „Als Mixtape führen“.")))
         for p in mixtapes:
             row = Gtk.ListBoxRow(); row.p = p
             h = Gtk.Box(spacing=12, margin_top=6, margin_bottom=6)
@@ -771,7 +772,8 @@ class MoreMixin:
                 tile.add_controller(click); tile.set_cursor(Gdk.Cursor.new_from_name("pointer"))
                 grid.append(tile)
             if not genres:
-                box.append(Adw.StatusPage(title=_("Keine Genres"), description=_("Dein Server kennt für die Musik noch keine Genres.")))
+                box.append(Adw.StatusPage(icon_name="view-grid-symbolic", title=_("Keine Genres"),
+                                          description=_("Dein Server kennt für die Musik noch keine Genres.")))
         from . import genres as genre_names
         # Olaf 11.11. (card f2c5617f, as on Android): the genres load once – kept on disk, shown at once, asked again at most once a day.
         kept, fresh = GenresKept.read(self.server)
