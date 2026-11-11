@@ -27,8 +27,15 @@ def shot(name, last=True):
         ctx.iteration(False)
     width, height = w.get_width(), w.get_height()
     paintable = Gtk.WidgetPaintable.new(w)
+    whole = Gtk.Snapshot()
+    paintable.snapshot(whole, width, height)
+    base = whole.to_node()
+    if base is None:            # the window itself not laid out yet – the glass alone on white would look like a picture
+        if last:
+            print("Bild:", name, "LEER (Fenster noch nicht angeordnet)", flush=True)
+        return False
     snap = Gtk.Snapshot()
-    paintable.snapshot(snap, width, height)
+    snap.append_node(base)
     # Michelle 11.11.: inside a picture of the whole window the glass cannot draw what is behind it (its source is part of that very
     # picture) – only its tint showed, over the sharp covers. Each glass is drawn once more on top, alone, as the screen shows it.
     for glass in (getattr(w, "side", None), getattr(w, "capsule", None)):
@@ -351,6 +358,16 @@ def step(i=0):
         wt = getattr(page.get_child(), "waiting", None)
         print("Ladeanzeige", wt is not None and wt.get_visible() and wt.get_mapped(), wt.get_allocated_height() if wt else None, flush=True)
         print("Interpreten-Zeilen", len(got), "von", len(want), "Reihenfolge stimmt" if got == want else ("Anfang stimmt" if got == want[:len(got)] else "TEILFOLGE" if set(got) <= set(want) else "FALSCH"), flush=True)
+    elif s == "next":
+        app.player.next()
+    elif s.startswith("queuetab:"):
+        (w.history_tab if arg == "verlauf" else w.next_tab).set_active(True)
+    elif s == "queuerows":
+        n = 0
+        while (r := w.queue_list.get_row_at_index(n)) is not None:
+            n += 1
+        print("Warteschlange", "Verlauf" if w.history_tab.get_active() else "Als Nächstes", n, "Zeilen; Zufall", w.q_shuffle_btn.get_active(),
+              "= Kapsel", w.shuffle_btn.get_active(), flush=True)
     elif s == "quit":
         app.player.stop(); app.quit(); return False
     print("Schritt:", s, flush=True)

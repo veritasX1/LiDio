@@ -237,6 +237,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 1150px"))
             bp.add_setter(self.shuffle_btn, "visible", False)
             bp.add_setter(self.repeat_btn, "visible", False)
+            # The queue/lyrics panel beside a page needed more than 1024 px (album page ~860 + panel 280) – the window's content was
+            # pushed out to the right, capsule included. Narrow, it lies over the page instead, like Music on the Mac.
+            bp.add_setter(self.inner, "collapsed", True)
             self.add_breakpoint(bp)
         except Exception as e:      # noqa: BLE001 – without breakpoints everything simply stays
             print("LiDio: Breakpoint –", e, flush=True)
@@ -286,6 +289,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         # whose buttons float as glass capsules; each page keeps room at the top (_scroll).
         if hasattr(self, "toolbar_view"):
             self.toolbar_view.set_extend_content_to_top_edge(modern)
+        # The queue/lyrics panel starts below the floating window buttons, like the pages (its "Verlauf" sat under them).
+        if hasattr(self, "panel_stack"):
+            self.panel_stack.set_margin_top(46 if modern else 0)
         # Card a9a752f0: Modern – the sidebar leaves the split and floats over the content as glass (the pages keep room on the
         # left, _scroll); it starts below the toolbar, so the window's buttons never cover its search field (Michelle 11.11.).
         side = getattr(self, "side", None)
@@ -1182,14 +1188,28 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
     def _queue_panel(self):
         self.panel_stack = Gtk.Stack()
         q = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        top = Gtk.Box(spacing=6, margin_start=10, margin_end=10, margin_top=10)
-        top.append(label(_("Als Nächstes"), "section-title"))
-        top.append(Gtk.Box(hexpand=True))
+        # Like the Android queue (QueueCapsule) and Music on the Mac: "Als Nächstes · Verlauf" on top, then shuffle, repeat and
+        # Autoplay – in narrow windows the capsule leaves shuffle and repeat out, here they always are.
+        # Two rows, so the panel keeps its width (one row was wider than the sidebar and pushed the window's content out).
+        head = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_start=10, margin_end=10, margin_top=10)
+        top = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
+        self.queue_mode = Gtk.Box(css_classes=["linked"], hexpand=True, homogeneous=True)
+        self.next_tab = Gtk.ToggleButton(label=_("Als Nächstes"), active=True)
+        self.history_tab = Gtk.ToggleButton(label=_("Verlauf"), group=self.next_tab)
+        for b in (self.next_tab, self.history_tab):
+            self.queue_mode.append(b)
+        self.next_tab.connect("toggled", lambda *_: self._fill_queue())
+        head.append(self.queue_mode)
+        self.q_shuffle_btn = self._button("media-playlist-shuffle-symbolic", _("Zufall"), lambda *_: self.player.toggle_shuffle(), toggle=True)
+        self.q_repeat_btn = self._button("media-playlist-repeat-symbolic", _("Wiederholen"), lambda *_: self.player.cycle_repeat(), toggle=True)
         self.autoplay_btn = Gtk.ToggleButton(icon_name="media-playlist-consecutive-symbolic", tooltip_text=_("Autoplay – danach ähnliche Musik"),
                                              active=True, css_classes=["flat"])
+        self.autoplay_btn.update_property([Gtk.AccessibleProperty.LABEL], [_("Autoplay")])
         self.autoplay_btn.connect("toggled", lambda b: setattr(self.player, "autoplay", b.get_active()))
-        top.append(self.autoplay_btn)
-        q.append(top)
+        for b in (self.q_shuffle_btn, self.q_repeat_btn, self.autoplay_btn):
+            top.append(b)
+        head.append(top)
+        q.append(head)
         self.queue_list = Gtk.ListBox(css_classes=["tracklist"], selection_mode=Gtk.SelectionMode.NONE)
         self.queue_list.connect("row-activated", lambda l, r: (self.player.jump(self.player.order[r.position]) if hasattr(r, "position") else None))
         s = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER); s.set_child(self.queue_list)
@@ -1216,6 +1236,20 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
     def _fill_queue(self):
         while (r := self.queue_list.get_row_at_index(0)) is not None:
             self.queue_list.remove(r)
+        if getattr(self, "history_tab", None) is not None and self.history_tab.get_active():
+            # "Verlauf": what was played before in this queue, the latest on top; a click plays it again from there.
+            past = list(reversed(self.player.history()))
+            for p, t in past:
+                row = Gtk.ListBoxRow(); row.position = p
+                h = Gtk.Box(spacing=10, margin_start=8, margin_end=8)
+                c = Cover(36, 4); c.show(self.player.server.cover_url(t.cover_id, 80) if t.cover_id and self.player.server else None); h.append(c)
+                col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+                col.append(label(t.title)); col.append(label(t.artist, "dim caption"))
+                h.append(col); row.set_child(h)
+                self.queue_list.append(row)
+            if not past:
+                self.queue_list.append(Gtk.ListBoxRow(child=label(_("Noch nichts gehört."), "dim", wrap=True, lines=2), activatable=False))
+            return
         up = self.player.upcoming()
         normal = [(p, t) for p, t in up if t.id not in self.player.autoplayed]
         auto = [(p, t) for p, t in up if t.id in self.player.autoplayed]
@@ -1291,9 +1325,12 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         t = self.player.current
         self._syncing = True
         show_play_state(self.play_btn, self.player)
-        self.shuffle_btn.set_active(self.player.shuffle)
-        self.repeat_btn.set_active(self.player.repeat != REPEAT_OFF)
-        self.repeat_btn.set_icon_name("media-playlist-repeat-song-symbolic" if self.player.repeat == REPEAT_ONE else "media-playlist-repeat-symbolic")
+        for sb, rb in ((self.shuffle_btn, self.repeat_btn), (getattr(self, "q_shuffle_btn", None), getattr(self, "q_repeat_btn", None))):
+            if sb is None:
+                continue
+            sb.set_active(self.player.shuffle)
+            rb.set_active(self.player.repeat != REPEAT_OFF)
+            rb.set_icon_name("media-playlist-repeat-song-symbolic" if self.player.repeat == REPEAT_ONE else "media-playlist-repeat-symbolic")
         self._syncing = False
         if what in ("track", "state", "queue"):
             self.lcd_title.set_text(t.title if t else "LiDio")
