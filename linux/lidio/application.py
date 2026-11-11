@@ -264,7 +264,7 @@ class Application(Adw.Application):
         """Window closed while music plays: hold the app (MPRIS keeps working) and say so once."""
         if not self._held:
             self.hold(); self._held = True
-        n = Gio.Notification.new("LiDio spielt weiter")
+        n = Gio.Notification.new(_("LiDio spielt weiter"))
         n.set_body(_("Steuern über die Medienanzeige oben oder die Medientasten. Ganz beenden: Strg+Q im Fenster."))
         self.send_notification("hintergrund", n)
 
@@ -297,7 +297,7 @@ class Application(Adw.Application):
         from . import milk
         if not milk.available():
             if self.window:
-                self.window.toast("Milkdrop fehlt: native/build-milk.sh einmal ausführen (siehe LIESMICH).")
+                self.window.toast(_("Milkdrop fehlt: native/build-milk.sh einmal ausführen (siehe LIESMICH)."))
             return
         w = getattr(self, "milk", None)
         if not milk.installed():
@@ -381,7 +381,7 @@ class Application(Adw.Application):
     def settings_dialog(self):
         from gi.repository import Secret
         d = Adw.PreferencesDialog(title=_("Einstellungen"))
-        page = Adw.PreferencesPage(title="Allgemein", icon_name="preferences-system-symbolic")
+        page = Adw.PreferencesPage(title=_("Allgemein"), icon_name="preferences-system-symbolic")
         look = Adw.PreferencesGroup(title=_("Darstellung"))
         modern = Adw.ComboRow(title=_("Erscheinungsbild"), subtitle=_("Modern: wie Musik in macOS 27 (Glas, große Cover)"),
                               model=Gtk.StringList.new(["Modern", "Klassisch"]))
@@ -482,7 +482,7 @@ class Application(Adw.Application):
             steps.append(b)
         treble.add_suffix(steps); play.add(treble)
         page.add(play)
-        lyr = Adw.PreferencesGroup(title="Liedtexte")
+        lyr = Adw.PreferencesGroup(title=_("Liedtexte"))
         net = Adw.SwitchRow(title=_("Liedtexte aus dem Netz"), subtitle=_("Fehlt einer auf dem Server, fragt LiDio lrclib.net (nur Titel und Interpret)."),
                             active=self._setting("liedtexteNetz", LYRICS_ONLINE_DEFAULT))
         net.connect("notify::active", lambda r, _: (self._set("liedtexteNetz", r.get_active()), self.lookup_action("lyrics-online").set_state(GLib.Variant("b", r.get_active()))))
@@ -530,7 +530,7 @@ class Application(Adw.Application):
         page = Adw.PreferencesPage()
         have = accounts.all_accounts()
         if have:
-            g = Adw.PreferencesGroup(title="Verbunden")
+            g = Adw.PreferencesGroup(title=_("Verbunden"))
             for a in have:
                 row = Adw.ActionRow(title=a["name"], subtitle=f"{a['kind'].capitalize()} · {a['user']} · {a['address']}", use_markup=False)
                 use = Gtk.CheckButton(active=a["id"] == (accounts.active() or {}).get("id"), valign=Gtk.Align.CENTER)

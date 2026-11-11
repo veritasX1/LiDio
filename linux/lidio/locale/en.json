@@ -995,5 +995,15 @@
  "Top-Treffer": "Top Results",
  "Noch nichts gehört.": "Nothing played yet.",
  "Genres gerade nicht erreichbar": "Genres Can’t Be Reached Right Now",
- "unbekannt": "unknown"
+ "unbekannt": "unknown",
+ "Menü": "Menu",
+ "Vollbild-Player": "Full-screen player",
+ "LiDio spielt weiter": "LiDio keeps playing",
+ "Milkdrop fehlt: native/build-milk.sh einmal ausführen (siehe LIESMICH).": "Milkdrop is missing: run native/build-milk.sh once (see LIESMICH).",
+ "Allgemein": "General",
+ "Liedtexte": "Lyrics",
+ "Verbunden": "Connected",
+ "Größe": "Size",
+ "Vergrößerung": "Magnification",
+ "Umbenannt": "Renamed"
 }

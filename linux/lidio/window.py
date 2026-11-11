@@ -180,7 +180,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.queue_btn = self._button("view-list-bullet-symbolic", _("Als Nächstes"), self._toggle_queue, toggle=True)
         self.lyrics_btn = self._button("chat-bubble-text-symbolic", _("Liedtext"), self._toggle_lyrics, toggle=True)
         self.volume = VolumeScale(self.player); self.volume.set_size_request(110, -1)
-        menu = Gtk.MenuButton(icon_name="open-menu-symbolic", tooltip_text="Menü")
+        menu = Gtk.MenuButton(icon_name="open-menu-symbolic", tooltip_text=_("Menü"))
         m = Gtk.PopoverMenu.new_from_model(self.app.menu_model())
         menu.set_popover(m)
         header.pack_end(menu); header.pack_end(self.queue_btn); header.pack_end(self.lyrics_btn)
@@ -218,7 +218,6 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.inner = Adw.OverlaySplitView(sidebar_position=Gtk.PackType.END, show_sidebar=False, sidebar_width_fraction=0.28,
                                           min_sidebar_width=280, max_sidebar_width=380)
         self.inner.set_content(self.nav); self.inner.set_sidebar(self.queue_panel)
-        self.toasts = Adw.ToastOverlay(child=self.inner)
         FALLBACK[0] = self.toast
         split = Adw.OverlaySplitView(min_sidebar_width=220, max_sidebar_width=260, sidebar_width_fraction=0.2)
         # Card bb728258 (Olaf: "Apple Music wirkt anders auf dem Desktop"): in Music on macOS 26 the player floats as a glass capsule
@@ -227,7 +226,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         # Michelle 11.11. (card e10b7a49, list item 14): text behind the capsule ran through nearly sharp – like iOS's scroll edge
         # effect the content fades out towards the bottom edge where the capsule floats. The fade is part of what the glass shows.
         self.edge = Gtk.Box(css_classes=["scroll-edge"], valign=Gtk.Align.END, height_request=96, can_target=False, visible=False)
-        self.faded = Gtk.Overlay(child=self.toasts); self.faded.add_overlay(self.edge)
+        self.faded = Gtk.Overlay(child=self.inner); self.faded.add_overlay(self.edge)
         self.capsule = GlassBox(self.faded, spacing=14, css_classes=["player-capsule", "glass"], halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin_bottom=14)
         # Its own solid colour per theme – the named colours come out transparent in this stylesheet, and the content must not
         # show through the controls.
@@ -239,6 +238,11 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         sm.connect("notify::dark", tone); tone()
         self.content_over = Gtk.Overlay(child=self.faded); self.content_over.add_overlay(self.capsule)
         self.capsule.bind_property("visible", self.edge, "visible", GObject.BindingFlags.SYNC_CREATE)
+        # Michelle 11.11. (card b1ebba39): the toasts lay under the glass capsule and were blurred unreadable – the toast layer goes
+        # around the capsule, and while the capsule floats the toast stands above it (style.css .over-capsule).
+        self.toasts = Adw.ToastOverlay(child=self.content_over)
+        keep_clear = lambda *_a: (self.toasts.add_css_class if self.capsule.get_visible() else self.toasts.remove_css_class)("over-capsule")
+        self.capsule.connect("notify::visible", keep_clear); keep_clear()
         # Michelle 11.11.: at 1024 px the progress bar stayed ~80 px – narrow windows leave shuffle and repeat out of the capsule (they
         # stay in the menu and on the keyboard), so the bar gets its room, like Apple's compact player.
         try:
@@ -257,7 +261,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self.add_breakpoint(bp)
         except Exception as e:      # noqa: BLE001 – without breakpoints everything simply stays
             print("LiDio: Breakpoint –", e, flush=True)
-        split.set_sidebar(side); split.set_content(self.content_over); self.split = split
+        split.set_sidebar(side); split.set_content(self.toasts); self.split = split
         side.add_css_class("side-panel"); side.set_source(self.faded)
         tv = Adw.ToolbarView(); tv.add_top_bar(header); tv.set_content(split); self.toolbar_view = tv
         # Main view and the full-screen player (click the cover in the middle of the toolbar, Ctrl+Shift+F).
@@ -266,7 +270,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.now = None
         self.set_content(self.top)
         click = Gtk.GestureClick(); click.connect("released", lambda *_: self.open_now_playing()); self.lcd_cover.add_controller(click)
-        self.lcd_cover.set_cursor(Gdk.Cursor.new_from_name("pointer")); self.lcd_cover.set_tooltip_text("Vollbild-Player")
+        self.lcd_cover.set_cursor(Gdk.Cursor.new_from_name("pointer")); self.lcd_cover.set_tooltip_text(_("Vollbild-Player"))
 
         self.player.listeners.append(self._player_changed)
         self.app.offline.listeners.append(self._offline_changed)

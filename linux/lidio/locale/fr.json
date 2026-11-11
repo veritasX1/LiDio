@@ -995,5 +995,15 @@
  "Top-Treffer": "Meilleurs résultats",
  "Noch nichts gehört.": "Rien d’écouté pour l’instant.",
  "Genres gerade nicht erreichbar": "Genres inaccessibles pour l’instant",
- "unbekannt": "inconnue"
+ "unbekannt": "inconnue",
+ "Menü": "Menu",
+ "Vollbild-Player": "Lecteur plein écran",
+ "LiDio spielt weiter": "LiDio continue de jouer",
+ "Milkdrop fehlt: native/build-milk.sh einmal ausführen (siehe LIESMICH).": "Milkdrop manque : exécutez une fois native/build-milk.sh (voir LIESMICH).",
+ "Allgemein": "Général",
+ "Liedtexte": "Paroles",
+ "Verbunden": "Connecté",
+ "Größe": "Taille",
+ "Vergrößerung": "Agrandissement",
+ "Umbenannt": "Renommée"
 }

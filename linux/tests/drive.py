@@ -398,6 +398,25 @@ def step(i=0):
         if np is not None: walk(np)
         print("Großer Player:", npout, "Cover", np.cover.get_size_request()[1] if np else None, "Höhe", w.get_height(),
               "Liedtext an", np.lyrics_btn.get_active() if np else None, flush=True)
+    elif s.startswith("toast:"):
+        # Card b1ebba39: a toast with the given text; "toastpos" afterwards says where it lies against the capsule
+        w.toast(arg)
+    elif s == "toastpos":
+        def find(widget, kind):
+            if widget.get_css_name() == kind:
+                return widget
+            c = widget.get_first_child()
+            while c is not None:
+                got = find(c, kind)
+                if got is not None:
+                    return got
+                c = c.get_next_sibling()
+        t = find(w.toasts, "toast")
+        def box(x):
+            ok, b = x.compute_bounds(w) if x is not None else (False, None)
+            return (round(b.get_y()), round(b.get_y() + b.get_height())) if ok else None
+        tb, cb = box(t), box(w.capsule) if w.capsule.get_visible() else None
+        print("Toast", tb, "Kapsel", cb, "frei" if not tb or not cb or tb[1] <= cb[0] else "ÜBERDECKT", flush=True)
     elif s.startswith("action:"):
         # Card 3a4fde69: an app action as its shortcut would (close-window, new-playlist, volume-up/down, show-current)
         app.activate_action(arg, None)

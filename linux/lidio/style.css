@@ -209,3 +209,7 @@ popover.boost-pct.over label { color: #2a0b0b; }
 }
 /* The artist's picture on their page (card da6a91d1) */
 .artist-picture { border-radius: 14px; }
+
+/* Michelle 11.11. (card b1ebba39): while the player capsule floats at the bottom, a toast stands above it, not under its glass.
+   Capsule ~81 px + its 14 px margin + a gap; in rem it grows with the text like the capsule. */
+toastoverlay.over-capsule > toast { margin-bottom: 6.6rem; }
