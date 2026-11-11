@@ -343,8 +343,10 @@ def step(i=0):
             while c is not None: walk(c); c = c.get_next_sibling()
         walk(page); store = found[0].get_model().get_model()
         got = [x if isinstance(x, str) else x.id for x in (store.get_item(i).x for i in range(store.get_n_items()))]
+        # Without fakeartists (a real server, Michelle 11.11.): what the list holds, sorted again, must be the list itself.
+        source = getattr(w, "fake_artists", None) or [store.get_item(i).x for i in range(store.get_n_items()) if not isinstance(store.get_item(i).x, str)]
         want = []
-        for letter, group in alpha_sections(w.fake_artists, lambda a: a.name):
+        for letter, group in alpha_sections(source, lambda a: a.name):
             want.append(letter); want.extend(a.id for a in group)
         wt = getattr(page.get_child(), "waiting", None)
         print("Ladeanzeige", wt is not None and wt.get_visible() and wt.get_mapped(), wt.get_allocated_height() if wt else None, flush=True)
