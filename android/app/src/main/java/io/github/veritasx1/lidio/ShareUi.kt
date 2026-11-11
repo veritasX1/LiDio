@@ -134,7 +134,7 @@ fun TrackMenu(state: AppState, server: MusicServer, track: Track, remove: Pair<S
                     }, trailing = { SymbolIcon(Symbol.Downloaded, ink.label, 20.dp) })
             }
             val fav = state.playback.isFavorite(track)
-            ListRow(if (fav) tr("Aus Favoriten entfernen") else "Favorit", onClick = { state.playback.toggleFavorite(track, server); onClose() },
+            ListRow(if (fav) tr("Aus Favoriten entfernen") else tr("Favorit"), onClick = { state.playback.toggleFavorite(track, server); onClose() },
                 trailing = { SymbolIcon(Symbol.Star, ink.label, 20.dp, filled = fav) })
             val stored = state.account?.let { Offline.stored(context, it.id, track) }
             // Card ebe507ed: a title from the internet loaded onto this phone can go again, too.

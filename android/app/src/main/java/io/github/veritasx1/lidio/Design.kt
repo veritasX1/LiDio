@@ -145,7 +145,10 @@ fun ListRow(title: String, subtitle: String? = null, onClick: (() -> Unit)? = nu
         .padding(start = inset), verticalAlignment = Alignment.CenterVertically) {
         leading?.let { it(); Box(Modifier.width(12.dp)) }
         Box(Modifier.weight(1f)) {
-            Row(Modifier.fillMaxWidth().padding(end = 16.dp).padding(vertical = 6.dp).then(if (titleLines > 1 || below != null) Modifier.heightIn(min = height - 12.dp) else Modifier.height(height - 12.dp)),
+            Row(Modifier.fillMaxWidth().padding(end = 16.dp).padding(vertical = 6.dp)
+                // Michelle 11.11. (card f33cfee4, 200 %): a fixed height cut the subtitle („Mixtape“) in half – the row keeps its height
+                // as a minimum and grows with the text, like iOS with Dynamic Type.
+                .heightIn(min = height - 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).then(if (titleLines > 1 && trailing != null) Modifier.padding(end = 8.dp) else Modifier)) {
                     // The "…" of a menu entry stays with its last word when the line breaks.

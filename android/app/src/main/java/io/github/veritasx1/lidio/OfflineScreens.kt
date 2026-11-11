@@ -231,14 +231,16 @@ fun OfflineSettings(state: AppState) {
         }
         ListRow(tr("Nur über WLAN laden"), height = 48.dp, trailing = { IosSwitch(wifi, tr("Nur über WLAN laden")) {
             wifi = it; Offline.allowMobile(context, !it) } })
-        ListRow("Belegt", tr("Geladen {mb} · Gehört {mb2}", "mb" to (mb(usage.first)), "mb2" to (mb(usage.second))), height = 60.dp, separator = true)
+        ListRow(tr("Belegt"), tr("Geladen {mb} · Gehört {mb2}", "mb" to (mb(usage.first)), "mb2" to (mb(usage.second))), height = 60.dp, separator = true)
         ListRow(tr("Gehörtes löschen"), onClick = { Offline.clearHeard(context) }, titleColor = Color(0xFFFF3B30), separator = false)
     }
     Label(tr("Eine neue Höchstgrenze gilt ab dem nächsten Start von LiDio. Aufgeräumt wird einmal am Tag beim Start."), 13f, color = ink.secondary,
         lines = 3, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 20.dp))
 }
 
-fun mb(bytes: Long) = if (bytes >= 1024L * 1024 * 1024) "%.1f GB".format(bytes / 1073741824.0).replace('.', ',') else "${bytes / 1048576} MB"
+/** Michelle 11.11. (card 0020b3ff): the decimal mark of the app's language – „1,7 GB“ in German, „1.7 GB“ in English. */
+fun mb(bytes: Long) = if (bytes >= 1024L * 1024 * 1024)
+    String.format(java.util.Locale.forLanguageTag(io.github.veritasx1.lidio.i18n.I18n.language()), "%.1f GB", bytes / 1073741824.0) else "${bytes / 1048576} MB"
 
 /** An iOS alert with two choices. */
 @Composable

@@ -135,6 +135,16 @@ fun titleOf(route: Route): String = when (route) {
 
 fun LazyListScope.largeTitle(text: String, trailing: (@Composable () -> Unit)? = null, topInset: Boolean = true) {
     item {
+        // Michelle 11.11. (card f33cfee4): at 200 % „Mediathek“ beside „Bearbeiten“ and the gear became „Media…“ – with big text the
+        // buttons get a line of their own above and the title its whole width, breaking if it must (iOS's large title, Dynamic Type).
+        if (trailing != null && androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) {
+            Column(Modifier.fillMaxWidth().then(if (topInset) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier)
+                .padding(start = 16.dp, end = 16.dp, top = if (topInset) 12.dp else 0.dp, bottom = 6.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { trailing() }
+                Label(text, 34f, 700, lines = 3, modifier = Modifier.fillMaxWidth().semantics { heading() })
+            }
+            return@item
+        }
         Row(Modifier.fillMaxWidth().then(if (topInset) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier)
             .padding(start = 16.dp, end = 16.dp, top = if (topInset) 12.dp else 0.dp, bottom = 6.dp), verticalAlignment = Alignment.Bottom) {
             Label(text, 34f, 700, modifier = Modifier.weight(1f).semantics { heading() })
@@ -1587,9 +1597,9 @@ fun ServersScreen(state: AppState) {
             item {
                 var wifi by remember { mutableStateOf(state.playback.settings.wifiBitrate) }
                 var mobile by remember { mutableStateOf(state.playback.settings.mobileBitrate) }
-                Label("AUDIOQUALITÄT (KBIT/S)", 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))
+                Label(tr("AUDIOQUALITÄT (KBIT/S)"), 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))
                 Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card).padding(vertical = 6.dp)) {
-                    for ((label, value, set) in listOf(Triple("WLAN", wifi, { v: Int -> wifi = v; state.playback.settings.wifiBitrate = v }),
+                    for ((label, value, set) in listOf(Triple(tr("WLAN"), wifi, { v: Int -> wifi = v; state.playback.settings.wifiBitrate = v }),
                         Triple(tr("Mobile Daten"), mobile, { v: Int -> mobile = v; state.playback.settings.mobileBitrate = v }))) {
                         Label(label, 15f, modifier = Modifier.padding(start = 16.dp, top = 8.dp))
                         Segmented(Settings.BITRATES.map(Settings::label), Settings.BITRATES.indexOf(value).coerceAtLeast(0),

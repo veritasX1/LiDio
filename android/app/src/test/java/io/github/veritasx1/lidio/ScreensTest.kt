@@ -18,6 +18,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.runtime.getValue
@@ -823,6 +824,30 @@ class ScreensTest {
         compose.onNode(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.Heading)).assertExists()
         compose.onNodeWithText("Noch keine Lieblingstitel", substring = true).assertExists()
         compose.onNodeWithText("Tippe auf ★.", substring = true).assertExists()
+    }
+
+    /** Card f33cfee4 (Michelle 11.11., 200 %): the row grows with the text – the subtitle stays whole inside it – and a large title
+     *  with buttons beside it keeps its whole word. */
+    @Test
+    fun bigTextKeepsRowsAndTitlesWhole() {
+        compose.setContent {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, 2f)) {
+                LiDioTheme(dark = false) {
+                    androidx.compose.foundation.lazy.LazyColumn {
+                        largeTitle("Mediathek", trailing = { Label("Bearbeiten", 17f) })
+                        item { ListRow("Claude Tag-Test", "Mixtape", height = 68.dp, subtitleSymbol = Symbol.Cassette, modifier = androidx.compose.ui.Modifier.testTag("row")) }
+                    }
+                }
+            }
+        }
+        val row = compose.onNode(androidx.compose.ui.test.hasTestTag("row")).fetchSemanticsNode().boundsInRoot
+        val sub = compose.onNodeWithText("Mixtape").fetchSemanticsNode().boundsInRoot
+        assertTrue("Unterzeile $sub in Zeile $row", sub.bottom <= row.bottom + 0.5f)
+        val title = compose.onNodeWithText("Mediathek").fetchSemanticsNode()
+        val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        title.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+        assertFalse("„Mediathek“ gekürzt", layout.first().hasVisualOverflow)
     }
 
     /** Card 3391e845 (Michelle 11.11., no TalkBack on Olaf's phone): a title in „Als Nächstes“ offers „Entfernen“ as an action of

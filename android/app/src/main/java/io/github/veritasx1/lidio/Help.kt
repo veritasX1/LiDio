@@ -355,12 +355,13 @@ fun LicensesScreen(state: AppState) {
                     for (i in 0 until libs.length()) {
                         val lib = libs.getJSONObject(i)
                         // No „– ·“ without a version (as LiCal 40bc456e); the use in the app's language.
-                        val facts = listOf(lib.getString("version"), lib.getString("license")).filter { it.isNotEmpty() }.joinToString(" · ")
+                        // Card 0020b3ff: names and licences from lizenzen.json say German things too („ohne ausdrückliche Lizenz“).
+                        val facts = listOf(lib.getString("version"), tr(lib.getString("license"))).filter { it.isNotEmpty() }.joinToString(" · ")
                         androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().clickable(role = Role.Button) {
-                            showing = lib.getString("name") to texts.optString(lib.getString("text")) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                            showing = tr(lib.getString("name")) to texts.optString(lib.getString("text")) }.padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Label(lib.getString("name"), 17f, lines = 2)
+                                Label(tr(lib.getString("name")), 17f, lines = 2)
                                 Label(facts, 13f, color = ink.secondary)
                                 Label(tr(lib.getString("use")), 13f, color = ink.secondary, lines = 2)
                             }
@@ -384,7 +385,7 @@ fun LicensesScreen(state: AppState) {
                                 Column(Modifier.weight(1f)) {
                                     Label(lib.name, 17f, lines = 2)
                                     Label(listOf(lib.version, lib.license).filter { it.isNotEmpty() }.joinToString(" · "), 13f, color = ink.secondary)
-                                    Label(lib.use, 13f, color = ink.secondary, lines = 2)
+                                    Label(tr(lib.use), 13f, color = ink.secondary, lines = 2)
                                 }
                                 Chevron()
                             }

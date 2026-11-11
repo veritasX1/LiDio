@@ -144,7 +144,7 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                 val fav = playback.isFavorite(track)
                 Box(Modifier.padding(end = 10.dp).size(32.dp).clip(CircleShape).background(white.copy(alpha = 0.15f))
                     .clickable(role = Role.Button) { playback.toggleFavorite(track) }
-                    .semantics { contentDescription = if (fav) tr("Aus Favoriten entfernen") else "Favorit" }, contentAlignment = Alignment.Center) {
+                    .semantics { contentDescription = if (fav) tr("Aus Favoriten entfernen") else tr("Favorit") }, contentAlignment = Alignment.Center) {
                     SymbolIcon(Symbol.Star, white, 16.dp, filled = fav)
                 }
                 Box {
