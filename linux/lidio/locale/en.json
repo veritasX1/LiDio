@@ -478,7 +478,6 @@
  "Wartet – antippen bricht ab": "Waiting – tap to cancel",
  "Was LiDio macht": "What LiDio does",
  "Was du hörst, wird im Hintergrund ganz geladen": "What you play is fully downloaded in the background",
- "Was du vom Server hörst, legt LiDio auch auf diesem Computer ab (unter „Geladen“).": "What you play from the server is also kept on this computer (under “Downloaded”).",
  "Was gerade läuft": "What’s playing",
  "Was ist LiDio?": "What is LiDio?",
  "Was schon da ist, bleibt auf diesem Computer.": "What’s already here stays on this computer.",
@@ -967,5 +966,6 @@
  "„+“ oben holt eine Playlist von Deezer oder aus einer Datei auf deinen Server.": "“+” above brings a playlist from Deezer or a file onto your server.",
  "Tippe auf einem Album oder einer Playlist auf den Pfeil.": "Tap the arrow on an album or a playlist.",
  "Noch nichts gehört": "Nothing Played Yet",
- "Keine Titel": "No Songs"
+ "Keine Titel": "No Songs",
+ "Was du vom Server hörst, legt LiDio auch auf diesem Computer ab (unter „Geladen“) – höchstens 2 GB, das älteste Gehörte geht zuerst.": "What you play from the server is also kept on this computer (under “Downloaded”) – at most 2 GB, the oldest played go first."
 }

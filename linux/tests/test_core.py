@@ -232,6 +232,25 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(len(I.without_duplicates([t, t, Track("2", "California love", "2pac, Dr. Dre", duration=285)])), 1)
 
 
+class HeardLimitTest(unittest.TestCase):
+    """Michelle 11.11.: „Gehörtes behalten“ without a limit fills the disk – like Android 2 GB, the oldest played go first, a title
+    loaded on purpose stays."""
+    def test_oldest_played_go(self):
+        import os, tempfile
+        from unittest import mock
+        from lidio import offline
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(offline, "ROOT", d):
+            o = offline.Offline(); o.use({"id": "konto-h"}, None)
+            os.makedirs(o.folder, exist_ok=True)
+            for i, (heard, at) in enumerate(((True, 1), (True, 2), (False, 0), (True, 3))):
+                name = f"t{i}.mp3"; open(os.path.join(o.folder, name), "wb").close()
+                o.index[f"t{i}"] = {"file": name, "size": 400, "track": {}, "at": at, **({"heard": True} if heard else {})}
+            with mock.patch.object(offline.Offline, "HEARD_LIMIT", 900), mock.patch.object(offline.GLib, "idle_add", lambda *a: None):
+                o._trim_heard()
+            self.assertEqual({"t1", "t2", "t3"}, set(o.index))          # the oldest played one went, the one loaded on purpose stays
+            self.assertFalse(os.path.exists(os.path.join(o.folder, "t0.mp3")))
+
+
 class LocalTest(unittest.TestCase):
     def test_scan_and_play(self):
         import tempfile, subprocess, shutil

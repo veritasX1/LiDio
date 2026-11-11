@@ -254,7 +254,7 @@ class Application(Adw.Application):
         if what == "track" and self._setting("behalten", False):
             t, server = self.player.current, self.player.server
             if t and server is self.offline.server and getattr(server, "kind", "") not in ("local", "web") and not self.offline.has(t):
-                self.offline.download([t])
+                self.offline.download([t], heard=True)       # counts against the 2 GB of played titles (offline.HEARD_LIMIT)
         # Paused while the window is hidden: let go again, so the app can end like any other.
         if self._held and not self.player.playing and self.window and not self.window.get_visible():
             self.release(); self._held = False
@@ -372,7 +372,7 @@ class Application(Adw.Application):
         dup = Adw.SwitchRow(title=_("Doppelte ausblenden"), subtitle=_("Gleicher Titel vom gleichen Interpreten nur einmal"), active=self._setting("doppelte", True))
         dup.connect("notify::active", lambda r, _: self._set("doppelte", r.get_active()))
         look.add(dup)
-        keep = Adw.SwitchRow(title=_("Gehörtes behalten"), subtitle=_("Was du vom Server hörst, legt LiDio auch auf diesem Computer ab (unter „Geladen“)."),
+        keep = Adw.SwitchRow(title=_("Gehörtes behalten"), subtitle=_("Was du vom Server hörst, legt LiDio auch auf diesem Computer ab (unter „Geladen“) – höchstens 2 GB, das älteste Gehörte geht zuerst."),
                              active=self._setting("behalten", False))
         keep.connect("notify::active", lambda r, _: self._set("behalten", r.get_active()))
         look.add(keep)

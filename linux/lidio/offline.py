@@ -1,7 +1,7 @@
 """Music on this computer (like the Android app's Offline, cards 39768ef4, 2f209192, 2aaf09ce): the original files of titles,
 albums and playlists, one after the other (Olaf: never all at once), each with its progress. Files and the list of what is
 there live in ~/.local/share/lidio/offline/<account>/; the player takes the file instead of the stream when there is one."""
-import json, os, re, threading, urllib.request
+import json, os, re, threading, time, urllib.request
 from collections import OrderedDict
 from dataclasses import asdict
 
@@ -17,7 +17,8 @@ TYPES = {"audio/flac": "flac", "audio/x-flac": "flac", "audio/mpeg": "mp3", "aud
 class Offline:
     def __init__(self):
         self.account, self.server = None, None
-        self.index = {}                      # track id → {"file", "track": {…}, "size"}
+        self.index = {}                      # track id → {"file", "track": {…}, "size", "at", "heard"?}
+        self._heard_ids = set()              # waiting titles that come because they were played
         self.waiting = OrderedDict()         # track id → Track, in order
         self.live = {}                       # track id → progress 0…1 (only the one loading)
         self.listeners = []
@@ -91,12 +92,22 @@ class Offline:
         return bool(self.waiting or self.live)
 
     # ---------- doing ----------
-    def download(self, tracks):
+    HEARD_LIMIT = 2048 * 1024 * 1024        # like Android's „gehoertGrenze“ (2048 MB)
+
+    def download(self, tracks, heard=False):
+        """heard: kept because it was played („Gehörtes behalten“) – those count against HEARD_LIMIT, the oldest go first; a title
+        loaded on purpose is never removed by it (Michelle 11.11.: without a limit the disk would fill up over time)."""
         added = False
         with self._lock:
             for t in tracks:
+                if t.id in self.index and not heard and self.index[t.id].get("heard"):
+                    self.index[t.id].pop("heard", None); self._write()      # loaded on purpose now: kept for good
                 if t.id not in self.index and t.id not in self.waiting and t.id not in self.live:
                     self.waiting[t.id] = t; added = True
+                    if heard:
+                        self._heard_ids.add(t.id)
+                    else:
+                        self._heard_ids.discard(t.id)
         if added:
             self._changed()
         if not (self._worker and self._worker.is_alive()):
@@ -162,8 +173,28 @@ class Offline:
                         if p - last > 0.02:
                             last = p; GLib.idle_add(self._changed_idle)
         os.replace(part, os.path.join(folder, name))
-        self.index[t.id] = {"file": name, "size": done, "track": asdict(t)}
+        self.index[t.id] = {"file": name, "size": done, "track": asdict(t), "at": time.time()}
+        if t.id in self._heard_ids:
+            self.index[t.id]["heard"] = True
+            self._heard_ids.discard(t.id)
         self._write()
+        self._trim_heard()
+
+    def _trim_heard(self):
+        """The kept-because-played titles over HEARD_LIMIT: the oldest go (their files and entries)."""
+        heard = sorted(((k, e) for k, e in self.index.items() if e.get("heard")), key=lambda ke: ke[1].get("at", 0))
+        total = sum(e.get("size", 0) for _k, e in heard)
+        gone = False
+        while heard and total > self.HEARD_LIMIT:
+            k, e = heard.pop(0)
+            total -= e.get("size", 0)
+            try:
+                os.remove(os.path.join(self.folder, e["file"]))
+            except OSError:
+                pass
+            self.index.pop(k, None); gone = True
+        if gone:
+            self._write(); GLib.idle_add(self._changed_idle)
 
     def _changed_idle(self):
         self._changed(); return False
