@@ -1,3 +1,5 @@
+/* Michelle 11.11. (card eb40c659): font sizes in rem (1rem = the system font, Adwaita 11 pt = 14.67 px) – with „Große Schrift“
+   or 200 % they grow like the rest; at 100 % they are the px they were. */
 /* LiDio for Ubuntu – Music (macOS) look: Apple Music red, big bold titles, rounded covers, a central "LCD" in the toolbar. */
 @define-color lidio_red #fa2d48;
 /* Apple Music tints everything red – LiDio too (buttons, switches, selections). */
@@ -7,22 +9,22 @@
 .cover { background: alpha(currentColor, 0.08); }
 .cover-placeholder { color: alpha(currentColor, 0.35); }
 
-.sidebar-heading { font-size: 11px; font-weight: 700; opacity: 0.55; margin: 14px 12px 4px 12px; }
+.sidebar-heading { font-size: 0.75rem; font-weight: 700; opacity: 0.55; margin: 14px 12px 4px 12px; }
 .navigation-sidebar row:selected { background: alpha(@lidio_red, 0.16); }
 .navigation-sidebar row:selected image { color: @lidio_red; }
 .navigation-sidebar image { color: @lidio_red; }
 
-.large-title { font-size: 28px; font-weight: 800; }
-.section-title { font-size: 20px; font-weight: 700; }
-.album-title { font-size: 26px; font-weight: 800; }
-.album-artist { font-size: 22px; color: @lidio_red; }
+.large-title { font-size: 1.909rem; font-weight: 800; }
+.section-title { font-size: 1.364rem; font-weight: 700; }
+.album-title { font-size: 1.773rem; font-weight: 800; }
+.album-artist { font-size: 1.5rem; color: @lidio_red; }
 .dim { opacity: 0.6; }
 .tile-title { font-weight: 600; }
 
 /* the "LCD" in the middle of the toolbar */
 .lcd { background: alpha(currentColor, 0.06); border-radius: 8px; padding: 0; min-height: 52px; }
 .lcd-title { font-weight: 600; }
-.lcd-artist { opacity: 0.65; font-size: 12px; }
+.lcd-artist { opacity: 0.65; font-size: 0.818rem; }
 .lcd progressbar trough, .lcd progressbar progress { min-height: 3px; }
 .lcd progressbar progress { background: alpha(currentColor, 0.55); }
 
@@ -41,8 +43,8 @@
 .track-number { min-width: 28px; opacity: 0.5; font-feature-settings: "tnum"; }
 .track-time { opacity: 0.55; font-feature-settings: "tnum"; }
 
-.queue-heading { font-weight: 700; font-size: 15px; margin: 12px 6px 4px 6px; }
-.lyrics-line { font-size: 22px; font-weight: 800; opacity: 0.35; }
+.queue-heading { font-weight: 700; font-size: 1.023rem; margin: 12px 6px 4px 6px; }
+.lyrics-line { font-size: 1.5rem; font-weight: 800; opacity: 0.35; }
 .lyrics-line.now { opacity: 1; }
 
 /* where a title is (computer / server / loading), favourites, Start */
@@ -50,7 +52,7 @@
 /* Card 5f02495f: computer · server · net – red where the title is, grey where not. */
 .place { -gtk-icon-size: 14px; min-width: 20px; }
 /* Card 483109af: the speed beside play, small and red like Android's. */
-button.speed-chip { min-height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; color: @lidio_red; }
+button.speed-chip { min-height: 22px; padding: 0 8px; border-radius: 999px; font-size: 0.818rem; font-weight: 600; color: @lidio_red; }
 .place.have { color: @lidio_red; }
 .place.lacks { opacity: 0.35; }
 .place-button { min-width: 20px; min-height: 20px; padding: 0; }
@@ -68,9 +70,9 @@ image.favorite, button.favorite { color: @lidio_red; }
 .mix-tile { border-radius: 10px; }
 .mix-pink { background: linear-gradient(135deg, #ff375f, #bf5af2); }
 .mix-blue { background: linear-gradient(135deg, #0a84ff, #30d158); }
-.mix-title { color: white; font-size: 20px; font-weight: 800; }
+.mix-title { color: white; font-size: 1.364rem; font-weight: 800; }
 .genre-tile { border-radius: 10px; }
-.genre-title { color: white; font-size: 17px; font-weight: 800; }
+.genre-title { color: white; font-size: 1.159rem; font-weight: 800; }
 .tracklist row:selected { background: alpha(@lidio_red, 0.18); }
 image.ok { color: #34c759; }
 image.unsure { color: #ff9500; }
@@ -81,10 +83,10 @@ image.missing-x { color: #ff3b30; }
 .np-shade { background: alpha(black, 0.38); }
 .now-playing label { color: white; }
 .np-cover { box-shadow: 0 24px 60px alpha(black, 0.45); }
-.np-title { font-size: 26px; font-weight: 800; }
-.np-artist { font-size: 19px; opacity: 0.75; }
+.np-title { font-size: 1.773rem; font-weight: 800; }
+.np-artist { font-size: 1.295rem; opacity: 0.75; }
 .lcd-time { font-feature-settings: "tnum"; }
-.np-time { font-size: 12px; opacity: 0.7; font-feature-settings: "tnum"; }
+.np-time { font-size: 0.818rem; opacity: 0.7; font-feature-settings: "tnum"; }
 .now-playing scale trough { background: alpha(white, 0.25); min-height: 5px; border-radius: 3px; }
 .now-playing scale highlight { background: alpha(white, 0.85); border-radius: 3px; }
 .now-playing scale slider { opacity: 0; min-width: 10px; min-height: 10px; }
@@ -98,7 +100,7 @@ image.missing-x { color: #ff3b30; }
 .np-play image { }
 .np-close { background: alpha(white, 0.18); color: white; min-width: 40px; min-height: 40px; }
 .np-lyrics { background: transparent; }
-.np-line { font-size: 30px; font-weight: 800; opacity: 0.4; }
+.np-line { font-size: 2.045rem; font-weight: 800; opacity: 0.4; }
 .np-line.now { opacity: 1; }
 
 /* Modern: Music in macOS 26 (Liquid Glass) – the sidebar floats as a glass panel, controls sit in capsules, bigger radii */
@@ -138,7 +140,7 @@ window.modern .lcd { border-radius: 12px; background: alpha(@window_fg_color, 0.
 window.modern .red-button { border-radius: 999px; padding: 7px 24px; }
 window.modern .tracklist row { border-radius: 10px; }
 window.modern .mix-tile, window.modern .genre-tile { border-radius: 16px; }
-window.modern .large-title { font-size: 32px; }
+window.modern .large-title { font-size: 2.182rem; }
 
 /* Mini-Player (Music's MiniPlayer) */
 window.mini { background: transparent; border-radius: 14px; }
@@ -148,7 +150,7 @@ window.mini.hover .mini-glass, window.mini .mini-glass:focus-within { opacity: 1
 .mini-top { opacity: 0; transition: opacity 200ms; }
 window.mini.hover .mini-top { opacity: 1; }
 .mini-title { color: white; font-weight: 700; }
-.mini-artist { color: alpha(white, 0.75); font-size: 12px; }
+.mini-artist { color: alpha(white, 0.75); font-size: 0.818rem; }
 .mini-glass image { color: white; }
 .mini-glass scale trough { background: alpha(white, 0.3); min-height: 4px; }
 .mini-glass scale highlight { background: white; }
@@ -179,8 +181,8 @@ window.modern .player-capsule button image { -gtk-icon-size: 18px; }
 window.modern .player-capsule .transport button image { -gtk-icon-size: 28px; }
 window.modern .player-capsule .transport button.play image { -gtk-icon-size: 36px; }
 window.modern .player-capsule .transport button { min-width: 42px; min-height: 42px; }
-.eyebrow { font-size: 11px; font-weight: 700; opacity: 0.55; letter-spacing: 0.04em; }
-.hero-title { font-size: 15px; font-weight: 600; }
+.eyebrow { font-size: 0.75rem; font-weight: 700; opacity: 0.55; letter-spacing: 0.04em; }
+.hero-title { font-size: 1.023rem; font-weight: 600; }
 .grid-song { padding: 4px 0; border-bottom: 1px solid alpha(@window_fg_color, 0.06); }
 
 /* Card eea4ee65: "Musik hinzufügen" in the accent colour, like Music's row. */
@@ -189,13 +191,13 @@ button.add-music { color: @accent_color; font-weight: 600; }
 .sample-sign { color: white; background: alpha(black, 0.45); border-radius: 4px; -gtk-icon-size: 16px; }
 /* Card 437eb092: the value over the volume slider while it moves – red past 100 % (boost) */
 popover.boost-pct > contents { padding: 1px 6px; min-height: 0; border-radius: 6px; background: alpha(black, 0.6); color: white; box-shadow: none; }
-popover.boost-pct label { font-size: 12px; font-weight: 600; font-feature-settings: "tnum"; color: white; }
+popover.boost-pct label { font-size: 0.818rem; font-weight: 600; font-feature-settings: "tnum"; color: white; }
 popover.boost-pct.over > contents { background: #ff6b6b; }
 popover.boost-pct.over label { color: #2a0b0b; }
 .np-meter label { opacity: 0.55; }
 .np-meter { color: white; }
 /* Card 88a28fb0: the bass knob in Now Playing – the step small at its corner, and the step shown for a moment. */
-.np-bass-step { font-size: 10px; font-weight: 700; color: white; margin-right: -6px; margin-bottom: -4px; }
+.np-bass-step { font-size: 0.682rem; font-weight: 700; color: white; margin-right: -6px; margin-bottom: -4px; }
 .np-bass.np-on { background: alpha(white, 0.25); }
 .np-bass { color: white; }
 .np-notice { padding: 8px 16px; border-radius: 999px; font-weight: 600; }

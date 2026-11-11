@@ -402,6 +402,26 @@ def step(i=0):
         app.activate_action(arg, None)
         print("Aktion", arg, "Lautstärke", round(app.player.volume(), 2), "Seite", w.nav.get_visible_page().get_title(),
               "Fenster sichtbar", w.get_visible(), flush=True)
+    elif s.startswith("textscale:"):
+        # Card eb40c659: GNOME's text scaling (125 % „Große Schrift“, 200 %) – as gtk-xft-dpi, the way the desktop sets it.
+        Gtk.Settings.get_default().set_property("gtk-xft-dpi", int(96 * 1024 * float(arg)))
+    elif s == "fonts":
+        def fs(x):
+            ctx = x.get_pango_context(); d = ctx.get_font_description()
+            lay = x.get_layout() if isinstance(x, Gtk.Label) else None
+            return round(lay.get_pixel_size()[1]) if lay else None
+        found = {}
+        def walk(x):
+            if isinstance(x, Gtk.Label):
+                for c in ("large-title", "section-title", "album-title", "queue-heading", "np-title"):
+                    if x.has_css_class(c) and c not in found and x.get_mapped():
+                        found[c] = (x.get_label()[:16], fs(x))
+            c = x.get_first_child()
+            while c is not None: walk(c); c = c.get_next_sibling()
+        walk(w)
+        qp = w.queue_panel
+        ok, b = qp.compute_bounds(w)
+        print("Schrift:", found, "Leiste rechts", round(b.get_x() + b.get_width()) if ok and qp.get_mapped() else None, "Fenster", w.get_width(), flush=True)
     elif s == "quit":
         app.player.stop(); app.quit(); return False
     else:
