@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.graphics.compositeOver
@@ -456,6 +457,9 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
     var sortMenu by remember { mutableStateOf(false) }
     val pages = rememberPages(server, state.generation, order) { offset, size -> server.albums(order, size, offset) }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    // Michelle 11.11.: at the very top a pull moves nothing, so no scroll comes – the pull past the start (the user's own finger,
+    // nothing the list does by itself) asks for the page before.
+    val pullUp = rememberPullUp(pages, list)
     // Near the end: the next page.
     LaunchedEffect(list, pages) {
         androidx.compose.runtime.snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
@@ -494,7 +498,7 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
                 .collect { (first, up, loading, start) -> if (up == 1 && loading == 0 && first <= 3 && start > 0) keepPlace(list) { pages.less() } }
         }
         Box(Modifier.fillMaxSize()) {
-            LazyColumn(Modifier.fillMaxSize().padding(end = if (canJump) 18.dp else 0.dp), state = list, contentPadding = chromePadding()) {
+            LazyColumn(Modifier.fillMaxSize().padding(end = if (canJump) 18.dp else 0.dp).nestedScroll(pullUp), state = list, contentPadding = chromePadding()) {
                 largeTitle(tr("Alben"), topInset = false)
                 item { Label(order.label, 13f, color = Ink.secondary, modifier = Modifier.padding(horizontal = 16.dp)) }
                 // Card 121e96f0 (Michelle: no headings in the grid): alphabetical – a heading per letter in the server's order.
@@ -513,8 +517,11 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
                 scope.launch {
                     // Olaf's Emby on a Pi needs a moment for the ~14 looks – it says so at once (laden verschleiern), and a letter found
                     // is kept for this list.
-                    if (albumStarts[letter] == null) state.notice = tr("Sucht „{letter}“ …", "letter" to letter)
-                    val at = albumStarts[letter] ?: withContext(Dispatchers.IO) { server.albumOffset(letter) }?.also { albumStarts[letter] = it }
+                    val ctx = state.accounts.context; val acc = state.account?.id
+                    val known = albumStarts[letter] ?: AzStore.get(ctx, acc, "alben", letter)
+                    if (known == null) state.notice = tr("Sucht „{letter}“ …", "letter" to letter)
+                    val at = known ?: withContext(Dispatchers.IO) { server.albumOffset(letter) }?.also { AzStore.put(ctx, acc, "alben", letter, it) }
+                    at?.let { albumStarts[letter] = it }
                     android.util.Log.i("LiDioAZ", "alben buchstabe=$letter ziel=$at geladen=${pages.start}+${pages.items.size}")
                     if (at == null) { state.notice = tr("„{letter}“ ließ sich gerade nicht finden.", "letter" to letter); return@launch }
                     if (at - pages.start in pages.items.indices) {
@@ -539,6 +546,23 @@ fun LazyListScope.pageFooter(pages: Pages<*>) {
     }
 }
 
+/** The user pulls past the top of a list that starts in the middle (after a jump): the page before comes – once per pull. */
+@Composable
+fun <T> rememberPullUp(pages: Pages<T>, list: androidx.compose.foundation.lazy.LazyListState): androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+    val scope = rememberCoroutineScope()
+    return remember(pages, list) {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset,
+                                      source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput && available.y > 0f &&
+                    !list.canScrollBackward && pages.start > 0 && !pages.loading)
+                    scope.launch { keepPlace(list) { pages.less() } }
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+        }
+    }
+}
+
 /** Card 121e96f0 (Michelle: after loading upwards the list jumped by itself into L): rows put in front must not move what is on
  *  screen – if the list did not keep its first visible row, it is moved down by the number of rows that came in front. */
 suspend fun keepPlace(list: androidx.compose.foundation.lazy.LazyListState, insert: suspend () -> Int) {
@@ -560,6 +584,9 @@ fun TracksScreen(state: AppState, server: MusicServer) {
         server.tracks(size, offset).let { if (state.playback.settings.hideDuplicates) Duplicates.tracks(it) else it }
     }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    // Michelle 11.11.: at the very top a pull moves nothing, so no scroll comes – the pull past the start (the user's own finger,
+    // nothing the list does by itself) asks for the page before.
+    val pullUp = rememberPullUp(pages, list)
     val scope = rememberCoroutineScope()
     LaunchedEffect(list, pages) {
         androidx.compose.runtime.snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
@@ -595,7 +622,7 @@ fun TracksScreen(state: AppState, server: MusicServer) {
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
         Box(Modifier.fillMaxSize()) {
-            LazyColumn(Modifier.fillMaxSize().padding(end = if (canJump) 18.dp else 0.dp), state = list, contentPadding = chromePadding()) {
+            LazyColumn(Modifier.fillMaxSize().padding(end = if (canJump) 18.dp else 0.dp).nestedScroll(pullUp), state = list, contentPadding = chromePadding()) {
                 largeTitle(tr("Titel"), topInset = false)
                 if (pages.items.isNotEmpty()) item { PlayButtons(state, server, pages.items) }
                 itemsIndexed(rows, key = { i, r -> if (r is Track) "t-${r.id}" else "abschnitt-$r-${(rows.getOrNull(i + 1) as? Track)?.id}" }) { _, r ->
@@ -611,8 +638,11 @@ fun TracksScreen(state: AppState, server: MusicServer) {
                 scope.launch {
                     // Michelle 11.11.: once a tap on M moved nothing – a failed search now says so, and a place already loaded is
                     // scrolled to instead of being left silently.
-                    if (starts[letter] == null) state.notice = tr("Sucht „{letter}“ …", "letter" to letter)
-                    val at = starts[letter] ?: withContext(Dispatchers.IO) { server.trackOffset(letter) }?.also { starts[letter] = it }
+                    val ctx = state.accounts.context; val acc = state.account?.id
+                    val known = starts[letter] ?: AzStore.get(ctx, acc, "titel", letter)
+                    if (known == null) state.notice = tr("Sucht „{letter}“ …", "letter" to letter)
+                    val at = known ?: withContext(Dispatchers.IO) { server.trackOffset(letter) }?.also { AzStore.put(ctx, acc, "titel", letter, it) }
+                    at?.let { starts[letter] = it }
                     android.util.Log.i("LiDioAZ", "titel buchstabe=$letter ziel=$at geladen=${pages.start}+${pages.items.size}")
                     if (at == null) { state.notice = tr("„{letter}“ ließ sich gerade nicht finden.", "letter" to letter); return@launch }
                     val loaded = at - pages.start

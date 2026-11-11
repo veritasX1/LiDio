@@ -90,3 +90,19 @@ fun AlphaIndex(list: LazyListState, firstRow: (String) -> Int?, modifier: Modifi
 fun SectionLetter(letter: String) {
     Label(letter, 15f, 600, Ink.secondary, Modifier.fillMaxWidth().background(Ink.background).padding(start = 16.dp, top = 8.dp, bottom = 4.dp))
 }
+
+/** Card 121e96f0 (Michelle: a jump took > 10 s – 15 looks over 37 322 titles on the Pi): where a letter starts is kept on the
+ *  phone per server and list for a week – after that one look anew. New titles shift a place by a few rows at most. */
+object AzStore {
+    private const val WEEK = 7L * 24 * 3600 * 1000
+    private fun prefs(context: android.content.Context) = context.getSharedPreferences("a-bis-z", android.content.Context.MODE_PRIVATE)
+    fun get(context: android.content.Context, account: String?, list: String, letter: String): Int? {
+        val p = prefs(context); val k = "$account:$list:$letter"
+        val at = p.getLong("$k:zeit", 0)
+        return if (System.currentTimeMillis() - at < WEEK && p.contains(k)) p.getInt(k, 0) else null
+    }
+    fun put(context: android.content.Context, account: String?, list: String, letter: String, offset: Int) {
+        val k = "$account:$list:$letter"
+        prefs(context).edit().putInt(k, offset).putLong("$k:zeit", System.currentTimeMillis()).apply()
+    }
+}
