@@ -293,14 +293,15 @@ class ScreensTest {
         OwnMatches.found.clear(); OwnMatches.own = null
     }
 
-    /** Card cb121663: the symbols small in front of the artist line – the grey phone is still a full-size target (≥ 44 pt). */
+    /** Card cb121663: the symbols small in front of the artist line – the grey phone is 44 dp wide (Apple) but only as high as the
+     *  line, so it never reaches into the title above (Michelle 11.11.). */
     @Test
     fun theSmallPhoneIsStillEasyToHit() {
         var tapped = 0
         compose.setContent { LiDioTheme(dark = true) {
             PlaceSymbols(Place(Have.No, onTap = { tapped++ }, tapLabel = "Auf dieses Telefon laden"), Place(Have.Yes), Place(Have.Unknown), compact = true)
         } }
-        compose.onNodeWithContentDescription("Auf dieses Telefon laden").assertTouchWidthIsEqualTo(48.dp).assertTouchHeightIsEqualTo(48.dp).performClick()
+        compose.onNodeWithContentDescription("Auf dieses Telefon laden").assertTouchWidthIsEqualTo(44.dp).assertTouchHeightIsEqualTo(18.dp).performClick()
         compose.waitForIdle()
         assertEquals(1, tapped)
     }

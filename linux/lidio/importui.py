@@ -9,6 +9,7 @@ from gi.repository import Adw, Gio, GLib, Gtk, Gdk
 from . import importing as I
 from .covers import Cover
 from .i18n import _
+from .widgets import Places, Where, place_icon
 
 
 def _label(text, css=None, **kw):
@@ -158,6 +159,25 @@ class ImportMixin:
             info.append(row); info.append(status)
             head.append(info); box.append(head)
             lst = Gtk.ListBox(css_classes=["tracklist"], selection_mode=Gtk.SelectionMode.NONE, margin_start=28, margin_end=28)
+            rows = []
+            from .window import PRIVAT
+            net = True if PRIVAT and meta.source != "Mixtape" else "absent"
+
+            def place_row(r, res):
+                """The row's three symbols from what is known: a title the server has → the usual computer · server · net."""
+                while (c := r.slot.get_first_child()) is not None:
+                    r.slot.remove(c)
+                if res is not None and res.match == I.FOUND and res.track:
+                    p = Where(self.app.offline, res.track, lambda: server, net=net)
+                else:
+                    p = Places(False, None if res is None else False, net); p.set_first(place_icon("lidio-computer-symbolic", False), False)
+                p.add_css_class("compact"); r.slot.append(p); r.places = p
+
+            def compared(results):
+                for i, res in enumerate(results):
+                    matched[i] = res
+                    if i < len(rows):
+                        place_row(rows[i], res)
             for i, w in enumerate(wanted):
                 r = Gtk.ListBoxRow(); r.index = i
                 if i % 2:
@@ -166,10 +186,14 @@ class ImportMixin:
                 h.append(_label(str(i + 1), "track-number", xalign=1))
                 c = Cover(36, 4); c.show(w.cover); h.append(c)
                 col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
-                col.append(_label(w.title, "title")); col.append(_label(w.artist + (f" · {w.album}" if w.album else ""), "dim caption"))
+                col.append(_label(w.title, "title"))
+                # Card cb121663 (Olaf: titles cut off too much): like Android – the three symbols small in front of the artist
+                # line, no length. Server: not checked until the background comparison below has answered.
+                sub = Gtk.Box(spacing=6); r.slot = Gtk.Box(valign=Gtk.Align.CENTER); sub.append(r.slot)
+                sub.append(_label(w.artist + (f" · {w.album}" if w.album else ""), "dim caption")); col.append(sub)
+                place_row(r, None)
                 h.append(col)
-                h.append(_label(clock(w.seconds) if w.seconds else "", "track-time", xalign=1))
-                r.set_child(h); lst.append(r)
+                r.set_child(h); lst.append(r); rows.append(r)
 
             def activated(_a, r):
                 i = r.index
@@ -183,6 +207,9 @@ class ImportMixin:
                 run(lambda: [matched[i]] if i in matched else I.match(server, [wanted[i]]), go, self.toast)
             lst.connect("row-activated", activated)
             box.append(lst); box.append(Gtk.Box(height_request=30))
+            # Like Android's OwnMatches (card ff0a17f0): the list is compared with the server once, quietly, when it opens.
+            if server is not None and wanted:
+                run(lambda: I.match(server, wanted), compared, lambda *_a: None)
         run(load, show, self.toast)
         return page
 

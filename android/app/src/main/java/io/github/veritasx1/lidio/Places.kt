@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +42,12 @@ fun PlaceSymbols(phone: Place, server: Place, web: Place?, modifier: Modifier = 
     val grey = Ink.tertiary
     // Michelle 11.11. (200 %): the symbols grow with the text, like SF Symbols with Dynamic Type – up to twice the size.
     val grow = if (compact) 12f / 14f else androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 2f)
+    // Michelle 11.11.: in the artist line the 48 dp Compose gives a small button reached up into the title – a tap on the title's
+    // lower left loaded instead of playing. Small, the target is as wide as Apple asks (44 pt) and as high as the line.
+    val base = androidx.compose.ui.platform.LocalViewConfiguration.current
+    val config = if (!compact) base else remember(base) { object : androidx.compose.ui.platform.ViewConfiguration by base {
+        override val minimumTouchTargetSize = androidx.compose.ui.unit.DpSize(44.dp, 18.dp) } }
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalViewConfiguration provides config) {
     Row(modifier.semantics(mergeDescendants = true) { contentDescription = placesSentence(phone.have, server.have, web?.have, phone.loading != null) },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 1.dp)) {
         listOfNotNull(phone to Symbol.Phone, server to Symbol.Server, web?.let { it to Symbol.Cloud }).forEach { (p, symbol) ->
@@ -58,6 +65,7 @@ fun PlaceSymbols(phone: Place, server: Place, web: Place?, modifier: Modifier = 
                 }
             }
         }
+    }
     }
 }
 

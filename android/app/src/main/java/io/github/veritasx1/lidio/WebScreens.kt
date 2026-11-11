@@ -793,6 +793,7 @@ fun MissingTrackRow(state: AppState, line: String, playlistId: String? = null, d
         }
     }
     // Like the album's own rows: the hairline from the title on.
-    if (!showArt) Box(Modifier.align(Alignment.BottomStart).padding(start = 52.dp).fillMaxWidth().height(0.5.dp).background(ink.separator))
+    // Michelle 11.11.: in playlists (with covers) the internet's rows had no line between them – the server's rows do.
+    Box(Modifier.align(Alignment.BottomStart).padding(start = if (showArt) 76.dp else 52.dp).fillMaxWidth().height(0.5.dp).background(ink.separator))
     }
 }
