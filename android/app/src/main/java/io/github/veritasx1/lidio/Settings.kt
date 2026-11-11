@@ -25,6 +25,11 @@ class Settings(private val context: Context) {
     var deezer: Boolean
         get() = prefs.getBoolean("deezer", false)
         set(value) { prefs.edit().putBoolean("deezer", value).apply() }
+    /** Card ad6de1a3 (Olaf: „neben all dem andere auch bei spotify oder deezer anmelden“): the own Deezer profile – its public
+     *  playlists show under Playlists. Only the number is kept; Deezer needs no account for public lists. */
+    var deezerUser: String
+        get() = prefs.getString("deezerProfil", "") ?: ""
+        set(value) { prefs.edit().putString("deezerProfil", value.trim()).apply() }
     var spotifyId: String
         get() = prefs.getString("spotifyId", "") ?: ""
         set(value) { prefs.edit().putString("spotifyId", value.trim()).apply() }

@@ -184,6 +184,18 @@ class ServerApiTest {
         assertTrue(Formats.playable("Opus") && Formats.playable(null) && !Formats.playable("dsf"))
     }
 
+    /** Card ad6de1a3 (Olaf: also sign in at Deezer): the own profile from its link or number; its public playlists. */
+    @Test
+    fun deezerProfilePlaylists() {
+        assertEquals("1234567", DeezerPlaylists.profileId("https://www.deezer.com/de/profile/1234567"))
+        assertEquals("1234567", DeezerPlaylists.profileId(" 1234567 "))
+        assertEquals(null, DeezerPlaylists.profileId("Olaf"))
+        answers["/user/1234567/playlists"] = """{"data":[{"id":11,"title":"Testliste","nb_tracks":12,"picture_xl":"https://example.invalid/x.jpg","creator":{"name":"Tester"}}],"total":1}"""
+        val lists = DeezerPlaylists(base).userPlaylists("1234567")
+        assertEquals(listOf("Testliste"), lists.map { it.name })
+        assertEquals(12, lists.single().count); assertEquals("Tester", lists.single().owner); assertEquals(Source.Deezer, lists.single().source)
+    }
+
     /** Card 121e96f0 (Michelle: M landed at „…Baby One More Time“): the A–Z place is searched in the list as Emby sorts it –
      *  signs first, then digits, then letters – and lands on the first album of the letter. */
     @Test

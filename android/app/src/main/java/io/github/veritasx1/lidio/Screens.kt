@@ -646,6 +646,8 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
     // mixtapes: the section "Mixtapes" (card c9b15c67) – the same list, only the playlists shared as a Mixtape.
     val (all, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:playlists", server, state.generation) { server.playlists() }
     val lists = if (!mixtapes) all else Load(all.value?.filter { it.mixtape }, all.error, all.loading)
+    val deezerUser = remember { state.playback.settings.deezerUser }
+    val (deezerLists, retryDeezer) = rememberLoad(deezerUser) { if (deezerUser.isEmpty()) emptyList() else DeezerPlaylists().userPlaylists(deezerUser) }
     var naming by remember { mutableStateOf(false) }
     if (naming) NameSheet(tr("Neues Mixtape"), tr("Name des Mixtapes"), { naming = false }) { name ->
         naming = false
@@ -675,6 +677,18 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
                         onClick = { state.open(Route.PlaylistPage(playlist.id, playlist.name, web = server.kind == ServerKind.Web)) },
                         onLongClick = { menu = true }, height = 68.dp,
                         leading = { Cover(server.playlistCover(playlist, 160), Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
+                }
+            }
+            // Card ad6de1a3: the own Deezer profile's public playlists below the server's.
+            if (!mixtapes && deezerUser.isNotEmpty()) {
+                item { SectionHeader(tr("Deine Deezer-Playlists")) }
+                loading(deezerLists, retryDeezer) { list ->
+                    if (list.isEmpty()) item { Label(tr("Dein Deezer-Profil hat keine öffentlichen Playlists."), 15f, color = Ink.secondary, lines = 2, modifier = Modifier.padding(16.dp)) }
+                    items(list, key = { "dz-" + it.id }) { rl ->
+                        ListRow(rl.name, listOfNotNull("Deezer", rl.count.takeIf { it > 0 }?.let { tr("{it} Titel", "it" to it) }).joinToString(" · "),
+                            onClick = { state.open(Route.RemotePage(rl)) }, height = 68.dp,
+                            leading = { Cover(rl.cover, Modifier.size(56.dp), 6.dp) })
+                    }
                 }
             }
         }

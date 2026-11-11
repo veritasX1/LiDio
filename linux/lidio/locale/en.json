@@ -916,5 +916,10 @@
  "Musik-Haptik": "Music Haptics",
  "Das Handy vibriert im Takt der Musik": "The phone vibrates to the beat",
  "Alphabetischer Index": "Alphabetical index",
- "„{letter}“ ließ sich gerade nicht finden.": "Couldn’t find “{letter}” just now."
+ "„{letter}“ ließ sich gerade nicht finden.": "Couldn’t find “{letter}” just now.",
+ "Dein Deezer-Profil": "Your Deezer Profile",
+ "Link oder Nummer": "Link or number",
+ "Was du hier mit Deezer oder Spotify verbindest, geht an diese Dienste – das liegt außerhalb von LiDio und in deiner Verantwortung. Dein Deezer-Profil: in Deezer unter Profil › Teilen den Link kopieren, nur öffentliche Playlists erscheinen.": "What you connect here with Deezer or Spotify goes to those services – that is outside LiDio and your own responsibility. Your Deezer profile: in Deezer, Profile › Share, copy the link; only public playlists appear.",
+ "Deine Deezer-Playlists": "Your Deezer Playlists",
+ "Dein Deezer-Profil hat keine öffentlichen Playlists.": "Your Deezer profile has no public playlists."
 }

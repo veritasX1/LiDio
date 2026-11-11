@@ -54,6 +54,22 @@ class DeezerPlaylists(private val base: String = "https://api.deezer.com") : Pub
                 p.optInt("nb_tracks"), p.str("picture_xl") ?: p.str("picture_medium"))
         }
 
+    /** Card ad6de1a3: a profile's public playlists – its own and the ones it follows (Deezer's „Playlists“ tab), no account. */
+    fun userPlaylists(user: String): List<RemoteList> =
+        get("$base/user/${Http.encode(user)}/playlists?limit=200").optJSONArray("data").objects().map { p ->
+            RemoteList(Source.Deezer, p.optString("id"), p.optString("title"), p.optJSONObject("creator")?.optString("name") ?: "",
+                p.optInt("nb_tracks"), p.str("picture_xl") ?: p.str("picture_medium"))
+        }
+
+    companion object {
+        /** „deezer.com/de/profile/123“, „https://deezer.page.link/…“ (not resolved) or just „123“ → „123“. */
+        fun profileId(text: String): String? {
+            val t = text.trim()
+            Regex("""deezer\.com/(?:[a-z]{2}/)?profile/(\d+)""").find(t)?.let { return it.groupValues[1] }
+            return t.takeIf { it.matches(Regex("""\d{1,15}""")) }
+        }
+    }
+
     /** Name, owner and picture of one playlist (for a pasted link). */
     fun info(id: String): RemoteList = get("$base/playlist/${Http.encode(id)}").let { p ->
         RemoteList(Source.Deezer, id, p.optString("title"), p.optJSONObject("creator")?.optString("name") ?: "", p.optInt("nb_tracks"),

@@ -191,12 +191,23 @@ fun PublicSettings(state: AppState) {
     val ink = Ink
     val settings = state.playback.settings
     var deezer by remember { mutableStateOf(settings.deezer) }
+    var profile by remember { mutableStateOf(settings.deezerUser) }
     var id by remember { mutableStateOf(settings.spotifyId) }
     var secret by remember { mutableStateOf(settings.spotifySecret) }
     Label(tr("ÖFFENTLICHE PLAYLISTS"), 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))
     Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
         ListRow(tr("Deezer durchsuchen"), tr("Ohne Konto – Suchbegriffe gehen an Deezer"), height = 60.dp,
             trailing = { IosSwitch(deezer, tr("Deezer durchsuchen")) { deezer = it; settings.deezer = it } })
+        // Card ad6de1a3: the own Deezer profile – its public playlists under Mediathek › Playlists.
+        Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Label(tr("Dein Deezer-Profil"), 15f, modifier = Modifier.padding(end = 12.dp))
+            Box(Modifier.weight(1f)) {
+                if (profile.isEmpty()) Label(tr("Link oder Nummer"), 15f, color = ink.tertiary)
+                BasicTextField(profile, { v -> profile = v; settings.deezerUser = DeezerPlaylists.profileId(v) ?: "" }, singleLine = true,
+                    textStyle = style(15f, color = ink.label), cursorBrush = SolidColor(ink.tint),
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("Dein Deezer-Profil") })
+            }
+        }
         for ((label, value, set) in listOf(Triple("Spotify-Client-ID", id, { v: String -> id = v; settings.spotifyId = v }),
             Triple("Spotify-Secret", secret, { v: String -> secret = v; settings.spotifySecret = v }))) {
             Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -210,6 +221,10 @@ fun PublicSettings(state: AppState) {
             }
         }
     }
+    // Olaf 08.10.2026: „mit dem Hinweis, dass der Datenfluss an Deezer oder Spotify außerhalb des scopes der app liegt und in der
+    // Verantwortung des Nutzers ist“.
+    Label(tr("Was du hier mit Deezer oder Spotify verbindest, geht an diese Dienste – das liegt außerhalb von LiDio und in deiner Verantwortung. Dein Deezer-Profil: in Deezer unter Profil › Teilen den Link kopieren, nur öffentliche Playlists erscheinen."),
+        13f, color = ink.secondary, lines = 6, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp))
     Label(tr("Für Spotify brauchst du eine eigene App unter developer.spotify.com (Client-ID und Secret). Spotifys eigene Redaktions-Playlists sind für neue Apps gesperrt, Playlists von Nutzern gehen. Das Secret bleibt verschlüsselt auf dem Gerät."),
         13f, color = ink.secondary, lines = 6, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 20.dp))
 }
