@@ -70,6 +70,33 @@ class Servers(unittest.TestCase):
         self.assertNotIn("pw", s.stream_url(Track("1", "t", "a")))      # salted token, never the password
 
 
+class LyricsStreamsTest(unittest.TestCase):
+    """Card 75f13efd on Ubuntu: an embedded text with every time 00:00 and an .lrc beside the file – the .lrc's times win."""
+    def test_timed_lrc_wins_over_zero_embedded(self):
+        import io, os, tempfile, urllib.request
+        from unittest import mock
+        from lidio import lyrics
+        from lidio.servers import Track
+        zero = "1\n00:00:00,000 --> 00:00:00,000\nWell, it's burning\n\n2\n00:00:00,000 --> 00:00:00,000\nLove\n"
+        real = "1\n00:00:07,310 --> 00:00:14,570\nWell, it's burning\n\n2\n00:00:15,000 --> 00:00:18,000\nLove\n"
+        class S:
+            kind, user_id, base = "emby", "u1", "http://test/emby"
+            def _auth(self): return {}
+            def _get(self, path, **_p):
+                return {"MediaSources": [{"Id": "src", "MediaStreams": [
+                    {"Type": "Subtitle", "Index": 2, "IsExternal": False, "Codec": "subrip"},
+                    {"Type": "Subtitle", "Index": 3, "IsExternal": True, "Codec": "lrc"}]}]}
+        asked = []
+        def opener(req, timeout=10):
+            asked.append(req.full_url)
+            return io.BytesIO((real if "/Subtitles/3/" in req.full_url else zero).encode())
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(lyrics, "CACHE", d), mock.patch.object(urllib.request, "urlopen", opener):
+            lines = lyrics.load(S(), Track("t1", "Burning Love", "Testband"), internet=False)
+        self.assertEqual([(7310, "Well, it's burning"), (15000, "Love")], lines)
+        self.assertIn("/Subtitles/3/", asked[0])             # the external .lrc is asked first
+        self.assertEqual([(None, "a"), (None, "b")], lyrics.parse("[00:00.00] a\n[00:00.00] b"))   # all 00:00 → plain lines
+
+
 class ForeignPlaylistTest(unittest.TestCase):
     """Card 7efa5c90 (Olaf 11.11.): Emby's 403 on /Users/ItemAccess means another account made the playlist – LiDio offers a copy."""
     def test_403_is_not_yours(self):

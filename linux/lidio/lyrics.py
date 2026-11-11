@@ -6,6 +6,11 @@ CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.
 TIME = re.compile(r"\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?]")
 
 
+def parse_raw(text):
+    """The time stamps as they are (for checking a kept text)."""
+    return [((int(m.group(1)) * 60 + int(m.group(2))) * 1000, "") for m in TIME.finditer(text)]
+
+
 def parse(text):
     lines = []
     for raw in text.splitlines():
@@ -18,8 +23,17 @@ def parse(text):
             frac = m.group(3) or ""
             lines.append(((int(m.group(1)) * 60 + int(m.group(2))) * 1000 + (int(frac.ljust(3, "0")[:3]) if frac else 0), words))
     if any(ms is not None for ms, _ in lines):
-        lines = sorted((l for l in lines if l[0] is not None), key=lambda l: l[0])
+        timed = sorted((l for l in lines if l[0] is not None), key=lambda l: l[0])
+        # Card 75f13efd (as on Android): an embedded text with every time 00:00 is no timed text – shown as plain lines.
+        if not is_timed(timed):
+            return [(None, w) for _ms, w in timed]
+        lines = timed
     return lines
+
+
+def is_timed(lines):
+    """At least two different times – "all 00:00" (an embedded text Emby hands out) does not count."""
+    return len({ms for ms, _w in lines if ms is not None}) >= 2
 
 
 def from_srt(text):
@@ -49,7 +63,10 @@ def load(server, track, internet=True):
     path = os.path.join(CACHE, key + ".lrc")
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
-            return parse(f.read())
+            kept = f.read()
+        # A text kept before card 75f13efd with all times 00:00: looked up again (an .lrc beside it or LRCLIB may have real times).
+        if not (TIME.search(kept) and not is_timed([l for l in parse_raw(kept)])):
+            return parse(kept)
     text = None
     if getattr(server, "kind", "") == "local":
         # Folders: an .lrc (or .txt) with the same name beside the music file.
@@ -64,13 +81,28 @@ def load(server, track, internet=True):
         try:
             item = server._get(f"/Users/{server.user_id}/Items/{track.id}", Fields="MediaStreams,MediaSources")
             src = (item.get("MediaSources") or [{}])[0]
-            st = next((s for s in src.get("MediaStreams", []) if s.get("Type") in ("Subtitle", "Lyrics")), None)
-            if st:
-                raw = urllib.request.urlopen(urllib.request.Request(
-                    f"{server.base}/Videos/{track.id}/{src['Id']}/Subtitles/{st['Index']}/Stream.srt", headers=server._auth()), timeout=10).read().decode("utf-8", "replace")
+            # Card 75f13efd (Michelle: „Burning Love“ had an embedded text – every time 00:00 – and an .lrc beside the file with real
+            # times; LiDio took the first): all text streams, the external .lrc first, the first one with real times wins.
+            seen, streams = set(), []
+            for st in src.get("MediaStreams", []) + item.get("MediaStreams", []):
+                if st.get("Type") in ("Subtitle", "Lyrics") and st.get("Index") not in seen:
+                    seen.add(st.get("Index")); streams.append(st)
+            streams.sort(key=lambda st: -((2 if st.get("IsExternal") else 0) + (1 if (st.get("Codec") or "").lower() == "lrc" else 0)))
+            plain = None
+            for st in streams:
+                stream = f"{server.base}/Videos/{track.id}/{src['Id']}/Subtitles/{st['Index']}/Stream"
+                try:
+                    raw = urllib.request.urlopen(urllib.request.Request(stream + ".srt", headers=server._auth()), timeout=10).read().decode("utf-8", "replace")
+                except Exception:
+                    raw = ""
                 lines = from_srt(raw)
-                if lines:
+                if lines and is_timed(lines):
                     text = "\n".join(f"[{ms // 60000:02d}:{ms // 1000 % 60:02d}.{ms % 1000 // 10:02d}] {w}" for ms, w in lines)
+                    break
+                if plain is None and lines:
+                    plain = "\n".join(w for _ms, w in lines)
+            if not text and plain:
+                text = plain
         except Exception:
             pass
     if not text and internet:
