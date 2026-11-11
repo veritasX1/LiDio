@@ -106,7 +106,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.lcd_title = label("LiDio", "lcd-title", xalign=0.5)
         self.lcd_artist = label("", "lcd-artist", xalign=0.5)
         times = Gtk.Box(spacing=6)
-        self.lcd_pos = label("", "caption dim"); self.lcd_left = label("", "caption dim", xalign=1)
+        # Olaf 11.11.: the times changed width every second, and with them the bar – the playing position jumped to and fro.
+        # Figures of one width ("tnum") and a width fixed by the title's length keep the bar still.
+        self.lcd_pos = label("", "caption dim lcd-time", xalign=0); self.lcd_left = label("", "caption dim lcd-time", xalign=1)
         self.progress = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 1, 0.001); self.progress.set_draw_value(False); self.progress.set_hexpand(True)
         self.progress.connect("change-value", self._seek)
         times.append(self.lcd_pos); times.append(self.progress); times.append(self.lcd_left)
@@ -943,6 +945,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             pos, length = p.position(), p.length()
             if not getattr(self, "_dragging", False):
                 self.progress.set_range(0, max(1, length)); self.progress.set_value(pos)
+            chars = len("-" + clock(length))
+            if self.lcd_left.get_width_chars() != chars:
+                for t in (self.lcd_pos, self.lcd_left): t.set_width_chars(chars); t.set_max_width_chars(chars)
             self.lcd_pos.set_text(clock(pos)); self.lcd_left.set_text("-" + clock(length - pos))
             for i, (ms, l) in enumerate(getattr(self, "_lyric_labels", [])):
                 nxt = self._lyric_labels[i + 1][0] if i + 1 < len(self._lyric_labels) else None
