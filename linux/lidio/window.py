@@ -847,6 +847,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             sub = Gtk.Box(spacing=6); slot = Gtk.Box(valign=Gtk.Align.CENTER); sub.append(slot)
             artist = label("", "dim caption"); sub.append(artist); col.append(sub); h.append(col)
             h.parts = (c, title, slot, artist)
+            # What _refresh_rows/_offline_changed expect of a row: a favourite star (shown beside the title) and the places.
+            h.star = Gtk.Image.new_from_icon_name("starred-symbolic"); h.star.add_css_class("favorite"); h.star.set_visible(False); h.append(h.star)
             right = Gtk.GestureClick(button=3)
             right.connect("pressed", lambda g, n, x, y, h=h: self.track_menu(h, x, y, [h.track], None) if getattr(h, "track", None) else None)
             h.add_controller(right)
@@ -860,10 +862,18 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             while (x := slot.get_first_child()) is not None:
                 slot.remove(x)
             w = Where(self.app.offline, t, lambda: server, net=None if PRIVAT else "absent"); w.add_css_class("compact"); slot.append(w)
+            h.where = w; h.star.set_visible(bool(t.favorite))
+            # The playing title in red like the other lists – the bound rows join the ones _mark_playing looks after.
+            cur = self.player.current
+            (h.add_css_class if cur and cur.id == t.id else h.remove_css_class)("playing")
+            rows = getattr(self, "_rows", None)
+            if rows is not None and h not in rows:
+                rows.append(h)
 
         factory = Gtk.SignalListItemFactory(); factory.connect("setup", setup); factory.connect("bind", bind)
         view = Gtk.ListView(model=Gtk.NoSelection(model=store), factory=factory, single_click_activate=False, css_classes=["tracklist"])
         view.connect("activate", lambda v, pos: self.player.play(server, tracks, pos))
+        self._rows = getattr(self, "_rows", [])
         scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, child=view)
         if modern:
             view.set_margin_bottom(96)

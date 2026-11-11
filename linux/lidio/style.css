@@ -37,7 +37,7 @@
 .tracklist row { padding: 5px 8px; border-radius: 6px; background: transparent; }
 .tracklist row.odd { background: alpha(currentColor, 0.035); }
 .tracklist row:hover { background: alpha(currentColor, 0.08); }
-.tracklist row.playing label.title { color: @lidio_red; font-weight: 600; }
+.tracklist row.playing label.title, .tracklist box.playing label.title { color: @lidio_red; font-weight: 600; }
 .track-number { min-width: 28px; opacity: 0.5; font-feature-settings: "tnum"; }
 .track-time { opacity: 0.55; font-feature-settings: "tnum"; }
 
