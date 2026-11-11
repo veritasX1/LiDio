@@ -21,6 +21,9 @@ COMMON = Path("/usr/share/common-licenses")
 # Card 93611f35 (Olaf 08.10.): not shipped – loaded on request from projectM; the text is projectM's own notice, word for word.
 PRESETS = ("Milkdrop-Presets (auf Wunsch geladen)", "projectM cream of the crop", "ohne ausdrückliche Lizenz", "Presets",
            "Bilder für Milkdrop, erst nach Hinweis von github.com geladen")
+# Michelle 11.11.: the Winamp skins come the same way – not shipped (but LiDio's own), loaded from the Skin Museum when chosen.
+SKINS = ("Winamp-Skins (auf Wunsch geladen)", "Winamp Skin Museum", "je Skin verschieden", "Skins",
+         "Aussehen des Winamp-Modus, erst nach Auswahl von skins.webamp.org geladen")
 
 # Name, Version, Lizenz (SPDX), Text-Schlüssel ("" = kein Text, Systempaket), Verwendung
 ANDROID = [
@@ -30,17 +33,19 @@ ANDROID = [
     ("projectM", "4.1.7", "LGPL-2.1-or-later", "projectM", "Milkdrop-Visualisierung"),
     ("AndroidX Media3 (ExoPlayer, Session)", "1.9.0", "Apache-2.0", "Apache-2.0", "Wiedergabe im Hintergrund"),
     ("Haze", "1.5.4", "Apache-2.0", "Apache-2.0", "Unschärfe unter der oberen Leiste"),
-    ("LiMaterial (LiSoftware)", "24c3c70", "GPL-3.0-or-later", "LiMaterial", "Liquid Glass der Bedienelemente wie auf dem Home-Bildschirm (mit Werten aus Liquidum und liquid-glass-studio, MIT, und Shadern aus Kyants AndroidLiquidGlass, Apache-2.0)"),
+    ("LiMaterial (LiSoftware)", "dd03d17", "GPL-3.0-or-later", "LiMaterial", "Liquid Glass der Bedienelemente wie auf dem Home-Bildschirm (mit Werten aus Liquidum und liquid-glass-studio, MIT, und Shadern aus Kyants AndroidLiquidGlass, Apache-2.0)"),
     ("Android Jetpack (androidx.*, Compose)", "BOM 2024.09.03", "Apache-2.0", "Apache-2.0", "Oberfläche"),
     ("Kotlin", "2.0.21", "Apache-2.0", "Apache-2.0", "Programmiersprache"),
     ("Inter", "", "OFL-1.1", "Inter", "Schrift der App"),
     ("Caveat", "", "OFL-1.1", "Caveat", "Handschrift auf Mixtape-Hüllen"),
     PRESETS,
+    SKINS,
 ]
 SHIPPED = [
     ("Caveat", "", "OFL-1.1", "Caveat", "Handschrift auf Mixtape-Hüllen (mitgeliefert)"),
     ("projectM", "4.1.7", "LGPL-2.1-or-later", "projectM", "Milkdrop-Visualisierung (bei der Installation aus dem Quelltext gebaut)"),
     PRESETS,
+    SKINS,
 ]
 UBUNTU = [
     ("GTK 4, libadwaita, GLib, Pango, GdkPixbuf", "Ubuntu", "LGPL-2.1-or-later", "", "Oberfläche (Ubuntu-Pakete, nicht mitgeliefert)"),
@@ -49,6 +54,7 @@ UBUNTU = [
     ("PyGObject, pycairo", "Ubuntu", "LGPL-2.1-or-later", "", "Python-Anbindung (Ubuntu-Pakete)"),
     ("Mutagen", "Ubuntu", "GPL-2.0-or-later", "", "Titelangaben lokaler Musikdateien lesen (Ubuntu-Paket)"),
     ("Python 3", "Ubuntu", "PSF-2.0", "", "Programmiersprache (Ubuntu-Paket)"),
+    ("libsecret", "Ubuntu", "LGPL-2.1-or-later", "", "Server-Zugang im GNOME-Schlüsselbund (Ubuntu-Paket)"),
 ]
 NOTICES = {
     "FFmpeg": "FFmpeg – Copyright (c) the FFmpeg developers (https://ffmpeg.org). LiDio baut daraus eine kleine Audio-Fassung "
@@ -113,6 +119,10 @@ def main():
         "Inter": (FONTS / "OFL-Inter.txt").read_text(encoding="utf-8"),
         "Caveat": (FONTS / "OFL-Caveat.txt").read_text(encoding="utf-8"),
         "Presets": presets_notice(),
+        "Skins": "Nicht in LiDio enthalten (außer LiDios eigenem Skin). Auf Wunsch lädt LiDio einzelne Winamp-2-Skins aus dem Winamp "
+                 "Skin Museum (https://skins.webamp.org, Jordan Eldredge) – nur solange die Skin-Auswahl offen ist und nur den gewählten. "
+                 "Die Skins stammen von ihren jeweiligen Gestalterinnen und Gestaltern; ihre Lizenzen sind je Skin verschieden, oft ohne "
+                 "ausdrückliche Angabe. LiDio verändert und verbreitet sie nicht.",
     }
     texts = {name: reflow(text) for name, text in texts.items()}
     entry = lambda e: dict(zip(("name", "version", "license", "text", "use"), e))
