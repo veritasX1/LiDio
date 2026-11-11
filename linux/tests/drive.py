@@ -16,8 +16,15 @@ from gi.repository import Gio
 app.set_flags(app.get_flags() | Gio.ApplicationFlags.NON_UNIQUE)
 
 
-def shot(name):
+def shot(name, last=True):
     w = app.window
+    # Michelle 11.11.: right after scrolling the window still waits for its layout and a snapshot then is empty (no picture) – on
+    # screen GTK lays out before every frame; here the pending work is done first.
+    ctx = GLib.MainContext.default()
+    for _i in range(50):
+        if not ctx.pending():
+            break
+        ctx.iteration(False)
     width, height = w.get_width(), w.get_height()
     paintable = Gtk.WidgetPaintable.new(w)
     snap = Gtk.Snapshot()
@@ -32,6 +39,10 @@ def shot(name):
         r.unrealize()
         tex.save_to_png(os.path.join(out, name + ".png"))
         print("Bild:", name, flush=True)
+        return True
+    if last:
+        print("Bild:", name, "LEER (Fenster noch nicht angeordnet)", flush=True)
+    return False
 
 
 def first_tile():
@@ -49,6 +60,9 @@ def first_tile():
     return walk(page.get_child()) if page else None
 
 
+SHOT_TRIES = {}
+
+
 def step(i=0):
     if i >= len(steps):
         return False
@@ -58,7 +72,13 @@ def step(i=0):
     if s.startswith("wait"):
         delay = int(float(arg) * 1000)
     elif s.startswith("shot"):
-        shot(arg)
+        # An empty snapshot (layout pending after scrolling; headless the frame clock ticks rarely) is taken again, up to 5 s.
+        tries = SHOT_TRIES.get(i, 0)
+        if not shot(arg, last=tries >= 50):
+            if tries < 50:
+                SHOT_TRIES[i] = tries + 1
+                GLib.timeout_add(100, step, i)
+                return False
     elif s.startswith("page"):
         w.show_page(arg)
     elif s.startswith("album:") and arg != "first":
@@ -280,6 +300,11 @@ def step(i=0):
         side, src = w.side, w.side.source
         print("Glasquelle", type(src).__name__, "enthält Leiste:", side.is_ancestor(src), "Leiste enthält Quelle:", src.is_ancestor(side),
               "failed:", side.failed, "busy:", side.busy, "tint:", side.tint_alpha, flush=True)
+    elif s == "parts":
+        # Which part gives no picture? (Michelle 11.11.: empty shots right after scrolling a shelf)
+        for name, wd in (("Fenster", w), ("Inhalt", w.faded), ("Leiste", w.side), ("Kapsel", w.capsule), ("Seite", w.nav)):
+            sn = Gtk.Snapshot(); Gtk.WidgetPaintable.new(wd).snapshot(sn, max(1, wd.get_width()), max(1, wd.get_height()))
+            print("Teil", name, "Bild" if sn.to_node() else "LEER", "busy" if getattr(wd, "busy", False) else "", flush=True)
     elif s == "quit":
         app.player.stop(); app.quit(); return False
     print("Schritt:", s, flush=True)
