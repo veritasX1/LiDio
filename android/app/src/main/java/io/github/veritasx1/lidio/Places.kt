@@ -64,7 +64,9 @@ fun PlaceSymbols(phone: Place, server: Place, web: Place?, modifier: Modifier = 
                 Box(Modifier.padding(top = if (compact && tap != null) TapAbove else 0.dp)) { when {
                     p.loading != null && p.loading.isNaN() -> WaitingRing(16.dp * grow)
                     p.loading != null -> ProgressRing(p.loading, red, 16.dp * grow)
-                    else -> SymbolIcon(symbol, if (p.have == Have.Yes) red else grey, (if (symbol == Symbol.Cloud) 15.dp else 14.dp) * grow,
+                    // Card b226dc81: „not looked at“ must not look like „not there“ – it is fainter still.
+                    else -> SymbolIcon(symbol, when (p.have) { Have.Yes -> red; Have.No -> grey; Have.Unknown -> grey.copy(alpha = grey.alpha * 0.45f) },
+                        (if (symbol == Symbol.Cloud) 15.dp else 14.dp) * grow,
                         weight = if (p.have == Have.Yes) 2f else 1.6f)
                 } }
             }

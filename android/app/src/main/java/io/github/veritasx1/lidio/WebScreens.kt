@@ -456,6 +456,23 @@ object OwnMatches {
         }
     }
 
+    private val waiting = java.util.LinkedHashMap<String, Track>()
+    private var gathering = false
+
+    /** Card b226dc81 (Michelle: under Neu → Top-Titel and in the search the server was grey though nobody had looked – it read
+     *  „nicht geprüft“ but looked like „fehlt“): every internet row that shows asks once; rows that come within 0.3 s go
+     *  together, like a playlist (ff0a17f0). */
+    fun want(state: AppState, web: MusicServer, track: Track) {
+        val key = track.asHit(web).key
+        if (key in checked) return
+        synchronized(waiting) { waiting[key] = track; if (gathering) return; gathering = true }
+        scope.launch {
+            kotlinx.coroutines.delay(300)
+            val batch = synchronized(waiting) { waiting.values.toList().also { waiting.clear(); gathering = false } }
+            check(state, web, batch)
+        }
+    }
+
     /** The playlist as it plays: the server's copy where there is one, else the internet's (with its address, so the player
      *  streams it from the internet inside the server's queue). Null: nothing is on the server – play it as it is. */
     fun queue(state: AppState, web: MusicServer, tracks: List<Track>): Pair<MusicServer, List<Track>>? {

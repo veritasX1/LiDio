@@ -236,6 +236,8 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
                 else -> {
                     val web = server.kind == ServerKind.Web
                     val hitKey = if (web) track.asHit(server).key else null
+                    // Card b226dc81: an internet row asks the own server once, quietly, whether it has the title.
+                    if (web && Variant.PRIVATE) LaunchedEffect(hitKey) { OwnMatches.want(state, server, track) }
                     val ownCopy = hitKey?.let { OwnMatches.found[it] }
                     val onPhone = server.kind == ServerKind.Local || (web && WebDownloads.fileFor(track) != null) || WebDownloads.copyOf(track) != null ||
                         (ownCopy != null && state.account?.let { Offline.stored(context, it.id, ownCopy) } != null) ||
