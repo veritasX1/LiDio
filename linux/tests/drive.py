@@ -384,19 +384,19 @@ def step(i=0):
     elif s == "npsizes":
         # Michelle 11.11. (b1768b44): how big are the big player's symbols really?
         np = getattr(w, "now", None)
-        out = []
+        npout = []
         def walk(x):
             if isinstance(x, Gtk.Button):
                 img = x.get_first_child()
                 while img is not None and not isinstance(img, (Gtk.Image, Gtk.DrawingArea)):
                     img = img.get_first_child()
                 lab = x.get_tooltip_text() or type(x).__name__
-                out.append((lab[:14], x.get_width(), img.get_width() if img is not None else None))
+                npout.append((lab[:14], x.get_width(), img.get_width() if img is not None else None))
                 return
             c = x.get_first_child()
             while c is not None: walk(c); c = c.get_next_sibling()
         if np is not None: walk(np)
-        print("Großer Player:", out, "Cover", np.cover.get_size_request()[1] if np else None, "Höhe", w.get_height(),
+        print("Großer Player:", npout, "Cover", np.cover.get_size_request()[1] if np else None, "Höhe", w.get_height(),
               "Liedtext an", np.lyrics_btn.get_active() if np else None, flush=True)
     elif s.startswith("action:"):
         # Card 3a4fde69: an app action as its shortcut would (close-window, new-playlist, volume-up/down, show-current)
