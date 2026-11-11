@@ -143,6 +143,54 @@ class PrivacyTest(unittest.TestCase):
         self.assertEqual(application.PRIVATE, application.LYRICS_ONLINE_DEFAULT)
 
 
+class CatalogTest(unittest.TestCase):
+    """Michelle 11.11. (card 1b315610): every German text that is shown through _()/ngettext (Ubuntu) or tr()/trn() (Android) has
+    its English and French entry – 26 were missing. Checked on every run, so a new text without translation fails here."""
+    KT = __import__("re").compile(r'\b(tr|trn)\(\s*"((?:[^"\\$]|\\.|\$(?![{a-zA-Z]))*)"(\s*,\s*"((?:[^"\\$]|\\.)*)")?')
+
+    def keys(self):
+        import ast, os, re
+        root = os.path.join(os.path.dirname(__file__), "..", "..")
+        out = {}
+        for dp, _d, fs in os.walk(os.path.join(root, "linux", "lidio")):
+            for f in fs:
+                if f.endswith(".py"):
+                    p = os.path.join(dp, f)
+                    for n in ast.walk(ast.parse(open(p, encoding="utf-8").read())):
+                        if isinstance(n, ast.Call) and getattr(n.func, "id", None) in ("_", "ngettext"):
+                            for arg in n.args[:2 if n.func.id == "ngettext" else 1]:
+                                if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                                    out.setdefault(arg.value, f"{f}:{n.lineno}")
+        unesc = lambda t: re.sub(r"\\(.)", lambda m: {"n": "\n", "t": "\t"}.get(m.group(1), m.group(1)), t)
+        for dp, _d, fs in os.walk(os.path.join(root, "android", "app", "src", "main", "java")):
+            for f in fs:
+                if f.endswith(".kt"):
+                    src = open(os.path.join(dp, f), encoding="utf-8").read()
+                    for m in self.KT.finditer(src):
+                        line = src.count("\n", 0, m.start()) + 1
+                        for g in [m.group(2)] + ([m.group(4)] if m.group(1) == "trn" and m.group(4) is not None else []):
+                            out.setdefault(unesc(g), f"{f}:{line}")
+        return {k: w for k, w in out.items() if re.search(r"[A-Za-zÄÖÜäöüß]", k)}
+
+    def test_every_text_is_translated(self):
+        import json, os
+        keys = self.keys()
+        self.assertGreater(len(keys), 500)            # the scan itself works
+        for lang in ("en", "fr"):
+            with open(os.path.join(os.path.dirname(__file__), "..", "lidio", "locale", f"{lang}.json"), encoding="utf-8") as f:
+                cat = json.load(f)
+            gaps = sorted(f"{w}: {k[:60]!r}" for k, w in keys.items() if k not in cat)
+            self.assertEqual([], gaps, f"{lang}: {len(gaps)} ohne Übersetzung")
+
+    def test_refused_sign_in_is_recognised_in_every_language(self):
+        """window.toast() checks the start of the message – its translation must begin with the short one's."""
+        import json, os
+        for lang in ("en", "fr"):
+            with open(os.path.join(os.path.dirname(__file__), "..", "lidio", "locale", f"{lang}.json"), encoding="utf-8") as f:
+                cat = json.load(f)
+            self.assertTrue(cat["Anmeldung abgelehnt – Benutzername oder Passwort stimmen nicht."].startswith(cat["Anmeldung abgelehnt"]))
+
+
 class ForeignPlaylistTest(unittest.TestCase):
     """Card 7efa5c90 (Olaf 11.11.): Emby's 403 on /Users/ItemAccess means another account made the playlist – LiDio offers a copy."""
     def test_403_is_not_yours(self):
