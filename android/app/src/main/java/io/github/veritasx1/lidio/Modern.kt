@@ -289,6 +289,9 @@ fun Modifier.swipeTitles(playback: Playback): Modifier {
 
 /** Card d2c41dcd: the buttons top right of a page as ONE glass capsule (like the grouped bar buttons of iOS 26) – words and
  *  symbols side by side, nothing that looks like a loose piece of glass. Classic look: just the row. */
+/** Inside the glass capsule at the top (TopGroup, „Modern“): symbols take the writing's colour – also the ↓ that is red elsewhere. */
+val LocalOnGlassCapsule = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 @Composable
 fun TopGroup(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     if (LocalModern.current) androidx.compose.foundation.layout.Row(Modifier.height(44.dp).drawBehind {
@@ -299,7 +302,7 @@ fun TopGroup(content: @Composable androidx.compose.foundation.layout.RowScope.()
         // Michelle 12.11.: the red ↓ in the glass capsule vanished on a red cover – like iOS 27 the symbols on the glass take the
         // writing's colour, not the accent.
         val ink = Ink
-        androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides ink.copy(tint = ink.label)) { content() }
+        androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides ink.copy(tint = ink.label), LocalOnGlassCapsule provides true) { content() }
     }
     else androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, content = content)
 }

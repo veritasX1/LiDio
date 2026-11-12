@@ -99,7 +99,9 @@ fun DownloadButton(state: AppState, server: MusicServer, tracks: List<Track>, na
         when {
             complete -> SymbolIcon(Symbol.Check, ink.tint, 20.dp, weight = 2.6f)
             running > 0 -> Label("$done/$total", 12f, 600, ink.tint, tabular = true)
-            else -> SymbolIcon(Symbol.Downloaded, LiRed, 24.dp)
+            // Card 5f02495f: ↓ is red everywhere – except in the glass capsule at the top, where it takes the writing's colour like the
+            // ★ and „Teilen“ beside it (Michelle 12.11.: on a red cover it vanished).
+            else -> SymbolIcon(Symbol.Downloaded, if (LocalOnGlassCapsule.current) ink.label else LiRed, 24.dp)
         }
     }
     if (asking) Ask(if (complete) tr("Geladene Titel entfernen?") else tr("Laden abbrechen?"),

@@ -581,7 +581,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self._side_row(key, text, icon, "LiDio")
         # Like Music: what is pinned stands at the top of the library.
         for kind, pid, name in self.pins():
-            prow = self._side_row(("pin", kind, pid, name), name, "view-pin-symbolic", "Angeheftet")
+            prow = self._side_row(("pin", kind, pid, name), name, "view-pin-symbolic", _("Angeheftet"))
             pm = Gtk.GestureClick(button=3)
             pm.connect("pressed", lambda g, n, x, y, prow=prow, pin=(kind, pid, name): self._pin_menu(prow, pin, x, y))
             prow.add_controller(pm)
