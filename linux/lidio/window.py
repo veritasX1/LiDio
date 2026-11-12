@@ -211,7 +211,12 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.search = Gtk.SearchEntry(placeholder_text=_("Suchen"), margin_start=10, margin_end=10, margin_top=10, margin_bottom=4)
         self.search.connect("search-changed", self._search_changed)
         # Card bc1257a8: Enter searches at once (typing waits for a pause).
-        self.search.connect("activate", lambda e: self._search_now(e.get_text().strip()))
+        self.search.connect("activate", lambda e: (self._keep_search(e.get_text().strip()), self._search_now(e.get_text().strip())))
+        # Michelle 12.11. (gap 33, like Android): the empty, focused field shows „Zuletzt gesucht“.
+        # A click, not the focus – the window gives the field the focus by itself when it opens.
+        focus = Gtk.GestureClick(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        focus.connect("pressed", lambda *_a: self._recent_searches() if not self.search.get_text().strip() else None)
+        self.search.add_controller(focus)
         side.append(self.search)
         scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
         self.sidebar = Gtk.ListBox(css_classes=["navigation-sidebar"])
@@ -829,6 +834,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         top.append(label(title, "large-title"))
         grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=2, max_children_per_line=12,
                            column_spacing=22, row_spacing=22, margin_start=28, margin_end=28, margin_bottom=28, valign=Gtk.Align.START)
+        # Michelle 12.11. (gap 26, like Android): the albums' order chosen last stays.
+        if sortable:
+            order = self.app._setting("alben-sortierung", order)
         state = {"order": order, "offset": 0, "busy": False, "done": False}
 
         def more():
@@ -857,9 +865,13 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             drop = Gtk.DropDown.new_from_strings([c[1] for c in choices]); drop.set_tooltip_text(_("Sortieren nach"))
             drop.add_css_class("glass-chip")      # card a9a752f0: like the toolbar's buttons
             drop.set_valign(Gtk.Align.CENTER)
+            keys = [c[0] for c in choices]
+            if order in keys:
+                drop.set_selected(keys.index(order))
 
             def resort(d, _):
                 state.update(order=choices[d.get_selected()][0], offset=0, done=False)
+                self.app._set("alben-sortierung", state["order"])
                 while (c := grid.get_first_child()) is not None:
                     grid.remove(c)
                 more()
@@ -934,7 +946,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             tracks = self._dedup(tracks)
             lst = self.track_list(tracks, numbers=True)
             page_box.append(lst)
-            if PRIVAT and getattr(self.server, "kind", "") != "local":
+            # Like Android: an album on several CDs shows its CD heads, the gaps only on a single CD (their place is one count).
+            if PRIVAT and getattr(self.server, "kind", "") != "local" and len({t.disc or 1 for t in tracks}) <= 1:
                 # Card d46a54bc (Olaf 12.11.: „ubuntu soll mir genau wie android die möglichkeit geben das album zu vervollständigen“):
                 # the album at YouTube Music – what the server lacks greyed at its place, above it how many and "Alle laden".
                 at = page_box.get_last_child()
@@ -1018,7 +1031,13 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         box = Gtk.ListBox(css_classes=["tracklist"], selection_mode=Gtk.SelectionMode.MULTIPLE, margin_start=28, margin_end=28)
         box.set_activate_on_single_click(False)
         self._rows = getattr(self, "_rows", [])
+        # Michelle 12.11. (gap 19, like Android): an album on several CDs gets a head "CD 1", "CD 2" … before each.
+        discs = numbers and len({t.disc or 1 for t in tracks}) > 1
         for i, t in enumerate(tracks):
+            if discs and (i == 0 or (tracks[i - 1].disc or 1) != (t.disc or 1)):
+                head = Gtk.ListBoxRow(activatable=False, selectable=False, css_classes=["disc-head"])
+                head.set_child(label(f"CD {t.disc or 1}", "section-title")); head.get_child().set_margin_top(12 if i else 0)
+                box.append(head)
             row = Gtk.ListBoxRow(); row.track = t
             if i % 2:
                 row.add_css_class("odd")
@@ -1460,6 +1479,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         q = entry.get_text().strip()
         if getattr(self, "_search_timer", None):
             GLib.source_remove(self._search_timer)
+        if not q and self.search.has_focus():
+            self._searched = None; self._recent_searches()
         self._search_timer = GLib.timeout_add(600, lambda: (setattr(self, "_search_timer", None), self._search_now(q), False)[-1]) if len(q) >= 2 else None
 
     def _search_now(self, q):
@@ -1469,6 +1490,35 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         if len(q) >= 2 and (q != getattr(self, "_searched", None) or not showing):
             self._searched = q
             self._search(q)
+
+    def _keep_search(self, q):
+        """Like Android: what was searched for and then played (or sent with Enter) – last on top, ten at most."""
+        if len(q or "") < 2:
+            return
+        recent = [x for x in self.app._setting("zuletzt-gesucht", []) if x.casefold() != q.casefold()]
+        self.app._set("zuletzt-gesucht", ([q] + recent)[:10])
+
+    def _recent_searches(self):
+        recent = self.app._setting("zuletzt-gesucht", [])
+        if not recent:
+            return
+        box = self._search_page()
+        head = Gtk.Box(spacing=12, margin_start=28, margin_end=28, margin_top=20, margin_bottom=6)
+        head.append(Gtk.Label(label=_("Zuletzt gesucht"), xalign=0, hexpand=True, css_classes=["section-title"]))
+        clear = Gtk.Button(label=_("Löschen"), css_classes=["flat", "red-text"])
+
+        def wipe(*_a):
+            self.app._set("zuletzt-gesucht", [])
+            while (c := box.get_first_child()) is not None:
+                box.remove(c)
+        clear.connect("clicked", wipe); head.append(clear); box.append(head)
+        lst = Gtk.ListBox(css_classes=["tracklist"], margin_start=28, margin_end=28)
+        for q in recent:
+            row = Gtk.ListBoxRow(); row.query = q
+            h = Gtk.Box(spacing=10); h.append(Gtk.Image.new_from_icon_name("system-search-symbolic")); h.append(label(q, "title"))
+            row.set_child(h); lst.append(row)
+        lst.connect("row-activated", lambda l, r: (self.search.set_text(r.query), self._keep_search(r.query), self._search_now(r.query)))
+        box.append(lst)
 
     def _search_page(self):
         """The one search page – filled anew for each search instead of replacing the whole page (card bc1257a8)."""
@@ -1661,6 +1711,10 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         hold = Gtk.GestureLongPress(); hold.connect("pressed", lambda *_a: show()); button.add_controller(hold)
 
     def _player_changed(self, what):
+        # Like Android: a search that led to something playing is kept for „Zuletzt gesucht“.
+        if what == "track" and getattr(self, "_searched", None) and getattr(self, "_search_pg", None) is not None \
+                and self.nav.get_visible_page() is self._search_pg:
+            self._keep_search(self._searched)
         if what == "rate":
             r = self.player.rate
             self.speed_btn.set_label(f"{r:g}×".replace(".", ",") if _("Geschwindigkeit") == "Geschwindigkeit" else f"{r:g}×")
