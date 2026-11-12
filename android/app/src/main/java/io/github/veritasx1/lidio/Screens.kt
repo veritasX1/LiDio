@@ -95,7 +95,8 @@ fun NavBar(state: AppState, title: String = "", clear: Boolean = false, trailing
             Box(Modifier.padding(start = 16.dp)) { GlassCircle(Symbol.ChevronLeft, tr("Zurück zu {previous}", "previous" to previous)) { state.back() } }
             Label(title, 17f, 600, align = TextAlign.Center)
             trailing?.let { Box(Modifier.padding(end = 16.dp).height(44.dp).glass(RoundedCornerShape(22.dp), 6.dp)
-                .padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { it() } } ?: Box(Modifier)
+                .padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalInBarGlass provides true) { it() } } } ?: Box(Modifier)
         }, modifier = Modifier.fillMaxWidth().background(if (clear) Color.Transparent else ink.background)
             .windowInsetsPadding(WindowInsets.statusBars).height(56.dp)) { parts, limits ->
             val loose = limits.copy(minWidth = 0, minHeight = 0)

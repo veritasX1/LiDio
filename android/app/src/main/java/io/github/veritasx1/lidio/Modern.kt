@@ -291,10 +291,18 @@ fun Modifier.swipeTitles(playback: Playback): Modifier {
  *  symbols side by side, nothing that looks like a loose piece of glass. Classic look: just the row. */
 /** Inside the glass capsule at the top (TopGroup, „Modern“): symbols take the writing's colour – also the ↓ that is red elsewhere. */
 val LocalOnGlassCapsule = androidx.compose.runtime.staticCompositionLocalOf { false }
+/** Set by the NavBar around its trailing part, which is a glass capsule already. */
+val LocalInBarGlass = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 @Composable
 fun TopGroup(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    if (LocalModern.current) androidx.compose.foundation.layout.Row(Modifier.height(44.dp).drawBehind {
+    // Michelle 12.11. (picture on cfbba4ad): inside the NavBar's own glass capsule a second one lay behind it – wider, grey, outside
+    // the outline. There the group is only a row; the symbols still take the writing's colour.
+    if (LocalModern.current && LocalInBarGlass.current) androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+        val ink = Ink
+        androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides ink.copy(tint = ink.label), LocalOnGlassCapsule provides true) { content() }
+    }
+    else if (LocalModern.current) androidx.compose.foundation.layout.Row(Modifier.height(44.dp).drawBehind {
             drawRoundRect(Color.Black.copy(alpha = 0.05f), topLeft = androidx.compose.ui.geometry.Offset(0f, 1.5f.dp.toPx()), size = size,
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
         }.glass(RoundedCornerShape(22.dp), 0.dp, blur = LocalLiGlas.current != null).padding(horizontal = 4.dp),
