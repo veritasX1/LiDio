@@ -447,8 +447,8 @@ class Application(Adw.Application):
         days = Adw.ComboRow(title=_("Auf diesem Computer behalten"),
                             subtitle=_("Was du so lange nicht gehört hast, liegt danach nur noch auf dem Server. Lieblingstitel bleiben, solange sie Lieblingstitel sind."),
                             model=Gtk.StringList.new([labels[d] for d in off.DAYS]))
-        d = self._setting("behaltenTage", 30)
-        days.set_selected(off.DAYS.index(d) if d in off.DAYS else 1)
+        kept_days = self._setting("behaltenTage", 30)
+        days.set_selected(off.DAYS.index(kept_days) if kept_days in off.DAYS else 1)
         days.connect("notify::selected", lambda r, _a: self._set("behaltenTage", off.DAYS[r.get_selected()]))
         look.add(days)
         loaded, heard = off.usage()
