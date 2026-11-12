@@ -410,6 +410,12 @@ class MediaBrowser:
         for i in range(0, len(ids), 100):
             _request(f"{self.base}/Playlists/{playlist_id}/Items?Ids={','.join(ids[i:i + 100])}&UserId={self.user_id}", self._auth(), b"{}")
 
+    def move_in_playlist(self, playlist_id, track, index):
+        """Michelle 12.11. (gap 22, like Android's „Bearbeiten“): one title of the playlist to another place (0 = first)."""
+        if not getattr(track, "entry_id", None):
+            raise ServerError(_("Dieser Titel lässt sich hier nicht verschieben."))
+        _request(f"{self.base}/Playlists/{playlist_id}/Items/{track.entry_id}/Move/{index}", self._auth(), b"")
+
     def put_back(self, playlist_id, placed):
         """Michelle 12.11. (gap 5, like Android's „Widerrufen“): removed titles back at their places – [(index, track), …]."""
         self.add_to_playlist(playlist_id, [t for _i, t in placed])

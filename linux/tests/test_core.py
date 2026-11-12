@@ -1183,5 +1183,29 @@ class AlbumGapsTest(unittest.TestCase):
         wl.assert_not_called()
 
 
+class MoveInPlaylistTest(unittest.TestCase):
+    """Michelle 12.11. (gap 22, like Android's „Bearbeiten“): a title dragged to another place – Emby's Move with its entry id."""
+
+    def test_move_uses_the_entry(self):
+        import http.server, threading
+        asked = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                asked.append(self.path); self.send_response(204); self.end_headers()
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        m = MediaBrowser("emby", f"127.0.0.1:{srv.server_port}", "u", "tok", "dev")
+        t = Track("a", "Eins", "Band"); t.entry_id = "E7"
+        m.move_in_playlist("P1", t, 3)
+        self.assertTrue(asked[0].endswith("/Playlists/P1/Items/E7/Move/3"), asked)
+        with self.assertRaises(Exception):
+            m.move_in_playlist("P1", Track("b", "Zwei", "Band"), 0)
+
+
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()

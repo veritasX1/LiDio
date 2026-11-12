@@ -1378,5 +1378,6 @@
  "Als Datei speichern …": "Save as File…",
  "Als Datei speichern": "Save as File",
  "Gespeichert: {name}": "Saved: {name}",
- "Zu {letter}": "Go to {letter}"
+ "Zu {letter}": "Go to {letter}",
+ "Dieser Titel lässt sich hier nicht verschieben.": "This song can’t be moved here."
 }

@@ -1056,6 +1056,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         return without_duplicates(tracks) if self.app._setting("doppelte", True) else tracks
 
     def track_list(self, tracks, numbers=False, show_art=False, playlist=None):
+        everything = list(tracks)       # the playlist's own order (its places), before doubles are hidden
         if not numbers:
             tracks = self._dedup(tracks)
         box = Gtk.ListBox(css_classes=["tracklist"], selection_mode=Gtk.SelectionMode.MULTIPLE, margin_start=28, margin_end=28)
@@ -1096,6 +1097,14 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             right = Gtk.GestureClick(button=3)
             right.connect("pressed", lambda g, n, x, y, row=row, box=box: self._row_menu(box, row, x, y, playlist))
             row.add_controller(right)
+            if playlist is not None and not isinstance(playlist, str) and hasattr(self.server, "move_in_playlist") and getattr(t, "entry_id", None):
+                # Michelle 12.11. (gap 22, like Android's „Bearbeiten“): drag a title to another place in the playlist.
+                drag = Gtk.DragSource(actions=Gdk.DragAction.MOVE)
+                drag.connect("prepare", lambda _s, _x, _y, t=t: Gdk.ContentProvider.new_for_value(t.entry_id))
+                row.add_controller(drag)
+                drop = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE)
+                drop.connect("drop", lambda _t, value, _x, _y, t=t: self._move_in_playlist(playlist, everything, str(value), t))
+                row.add_controller(drop)
             box.append(row)
             self._rows.append(row)
         # Like Music: a click selects, a double click (or Enter) plays.
@@ -1103,6 +1112,15 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                     else (PRIVAT_UI.missing_play(self, r.line) if PRIVAT and hasattr(r, "line") else None))
         self._mark_playing()
         return box
+
+    def _move_in_playlist(self, playlist, everything, entry_id, onto):
+        moving = next((x for x in everything if getattr(x, "entry_id", None) == entry_id), None)
+        if moving is None or moving is onto:
+            return False
+        to = everything.index(onto)
+        run(lambda: self.server.move_in_playlist(playlist.id, moving, to),
+            lambda _r: self.nav.replace([self.playlist_page(playlist.id, playlist.name)]), self.toast)
+        return True
 
     def _missing_rows_public(self, playlist):
         """The public LiDio loads nothing from the net: missing titles grey at their place, the crossed-out cloud."""

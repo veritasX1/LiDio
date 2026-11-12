@@ -1378,5 +1378,6 @@
  "Als Datei speichern …": "Enregistrer comme fichier…",
  "Als Datei speichern": "Enregistrer comme fichier",
  "Gespeichert: {name}": "Enregistré : {name}",
- "Zu {letter}": "Aller à {letter}"
+ "Zu {letter}": "Aller à {letter}",
+ "Dieser Titel lässt sich hier nicht verschieben.": "Ce titre ne peut pas être déplacé ici."
 }
