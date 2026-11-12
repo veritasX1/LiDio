@@ -1087,6 +1087,7 @@ class ScreensTest {
         compose.setContent { LiDioTheme(dark = false) { PlaylistScreen(state, emby, Route.PlaylistPage("p1", "Solarpunk")) } }
         compose.waitUntil(3000) { compose.onAllNodesWithText("Geteilt mit Erika").fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithContentDescription("Freigeben").assertCountEquals(0)
+        assertEquals("Geteilt mit Erika", SharedSeen.get(context, "test", "p1"))    // the list shows it from now on
         compose.onNodeWithContentDescription("Teilen").performClick()
         compose.onNodeWithText("Mit Personen auf deinem Server teilen …").assertExists()
         compose.onNodeWithText("Als Mixtape-Link senden …").assertExists()

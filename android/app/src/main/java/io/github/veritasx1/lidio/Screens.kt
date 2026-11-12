@@ -743,6 +743,7 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
     // mixtapes: the section "Mixtapes" (card c9b15c67) – the same list, only the playlists shared as a Mixtape.
     val (all, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:playlists", server, state.generation) { server.playlists() }
     val lists = if (!mixtapes) all else Load(all.value?.filter { it.mixtape }, all.error, all.loading)
+    val context = androidx.compose.ui.platform.LocalContext.current
     val deezerUser = remember { state.playback.settings.deezerUser }
     var allDeezer by remember { mutableStateOf(false) }
     var allSpotify by remember { mutableStateOf(false) }
@@ -809,8 +810,10 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
                 items(list, key = { it.id }) { playlist ->
                     var menu by remember { mutableStateOf(false) }
                     if (menu) CollectionMenu(state, server, Pin("playlist", playlist.id, playlist.name, playlist.coverId, server.kind == ServerKind.Web), null, playlist.mixtape) { menu = false }
-                    ListRow(playlist.name, listOfNotNull(if (playlist.mixtape) tr("Mixtape") else null, playlist.trackCount.takeIf { it > 0 }?.let { tr("{it} Titel", "it" to it) })
-                        .joinToString(" · ").ifEmpty { null }, subtitleSymbol = if (playlist.mixtape) Symbol.Cassette else null,
+                    // Card c3186684: „Geteilt mit Erika“ in the list, as far as LiDio knows it from the playlist's page.
+                    val shared = SharedSeen.get(context, state.account?.id ?: "", playlist.id)
+                    ListRow(playlist.name, listOfNotNull(if (playlist.mixtape) tr("Mixtape") else null, shared, playlist.trackCount.takeIf { it > 0 }?.let { tr("{it} Titel", "it" to it) })
+                        .joinToString(" · ").ifEmpty { null }, subtitleSymbol = if (playlist.mixtape) Symbol.Cassette else if (shared != null) Symbol.People else null,
                         onClick = { state.open(Route.PlaylistPage(playlist.id, playlist.name, web = server.kind == ServerKind.Web)) },
                         onLongClick = { menu = true }, height = 68.dp,
                         leading = { Cover(server.playlistCover(playlist, 160), Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
@@ -1125,7 +1128,12 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
     var shareState by remember(route.id) { mutableStateOf<Sharing?>(null) }
     var shareAsked by remember(route.id) { androidx.compose.runtime.mutableIntStateOf(0) }
     if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin || server.kind == ServerKind.Navidrome)
-        LaunchedEffect(route.id, shareAsked) { shareState = withContext(Dispatchers.IO) { runCatching { server.sharing(route.id) }.getOrNull() } }
+        LaunchedEffect(route.id, shareAsked) {
+            val got = withContext(Dispatchers.IO) { runCatching { server.sharing(route.id) } }
+            shareState = got.getOrNull()
+            // Only a real answer changes what the list shows (an error says nothing about the sharing).
+            if (got.isSuccess) SharedSeen.put(context, state.account?.id ?: "", route.id, sharedLine(shareState))
+        }
     var order by remember(route.id) { mutableStateOf<List<Track>?>(null) }
     var moved by remember(route.id) { mutableStateOf(false) }
     val drag = remember { Reorder() }

@@ -545,3 +545,15 @@ fun removePlan(server: MusicServer, playlistId: String): RemovePlan {
         else -> RemovePlan(false)
     }
 }
+
+
+/** Card c3186684: what a playlist's page learned about its sharing, kept on the phone – the list shows it without asking the
+ *  server about every playlist (Olaf's Emby: 145 of them; no swarm of questions). Refreshed whenever a page is opened. */
+object SharedSeen {
+    private fun prefs(context: Context) = context.getSharedPreferences("geteilt", Context.MODE_PRIVATE)
+    fun put(context: Context, account: String, playlistId: String, line: String?) {
+        val e = prefs(context).edit(); val k = "$account:$playlistId"
+        if (line == null) e.remove(k) else e.putString(k, line); e.apply()
+    }
+    fun get(context: Context, account: String, playlistId: String): String? = prefs(context).getString("$account:$playlistId", null)
+}
