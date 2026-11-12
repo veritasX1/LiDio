@@ -220,3 +220,8 @@ toastoverlay.over-capsule > toast { margin-bottom: 7.8rem; }   /* until measured
 /* Gap 24: the A–Z index at the right edge of long lists. */
 .az-letter { min-height: 0; min-width: 0; padding: 0 6px; font-size: 0.72rem; font-weight: 700; color: @accent_color; }
 .genre-picture { filter: grayscale(1); }
+/* Gap 1: the mix tiles show an album fading into their colours (like Android's TopPicks). */
+.mix-tile > picture.mix-picture { opacity: 0.9; }
+.mix-fade.mix-pink { background: linear-gradient(to bottom, alpha(#FF375F, 0.15), alpha(#BF5AF2, 0.92) 70%); }
+.mix-fade.mix-blue { background: linear-gradient(to bottom, alpha(#0A84FF, 0.15), alpha(#30D158, 0.92) 70%); }
+.mix-eyebrow { font-size: 0.7rem; font-weight: 700; color: white; opacity: 0.9; }

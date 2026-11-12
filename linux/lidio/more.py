@@ -1016,12 +1016,47 @@ class MoreMixin:
             PRIVAT_UI.new_sections(self, box)
         return self._page(_("Neu"), self._scroll(box, bleed=True))
 
+    _mix_covers = {}
+
     def _mix_tile(self, title, sub, kind, css):
+        """Michelle 12.11. (gap 1, like Android's TopPicks): the mix shows one of its albums – another one each day – fading into
+        its colours."""
+        import time
+        from .window import run
         b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, width_request=180)
-        art = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["mix-tile", css], width_request=180, height_request=180)
-        t = Gtk.Label(label=title, xalign=0, valign=Gtk.Align.END, vexpand=True, wrap=True, css_classes=["mix-title"], margin_start=12, margin_bottom=12)
-        art.append(t)
+        art = Gtk.Overlay(css_classes=["mix-tile", css], width_request=180, height_request=180, overflow=Gtk.Overflow.HIDDEN)
+        art.set_child(Gtk.Box())
+        pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True, css_classes=["mix-picture"])
+        art.add_overlay(pic); art.set_measure_overlay(pic, False); art.set_clip_overlay(pic, True)
+        fade = Gtk.Box(css_classes=["mix-fade", css]); art.add_overlay(fade)
+        art.add_overlay(Gtk.Label(label=_("FÜR DICH GEMACHT"), xalign=0, valign=Gtk.Align.START, halign=Gtk.Align.START, css_classes=["mix-eyebrow"],
+                                  margin_start=12, margin_top=10))
+        art.add_overlay(Gtk.Label(label=title, xalign=0, valign=Gtk.Align.END, halign=Gtk.Align.START, wrap=True, css_classes=["mix-title"],
+                                  margin_start=12, margin_bottom=12))
         b.append(art); b.append(_label(sub, "dim"))
+        server, day = self.server, int(time.time() // 86400)
+        key = (id(server), kind, day)
+
+        def pick():
+            if key not in self._mix_covers:
+                try:
+                    items = ([t for t in server.favorites() if t.cover_id] if kind == "favoriten" else [t for t in server.discover(12) if t.cover_id])
+                    seen, albums = set(), []
+                    for t in items:
+                        if (t.album_id or t.cover_id) not in seen:
+                            seen.add(t.album_id or t.cover_id); albums.append(t)
+                    chosen = albums[day % len(albums)] if albums and kind == "favoriten" else (albums[0] if albums else None)
+                    self._mix_covers[key] = server.cover_url(chosen.cover_id, 400) if chosen else None
+                except Exception:       # noqa: BLE001 – the colours alone, as before
+                    self._mix_covers[key] = None
+            return self._mix_covers[key]
+
+        def show(url):
+            if url:
+                from .covers import load
+                load(url, lambda tex: pic.set_paintable(tex))
+        if server is not None and getattr(server, "kind", "") != "local":
+            run(pick, show, lambda _m: None)
         click = Gtk.GestureClick(); click.connect("released", lambda *_: self.push(self.mix_page(kind)))
         b.add_controller(click); b.set_cursor(Gdk.Cursor.new_from_name("pointer"))
         return b
