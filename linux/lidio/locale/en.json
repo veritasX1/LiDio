@@ -1345,5 +1345,7 @@
  "Nicht mehr automatisch laden": "Stop Automatic Download",
  "Automatisch laden": "Download Automatically",
  "„{name}“ wird nicht mehr automatisch geladen.": "“{name}” is no longer downloaded automatically.",
- "„{name}“ bleibt auf dem Handy – auch was später dazukommt.": "“{name}” stays on the phone – including what is added later."
+ "„{name}“ bleibt auf dem Handy – auch was später dazukommt.": "“{name}” stays on the phone – including what is added later.",
+ "Vom Handy entfernen": "Remove from Phone",
+ "Gehörte Kopie entfernen": "Remove Heard Copy"
 }

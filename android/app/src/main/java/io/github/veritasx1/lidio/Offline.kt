@@ -127,6 +127,11 @@ object Offline {
         else { runCatching { played(context).removeResource(key) }; removed(context, key) }
     }
 
+    /** Michelle 12.11.: every copy of a title on the phone – the download and the heard one (keys), so „remove“ can say which. */
+    fun copies(context: Context, account: String, track: Track): Pair<String?, String?> =
+        Index.entry(context, downloadKey(account, track))?.let { downloadKey(account, track) } to
+            Index.heard(context, "s:$account:${track.id}:")?.first
+
     /** How a title can be played without the network right now (download or completely heard), or null. */
     fun stored(context: Context, account: String, track: Track): Pair<String, String>? {
         val download = downloadKey(account, track)

@@ -162,11 +162,17 @@ fun TrackMenu(state: AppState, server: MusicServer, track: Track, remove: Pair<S
             val fav = state.playback.isFavorite(track)
             ListRow(if (fav) tr("Aus Favoriten entfernen") else tr("Favorit"), onClick = { state.playback.toggleFavorite(track, server); onClose() },
                 trailing = { SymbolIcon(Symbol.Star, ink.label, 20.dp, filled = fav) })
-            val stored = state.account?.let { Offline.stored(context, it.id, track) }
             // Card ebe507ed: a title from the internet loaded onto this phone can go again, too.
             val web = if (server.kind == ServerKind.Web && remove == null) WebDownloads.fileFor(track) else null
-            val red = listOfNotNull(remove,
-                stored?.let { tr("Download entfernen") to { Offline.remove(context, listOf(it.first)) } },
+            // Michelle 12.11.: say which copy goes – the download, the heard one, or both („Vom Handy entfernen“ takes both).
+            val (loaded, heard) = state.account?.let { Offline.copies(context, it.id, track) } ?: (null to null)
+            val removeLocal = when {
+                loaded != null && heard != null -> tr("Vom Handy entfernen") to { Offline.remove(context, listOf(loaded, heard)) }
+                loaded != null -> tr("Download entfernen") to { Offline.remove(context, listOf(loaded)) }
+                heard != null -> tr("Gehörte Kopie entfernen") to { Offline.remove(context, listOf(heard)) }
+                else -> null
+            }
+            val red = listOfNotNull(remove, removeLocal,
                 web?.let { tr("Download entfernen") to { WebDownloads.delete(context, listOf(it)) } })
             var sharing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             if (sharing) ShareChoice(state, server, track) { sharing = false; onClose() }

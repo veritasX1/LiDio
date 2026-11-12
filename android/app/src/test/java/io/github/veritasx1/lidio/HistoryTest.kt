@@ -70,4 +70,14 @@ class HistoryTest {
         Fewer.set(context, "bea", Track("3", "C", "las ketchup", ""), false)      // the same artist, written differently
         assertEquals(listOf("1", "2"), Fewer.filter(context, "bea", listOf(a, b)).map { it.id })
     }
+
+    /** Michelle 12.11.: the menu says which copy goes – so both copies of a title are known. */
+    @Test
+    fun bothCopiesAreKnown() {
+        val t = track("k1")
+        assertEquals(null to null, Offline.copies(context, "bea", t))
+        Index.add(context, Offline.downloadKey("bea", t), Index.encode(t).toString(), Index.DOWNLOADED)
+        Index.add(context, "s:bea:k1:0", Index.encode(t).toString(), Index.HEARD)
+        assertEquals(Offline.downloadKey("bea", t) to "s:bea:k1:0", Offline.copies(context, "bea", t))
+    }
 }
