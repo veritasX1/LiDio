@@ -931,6 +931,17 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             b = Gtk.Button(label=text, css_classes=["flat"]); b.get_child().set_xalign(0)
             b.connect("clicked", lambda w, a=act: (pop.popdown(), run(tracks_of, a)))
             col.append(b)
+        if pin and pin[0] == "album":
+            # Michelle 12.11. (gap 55, like Android's album menu): into a playlist or Mixtape, and an own cover.
+            source = type("Item", (), {"id": pin[1], "name": pin[2], "item_kind": "album"})()
+            if hasattr(self.server, "add_to_playlist"):
+                b = Gtk.Button(label=_("Zur Playlist hinzufügen …"), css_classes=["flat"]); b.get_child().set_xalign(0)
+                b.connect("clicked", lambda *_a: (pop.popdown(), run(tracks_of, lambda t: self._choose_playlist(t, source))))
+                col.append(b)
+            if hasattr(self.server, "set_cover"):
+                b = Gtk.Button(label=_("Cover wählen …"), css_classes=["flat"]); b.get_child().set_xalign(0)
+                b.connect("clicked", lambda *_a: (pop.popdown(), self.cover_dialog(source)))
+                col.append(b)
         if getattr(self.server, "kind", "") != "local":
             # Olaf 12.11.: a list's downloads go from its menu, after a question – the tick on ↓ only shows.
             gone = Gtk.Button(label=_("Downloads entfernen"), css_classes=["flat", "destructive-text"]); gone.get_child().set_xalign(0)
