@@ -81,6 +81,26 @@ def server_for(account, address=None):
     return MediaBrowser(account["kind"], a, account.get("user_id", ""), secret(account), device_id())
 
 
+def answers(account, address=None):
+    """Does the server answer at all (1.5 s per address)? For „Dein Server ist wieder da.“ (Michelle 12.11., like Android)."""
+    if account["kind"] == "local":
+        return True
+    import urllib.request
+    from .servers import normal
+    probe = "/rest/ping.view" if account["kind"] == "navidrome" else ("/emby" if account["kind"] == "emby" else "") + "/System/Info/Public"
+    for a in ([address] if address else [account["address"], account.get("external") or ""]):
+        if not a:
+            continue
+        try:
+            urllib.request.urlopen(normal(a) + probe, timeout=1.5)
+            return True
+        except urllib.error.HTTPError:
+            return True
+        except Exception:      # noqa: BLE001
+            continue
+    return False
+
+
 def reachable(account):
     """Home or away: the WLAN address if it answers within 1.5 s, else the one from outside."""
     if account["kind"] == "local":

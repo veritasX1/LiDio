@@ -498,8 +498,19 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self._connected(accounts.server_for(acc)); return
 
         def work():
-            return accounts.server_for(acc, accounts.reachable(acc))
-        run(work, self._connected, lambda msg: self.toast(msg))
+            address = accounts.reachable(acc)
+            return accounts.server_for(acc, address), accounts.answers(acc, address)
+
+        def done(answer):
+            server, there = answer
+            self._connected(server)
+            # Michelle 12.11. (like Android in LiDio privat): the server away – „Neu“ from the net plays on, and LiDio says
+            # when the server is back.
+            if not there and PRIVAT:
+                self.show_page("new")
+                self.toast(_("Dein Server antwortet gerade nicht – Musik aus dem Netz spielt weiter."))
+                self._watch_server_back()
+        run(work, done, lambda msg: self.toast(msg))
 
     def _connected(self, server):
         if not self.app._setting("rundgang", False):
@@ -1611,7 +1622,61 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             if what == "track" and (self.lyrics_btn.get_active() or self.top.get_visible_child_name() == "now"):
                 self.app.load_lyrics()
         if what == "error" and self.player.error:
-            self.toast(self.player.error)
+            if not self._play_on_from_net():
+                self.toast(self.player.error)
+
+    def _play_on_from_net(self):
+        """Michelle 12.11. (like Android in LiDio privat): a title from the own server cannot be had because the server is away – the
+        same title and the next ones play on from the net, and LiDio says when the server is back."""
+        p = self.player
+        if not PRIVAT or p.server is PRIVAT.WEB or p.current is None or _("keine Verbindung zum Server") not in (p.error or ""):
+            return False
+        rest = [p.current] + [t for _i, t in p.upcoming()][:15]
+        self.toast(_("Dein Server antwortet gerade nicht – LiDio spielt aus dem Netz weiter."))
+
+        def first():
+            return PRIVAT.find_on_web(f"{rest[0].artist} – {rest[0].title}")
+
+        def more():
+            found = []
+            for t in rest[1:]:
+                try:
+                    w = PRIVAT.find_on_web(f"{t.artist} – {t.title}")
+                except Exception:      # noqa: BLE001
+                    w = None
+                if w:
+                    found.append(w)
+            return found
+
+        def go(w):
+            if not w:
+                self.toast(_("Im Netz nichts Passendes gefunden.")); return
+            PRIVAT_UI.play_web(self, [w])
+            run(more, lambda ws: ws and p.server is PRIVAT.WEB and p.add(ws), lambda _m: None)
+            self._watch_server_back()
+        run(first, go, lambda _m: self.toast(p.error))
+        return True
+
+    def _watch_server_back(self):
+        if getattr(self, "_watching_server", False) or not self.account:
+            return
+        self._watching_server = True
+        acc = self.account
+
+        def check():
+            if self.account is not acc:
+                self._watching_server = False; return False
+
+            def back(there):
+                if there:
+                    self._watching_server = False
+                    self.toast(_("Dein Server ist wieder da."))
+                    self.reload_playlists()
+                else:
+                    GLib.timeout_add_seconds(30, check)
+            run(lambda: accounts.answers(acc), back, lambda _m: GLib.timeout_add_seconds(30, check))
+            return False
+        GLib.timeout_add_seconds(30, check)
 
     def _mark_playing(self):
         t = self.player.current

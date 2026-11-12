@@ -941,5 +941,26 @@ class SharedSeenTest(unittest.TestCase):
             import time; time.sleep(0.3)
             self.assertEqual(asked, ["q1", "q2"])        # fresh for a day: not asked again
 
+
+class ServerAwayTest(unittest.TestCase):
+    """Michelle 12.11. (like Android): LiDio knows whether the server answers – away, it plays on from the net and says when it is back."""
+
+    def test_answers(self):
+        import http.server, threading
+        from lidio import accounts
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                self.send_response(404); self.end_headers()
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        self.assertTrue(accounts.answers({"kind": "emby", "address": f"127.0.0.1:{srv.server_port}"}))
+        self.assertFalse(accounts.answers({"kind": "emby", "address": "127.0.0.1:9", "external": ""}))
+        self.assertTrue(accounts.answers({"kind": "local", "address": "/x"}))
+
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()
