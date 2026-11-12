@@ -521,6 +521,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.server = server
         self.player.server = self.player.server or server
         self.app.offline.use(self.account, server)
+        if getattr(server, "kind", "") != "local":
+            self.app.tidy_offline(server)
         self._fill_sidebar([])
         run(server.playlists, self._fill_sidebar, lambda m: self.toast(m))
         self.show_page("start")
@@ -1193,11 +1195,13 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             if songs:
                 heading(net, _("Weitere Titel im Netz") if own["top"] else _("Top-Titel"))
                 holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); net.append(holder)
-                PRIVAT_UI.track_list(self, songs, holder, ahead=False)
+                PRIVAT_UI.track_list(self, songs, holder, ahead=False, note=False)
             for title, items in ((_("Weitere Alben im Netz"), albums), (_("Weitere Singles & EPs im Netz"), singles)):
                 if items:
                     heading(net, title)
                     net.append(shelf([PRIVAT_UI.web_tile(self, a) for a in items]))
+            if songs or albums or singles:
+                about.append(PRIVAT_UI.private_note())
             self.glass_inset(net)
 
         def extras(x):

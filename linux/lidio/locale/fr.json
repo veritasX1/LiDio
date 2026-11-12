@@ -1273,5 +1273,18 @@
  "Suchen → „Im Netz“ sucht bei YouTube Music, YouTube, SoundCloud, Deezer und Spotify – einzeln oder alle zusammen. Antippen spielt sofort, ↓ lädt aufs Handy und – mit dem LiDio-Lader – auf deinen Server.": "Rechercher → « Internet » cherche sur YouTube Music, YouTube, SoundCloud, Deezer et Spotify – un par un ou tous ensemble. Un appui lit tout de suite, ↓ télécharge sur le téléphone et – avec le chargeur LiDio – sur votre serveur.",
  "Geladenes liegt auf dem Handy unter Mediathek → Aus dem Netz und auf deinem Server in der Mediathek – ein Album als Album, ein Titel einer Playlist an seinem Platz. Nur für den privaten Gebrauch.": "Ce qui est téléchargé se trouve sur le téléphone sous Bibliothèque → Depuis Internet et sur votre serveur dans la bibliothèque – un album comme album, un titre de playlist à sa place. Usage privé uniquement.",
  "Dein Server antwortet gerade nicht – Musik aus dem Netz spielt weiter.": "Votre serveur ne répond pas pour l’instant – la musique d’Internet continue.",
- "Dein Server antwortet gerade nicht – LiDio spielt aus dem Netz weiter.": "Votre serveur ne répond pas pour l’instant – LiDio continue depuis Internet."
+ "Dein Server antwortet gerade nicht – LiDio spielt aus dem Netz weiter.": "Votre serveur ne répond pas pour l’instant – LiDio continue depuis Internet.",
+ "{n} lange nicht gehörter Titel liegt jetzt nur noch auf dem Server": {
+  "one": "{n} titre pas écouté depuis longtemps n’est plus que sur le serveur",
+  "other": "{n} titres pas écoutés depuis longtemps ne sont plus que sur le serveur"
+ },
+ "{n} lange nicht gehörte Titel liegen jetzt nur noch auf dem Server": {
+  "one": "{n} titre pas écouté depuis longtemps n’est plus que sur le serveur",
+  "other": "{n} titres pas écoutés depuis longtemps ne sont plus que sur le serveur"
+ },
+ "So viel Gehörtes darf auf diesem Computer liegen": "Quantité de titres écoutés gardée sur cet ordinateur",
+ "Auf diesem Computer behalten": "Garder sur cet ordinateur",
+ "{value:.0f} MB": "{value:.0f} Mo",
+ "{value:.1f} GB": "{value:.1f} Go",
+ "Was du vom Server hörst, legt LiDio auch auf diesem Computer ab (unter „Geladen“) – das älteste Gehörte geht zuerst.": "Ce que vous écoutez depuis le serveur, LiDio le garde aussi sur cet ordinateur (sous « Téléchargés ») – le plus ancien part en premier."
 }

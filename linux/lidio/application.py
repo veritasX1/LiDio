@@ -11,7 +11,7 @@ from .player import Player
 from .offline import Offline
 from .mpris import Mpris
 from .servers import MediaBrowser, Subsonic, ServerError
-from .i18n import _
+from .i18n import _, ngettext
 
 # An optional extension runs as an app of its own: own launcher, own window, own dock icon.
 PRIVATE = os.environ.get("LIDIO_PRIVAT") == "1" and os.path.isdir(os.path.join(os.path.dirname(__file__), "privat"))
@@ -75,6 +75,7 @@ class Application(Adw.Application):
         self.offline = Offline(); self.player.offline = self.offline
         self.window = None
         self.settings_file = os.path.join(accounts.FOLDER, "einstellungen.json")
+        self._apply_offline()
         self._held = False
         for name, cb, keys in [("quit", lambda *_: self.quit(), ["<Control>q"]), ("servers", lambda *_: self.server_dialog(), []),
                                ("about", lambda *_: self.about(), []),
@@ -278,7 +279,32 @@ class Application(Adw.Application):
         n.set_body(_("Steuern über die Medienanzeige oben oder die Medientasten. Ganz beenden: Strg+Q im Fenster."))
         self.send_notification("hintergrund", n)
 
+    def _apply_offline(self):
+        self.offline.heard_limit = int(self._setting("gehoertGrenze", 2048)) * 1024 * 1024
+
+    def tidy_offline(self, server):
+        """Like Android's Keep.tidy: at most once a day, in the background; without the favourites nothing goes."""
+        import time as _t
+        acc = (self.window.account or {}).get("id", "") if self.window else ""
+        key = "aufgeraeumt:" + acc
+        if _t.time() - float(self._setting(key, 0)) < 20 * 3600:
+            return
+
+        def work():
+            try:
+                favourites = {t.id for t in server.favorites()}
+            except Exception:      # noqa: BLE001 – a favourite must never go by mistake
+                return
+            gone = self.offline.tidy(int(self._setting("behaltenTage", 30)), favourites)
+            GLib.idle_add(lambda: (self._set(key, _t.time()), False)[1])
+            if gone and self.window:
+                GLib.idle_add(lambda: (self.window.toast(ngettext("{n} lange nicht gehörter Titel liegt jetzt nur noch auf dem Server",
+                                                                  "{n} lange nicht gehörte Titel liegen jetzt nur noch auf dem Server", gone)), False)[1])
+        threading.Thread(target=work, daemon=True).start()
+
     def _playing_changed(self, what):
+        if what == "track" and self.player.current is not None:
+            self.offline.heard_now(self.player.current)
         # Olaf 12.11. („Zuletzt gehört“, like Android): every title as it starts, from every source.
         if what == "track" and self.player.current is not None:
             from . import history
@@ -406,10 +432,36 @@ class Application(Adw.Application):
         dup = Adw.SwitchRow(title=_("Doppelte ausblenden"), subtitle=_("Gleicher Titel vom gleichen Interpreten nur einmal"), active=self._setting("doppelte", True))
         dup.connect("notify::active", lambda r, _: self._set("doppelte", r.get_active()))
         look.add(dup)
-        keep = Adw.SwitchRow(title=_("Gehörtes behalten"), subtitle=_("Was du vom Server hörst, legt LiDio auch auf diesem Computer ab (unter „Geladen“) – höchstens 2 GB, das älteste Gehörte geht zuerst."),
+        keep = Adw.SwitchRow(title=_("Gehörtes behalten"), subtitle=_("Was du vom Server hörst, legt LiDio auch auf diesem Computer ab (unter „Geladen“) – das älteste Gehörte geht zuerst."),
                              active=self._setting("behalten", False))
-        keep.connect("notify::active", lambda r, _: self._set("behalten", r.get_active()))
         look.add(keep)
+        # Michelle 12.11. (card da6a91d1, like Android's OFFLINE part): how much, how long, what is in use, and the copies to go.
+        off = self.offline
+        sizes = [f"{mb // 1024} GB" for mb in off.LIMITS_MB]
+        limit = Adw.ComboRow(title=_("Höchstens"), subtitle=_("So viel Gehörtes darf auf diesem Computer liegen"), model=Gtk.StringList.new(sizes))
+        mb = self._setting("gehoertGrenze", 2048)
+        limit.set_selected(off.LIMITS_MB.index(mb) if mb in off.LIMITS_MB else 1)
+        limit.connect("notify::selected", lambda r, _a: (self._set("gehoertGrenze", off.LIMITS_MB[r.get_selected()]), self._apply_offline()))
+        limit.set_visible(keep.get_active()); look.add(limit)
+        labels = {7: _("1 Woche"), 30: _("1 Monat"), 90: _("3 Monate"), 180: _("6 Monate"), 0: _("Immer")}
+        days = Adw.ComboRow(title=_("Auf diesem Computer behalten"),
+                            subtitle=_("Was du so lange nicht gehört hast, liegt danach nur noch auf dem Server. Lieblingstitel bleiben, solange sie Lieblingstitel sind."),
+                            model=Gtk.StringList.new([labels[d] for d in off.DAYS]))
+        d = self._setting("behaltenTage", 30)
+        days.set_selected(off.DAYS.index(d) if d in off.DAYS else 1)
+        days.connect("notify::selected", lambda r, _a: self._set("behaltenTage", off.DAYS[r.get_selected()]))
+        look.add(days)
+        loaded, heard = off.usage()
+
+        def gb(b):
+            return _("{value:.1f} GB", value=b / 1e9) if b >= 1e9 else _("{value:.0f} MB", value=b / 1e6)
+        used = Adw.ActionRow(title=_("Belegt"), subtitle=_("Geladen {mb} · Gehört {mb2}", mb=gb(loaded), mb2=gb(heard)))
+        look.add(used)
+        wipe = Adw.ButtonRow(title=_("Gehörte Kopien löschen"), css_classes=["destructive-action"]) if hasattr(Adw, "ButtonRow") else \
+            Adw.ActionRow(title=_("Gehörte Kopien löschen"), activatable=True)
+        wipe.connect("activated", lambda *_a: (off.clear_heard(), used.set_subtitle(_("Geladen {mb} · Gehört {mb2}", mb=gb(off.usage()[0]), mb2=gb(0)))))
+        look.add(wipe)
+        keep.connect("notify::active", lambda r, _a: (self._set("behalten", r.get_active()), limit.set_visible(r.get_active())))
         from . import i18n
         codes = [None] + list(i18n.LANGUAGES)
         lang = Adw.ComboRow(title=_("Sprache"), subtitle=_("Die Sprache wechselt beim nächsten Start von LiDio."),

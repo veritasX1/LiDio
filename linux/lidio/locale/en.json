@@ -1273,5 +1273,18 @@
  "Suchen → „Im Netz“ sucht bei YouTube Music, YouTube, SoundCloud, Deezer und Spotify – einzeln oder alle zusammen. Antippen spielt sofort, ↓ lädt aufs Handy und – mit dem LiDio-Lader – auf deinen Server.": "Search → “Internet” searches YouTube Music, YouTube, SoundCloud, Deezer and Spotify – one at a time or all together. A tap plays at once, ↓ downloads onto the phone and – with the LiDio loader – onto your server.",
  "Geladenes liegt auf dem Handy unter Mediathek → Aus dem Netz und auf deinem Server in der Mediathek – ein Album als Album, ein Titel einer Playlist an seinem Platz. Nur für den privaten Gebrauch.": "What you download is on the phone under Library → From the internet and on your server in the library – an album as an album, a playlist’s song in its place. For private use only.",
  "Dein Server antwortet gerade nicht – Musik aus dem Netz spielt weiter.": "Your server isn’t answering right now – music from the internet plays on.",
- "Dein Server antwortet gerade nicht – LiDio spielt aus dem Netz weiter.": "Your server isn’t answering right now – LiDio plays on from the internet."
+ "Dein Server antwortet gerade nicht – LiDio spielt aus dem Netz weiter.": "Your server isn’t answering right now – LiDio plays on from the internet.",
+ "{n} lange nicht gehörter Titel liegt jetzt nur noch auf dem Server": {
+  "one": "{n} song not heard for a long time is now only on the server",
+  "other": "{n} songs not heard for a long time are now only on the server"
+ },
+ "{n} lange nicht gehörte Titel liegen jetzt nur noch auf dem Server": {
+  "one": "{n} song not heard for a long time is now only on the server",
+  "other": "{n} songs not heard for a long time are now only on the server"
+ },
+ "So viel Gehörtes darf auf diesem Computer liegen": "This much of what you heard may stay on this computer",
+ "Auf diesem Computer behalten": "Keep on This Computer",
+ "{value:.0f} MB": "{value:.0f} MB",
+ "{value:.1f} GB": "{value:.1f} GB",
+ "Was du vom Server hörst, legt LiDio auch auf diesem Computer ab (unter „Geladen“) – das älteste Gehörte geht zuerst.": "What you play from the server LiDio also keeps on this computer (under “Downloaded”) – the oldest heard goes first."
 }

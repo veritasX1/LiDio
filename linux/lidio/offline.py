@@ -91,8 +91,59 @@ class Offline:
     def busy(self):
         return bool(self.waiting or self.live)
 
+    # ---------- „Gehörtes behalten“ like Android (Michelle 12.11., card da6a91d1 gap 3) ----------
+    LIMITS_MB = (1024, 2048, 5120, 10240)
+    DAYS = (7, 30, 90, 180, 0)          # 0 = always
+
+    def usage(self):
+        """(loaded on purpose, kept because heard) in bytes – „Belegt“."""
+        loaded = sum(e.get("size", 0) for e in self.index.values() if not e.get("heard"))
+        heard = sum(e.get("size", 0) for e in self.index.values() if e.get("heard"))
+        return loaded, heard
+
+    def clear_heard(self):
+        """„Gehörte Kopien löschen“: only what was kept because it was played – what was loaded on purpose stays."""
+        with self._lock:
+            for k, e in [(k, e) for k, e in self.index.items() if e.get("heard")]:
+                try:
+                    os.remove(os.path.join(self.folder, e["file"]))
+                except OSError:
+                    pass
+                self.index.pop(k, None)
+            self._write()
+        self._changed()
+
+    def heard_now(self, track):
+        """The title was played – it counts as heard now (the time to keep runs from here)."""
+        e = self.index.get(track.id)
+        if e is not None:
+            e["played"] = time.time(); self._write()
+
+    def tidy(self, days, favourites):
+        """Like Android's Keep.tidy (Olaf 05.10.): what was not heard for [days] leaves this computer – loaded as well as heard;
+        favourites stay. Returns how many went. days 0: nothing goes."""
+        if not days:
+            return 0
+        limit = time.time() - days * 86400
+        gone = 0
+        with self._lock:
+            for k, e in list(self.index.items()):
+                if k in favourites or max(e.get("played", 0), e.get("at", 0)) >= limit:
+                    continue
+                try:
+                    os.remove(os.path.join(self.folder, e["file"]))
+                except OSError:
+                    pass
+                self.index.pop(k, None); gone += 1
+            if gone:
+                self._write()
+        if gone:
+            GLib.idle_add(self._changed_idle)
+        return gone
+
     # ---------- doing ----------
     HEARD_LIMIT = 2048 * 1024 * 1024        # like Android's „gehoertGrenze“ (2048 MB)
+    heard_limit = HEARD_LIMIT               # set from the settings („Höchstens“)
 
     def download(self, tracks, heard=False):
         """heard: kept because it was played („Gehörtes behalten“) – those count against HEARD_LIMIT, the oldest go first; a title
@@ -185,7 +236,7 @@ class Offline:
         heard = sorted(((k, e) for k, e in self.index.items() if e.get("heard")), key=lambda ke: ke[1].get("at", 0))
         total = sum(e.get("size", 0) for _k, e in heard)
         gone = False
-        while heard and total > self.HEARD_LIMIT:
+        while heard and total > self.heard_limit:
             k, e = heard.pop(0)
             total -= e.get("size", 0)
             try:

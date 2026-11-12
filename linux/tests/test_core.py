@@ -325,7 +325,7 @@ class HeardLimitTest(unittest.TestCase):
             for i, (heard, at) in enumerate(((True, 1), (True, 2), (False, 0), (True, 3))):
                 name = f"t{i}.mp3"; open(os.path.join(o.folder, name), "wb").close()
                 o.index[f"t{i}"] = {"file": name, "size": 400, "track": {}, "at": at, **({"heard": True} if heard else {})}
-            with mock.patch.object(offline.Offline, "HEARD_LIMIT", 900), mock.patch.object(offline.GLib, "idle_add", lambda *a: None):
+            with mock.patch.object(offline.Offline, "heard_limit", 900), mock.patch.object(offline.GLib, "idle_add", lambda *a: None):
                 o._trim_heard()
             self.assertEqual({"t1", "t2", "t3"}, set(o.index))          # the oldest played one went, the one loaded on purpose stays
             self.assertFalse(os.path.exists(os.path.join(o.folder, "t0.mp3")))
@@ -996,6 +996,33 @@ class ServerAwayTest(unittest.TestCase):
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         self.addCleanup(srv.shutdown)
         self.assertFalse(accounts.answers({"kind": "emby", "address": f"127.0.0.1:{srv.server_port}", "external": ""}))
+
+
+class KeepHeardTest(unittest.TestCase):
+    """Michelle 12.11. (gap 3, like Android): how much is kept, how long, what is in use, and the heard copies go on request."""
+
+    def test_usage_clear_and_tidy(self):
+        import tempfile, time
+        from unittest import mock
+        from lidio import offline as O
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(O, "ROOT", d):
+            off = O.Offline(); off.use({"id": "otto"}, None)
+            os.makedirs(off.folder, exist_ok=True)
+            now = time.time()
+            for tid, heard, age in (("a", False, 0), ("b", True, 0), ("c", False, 40), ("lieb", False, 40)):
+                open(os.path.join(off.folder, tid + ".m4a"), "wb").write(b"x" * 1000)
+                off.index[tid] = {"file": tid + ".m4a", "size": 1000, "track": {"id": tid, "title": tid, "artist": "X"}, "at": now - age * 86400}
+                if heard:
+                    off.index[tid]["heard"] = True
+            self.assertEqual(off.usage(), (3000, 1000))
+            off.clear_heard()
+            self.assertEqual(sorted(off.index), ["a", "c", "lieb"])
+            off.heard_now(Track("c", "c", "X"))                       # heard today: stays
+            self.assertEqual(off.tidy(30, {"lieb"}), 0)
+            off.index["c"]["played"] = now - 40 * 86400
+            self.assertEqual(off.tidy(30, {"lieb"}), 1)               # not heard for 40 days → only on the server; the favourite stays
+            self.assertEqual(sorted(off.index), ["a", "lieb"])
+            self.assertEqual(off.tidy(0, set()), 0)                   # „Immer“
 
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()
