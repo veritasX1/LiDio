@@ -1366,5 +1366,10 @@
  },
  "Teilen (Link kopieren)": "Partager (copier le lien)",
  "Noch keine Titel zum Teilen.": "Pas encore de titres à partager.",
- "Link kopiert – z. B. in Signal einfügen.": "Lien copié – à coller par exemple dans Signal."
+ "Link kopiert – z. B. in Signal einfügen.": "Lien copié – à coller par exemple dans Signal.",
+ "Laden (Computer und Server)": "Télécharger (ordinateur et serveur)",
+ "Zur Playlist auf dem Server …": "Ajouter à une playlist du serveur…",
+ "Zur Playlist auf dem Server": "Ajouter à une playlist du serveur",
+ "„{title}“ kommt über den LiDio-Lader auf den Server und in die Playlist.": "« {title} » arrive sur le serveur via le LiDio-Lader, puis dans la playlist.",
+ "„{title}“ kommt in „{name}“ – der Server lädt ihn.": "« {title} » va dans « {name} » – le serveur le télécharge."
 }

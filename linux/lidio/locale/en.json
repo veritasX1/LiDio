@@ -1366,5 +1366,10 @@
  },
  "Teilen (Link kopieren)": "Share (Copy Link)",
  "Noch keine Titel zum Teilen.": "No songs to share yet.",
- "Link kopiert – z. B. in Signal einfügen.": "Link copied – paste it into Signal, for example."
+ "Link kopiert – z. B. in Signal einfügen.": "Link copied – paste it into Signal, for example.",
+ "Laden (Computer und Server)": "Download (Computer and Server)",
+ "Zur Playlist auf dem Server …": "Add to Playlist on the Server…",
+ "Zur Playlist auf dem Server": "Add to Playlist on the Server",
+ "„{title}“ kommt über den LiDio-Lader auf den Server und in die Playlist.": "“{title}” goes onto the server through the LiDio-Lader and into the playlist.",
+ "„{title}“ kommt in „{name}“ – der Server lädt ihn.": "“{title}” goes into “{name}” – the server is downloading it."
 }
