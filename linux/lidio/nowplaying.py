@@ -156,7 +156,7 @@ class NowPlaying(Gtk.Overlay):
             # Michelle 11.11. (b1768b44): the theme drew the transport small (~12–16 px) beside the 24 px bass knob – sizes now set:
             # transport 28, play 44, the knobs 24 (Music: the transport is the strongest, play the biggest).
             b = Gtk.Button(child=Gtk.Image(icon_name=icon, pixel_size=44 if css == "np-play" else 28), tooltip_text=tip,
-                           css_classes=["flat", "circular", css])
+                           css_classes=["flat", "circular", css], valign=Gtk.Align.CENTER)
             # After holding to scrub (gap 38) the release is no skip.
             b.connect("clicked", lambda *_: None if getattr(b, "held", False) or time.monotonic() < getattr(b, "held_until", 0) else cb())
             b.update_property([Gtk.AccessibleProperty.LABEL], [tip])
@@ -173,6 +173,9 @@ class NowPlaying(Gtk.Overlay):
         controls.append(self.bass)
         self.treble = TrebleButton(self.player, lambda level: window.app._set("hoehen", level), self._flash)
         controls.append(self.treble)
+        # Michelle 12.11.: the knobs sat higher than ⏮ ▶ ⏭ – every control centred on the row's middle.
+        for knob in (self.bass, self.treble):
+            knob.set_valign(Gtk.Align.CENTER)
         left.append(controls)
         vol = Gtk.Box(spacing=8, margin_top=10)
         vol.append(Gtk.Image.new_from_icon_name("audio-volume-low-symbolic"))

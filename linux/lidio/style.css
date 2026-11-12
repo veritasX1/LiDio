@@ -200,9 +200,11 @@ popover.boost-pct.over label { color: #2a0b0b; }
 .np-meter label { opacity: 0.55; }
 .np-meter { color: white; }
 /* Card 88a28fb0: the bass knob in Now Playing – the step small at its corner, and the step shown for a moment. */
-.np-bass-step { font-size: 0.682rem; font-weight: 700; color: white; margin-right: -6px; margin-bottom: -4px; }
+.np-bass-step { font-size: 0.682rem; font-weight: 700; color: white; transform: translate(6px, 4px); }   /* Michelle 12.11.: as margin -6px an empty step (level 0) had a min width of -6 */
 .np-bass.np-on { background: alpha(white, 0.25); }
 .np-bass { color: white; }
+/* Michelle 12.11.: „Aa“ showed no on state (flat) – like the bass knob when on. */
+.now-playing .np-extra:checked { background: alpha(white, 0.25); color: white; }
 .np-notice { padding: 8px 16px; border-radius: 999px; font-weight: 600; }
 
 /* Michelle 11.11.: the queue/lyrics panel over the page in narrow windows (like Music's inspector) – an edge and a shadow */
@@ -227,3 +229,6 @@ toastoverlay.over-capsule > toast { margin-bottom: 7.8rem; }   /* until measured
 .mix-eyebrow { font-size: 0.7rem; font-weight: 700; color: white; opacity: 0.9; }
 .genre-tile .genre-title { text-shadow: 0 1px 3px alpha(black, 0.55); }
 .genre-shade { background: linear-gradient(to top, alpha(black, 0.5), alpha(black, 0.18) 45%, transparent 75%); }
+
+/* Michelle 12.11.: a name as a link under a title starts where the title starts. */
+button.flush-link { padding-left: 0; padding-right: 0; margin-left: 0; min-height: 0; }

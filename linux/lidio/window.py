@@ -1112,6 +1112,35 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 b = Gtk.Button(label=_("Cover wählen …"), css_classes=["flat"]); b.get_child().set_xalign(0)
                 b.connect("clicked", lambda *_a: (pop.popdown(), self.cover_dialog(source)))
                 col.append(b)
+            # Michelle 12.11. (gap 55, like Android's album menu): „Teilen“ – the album's titles as a LiDio link.
+            share = Gtk.Button(label=_("Teilen (Link kopieren)"), css_classes=["flat"]); share.get_child().set_xalign(0)
+            server, account = self.server, self.account
+
+            def shared(tracks, name=pin[2]):
+                from .share import SharedList
+                items = [(t.artist, t.title) for t in tracks if t.title]
+                if not items:
+                    self.toast(_("Noch keine Titel zum Teilen.")); return
+                run(lambda: SharedList(self.app.share_id(account, server), "", name, items).text(),
+                    lambda text: (self.get_clipboard().set(text), self.toast(_("Link kopiert – z. B. in Signal einfügen."))), self.toast)
+            share.connect("clicked", lambda *_a: (pop.popdown(), run(tracks_of, shared)))
+            col.append(share)
+            # Like Android: „Automatisch laden“ for an album pinned to Start – what is in it stays on this computer.
+            if self.is_pinned(pin) and getattr(self.server, "kind", "") != "local":
+                k = f"{pin[0]}:{pin[1]}"
+                auto = k in self.app._setting("pin-automatisch", [])
+                b = Gtk.Button(label=_("Nicht mehr automatisch laden") if auto else _("Automatisch laden"), css_classes=["flat"]); b.get_child().set_xalign(0)
+
+                def flip(*_a, k=k, auto=auto):
+                    pop.popdown()
+                    a = [x for x in self.app._setting("pin-automatisch", []) if x != k]
+                    if not auto:
+                        a.append(k)
+                        run(tracks_of, lambda t: self.app.offline.download([x for x in t if not self.app.offline.has(x)]))
+                    self.app._set("pin-automatisch", a)
+                    self.toast(_("„{name}“ wird nicht mehr automatisch geladen.", name=pin[2]) if auto else
+                               _("„{name}“ bleibt auf diesem Computer – auch was später dazukommt.", name=pin[2]))
+                b.connect("clicked", flip); col.append(b)
         if getattr(self.server, "kind", "") != "local":
             # Olaf 12.11.: a list's downloads go from its menu, after a question – the tick on ↓ only shows.
             gone = Gtk.Button(label=_("Downloads entfernen"), css_classes=["flat", "destructive-text"]); gone.get_child().set_xalign(0)
@@ -1133,7 +1162,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             head.append(cover)
             info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.END, hexpand=True)
             info.append(label(album.title, "album-title", wrap=True, lines=2))
-            artist = Gtk.Button(css_classes=["flat"], halign=Gtk.Align.START); artist.set_child(label(album.artist, "album-artist"))
+            # Michelle 12.11.: the flat button's own padding moved the name ~17 px in from the title – flush now.
+            artist = Gtk.Button(css_classes=["flat", "flush-link"], halign=Gtk.Align.START); artist.set_child(label(album.artist, "album-artist"))
             # Michelle 12.11. (gap 21): without the server's artist id the name still leads to the artist (looked up by name).
             if album.artist:
                 artist.connect("clicked", lambda *_: self.open_credit(album.artist, album.artist_id))
@@ -2264,7 +2294,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 # Michelle 12.11. (gap 46, like Android): a fresh queue has no past yet – then the saved history ("Zuletzt gehört");
                 # a click plays that title.
                 from . import history
-                saved = history.tracks((self.account or {}).get("id", ""))[:30]
+                # Michelle 12.11.: the title playing now is already in it (kept when it started) – it is no past, so not listed.
+                now = self.player.current
+                saved = [t for t in history.tracks((self.account or {}).get("id", "")) if not (now and t.id == now.id)][:30]
                 for t in saved:
                     row = Gtk.ListBoxRow(); row.saved = t
                     h = Gtk.Box(spacing=10, margin_start=8, margin_end=8)
