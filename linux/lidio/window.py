@@ -112,6 +112,28 @@ def alpha_key(name):
     return plain[i:].lower()
 
 
+def alpha_order(name):
+    """The sort key of Android's Alpha.kt: A–Z by alpha_key (accents as their letter, signs in front passed over), „#“ last."""
+    k = alpha_key(name)
+    first = k[:1].upper()
+    return (not (first.isalpha() and first in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"), k)
+
+
+def alpha_section(name):
+    k = alpha_key(name)[:1].upper()
+    return k if k and k in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" else "#"
+
+
+SECTION_ORDER = ["#"] + [chr(c) for c in range(ord("A"), ord("Z") + 1)]
+
+
+def server_section(name):
+    """Android's Alpha.serverSection: in the server's own order the first character as it stands – a letter, else „#“ (first)."""
+    import unicodedata
+    c = unicodedata.normalize("NFD", name or "")[:1].upper()
+    return c if c and c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" else "#"
+
+
 def alpha_sections(items, name):
     """Card 121e96f0 – Apple Music's order: sections A–Z, then „#“ for digits and signs."""
     keyed = []
@@ -1511,6 +1533,19 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         def bind(_f, item):
             h = item.get_child(); t = item.get_item().track; h.track = t
             c, title, slot, artist = h.parts
+            letter = getattr(item.get_item(), "letter", None)
+            # Michelle 12.11. (gap 24, like Android's sectionRows): a heading per letter between the titles.
+            for w_ in (c, slot.get_parent()):
+                w_.set_visible(letter is None)
+            item.set_activatable(letter is None)
+            if letter is not None:
+                rows = getattr(self, "_rows", None)
+                if rows is not None and h in rows:
+                    rows.remove(h)          # a heading is no title for the star and the playing mark
+                title.set_label(letter); title.set_css_classes(["dim", "caption"]); h.star.set_visible(False)
+                h.remove_css_class("playing"); h.set_margin_top(10); h.set_margin_bottom(2)
+                return
+            title.set_css_classes(["title"]); h.set_margin_top(4); h.set_margin_bottom(4)
             c.show(server.cover_url(t.cover_id, 80) if t.cover_id else None)
             title.set_label(t.title); artist.set_label(t.artist + (f" · {t.album}" if t.album else ""))
             while (x := slot.get_first_child()) is not None:
@@ -1526,7 +1561,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
 
         factory = Gtk.SignalListItemFactory(); factory.connect("setup", setup); factory.connect("bind", bind)
         view = Gtk.ListView(model=Gtk.NoSelection(model=store), factory=factory, single_click_activate=False, css_classes=["tracklist"])
-        view.connect("activate", lambda v, pos: self.player.play(server, tracks, pos))
+        view.connect("activate", lambda v, pos: store.get_item(pos).track is not None and
+                     self.player.play(server, tracks, tracks.index(store.get_item(pos).track)))
         self._rows = getattr(self, "_rows", [])
         scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, child=view)
         if modern:
@@ -1540,7 +1576,14 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             if not tracks and page:
                 head.append(self._play_buttons(page))
             tracks.extend(page)
+            local = getattr(server, "kind", "") == "local"
             for t in page:
+                # The local folders sort like Alpha.kt; a server in its own order – a heading only forwards (Android's serverSection).
+                l = alpha_section(t.title) if local else server_section(getattr(t, "sort_name", None) or t.title)
+                cur = state.get("letter")
+                order = SECTION_ORDER[1:] + ["#"] if local else SECTION_ORDER
+                if cur is None or (l != cur and order.index(l) > order.index(cur)):
+                    head_item = TrackItem(None); head_item.letter = l; store.append(head_item); state["letter"] = l
                 store.append(TrackItem(t))
             state["offset"] += len(page); state["done"] = len(page) < PAGE
 

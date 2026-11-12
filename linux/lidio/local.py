@@ -184,8 +184,11 @@ class LocalLibrary:
         groups = self._albums()
         plays = self._json("gespielt.json", {})
         items = list(groups.items())
-        key = {"newest": lambda x: -x[1]["mtime"], "title": lambda x: x[1]["e"]["album"].lower(),
-               "artist": lambda x: (x[1]["e"]["albumartist"].lower(), x[1]["e"]["album"].lower()),
+        # Michelle 12.11. (like Android's Alpha.kt): accents count as their letter, signs in front are passed over, digits and
+        # other signs („#“) at the end.
+        from .window import alpha_order
+        key = {"newest": lambda x: -x[1]["mtime"], "title": lambda x: alpha_order(x[1]["e"]["album"]),
+               "artist": lambda x: (alpha_order(x[1]["e"]["albumartist"]), alpha_order(x[1]["e"]["album"])),
                "year": lambda x: -(x[1]["e"].get("year") or 0),
                "recent": lambda x: -max((plays.get(i, {}).get("last", 0) for i in x[1]["ids"]), default=0),
                "frequent": lambda x: -sum(plays.get(i, {}).get("count", 0) for i in x[1]["ids"])}[order]
@@ -206,7 +209,8 @@ class LocalLibrary:
         names = {}
         for e in self._all().values():
             names.setdefault(_id(e["albumartist"].lower()), e["albumartist"])
-        return sorted((Artist(k, v) for k, v in names.items()), key=lambda a: a.name.lower())
+        from .window import alpha_order
+        return sorted((Artist(k, v) for k, v in names.items()), key=lambda a: alpha_order(a.name))
 
     def artist(self, artist_id):
         albums = [self._album(a, g) for a, g in self._albums().items() if _id(g["e"]["albumartist"].lower()) == artist_id]
@@ -214,7 +218,8 @@ class LocalLibrary:
         return Artist(artist_id, name), sorted(albums, key=lambda a: -(a.year or 0))
 
     def tracks(self, size=500, offset=0):
-        return sorted(self._tracks(), key=lambda t: t.title.lower())[offset:offset + size]
+        from .window import alpha_order
+        return sorted(self._tracks(), key=lambda t: alpha_order(t.title))[offset:offset + size]
 
     def search(self, query):
         q = query.lower()

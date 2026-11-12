@@ -226,3 +226,4 @@ toastoverlay.over-capsule > toast { margin-bottom: 7.8rem; }   /* until measured
 .mix-fade.mix-blue { background: linear-gradient(to bottom, alpha(#0A84FF, 0.15), alpha(#30D158, 0.92) 70%); }
 .mix-eyebrow { font-size: 0.7rem; font-weight: 700; color: white; opacity: 0.9; }
 .genre-tile .genre-title { text-shadow: 0 1px 3px alpha(black, 0.55); }
+.genre-shade { background: linear-gradient(to top, alpha(black, 0.5), alpha(black, 0.18) 45%, transparent 75%); }
