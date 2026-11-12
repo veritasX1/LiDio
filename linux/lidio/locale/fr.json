@@ -1236,5 +1236,9 @@
  "{n} Titel kommen auf diesen Computer": {
   "one": "{n} titre arrive sur cet ordinateur",
   "other": "{n} titres arrivent sur cet ordinateur"
- }
+ },
+ "Änderungen verwerfen?": "Abandonner les modifications ?",
+ "Was du hier geändert hast, wird nicht gespeichert.": "Vos modifications ici ne seront pas enregistrées.",
+ "Verwerfen": "Abandonner",
+ "Weiter bearbeiten": "Continuer à modifier"
 }

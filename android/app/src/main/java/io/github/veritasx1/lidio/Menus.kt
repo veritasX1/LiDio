@@ -74,17 +74,29 @@ object Pins {
  *  window's straight edges. */
 val ShadowRoom = 40.dp
 
-/** An iOS menu as a dialog: a heading, then rows with their symbol on the right. */
+/** An iOS menu as a dialog: a heading, then rows with their symbol on the right.
+ *  [done]: a sheet that changes something (Olaf 12.11.: in „freigeben“ he took „Fertig“ and its tick for two buttons, and a tap
+ *  beside the sheet threw his changes away without a word) – like iOS, „Abbrechen“ and a bold „Fertig“ as plain words on top;
+ *  with [changed] a tap beside it asks first. */
 @Composable
-fun MenuSheet(title: String, subtitle: String?, onClose: () -> Unit, content: @Composable () -> Unit) =
-    androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides LocalBasePalette.current) { MenuSheetIn(title, subtitle, onClose, content) }
+fun MenuSheet(title: String, subtitle: String?, onClose: () -> Unit, done: (() -> Unit)? = null, changed: Boolean = false,
+              content: @Composable () -> Unit) =
+    androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides LocalBasePalette.current) { MenuSheetIn(title, subtitle, onClose, done, changed, content) }
 
 @Composable
-private fun MenuSheetIn(title: String, subtitle: String?, onClose: () -> Unit, content: @Composable () -> Unit) {
+private fun MenuSheetIn(title: String, subtitle: String?, onClose: () -> Unit, done: (() -> Unit)?, changed: Boolean, content: @Composable () -> Unit) {
     val ink = Ink
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+    var asking by remember { mutableStateOf(false) }
+    if (asking) Ask(tr("Änderungen verwerfen?"), tr("Was du hier geändert hast, wird nicht gespeichert."), tr("Verwerfen"),
+        onYes = { asking = false; onClose() }, onNo = { asking = false }, no = tr("Weiter bearbeiten"))
+    androidx.compose.ui.window.Dialog(onDismissRequest = { if (done != null && changed) asking = true else onClose() }) {
         Column(Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(14.dp)).background(ink.elevated)) {
-            Column(Modifier.padding(16.dp)) {
+            if (done != null) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Label(tr("Abbrechen"), 17f, 400, ink.tint, Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClose).padding(8.dp))
+                Spacer(Modifier.weight(1f))
+                Label(tr("Fertig"), 17f, 600, ink.tint, Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = done).padding(8.dp))
+            }
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = if (done != null) 0.dp else 16.dp, bottom = 16.dp)) {
                 Label(title, 15f, 600, lines = 2)
                 subtitle?.let { Label(it, 13f, color = ink.secondary) }
             }
@@ -361,7 +373,24 @@ private fun ShareSheetFor(state: AppState, server: MusicServer, playlist: Playli
     val levels = remember(playlist.id) { androidx.compose.runtime.mutableStateMapOf<String, String>() }
     val s = load.value
     if (s != null && everyone == null) { everyone = s.everyone; s.users.forEach { levels[it.id] = it.level } }
-    MenuSheet(tr("„{name}“ freigeben", "name" to playlist.name), tr("Ohne Freigabe ist die Playlist nur für dich."), onClose) {
+    fun save() {
+        val sh = s ?: return
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { server.share(playlist.id, levels.toMap(), everyone == true) }
+            val shared = everyone == true || levels.values.any { it != "none" }
+            state.notice = when {
+                !ok -> tr("Die Freigabe ließ sich nicht speichern.")
+                !shared -> tr("„{name}“ ist jetzt nur für dich.", "name" to playlist.name)
+                everyone == true -> tr("„{name}“ ist für alle auf diesem Server freigegeben.", "name" to playlist.name)
+                else -> tr("„{name}“ ist freigegeben für {value}.", "name" to playlist.name, "value" to (sh.users.filter { levels[it.id] != "none" }.joinToString(", ") { it.name }))
+            }
+            onClose()
+        }
+    }
+    val editable = s != null && !s.foreign && s.canManage
+    val changed = s != null && (everyone != s.everyone || s.users.any { (levels[it.id] ?: "none") != it.level })
+    MenuSheet(tr("„{name}“ freigeben", "name" to playlist.name), tr("Ohne Freigabe ist die Playlist nur für dich."), onClose,
+        done = if (editable) ({ save() }) else null, changed = changed) {
         when {
             load.loading -> Label(tr("Wird geladen …"), 15f, color = ink.secondary, modifier = Modifier.padding(16.dp))
             load.error != null -> Label(load.error, 15f, color = ink.secondary, lines = 3, modifier = Modifier.padding(16.dp))
@@ -396,19 +425,6 @@ private fun ShareSheetFor(state: AppState, server: MusicServer, playlist: Playli
                                 levels[u.id] = options[it]; if (options[it] == "none") everyone = false
                             }
                         }
-                    }
-                }
-                MenuRow(tr("Fertig"), Symbol.Check, last = true, color = ink.tint) {
-                    scope.launch {
-                        val ok = withContext(Dispatchers.IO) { server.share(playlist.id, levels.toMap(), everyone == true) }
-                        val shared = everyone == true || levels.values.any { it != "none" }
-                        state.notice = when {
-                            !ok -> tr("Die Freigabe ließ sich nicht speichern.")
-                            !shared -> tr("„{name}“ ist jetzt nur für dich.", "name" to playlist.name)
-                            everyone == true -> tr("„{name}“ ist für alle auf diesem Server freigegeben.", "name" to playlist.name)
-                            else -> tr("„{name}“ ist freigegeben für {value}.", "name" to playlist.name, "value" to (s.users.filter { levels[it.id] != "none" }.joinToString(", ") { it.name }))
-                        }
-                        onClose()
                     }
                 }
             }

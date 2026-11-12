@@ -1179,10 +1179,12 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                 if (editing && list != null) {
                     item {
                         val hint = if (playlist.mixtape) tr("Name des Mixtapes") else tr("Name der Playlist")
-                        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(ink.card).padding(12.dp)) {
+                        // Michelle 12.11.: the label sat on an empty node of its own – now the field and its words are one.
+                        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(ink.card)
+                            .semantics(mergeDescendants = true) { contentDescription = hint }.padding(12.dp)) {
                             androidx.compose.foundation.text.BasicTextField(newName ?: playlist.name, { newName = it }, singleLine = true,
                                 textStyle = style(17f, color = ink.label), cursorBrush = androidx.compose.ui.graphics.SolidColor(ink.tint),
-                                modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint })
+                                modifier = Modifier.fillMaxWidth())
                         }
                     }
                     editRows(server, list, drag, hide, ::move, ::remove)

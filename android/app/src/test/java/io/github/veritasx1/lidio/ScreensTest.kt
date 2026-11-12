@@ -1014,4 +1014,28 @@ class ScreensTest {
         compose.waitUntil(3000) { server.created.isNotEmpty() }
         assertEquals(listOf("Quinte", "Spirale"), server.created.single().second.map { it.title })
     }
+
+    /** Olaf 12.11. (Michelle's card): in „freigeben“ „Fertig“ and its tick looked like two buttons, a tap beside the sheet dropped the
+     *  changes. Now like iOS: „Abbrechen“ and „Fertig“ as words on top, no tick row; „Fertig“ saves. */
+    @Test
+    fun theShareSheetHasCancelAndDoneOnTop() {
+        val saved = mutableListOf<Pair<Map<String, String>, Boolean>>()
+        val emby = object : MusicServer by server {
+            override val kind = ServerKind.Emby
+            override fun sharing(playlistId: String) = Sharing(listOf(ShareUser("a", "Erika", "none")), everyone = false, perUser = true)
+            override fun share(playlistId: String, users: Map<String, String>, everyone: Boolean) = saved.add(users to everyone)
+        }
+        val accounts = Accounts(context)
+        accounts.save(Account("test", ServerKind.Emby, "http://test", "test", "geheim", "Emby (Test)"))
+        val state = AppState(accounts, Playback(context)) { emby }.apply { probe = { _, _ -> true }; modern = false }
+        var closed = false
+        compose.setContent { LiDioTheme(dark = false) { if (!closed) ShareSheet(state, emby, Playlist("p1", "Solarpunk", 3)) { closed = true } } }
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Erika").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Abbrechen").assertExists()
+        compose.onAllNodesWithText("Fertig").assertCountEquals(1)
+        compose.onNodeWithText("Hören").performClick()
+        compose.onNodeWithText("Fertig").performClick()
+        compose.waitUntil(3000) { saved.isNotEmpty() }
+        assertEquals(mapOf("a" to "read") to false, saved.single())
+    }
 }

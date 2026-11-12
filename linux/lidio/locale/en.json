@@ -1236,5 +1236,9 @@
  "{n} Titel kommen auf diesen Computer": {
   "one": "{n} song is coming onto this computer",
   "other": "{n} songs are coming onto this computer"
- }
+ },
+ "Änderungen verwerfen?": "Discard Changes?",
+ "Was du hier geändert hast, wird nicht gespeichert.": "What you changed here won’t be saved.",
+ "Verwerfen": "Discard",
+ "Weiter bearbeiten": "Keep Editing"
 }
