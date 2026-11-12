@@ -1397,5 +1397,7 @@
  "Adressen von „{name}“": "Addresses of “{name}”",
  "In Benutzung: {address}": "In use: {address}",
  "Die Adresse im WLAN fehlt.": "The Wi-Fi address is missing.",
- "Adressen übernommen": "Addresses saved"
+ "Adressen übernommen": "Addresses saved",
+ "Beim Klicken": "On Click",
+ "Was darin ist und später dazukommt, liegt auch auf diesem Computer.": "What is in it, and what comes in later, is kept on this computer too."
 }

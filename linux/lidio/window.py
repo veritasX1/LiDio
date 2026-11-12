@@ -550,6 +550,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.app.offline.use(self.account, server)
         if getattr(server, "kind", "") != "local":
             self.app.tidy_offline(server)
+            # Gap 10: pins kept on this computer catch up a little later, so the start is not slowed.
+            GLib.timeout_add_seconds(20, lambda: (self.sync_auto_pins() if self.server is server else None, False)[1])
         self._fill_sidebar([])
         run(server.playlists, self._fill_sidebar, lambda m: self.toast(m))
         self.show_page("start")
@@ -579,7 +581,10 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self._side_row(key, text, icon, "LiDio")
         # Like Music: what is pinned stands at the top of the library.
         for kind, pid, name in self.pins():
-            self._side_row(("pin", kind, pid, name), name, "view-pin-symbolic", "Angeheftet")
+            prow = self._side_row(("pin", kind, pid, name), name, "view-pin-symbolic", "Angeheftet")
+            pm = Gtk.GestureClick(button=3)
+            pm.connect("pressed", lambda g, n, x, y, prow=prow, pin=(kind, pid, name): self._pin_menu(prow, pin, x, y))
+            prow.add_controller(pm)
         for key, text, icon in self.ENTRIES:
             self._side_row(key, text, icon, _("Mediathek"))
         if PRIVAT:
@@ -625,6 +630,57 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             pop.connect("closed", lambda q: GLib.idle_add(lambda: (q.get_parent() is not None and q.unparent(), False)[1]))
             pop.popup()
         run(lambda: self.server.playlist(p.id), show, self.toast)
+
+    def _pin_tracks(self, kind, pid, then):
+        run(lambda: (self.server.album(pid) if kind == "album" else self.server.playlist(pid))[1], then, self.toast)
+
+    def _pin_menu(self, row, pin, x, y):
+        """Gap 10 (like Android's pin menu): what a click does – open, play, shuffle – and „Automatisch laden“ (what is in it, and
+        what comes into it later, kept on this computer)."""
+        kind, pid, name = pin
+        k = f"{kind}:{pid}"
+        actions = self.app._setting("pin-aktion", {})
+        auto = self.app._setting("pin-automatisch", [])
+        pop = Gtk.Popover(has_arrow=True); col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        col.append(Gtk.Label(label=_("Beim Klicken"), xalign=0, css_classes=["dim", "caption"], margin_start=8, margin_top=4))
+        first = None
+        for value, text in (("open", _("Öffnen")), ("play", _("Wiedergabe")), ("shuffle", _("Zufall"))):
+            b = Gtk.CheckButton(label=text, active=actions.get(k, "open") == value, group=first, margin_start=4)
+            first = first or b
+
+            def chosen(btn, value=value):
+                if btn.get_active():
+                    a = self.app._setting("pin-aktion", {}); a[k] = value; self.app._set("pin-aktion", a)
+            b.connect("toggled", chosen); col.append(b)
+        col.append(Gtk.Separator(margin_top=4, margin_bottom=4))
+        keep = Gtk.CheckButton(label=_("Automatisch laden"), active=k in auto, margin_start=4)
+        keep.set_tooltip_text(_("Was darin ist und später dazukommt, liegt auch auf diesem Computer."))
+
+        def keep_changed(btn):
+            a = [x for x in self.app._setting("pin-automatisch", []) if x != k]
+            if btn.get_active():
+                a.append(k)
+                self._pin_tracks(kind, pid, lambda t: self.app.offline.download([x for x in t if not self.app.offline.has(x)]))
+            self.app._set("pin-automatisch", a)
+        keep.connect("toggled", keep_changed); col.append(keep)
+        col.append(Gtk.Separator(margin_top=4, margin_bottom=4))
+        unpin = Gtk.Button(label=_("Nicht mehr anheften"), css_classes=["flat"]); unpin.get_child().set_xalign(0)
+        unpin.connect("clicked", lambda *_a: (pop.popdown(), self.toggle_pin(pin)))
+        col.append(unpin)
+        pop.set_child(col); pop.set_parent(row)
+        rect = Gdk.Rectangle(); rect.x, rect.y, rect.width, rect.height = int(x), int(y), 1, 1
+        pop.set_pointing_to(rect)
+        pop.connect("closed", lambda q: GLib.idle_add(lambda: (q.get_parent() is not None and q.unparent(), False)[1]))
+        pop.popup()
+
+    def sync_auto_pins(self):
+        """Gap 10: the pins kept on this computer – what came into them since is loaded (after connecting, quietly)."""
+        server = self.server
+        if server is None or getattr(server, "kind", "") == "local":
+            return
+        for k in self.app._setting("pin-automatisch", []):
+            kind, _sep, pid = k.partition(":")
+            self._pin_tracks(kind, pid, lambda t: self.app.offline.download([x for x in t if not self.app.offline.has(x)]) if self.server is server else None)
 
     def _side_row(self, key, text, icon, section):
         box = Gtk.Box(spacing=10)
@@ -688,6 +744,10 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         if key == "hidden-playlists":
             self.sidebar.unselect_all(); self.hidden_playlists_dialog(); return
         if isinstance(key, tuple) and key[0] == "pin":
+            # Michelle 12.11. (gap 10, like Android's Pins.action): a pin may play or shuffle at a click instead of opening.
+            act = self.app._setting("pin-aktion", {}).get(f"{key[1]}:{key[2]}", "open")
+            if act in ("play", "shuffle") and from_sidebar:
+                self._pin_tracks(key[1], key[2], lambda t: self.player.play(self.server, t, shuffled=act == "shuffle"))
             page = self.album_page(key[2]) if key[1] == "album" else self.playlist_page(key[2], key[3])
         elif isinstance(key, tuple) and key[0] == "playlist":
             page = self.playlist_page(key[1], key[2])

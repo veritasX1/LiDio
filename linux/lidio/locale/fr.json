@@ -1397,5 +1397,7 @@
  "Adressen von „{name}“": "Adresses de « {name} »",
  "In Benutzung: {address}": "Utilisée : {address}",
  "Die Adresse im WLAN fehlt.": "L’adresse Wi-Fi manque.",
- "Adressen übernommen": "Adresses enregistrées"
+ "Adressen übernommen": "Adresses enregistrées",
+ "Beim Klicken": "Au clic",
+ "Was darin ist und später dazukommt, liegt auch auf diesem Computer.": "Ce qu’il contient, et ce qui s’y ajoute, est aussi gardé sur cet ordinateur."
 }
