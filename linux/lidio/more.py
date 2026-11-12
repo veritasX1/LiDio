@@ -293,6 +293,30 @@ class MoreMixin:
                         self.sidebar.select_row(row); break
         run(self.server.playlists, done, self.toast)
 
+    def hidden_playlists_dialog(self):
+        """Olaf 12.11.: the playlists taken out of this user's library – still there for the others; a click brings one back."""
+        from .window import run
+        d = Adw.Dialog(title=_("Aus der Mediathek entfernt"), content_width=420)
+        tv = Adw.ToolbarView(); tv.add_top_bar(Adw.HeaderBar())
+        page = Adw.PreferencesPage(); tv.set_content(page); d.set_child(tv)
+        group = Adw.PreferencesGroup(description=_("Für andere sind sie weiter da. Antippen holt sie zurück.")); page.add(group)
+        d.present(self)
+
+        def show(hidden):
+            if not hidden:
+                group.set_description(_("Du hast keine Playlist aus deiner Mediathek entfernt.")); return
+            for pid, name in hidden.items():
+                row = Adw.ActionRow(title=name, use_markup=False, activatable=True)
+                back = Gtk.Button(label=_("Zurückholen"), valign=Gtk.Align.CENTER, css_classes=["flat"])
+                row.add_suffix(back)
+
+                def again(*_a, pid=pid, name=name, row=row):
+                    run(lambda: self.server.hide_playlist(pid, name, hidden=False),
+                        lambda _r: (group.remove(row), self.toast(_("„{name}“ ist wieder in deiner Mediathek.", name=name)), self.reload_playlists()), self.toast)
+                back.connect("clicked", again); row.connect("activated", again)
+                group.add(row)
+        run(self.server.hidden_playlists, show, self.toast)
+
     def mixtapes_page(self):
         """Card c9b15c67: the playlists led as Mixtapes – shared or just for oneself; "+" makes a new one."""
         from .window import run
@@ -530,14 +554,41 @@ class MoreMixin:
         col.append(Gtk.Separator(margin_top=4, margin_bottom=4))
 
         def delete():
-            d = Adw.AlertDialog(heading=_("„{name}“ löschen?", name=p.name), body=_("Die Playlist verschwindet vom Server – für alle, mit denen sie geteilt ist. Die Musik bleibt."))
-            d.add_response("cancel", _("Abbrechen")); d.add_response("del", _("Löschen"))
-            d.set_response_appearance("del", Adw.ResponseAppearance.DESTRUCTIVE); d.set_close_response("cancel")
-            d.connect("response", lambda d, r: run(lambda: self.server.delete_playlist(p.id),
-                                                   lambda _a: (self.toast(_("Playlist gelöscht")), self.reload_playlists(), self.show_page("recent")),
-                                                   self.toast) if r == "del" else None)
-            d.present(self)
-        item(_("Playlist löschen …"), delete, "destructive-text")
+            """Olaf 12.11.: only out of one's own library when others have it (or it is not one's own, or that cannot be told);
+            really deleted only when nobody else has it – like Android's removePlan."""
+            def plan():
+                if getattr(self.server, "kind", "") not in ("emby", "jellyfin") or not hasattr(self.server, "hide_playlist"):
+                    return False, ""
+                try:
+                    sh = self.server.sharing(p.id)
+                except Exception:      # noqa: BLE001
+                    return True, ""
+                if sh is None or getattr(sh, "foreign", False) or not getattr(sh, "can_manage", True):
+                    return True, ""
+                if sh.everyone:
+                    return True, _("alle auf diesem Server")
+                names = [u.name for u in sh.users if u.level != "none"]
+                return bool(names), ", ".join(names)
+
+            def ask(answer):
+                keep, others = answer
+                if keep:
+                    d = Adw.AlertDialog(heading=_("Aus deiner Mediathek entfernen?"),
+                                        body=_("„{name}“ verschwindet nur bei dir. Für {others} bleibt die {kind} erhalten.", name=p.name, others=others, kind=_("Playlist"))
+                                        if others else _("„{name}“ verschwindet nur bei dir – andere behalten die {kind}.", name=p.name, kind=_("Playlist")))
+                    d.add_response("cancel", _("Abbrechen")); d.add_response("del", _("Entfernen"))
+                    work, done = (lambda: self.server.hide_playlist(p.id, p.name)), _("„{name}“ ist aus deiner Mediathek entfernt.", name=p.name)
+                else:
+                    d = Adw.AlertDialog(heading=_("„{name}“ löschen?", name=p.name),
+                                        body=_("„{name}“ hat sonst niemand und wird gelöscht. Die Titel bleiben in deiner Mediathek.", name=p.name))
+                    d.add_response("cancel", _("Abbrechen")); d.add_response("del", _("Löschen"))
+                    work, done = (lambda: self.server.delete_playlist(p.id)), _("„{name}“ gelöscht.", name=p.name)
+                d.set_response_appearance("del", Adw.ResponseAppearance.DESTRUCTIVE); d.set_close_response("cancel")
+                d.connect("response", lambda d, r: run(work, lambda _a: (self.toast(done), self.reload_playlists(), self.show_page("recent")),
+                                                       self.toast) if r == "del" else None)
+                d.present(self)
+            run(plan, ask, self.toast)
+        item(_("Aus Mediathek entfernen …"), delete, "destructive-text")
         pop.set_child(col)
         btn = Gtk.MenuButton(icon_name="view-more-horizontal-symbolic", css_classes=["flat", "circular"], valign=Gtk.Align.CENTER,
                              tooltip_text=_("Weitere Optionen"), popover=pop)

@@ -547,6 +547,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self._side_row(("playlist", p.id, p.name), p.name, "lidio-cassette-symbolic" if getattr(p, "mixtape", False) else "view-list-symbolic", _("Playlists"))
         if self.server:
             self._side_row("new-playlist", _("Neue Playlist …"), "list-add-symbolic", _("Playlists"))
+            # Olaf 12.11.: what one took out of one's library comes back from here (it stayed on the server for the others).
+            if hasattr(self.server, "hidden_playlists"):
+                self._side_row("hidden-playlists", _("Entfernte Playlists …"), "edit-undo-symbolic", _("Playlists"))
         for i in range(400):
             row = self.sidebar.get_row_at_index(i)
             if row is None:
@@ -593,6 +596,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self.sidebar.unselect_all(); self.new_playlist(); return
         if key == "upload":
             self.sidebar.unselect_all(); self.upload_dialog(); return
+        if key == "hidden-playlists":
+            self.sidebar.unselect_all(); self.hidden_playlists_dialog(); return
         if isinstance(key, tuple) and key[0] == "pin":
             page = self.album_page(key[2]) if key[1] == "album" else self.playlist_page(key[2], key[3])
         elif isinstance(key, tuple) and key[0] == "playlist":

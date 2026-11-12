@@ -248,7 +248,25 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
 
     /** Card 5902afb5: the playlists without their title count – on Olaf's Emby (95 playlists, 10 000 entries) "ChildCount" took
      *  12.6 s, without it 50 ms. Apple's list shows only cover and name anyway; the count is on the playlist's own page. */
+    /** Emby and Jellyfin keep a user's own settings per client (DisplayPreferences) – the list of hidden playlists lives there. */
+    private val HIDDEN = "/DisplayPreferences/lidio-ausgeblendet"
+    private fun hiddenPrefs(): JSONObject = runCatching { get(HIDDEN, "userId" to userId, "client" to "lidio") }.getOrDefault(JSONObject())
+    override fun hiddenPlaylists(): Map<String, String> = hiddenPrefs().optJSONObject("CustomPrefs")?.let { cp ->
+        cp.keys().asSequence().filter { it.startsWith("aus:") }.associate { it.removePrefix("aus:") to cp.optString(it) } } ?: emptyMap()
+    override fun hidePlaylist(playlistId: String, name: String, hidden: Boolean): Boolean = runCatching {
+        val p = hiddenPrefs().put("Id", "lidio-ausgeblendet").put("Client", "lidio")
+        val cp = p.optJSONObject("CustomPrefs") ?: JSONObject().also { p.put("CustomPrefs", it) }
+        if (hidden) cp.put("aus:$playlistId", name) else cp.remove("aus:$playlistId")
+        Http.post("$base$HIDDEN?userId=$userId&client=lidio", p.toString(), headers)
+        hiddenPlaylists().containsKey(playlistId) == hidden     // read back: really kept
+    }.getOrDefault(false)
+
     override fun playlists(): List<Playlist> {
+        val hidden = runCatching { hiddenPlaylists().keys }.getOrDefault(emptySet())
+        return allPlaylists().filter { it.id !in hidden }
+    }
+
+    private fun allPlaylists(): List<Playlist> {
         val folder = runCatching { get("/Users/$userId/Views").arr("Items").objects().firstOrNull { it.str("CollectionType") == "playlists" }?.id() }.getOrNull()
         val items = if (folder != null) get("/Users/$userId/Items", "ParentId" to folder, "SortBy" to "SortName", "Fields" to "MediaType,Tags")
             else get("/Users/$userId/Items", "Recursive" to true, "IncludeItemTypes" to "Playlist", "SortBy" to "SortName", "Fields" to "MediaType,Tags")

@@ -809,5 +809,44 @@ class SharedLineTest(unittest.TestCase):
                              env={**os.environ, "LANGUAGE": "de"}).stdout.splitlines()
         self.assertEqual(out, ["Geteilt mit Erika", "Geteilt mit allen auf diesem Server", "Von einem anderen Konto geteilt", "None"])
 
+
+class HiddenPlaylistsTest(unittest.TestCase):
+    """Olaf 12.11.: „wenn wir playlists löschen, sollen sie nur dem konto nicht mehr zugeordnet sein“ – taken out of one's own
+    library, kept per user on the server, left out of the list, and back again."""
+
+    def test_hide_and_bring_back(self):
+        import http.server, json, threading
+        prefs = {"Id": "lidio-ausgeblendet", "CustomPrefs": {}}
+        posted = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _send(self, obj):
+                b = json.dumps(obj).encode(); self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+
+            def do_GET(self):
+                if self.path.startswith("/emby/DisplayPreferences/lidio-ausgeblendet"):
+                    return self._send(prefs)
+                if "/Views" in self.path:
+                    return self._send({"Items": [{"Id": "f", "CollectionType": "playlists"}]})
+                return self._send({"Items": [{"Id": "p1", "Name": "Solarpunk", "Type": "Playlist"}, {"Id": "p2", "Name": "Mando Flow", "Type": "Playlist"}]})
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                posted.append(self.path); prefs.clear(); prefs.update(body); self._send({})
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        m = MediaBrowser("emby", f"127.0.0.1:{srv.server_port}", "u", "tok", "dev")
+        self.assertEqual([p.name for p in m.playlists()], ["Solarpunk", "Mando Flow"])
+        m.hide_playlist("p2", "Mando Flow")
+        self.assertEqual([p.name for p in m.playlists()], ["Solarpunk"])
+        self.assertEqual(m.hidden_playlists(), {"p2": "Mando Flow"})
+        self.assertTrue(posted[0].startswith("/emby/DisplayPreferences/lidio-ausgeblendet?userId=u&client=lidio"))
+        m.hide_playlist("p2", "Mando Flow", hidden=False)
+        self.assertEqual(len(m.playlists()), 2)
+
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()

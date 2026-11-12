@@ -288,6 +288,11 @@ interface MusicServer {
     fun deletePlaylist(playlistId: String): Boolean = false
     /** Olaf 12.11.2026: „wie kann ich playlists umbenennen? das scheint bisher nicht zu gehen“ – false where it cannot. */
     fun renamePlaylist(playlistId: String, name: String): Boolean = false
+    /** Olaf 12.11.2026: „wenn wir playlists löschen, sollen sie nur dem konto nicht mehr zugeordnet sein … für mich selber noch
+     *  sichtbar sein, für sie aber nicht mehr“. Playlists this user took out of their library (id → name), kept on the server per
+     *  user, so every device of theirs leaves them out; the playlist itself stays for everyone else. */
+    fun hiddenPlaylists(): Map<String, String> = emptyMap()
+    fun hidePlaylist(playlistId: String, name: String, hidden: Boolean = true): Boolean = false
 
     /** The song's text as the server has it (.lrc beside the file, embedded …), as LRC or plain text; null when none (card 7ac89c11). */
     fun lyrics(track: Track): String? = null

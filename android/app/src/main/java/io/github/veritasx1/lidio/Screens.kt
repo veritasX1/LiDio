@@ -815,6 +815,29 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
                         onLongClick = { menu = true }, height = 68.dp,
                         leading = { Cover(server.playlistCover(playlist, 160), Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
                 }
+                // Olaf 12.11.: what one took out of one's library comes back from here (it stayed on the server for the others).
+                if (!mixtapes && (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin)) item { HiddenPlaylistsRow(state, server) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HiddenPlaylistsRow(state: AppState, server: MusicServer) {
+    val (hidden, _) = rememberLoad(server, state.generation) { server.hiddenPlaylists() }
+    val map = hidden.value?.takeIf { it.isNotEmpty() } ?: return
+    var open by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    ListRow(tr("Aus der Mediathek entfernt ({n})", "n" to map.size), onClick = { open = true }, titleColor = Ink.tint, height = 48.dp)
+    if (open) MenuSheet(tr("Aus der Mediathek entfernt"), tr("Für andere sind sie weiter da. Antippen holt sie zurück."), { open = false }) {
+        map.entries.forEachIndexed { i, (id, name) ->
+            MenuRow(name, Symbol.Plus, last = i == map.size - 1, color = Ink.tint) {
+                open = false
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) { server.hidePlaylist(id, name, hidden = false) }
+                    LoadCache.clear(); state.generation++
+                    state.notice = if (ok) tr("„{name}“ ist wieder in deiner Mediathek.", "name" to name) else tr("„{name}“ ließ sich nicht zurückholen.", "name" to name)
+                }
             }
         }
     }

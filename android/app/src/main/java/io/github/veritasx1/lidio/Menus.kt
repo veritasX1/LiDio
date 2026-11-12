@@ -136,9 +136,26 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
         }
         return
     }
-    if (asking) {
-        Ask(if (mixtape == true) tr("Mixtape löschen?") else tr("Playlist löschen?"),
-            tr("„{name}“ wird gelöscht. Die Titel bleiben in deiner Mediathek.", "name" to pin.name), tr("Löschen"),
+    // Olaf 12.11. („nicht, dass wir versehentlich etwas entfernen was wir nicht wollen“): first who else has it – then either only
+    // out of one's own library (it stays for the others), or – nobody else has it – really deleted.
+    var plan by remember { mutableStateOf<RemovePlan?>(null) }
+    @Composable fun removeAsk(p: RemovePlan) {
+        val word = if (mixtape == true) tr("Mixtape") else tr("Playlist")
+        if (p.keep) Ask(tr("Aus deiner Mediathek entfernen?"),
+            if (p.others.isNotEmpty()) tr("„{name}“ verschwindet nur bei dir. Für {others} bleibt die {kind} erhalten.", "name" to pin.name, "others" to p.others, "kind" to word)
+            else tr("„{name}“ verschwindet nur bei dir – andere behalten die {kind}.", "name" to pin.name, "kind" to word),
+            tr("Entfernen"),
+            onYes = {
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) { server.hidePlaylist(pin.id, pin.name) }
+                    if (ok && Pins.has(context, account, pin.id)) Pins.toggle(context, account, pin)
+                    LoadCache.clear(); state.generation++
+                    state.notice = if (ok) tr("„{name}“ ist aus deiner Mediathek entfernt.", "name" to pin.name) else tr("„{name}“ ließ sich nicht entfernen.", "name" to pin.name)
+                }
+                onClose()
+            }, onNo = onClose)
+        else Ask(if (mixtape == true) tr("Mixtape löschen?") else tr("Playlist löschen?"),
+            tr("„{name}“ hat sonst niemand und wird gelöscht. Die Titel bleiben in deiner Mediathek.", "name" to pin.name), tr("Löschen"),
             onYes = {
                 scope.launch {
                     val ok = withContext(Dispatchers.IO) { server.deletePlaylist(pin.id) }
@@ -148,6 +165,10 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
                 }
                 onClose()
             }, onNo = onClose)
+    }
+    if (asking) {
+        LaunchedEffect(Unit) { plan = withContext(Dispatchers.IO) { removePlan(server, pin.id) } }
+        plan?.let { removeAsk(it) }
         return
     }
     MenuSheet(pin.name, subtitle, onClose) {
@@ -186,7 +207,7 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
             val on = Pins.toggle(context, account, pin); state.generation++
             state.notice = if (on) tr("„{name}“ angeheftet – oben in der Mediathek.", "name" to pin.name) else tr("„{name}“ gelöst.", "name" to pin.name); onClose()
         }
-        if (deletable) MenuRow(tr("Aus Mediathek löschen"), Symbol.Trash, last = true, color = Red) { asking = true }
+        if (deletable) MenuRow(tr("Aus Mediathek entfernen"), Symbol.Trash, last = true, color = Red) { asking = true }
     }
 }
 
@@ -504,4 +525,23 @@ fun sharedLine(s: Sharing?): String? = when {
     s.everyone -> tr("Geteilt mit allen auf diesem Server")
     s.users.any { it.level != "none" } -> tr("Geteilt mit {names}", "names" to s.users.filter { it.level != "none" }.joinToString(", ") { it.name })
     else -> null
+}
+
+
+/** What „Aus Mediathek entfernen“ does with a playlist (Olaf 12.11.): [keep] – only out of this user's library, because [others]
+ *  have it (or it is not theirs, or that cannot be told); else it is deleted, nobody else had it. */
+class RemovePlan(val keep: Boolean, val others: String = "")
+
+/** Blocking. Where the server can hide per user (Emby/Jellyfin) the safe way wins whenever anything is unsure. */
+fun removePlan(server: MusicServer, playlistId: String): RemovePlan {
+    val canHide = server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin
+    if (!canHide) return RemovePlan(false)
+    val s = runCatching { server.sharing(playlistId) }.getOrNull() ?: return RemovePlan(true)
+    val names = s.users.filter { it.level != "none" }.map { it.name }
+    return when {
+        s.foreign || !s.canManage -> RemovePlan(true)
+        s.everyone -> RemovePlan(true, tr("alle auf diesem Server"))
+        names.isNotEmpty() -> RemovePlan(true, names.joinToString(", "))
+        else -> RemovePlan(false)
+    }
 }

@@ -313,7 +313,40 @@ class MediaBrowser:
     def tracks(self, size=500, offset=0):
         return [self._track(j) for j in self._items(IncludeItemTypes="Audio", Fields=self.TRACK_FIELDS, SortBy="SortName", Limit=size, StartIndex=offset)]
 
+    # Olaf 12.11.2026: „wenn wir playlists löschen, sollen sie nur dem konto nicht mehr zugeordnet sein“ – the playlists this user
+    # took out of their library, per user on the server (DisplayPreferences, shared with LiDio on Android: "lidio-ausgeblendet").
+    HIDDEN = "/DisplayPreferences/lidio-ausgeblendet"
+
+    def _hidden_prefs(self):
+        try:
+            return self._get(self.HIDDEN, userId=self.user_id, client="lidio") or {}
+        except ServerError:
+            return {}
+
+    def hidden_playlists(self):
+        cp = self._hidden_prefs().get("CustomPrefs") or {}
+        return {k[4:]: v for k, v in cp.items() if k.startswith("aus:")}
+
+    def hide_playlist(self, playlist_id, name, hidden=True):
+        p = self._hidden_prefs(); p["Id"] = "lidio-ausgeblendet"; p["Client"] = "lidio"
+        cp = p.setdefault("CustomPrefs", {}) or {}
+        p["CustomPrefs"] = cp
+        if hidden:
+            cp["aus:" + playlist_id] = name
+        else:
+            cp.pop("aus:" + playlist_id, None)
+        _request(f"{self.base}{self.HIDDEN}?userId={self.user_id}&client=lidio", self._auth(), p)
+        if (playlist_id in self.hidden_playlists()) != hidden:
+            raise ServerError(_("Der Server hat es nicht behalten."))
+
     def playlists(self):
+        try:
+            hidden = set(self.hidden_playlists())
+        except Exception:      # noqa: BLE001
+            hidden = set()
+        return [p for p in self._all_playlists() if p.id not in hidden]
+
+    def _all_playlists(self):
         views = self._get(f"/Users/{self.user_id}/Views").get("Items", [])
         folder = next((v["Id"] for v in views if v.get("CollectionType") == "playlists"), None)
         items = self._items(ParentId=folder, SortBy="SortName", Fields="MediaType,Overview,Tags") if folder else \

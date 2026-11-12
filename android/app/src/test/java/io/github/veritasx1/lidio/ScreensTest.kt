@@ -559,6 +559,8 @@ class ScreensTest {
         val emby = object : MusicServer by server {
             override val kind = ServerKind.Emby
             override fun deletePlaylist(playlistId: String) = deleted.add(playlistId)
+            // Olaf 12.11.: really deleted only when nobody else has it.
+            override fun sharing(playlistId: String) = Sharing(listOf(ShareUser("a", "Erika", "none")), everyone = false, perUser = true)
         }
         val accounts = Accounts(context)
         accounts.save(Account("test", ServerKind.Emby, "http://test", "test", "geheim", "Emby (Test)"))
@@ -567,21 +569,52 @@ class ScreensTest {
         Pins.toggle(context, "test", pin)
         var open by mutableStateOf(true)
         compose.setContent { LiDioTheme(dark = false) { if (open) CollectionMenu(state, emby, pin, null, mixtape = false) { open = false } } }
-        compose.onNodeWithText("Aus Mediathek löschen").performClick()
-        compose.onNodeWithText("Playlist löschen?").assertExists()
+        compose.onNodeWithText("Aus Mediathek entfernen").performClick()
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Playlist löschen?").fetchSemanticsNodes().isNotEmpty() }
         shot("27-playlist-loeschen")
         compose.onNodeWithText("Abbrechen").performClick()
         compose.waitForIdle()
         assertTrue(deleted.isEmpty())
         compose.runOnUiThread { open = true }
         compose.waitForIdle()
-        compose.onNodeWithText("Aus Mediathek löschen").performClick()
+        compose.onNodeWithText("Aus Mediathek entfernen").performClick()
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Löschen").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Löschen").performClick()
         // The deleting runs on the main dispatcher (menuScope outlives the menu) – Robolectric's main looper must turn.
         compose.waitUntil(3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); deleted.isNotEmpty() }
         compose.waitUntil(3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); state.notice == "„Testplaylist“ gelöscht." }
         assertEquals(listOf("p1"), deleted)
         assertFalse(Pins.has(context, "test", "p1"))
+    }
+
+    /** Olaf 12.11. („wenn erika jetzt wild playlists entfernt, sollen sie für mich selber noch sichtbar sein“): a playlist others have
+     *  only leaves one's own library – never deleted for them; one not made by oneself, or when the server cannot tell, the same. */
+    @Test
+    fun aSharedPlaylistOnlyLeavesOnesOwnLibrary() {
+        val deleted = mutableListOf<String>(); val gone = mutableListOf<String>()
+        var share: Sharing? = Sharing(listOf(ShareUser("a", "Erika", "write")), everyone = false, perUser = true)
+        val emby = object : MusicServer by server {
+            override val kind = ServerKind.Emby
+            override fun deletePlaylist(playlistId: String) = deleted.add(playlistId)
+            override fun hidePlaylist(playlistId: String, name: String, hidden: Boolean): Boolean { if (hidden) gone.add(playlistId); return true }
+            override fun sharing(playlistId: String) = share
+        }
+        val accounts = Accounts(context)
+        accounts.save(Account("test", ServerKind.Emby, "http://test", "test", "geheim", "Emby (Test)"))
+        val state = AppState(accounts, Playback(context)) { emby }.apply { probe = { _, _ -> true }; modern = false }
+        val pin = Pin("playlist", "p1", "Testplaylist", null)
+        var open by mutableStateOf(true)
+        compose.setContent { LiDioTheme(dark = false) { if (open) CollectionMenu(state, emby, pin, null, mixtape = false) { open = false } } }
+        compose.onNodeWithText("Aus Mediathek entfernen").performClick()
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Aus deiner Mediathek entfernen?").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Für Erika bleibt", substring = true).assertExists()
+        compose.onNodeWithText("Entfernen").performClick()
+        compose.waitUntil(3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); gone.isNotEmpty() }
+        assertEquals(listOf("p1"), gone); assertTrue(deleted.isEmpty())
+        // The server cannot say who has it: the safe way.
+        assertTrue(removePlan(object : MusicServer by emby { override fun sharing(playlistId: String): Sharing? = throw ServerError("weg") }, "p1").keep)
+        share = Sharing(emptyList(), everyone = false, perUser = true, canManage = false, foreign = true)
+        assertTrue(removePlan(emby, "p1").keep)
     }
 
     /** Card 5e74e833 (iOS Music): a title already in the playlist – asked first; "Nicht hinzufügen" adds nothing. */
