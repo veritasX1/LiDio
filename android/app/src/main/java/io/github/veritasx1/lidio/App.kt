@@ -462,7 +462,9 @@ fun LiDioApp(state: AppState) {
                 Box(Modifier.fillMaxSize().then(if (state.nowPlaying) Modifier.clearAndSetSemantics {} else Modifier)
                     .nestedScroll(scroll)) {
                     // The screens are the glass's source; inside them no glass reads it (it would read itself).
-                    Box(Modifier.fillMaxSize().then(if (LiquidGlass) Modifier.liGlasQuelle(liquid) else Modifier).background(ink.background).then(Modifier.hazeSource(haze))) {
+                    // Michelle 12.11. (b957ca48, every frame of the search expensive): with Liquid Glass the bars use LiMaterial's glass only –
+                    // Haze's source took a second picture of the whole screen with every frame for nobody. Only without it.
+                    Box(Modifier.fillMaxSize().then(if (LiquidGlass) Modifier.liGlasQuelle(liquid) else Modifier).background(ink.background).then(if (LiquidGlass) Modifier else Modifier.hazeSource(haze))) {
                         androidx.compose.runtime.CompositionLocalProvider(LocalLiGlas provides null) { Screen(state, server, state.stack().lastOrNull()) }
                     }
                     // Michelle 11.11. (card e10b7a49): on the start page, over a dark cover beside light ones, the bars' black writing

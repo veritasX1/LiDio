@@ -100,7 +100,9 @@ object WebDownloads {
     /** The loaded file of a title from the internet, if it is on this phone (Olaf 05.10.2026: play the file, not the stream). */
     fun fileFor(track: Track): File? {
         val key = Variant.key(track.path ?: Variant.watch(track.id))
-        return index().done[key]?.file?.let(::File)?.takeIf { it.isFile }
+        val i = index()
+        val path = i.done[key]?.file ?: return null
+        return i.files.getOrPut(path) { java.util.Optional.ofNullable(File(path).takeIf { it.isFile }) }.orElse(null)
     }
 
     /** The last job for a title (any state), without walking the whole list. */
@@ -109,7 +111,10 @@ object WebDownloads {
     /** Olaf 06.10.2026: "wenn ich eine playlist herunterlade … die performance geht komplett in den keller". Every row asks
      *  "is this title loaded / loading?" – with ~500 jobs, walking the list per row and per change froze the app. The answers come
      *  from an index, built again only when the list itself changes (a title starts, finishes or fails – not on every percent). */
-    private class Index(val of: List<WebJob>, val last: Map<String, WebJob>, val done: Map<String, WebJob>)
+    private class Index(val of: List<WebJob>, val last: Map<String, WebJob>, val done: Map<String, WebJob>) {
+        /** Michelle 12.11. (b957ca48): every row asked the disk (isFile) at every redraw – now once per file and change of the list. */
+        val files = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<File>>()
+    }
     @Volatile private var cache = Index(emptyList(), emptyMap(), emptyMap())
     private fun index(): Index {
         val all = jobs
@@ -156,7 +161,7 @@ object WebDownloads {
         return index[title].orEmpty().lastOrNull { j ->
                 Matcher.artistScore(track.artist, j.hit.artist) >= 0.5 &&
                 (track.duration <= 0 || j.hit.duration <= 0 || kotlin.math.abs(track.duration - j.hit.duration) <= 5) }
-            ?.file?.let(::File)?.takeIf { it.isFile }
+            ?.file?.let { path -> index().files.getOrPut(path) { java.util.Optional.ofNullable(File(path).takeIf { it.isFile }) }.orElse(null) }
     }
 
     fun folder(context: Context): File =
