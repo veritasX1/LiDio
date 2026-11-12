@@ -12,7 +12,7 @@ from . import accounts
 from .covers import Cover
 from .servers import ServerError
 from .player import REPEAT_OFF, REPEAT_ONE
-from .widgets import Where, Places, place_icon, DownloadButton, LevelMeter, VolumeScale, show_play_state, GlassBox
+from .widgets import Where, Places, place_icon, DownloadButton, LevelMeter, VolumeScale, show_play_state, GlassBox, follow_scroll
 from .more import MoreMixin
 from .importui import ImportMixin
 from .i18n import _, ngettext, pgettext
@@ -813,7 +813,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
 
     def _scroll(self, child, bleed=False):
         """bleed: the page's sideways shelves run on under the glass sidebar (Olaf 11.11.: „ja“) – see glass_inset."""
-        s = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+        s = follow_scroll(Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True))
         # Modern: room below the last row (floating player), under the toolbar and beside the glass sidebar – see _keep_look.
         self._keep_look(child, bleed=bleed, scroll=True)
         s.set_child(child)
@@ -1512,7 +1512,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             view.set_margin_bottom(96)
         # Michelle 12.11. (gap 24, like Android and Music): an A–Z index at the right edge – a click jumps to the letter.
         body = Gtk.Box(vexpand=True)
-        scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, hexpand=True, child=view)
+        scroller = follow_scroll(Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, hexpand=True, child=view))
         body.append(scroller)
         index = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, margin_end=6, css_classes=["az-index"])
 

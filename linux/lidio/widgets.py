@@ -223,6 +223,22 @@ class DownloadButton(Gtk.Button):
             off.download(self.tracks)
 
 
+_LAST_SCROLL = [0]
+
+
+def note_scroll(*_a):
+    """A scroller moved (its adjustment's value) – the glass's only sign of real movement (Michelle 12.11., fb4f362e: the overlay
+    scrollbar fading out redrew the page ≥ 6 times in 0.25 s and switched the glass off for 1.4 s, though nothing moved)."""
+    _LAST_SCROLL[0] = GLib.get_monotonic_time()
+
+
+def follow_scroll(scrolled):
+    """Lets the glass know when this scroller moves."""
+    for adj in (scrolled.get_vadjustment(), scrolled.get_hadjustment()):
+        adj.connect("value-changed", note_scroll)
+    return scrolled
+
+
 def shelf(children):
     """A horizontal row of tiles that scrolls sideways (Start page, like Music's "Home")."""
     # Michelle 12.11.: a few tiles spread over the whole width – they stand from the left with the same gap, like Music.
@@ -232,7 +248,7 @@ def shelf(children):
         box.append(c)
     s = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER, hscrollbar_policy=Gtk.PolicyType.AUTOMATIC)
     s.set_child(box); s.set_propagate_natural_height(True)
-    return s
+    return follow_scroll(s)
 
 
 GLOW_SECONDS = 0.7      # how long the red part glows after the sound went over full scale (card 437eb092, Olaf: variant C)
@@ -504,7 +520,9 @@ class GlassBox(Gtk.Box):
         now = GLib.get_monotonic_time()
         recent = [t for t in getattr(self, "_changes", []) if now - t < 250_000] + [now]
         self._changes = recent[-12:]
-        if len(recent) >= 6:
+        # Only while something really scrolls (an adjustment moved in the last 0.25 s) – a redraw alone (a scrollbar fading,
+        # a cover arriving) is no movement.
+        if len(recent) >= 6 and now - _LAST_SCROLL[0] < 250_000:
             self.busy = True
             if getattr(self, "_calm_timer", None):
                 GLib.source_remove(self._calm_timer)
