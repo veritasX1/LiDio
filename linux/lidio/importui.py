@@ -104,13 +104,16 @@ class ImportMixin:
                 # Gap 35: the question first – the terms would go to Deezer.
                 while (c := results.get_first_child()) is not None:
                     results.remove(c)
-                card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_start=28, margin_end=28, css_classes=["card"])
+                outer_card = Gtk.Box(margin_start=28, margin_end=28, css_classes=["card"])
+                # Michelle 12.11.: Adwaita's card has no padding of its own – the text sat on the edge.
+                card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True, margin_top=10, margin_bottom=12, margin_start=10, margin_end=14)
+                outer_card.append(card)
                 on = Gtk.Button(label=_("Auch öffentliche Playlists bei Deezer suchen"), css_classes=["flat", "red-text"], halign=Gtk.Align.START)
                 card.append(on)
                 card.append(_label(_("Deine Suchbegriffe gehen dann an Deezer. Abschalten jederzeit unter Einstellungen → Deezer durchsuchen."), "dim",
                                    wrap=True))
                 on.connect("clicked", lambda *_a: (self.app._set("deezer", True), search()))
-                results.append(card)
+                results.append(outer_card)
                 return False
 
             def work():

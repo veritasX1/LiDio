@@ -89,7 +89,7 @@ image.missing-x { color: #ff3b30; }
 .np-time { font-size: 0.818rem; opacity: 0.7; font-feature-settings: "tnum"; }
 .now-playing scale trough { background: alpha(white, 0.25); min-height: 5px; border-radius: 3px; }
 .now-playing scale highlight { background: alpha(white, 0.85); border-radius: 3px; }
-.now-playing scale slider { opacity: 0; min-width: 10px; min-height: 10px; }
+.now-playing scale slider { opacity: 0; min-width: 10px; min-height: 10px; margin: -3px; }   /* Michelle 12.11.: Adwaita's -8px margin left GTK a min width of -6 */
 .now-playing scale:hover slider { opacity: 1; background: white; }
 .now-playing image { color: white; }
 .np-button { min-width: 44px; min-height: 44px; }
