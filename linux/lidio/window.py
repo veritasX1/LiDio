@@ -2025,8 +2025,53 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 box.append(Gtk.Label(label=_("Alben"), xalign=0, css_classes=["section-title"], margin_start=28, margin_top=18, margin_bottom=6))
                 box.append(shelf([self.album_tile(a) for a in r.albums]))
             if r.tracks:
-                box.append(Gtk.Label(label=_("Titel"), xalign=0, css_classes=["section-title"], margin_start=28, margin_top=18, margin_bottom=6))
-                box.append(self.track_list(r.tracks[:12], show_art=True))
+                head = Gtk.Box(margin_start=28, margin_end=28, margin_top=18, margin_bottom=6)
+                head.append(Gtk.Label(label=_("Titel"), xalign=0, hexpand=True, css_classes=["section-title"]))
+                holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+                holder.append(self.track_list(r.tracks[:12], show_art=True))
+                if len(r.tracks) > 12:
+                    # Michelle 12.11. (gap 28, like Android): „Alle anzeigen“ – the whole list of hits.
+                    every = Gtk.Button(label=_("Alle anzeigen"), css_classes=["flat", "red-text"])
+
+                    def show_all(b, holder=holder, tracks=r.tracks):
+                        b.set_visible(False)
+                        holder.remove(holder.get_first_child()); holder.append(self.track_list(tracks, show_art=True))
+                    every.connect("clicked", show_all); head.append(every)
+                box.append(head); box.append(holder)
+            if PRIVAT and getattr(self.server, "kind", "") != "local":
+                # Gap 29 (like Android's one list): below the own hits what the net has and the server not – one click plays,
+                # ↓ loads it; „Alle anzeigen“ leads to „Im Netz“.
+                netbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); box.append(netbox)
+                own = r
+
+                def net_part():
+                    from .importing import normal
+                    tracks = PRIVAT.search("music", q)
+                    have = {(normal(t.title), normal(t.artist)) for t in own.tracks}
+                    tracks = [t for t in tracks if (normal(t.title), normal(t.artist)) not in have]
+                    try:
+                        albums = PRIVAT.album_search(q, 8)
+                    except Exception:      # noqa: BLE001
+                        albums = []
+                    have_albums = {normal(a.title) for a in own.albums}
+                    return tracks, [a for a in albums if normal(a.title) not in have_albums]
+
+                def net_show(res):
+                    if token != self._search_token or netbox.get_parent() is None:
+                        return
+                    tracks, albums = res
+                    if not tracks and not albums:
+                        return
+                    nh = Gtk.Box(margin_start=28, margin_end=28, margin_top=22, margin_bottom=6)
+                    nh.append(Gtk.Label(label=_("Im Netz"), xalign=0, hexpand=True, css_classes=["section-title"]))
+                    more_btn = Gtk.Button(label=_("Alle anzeigen"), css_classes=["flat", "red-text"])
+                    more_btn.connect("clicked", lambda *_a: (setattr(self, "search_scope", "net"), self._search(q)))
+                    nh.append(more_btn); netbox.append(nh)
+                    if albums:
+                        netbox.append(shelf([PRIVAT_UI.web_tile(self, a) for a in albums]))
+                    holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); netbox.append(holder)
+                    PRIVAT_UI.track_list(self, tracks[:6], holder, ahead=False)
+                run(net_part, net_show, lambda _m: None)
             if r.playlists:
                 box.append(Gtk.Label(label=_("Playlists"), xalign=0, css_classes=["section-title"], margin_start=28, margin_top=18, margin_bottom=6))
                 for p in r.playlists[:12]:
