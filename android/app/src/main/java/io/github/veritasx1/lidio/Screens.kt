@@ -1430,11 +1430,12 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     }
     val ownAsked = unified && asked.isNotEmpty() && !isLink(asked)
     val hideTwice = state.playback.settings.hideDuplicates
-    val (own, _) = rememberCachedLoad("suche:${state.account?.id}:4:${server.kind}:${asked}:${ownAsked}:${hideTwice}", server, asked, ownAsked, hideTwice) {
+    val (ownLoad, _) = rememberCachedLoad("suche:${state.account?.id}:4:${server.kind}:${asked}:${ownAsked}:${hideTwice}", server, asked, ownAsked, hideTwice) {
         if (!ownAsked) SearchResult() else runCatching { server.search(asked) }.getOrDefault(SearchResult())
             .let { it.copy(tracks = SearchRank.tracks(asked, it.tracks)) }
             .let { if (hideTwice) it.copy(tracks = Duplicates.tracks(it.tracks)) else it }
     }
+    val own = ownLoad
     val (ownLists, _) = rememberCachedLoad("suche:${state.account?.id}:5:${server.kind}:${asked}:${ownAsked}", server, asked, ownAsked) { if (!ownAsked) emptyList() else runCatching { server.searchPlaylists(asked) }.getOrDefault(emptyList()) }
     val (lists, _) = rememberCachedLoad("suche:${state.account?.id}:6:${searchServer.kind}:${asked}:${web}:${musicSearch}", searchServer, asked, web, musicSearch) {
         if (asked.isEmpty() || (web && !musicSearch)) emptyList() else searchServer.searchPlaylists(asked)
@@ -1505,6 +1506,12 @@ fun SearchScreen(state: AppState, server: MusicServer) {
                 .also { android.util.Log.i("LiDioSuche", "abgleich ms=${(System.nanoTime() - t0) / 1_000_000} netz=${net.tracks.size} eigen=${mine.tracks.size}") }
         }
     }
+    val allIn = result.value != null && !ownLoad.loading && netOnly != null && !lists.loading && !more.loading
+    val waitedEnough by androidx.compose.runtime.produceState(false, asked, result.value != null) {
+        value = false
+        if (result.value != null) { kotlinx.coroutines.delay(1200); value = true }
+    }
+    val settled = allIn || waitedEnough
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = chromePadding()) {
         largeTitle(tr("Suchen"))
         item {
@@ -1539,6 +1546,12 @@ fun SearchScreen(state: AppState, server: MusicServer) {
             }
         }
         else if (web && !musicSearch) webSearch(state, asked, source, webResult, webRetry)
+        // Michelle 12.11. (b957ca48, trace 0.4.96: ~35 ms of layout and recording for each partial answer): the results are put
+        // in at once – when the net, the own server and the comparison are all in (at most 1.2 s after the net) – not piece by piece.
+        else if (asked.isNotEmpty() && result.error == null && !settled) item {
+            // Moving, not a still „Wird geladen“ (Olaf 25.10.: waiting never as a standstill).
+            Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { WaitingRing() }
+        }
         else if (asked.isNotEmpty()) loading(result, retry) { netFound ->
             val playlists = lists.value.orEmpty()
             val top = scope == SearchScope.Top
