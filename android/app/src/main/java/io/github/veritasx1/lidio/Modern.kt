@@ -295,7 +295,12 @@ fun TopGroup(content: @Composable androidx.compose.foundation.layout.RowScope.()
             drawRoundRect(Color.Black.copy(alpha = 0.05f), topLeft = androidx.compose.ui.geometry.Offset(0f, 1.5f.dp.toPx()), size = size,
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
         }.glass(RoundedCornerShape(22.dp), 0.dp, blur = LocalLiGlas.current != null).padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically, content = content)
+        verticalAlignment = Alignment.CenterVertically) {
+        // Michelle 12.11.: the red ↓ in the glass capsule vanished on a red cover – like iOS 27 the symbols on the glass take the
+        // writing's colour, not the accent.
+        val ink = Ink
+        androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides ink.copy(tint = ink.label)) { content() }
+    }
     else androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, content = content)
 }
 

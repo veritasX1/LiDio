@@ -499,19 +499,19 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
     }
     Column(Modifier.fillMaxSize()) {
         // iOS: "Sortieren" in the navigation bar opens a menu with a tick at the chosen order; LiDio remembers it.
-        NavBar(state, trailing = {
+        // Michelle 12.11.: „Nur Favoriten“ in the same place on every list – the ★ at the top right, beside „Sortieren“ here.
+        NavBar(state, trailing = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (canFavorites) FavoritesFilter(favOnly) { favOnly = !favOnly; prefs.edit().putBoolean("albenNurFavoriten", favOnly).apply() }
             Box(Modifier.clickable(role = Role.Button, onClickLabel = tr("Sortieren")) { sortMenu = true }.semantics { contentDescription = tr("Sortieren nach {label}", "label" to order.label) }) {
                 Label(tr("Sortieren"), 17f, color = Ink.tint)
             }
-        })
+        } })
         if (sortMenu) MenuSheet(tr("Sortieren nach"), null, { sortMenu = false }) {
             val choices = listOf(AlbumOrder.Newest, AlbumOrder.Recent, AlbumOrder.Alphabetical, AlbumOrder.Artist, AlbumOrder.Year)
             choices.forEachIndexed { i, o ->
-                ListRow(o.label, separator = i < choices.lastIndex || canFavorites, onClick = { order = o; prefs.edit().putString("albenSortierung", o.name).apply(); sortMenu = false },
+                ListRow(o.label, separator = i < choices.lastIndex, onClick = { order = o; prefs.edit().putString("albenSortierung", o.name).apply(); sortMenu = false },
                     trailing = { if (o == order) SymbolIcon(Symbol.Check, Ink.tint, 16.dp, weight = 2.4f) })
             }
-            if (canFavorites) ListRow(tr("Nur Favoriten"), separator = false, onClick = { favOnly = !favOnly; prefs.edit().putBoolean("albenNurFavoriten", favOnly).apply(); sortMenu = false },
-                trailing = { if (favOnly) SymbolIcon(Symbol.Check, Ink.tint, 16.dp, weight = 2.4f) })
         }
         // Card 121e96f0: in alphabetical order the A–Z index on the right; a letter not loaded yet is asked of the server.
         val canJump = !favOnly && order == AlbumOrder.Alphabetical && (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin)
@@ -805,16 +805,13 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
         }
     }
     Column(Modifier.fillMaxSize()) {
-        NavBar(state)
+        NavBar(state, trailing = if (!canFavorites) null else { { FavoritesFilter(favOnly) { favOnly = !favOnly; prefs.edit().putBoolean("playlistsNurFavoriten", favOnly).apply() } } })
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             if (mixtapes) largeTitle(tr("Mixtapes"), topInset = false, trailing = {
                 // A new Mixtape just for oneself: a name, an empty playlist marked as Mixtape – fill it with "Zur Playlist hinzufügen".
                 TopSymbolButton(Symbol.Plus, tr("Neues Mixtape")) { naming = true }
             }) else largeTitle(tr("Playlists"), topInset = false, trailing = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (canFavorites) FavoritesFilter(favOnly) { favOnly = !favOnly; prefs.edit().putBoolean("playlistsNurFavoriten", favOnly).apply() }
-                    TopSymbolButton(Symbol.Plus, tr("Playlist importieren")) { state.open(Route.Import) }
-                }
+                TopSymbolButton(Symbol.Plus, tr("Playlist importieren")) { state.open(Route.Import) }
             })
             // Card ad6de1a3: signed in at Spotify – the own playlists, private ones too.
             if (!mixtapes && spotifyIn) {

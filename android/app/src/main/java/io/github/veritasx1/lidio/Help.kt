@@ -101,7 +101,7 @@ object Guide {
     fun privacy(): List<String> = buildList {
         add(tr("LiDio sammelt nichts über dich, hat keine Werbung, keine Statistik und keine Tracker. Es gibt keine Käufe und keine Abos."))
         add(tr("Verbindungen gehen nur dorthin, wo du sie auslöst: zu deinem eigenen Server (Musik, Cover, Playlists, Favoriten)."))
-        add(tr("Zum Skin-Museum (api.webamp.org, die Seite heißt skins.webamp.org) nur, solange die Skin-Auswahl offen ist. Zu Deezer nur, wenn du die Deezer-Suche einschaltest oder einen Deezer-Link öffnest; ") +
+        add(tr("Zum Skin-Museum (api.webamp.org, die Seite heißt skins.webamp.org) nur, solange die Skin-Auswahl offen ist. Deine Suchbegriffe gehen an Deezer nur, wenn du die Deezer-Suche einschaltest; einen Deezer-Link öffnet LiDio bei Deezer; ") +
             tr("zu Spotify nur mit deiner eigenen Spotify-App (Client-ID)."))
         add(if (Variant.PRIVATE) tr("Liedtexte: Titel und Interpret gehen an lrclib.net (frei, ohne Konto), wenn dein Server keinen Text hat.")
             else tr("Liedtexte: nur wenn du „Liedtexte aus dem Netz“ einschaltest, gehen Titel und Interpret an lrclib.net (frei, ohne Konto)."))

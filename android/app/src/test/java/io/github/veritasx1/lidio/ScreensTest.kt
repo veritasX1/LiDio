@@ -851,9 +851,9 @@ class ScreensTest {
         compose.onNodeWithContentDescription("Aus Favoriten entfernen").assertExists()
 
         state.open(Route.Albums)
-        compose.waitUntil(3000) { compose.onAllNodesWithText("Sortieren").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Sortieren").performClick()
-        compose.onNodeWithText("Nur Favoriten").performClick()
+        // Michelle 12.11.: the filter is the ★ at the top right on every list.
+        compose.waitUntil(3000) { compose.onAllNodesWithContentDescription("Nur Favoriten").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Nur Favoriten").performClick()
         compose.waitUntil(3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); compose.onAllNodesWithText("Sampler Nr. 1").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(0, compose.onAllNodesWithText(server.albums(AlbumOrder.Newest).first { it.id != "a5" }.title).fetchSemanticsNodes().size)
         state.accounts.context.getSharedPreferences("einstellungen", 0).edit().remove("albenNurFavoriten").commit()
