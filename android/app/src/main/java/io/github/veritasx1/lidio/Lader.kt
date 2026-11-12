@@ -29,7 +29,8 @@ object Lader {
         "Nur Musikdateien, Cover-Bilder oder ZIP." to { tr("Nur Musikdateien, Cover-Bilder oder ZIP.") },
         "Stapel oder Name fehlt." to { tr("Stapel oder Name fehlt.") },
         "Titel fehlt." to { tr("Titel fehlt.") },
-        "Übertragung abgebrochen." to { tr("Übertragung abgebrochen.") }
+        "Übertragung abgebrochen." to { tr("Übertragung abgebrochen.") },
+        "Emby antwortet gerade nicht – wartet …" to { tr("Emby antwortet gerade nicht – wartet …") }
     )
 
     fun localize(note: String): String {

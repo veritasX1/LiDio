@@ -1354,5 +1354,6 @@
  "Downloads entfernen": "Remove Downloads",
  "Downloads entfernen?": "Remove Downloads?",
  "„{name}“ bleibt auf dem Server und lässt sich jederzeit wieder laden.": "“{name}” stays on the server and can be downloaded again any time.",
- "„{name}“ ist nicht mehr auf dem Handy.": "“{name}” is no longer on the phone."
+ "„{name}“ ist nicht mehr auf dem Handy.": "“{name}” is no longer on the phone.",
+ "Emby antwortet gerade nicht – wartet …": "Emby isn’t answering right now – waiting …"
 }
