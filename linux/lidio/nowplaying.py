@@ -108,6 +108,9 @@ class TrebleButton(BassButton):
 class NowPlaying(Gtk.Overlay):
     def sync_star(self):
         t = self.player.current
+        from .window import PRIVAT
+        web = PRIVAT is not None and PRIVAT and self.player.server is getattr(PRIVAT, "WEB", None)
+        self.to_server.set_visible(bool(t) and bool(web))
         on = bool(t and t.favorite)
         self.star.set_visible(bool(t) and hasattr(getattr(self.player, "server", None), "set_favorite"))
         self.star.get_child().set_from_icon_name("starred-symbolic" if on else "non-starred-symbolic")
@@ -212,7 +215,17 @@ class NowPlaying(Gtk.Overlay):
         out.update_property([Gtk.AccessibleProperty.LABEL], [_("Ausgabegerät")])
         out_pop = Gtk.Popover(); out.set_popover(out_pop)
         out_pop.connect("show", lambda *_a: self._fill_outputs(out_pop))
-        for b in (self.star, self.lyrics_btn, self.big_btn, out, queue, more):
+        # Gap 42 (like Android): a title from the net that plays – onto this computer and, with the LiDio-Lader, the server.
+        self.to_server = Gtk.Button(child=Gtk.Image(icon_name="lidio-computer-upload-symbolic", pixel_size=20), visible=False,
+                                    tooltip_text=_("Auf den Server übertragen"), css_classes=["flat", "circular", "np-extra"])
+        self.to_server.update_property([Gtk.AccessibleProperty.LABEL], [_("Auf den Server übertragen")])
+
+        def send(*_a):
+            from .window import PRIVAT_UI
+            if self.player.current is not None and PRIVAT_UI is not None:
+                PRIVAT_UI.load_all(window, [self.player.current])
+        self.to_server.connect("clicked", send)
+        for b in (self.star, self.lyrics_btn, self.big_btn, out, self.to_server, queue, more):
             extras.append(b)
         left.append(extras)
         body.append(left)
