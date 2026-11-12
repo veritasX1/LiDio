@@ -45,6 +45,7 @@ class BlockTest(unittest.TestCase):
         self.assertTrue(privat.blocked(host, now=1000 + privat.BLOCK_SECONDS - 1))
         self.assertFalse(privat.blocked(host, now=1000 + privat.BLOCK_SECONDS))
         self.assertEqual("blocked", netlog.reason(Exception("Quelle sperrt gerade (zu viele Anfragen): soundcloud.com")))
+        self.assertEqual("refused", netlog.reason(Exception("ERROR: [soundcloud:tracks] 1: Unable to download JSON metadata: HTTP Error 401: Unauthorized")))
 
 
 if __name__ == "__main__":

@@ -59,7 +59,7 @@ object NetLog {
 
 /** Why an internet title could not be fetched – the reasons the loading indicator shows instead of spinning on. */
 enum class NetReason {
-    Offline, Unavailable, SignIn, Timeout, Blocked;
+    Offline, Unavailable, SignIn, Timeout, Blocked, Refused;
 
     fun text(): String = when (this) {
         Offline -> tr("Kein Netz")
@@ -67,6 +67,7 @@ enum class NetReason {
         SignIn -> tr("YouTube verlangt Anmeldung")
         Timeout -> tr("Zeitüberschreitung")
         Blocked -> tr("Quelle sperrt gerade (zu viele Anfragen)")
+        Refused -> tr("Quelle lehnt ab (nicht angemeldet)")
     }
 
     companion object {
@@ -79,6 +80,8 @@ enum class NetReason {
                 val m = (t.message ?: "").lowercase()
                 // Michelle 12.11.: SoundCloud's „HTTP Error 429“ came out as „Kein Netz“ (yt-dlp says „Unable to download …“).
                 if ("429" in m || "too many requests" in m || "sperrt gerade" in m) return Blocked
+                // Michelle 12.11.: next SoundCloud answered 401 – the source turns LiDio away; no network fault either.
+                if ("http error 401" in m || "unauthorized" in m || "lehnt ab" in m) return Refused
                 if ("sign in" in m || "not a bot" in m || "anmeld" in m) return SignIn
                 if ("unable to resolve host" in m || "network is unreachable" in m || "keine verbindung" in m || "kein netz" in m) return Offline
                 if ("timed out" in m || "timeout" in m || "zeitüberschreitung" in m) return Timeout
@@ -152,6 +155,7 @@ object NetStream {
     /** How long a blocking source (HTTP 429) is left alone. */
     const val BLOCK_MS = 10 * 60_000L
     private val blockedUntil = ConcurrentHashMap<String, Long>()
+    private val refusedBy = ConcurrentHashMap<String, Boolean>()
     internal fun hostOf(page: String): String = runCatching { java.net.URI(page).host }.getOrNull()?.removePrefix("www.")?.removePrefix("m.") ?: ""
     internal fun block(host: String, now: Long = SystemClock.elapsedRealtime()) { if (host.isNotEmpty()) blockedUntil[host] = now + BLOCK_MS }
     internal fun blocked(host: String, now: Long = SystemClock.elapsedRealtime()): Boolean {
@@ -166,7 +170,7 @@ object NetStream {
         // Michelle 12.11. (SoundCloud 429): a source that blocks is left alone for a while – asking on (the next titles ahead,
         // the next tap) only keeps the block up. Fails at once with the same reason.
         val host = hostOf(page)
-        if (blocked(host)) throw java.io.IOException("Quelle sperrt gerade (zu viele Anfragen): $host")
+        refusedBy[host]?.let { if (blocked(host)) throw java.io.IOException(if (it) "Quelle lehnt ab: $host" else "Quelle sperrt gerade (zu viele Anfragen): $host") }
         val mine = CompletableFuture<StreamPart>()
         val other = running.putIfAbsent(page, mine)
         if (other != null) return try { other.get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e }
@@ -179,7 +183,7 @@ object NetStream {
             return part
         } catch (e: Throwable) {
             val why = NetReason.of(e)
-            if (why == NetReason.Blocked) block(host)
+            if (why == NetReason.Blocked || why == NetReason.Refused) { refusedBy[host] = why == NetReason.Refused; block(host) }
             NetLog.failed(page, why, SystemClock.elapsedRealtime() - start)
             mine.completeExceptionally(e)
             throw e

@@ -1,4 +1,7 @@
 {
+ "Quelle lehnt ab (nicht angemeldet)": "Source refuses (not signed in)",
+ "Wiedergabe angehalten: Die Quelle lehnt LiDio gerade ab. Meist hilft ein Update – bis dahin andere Quellen nutzen.": "Playback stopped: the source is refusing LiDio right now. An update usually helps – until then, use other sources.",
+ "Die Quelle lehnt LiDio gerade ab (401). Meist hilft ein Update – bis dahin andere Quellen nutzen.": "The source is refusing LiDio right now (401). An update usually helps – until then, use other sources.",
  "Quelle sperrt gerade (zu viele Anfragen)": "Source is blocking right now (too many requests)",
  "Wiedergabe angehalten: Die Quelle sperrt gerade (zu viele Anfragen). Bitte in ein paar Minuten erneut versuchen.": "Playback stopped: the source is blocking right now (too many requests). Please try again in a few minutes.",
  "Wiedergabe angehalten: „{title}“ – {why}.": "Playback stopped: “{title}” – {why}.",

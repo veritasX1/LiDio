@@ -255,10 +255,11 @@ class Playback(private val context: Context) {
                     // hold it, and every try raised the source's block. Paused → no next title; a source that blocks, or the
                     // second failure in a row without a sound between, ends it with one clear message.
                     failedRun++
-                    if (now != null && now.path?.startsWith("https://") == true && (!c.playWhenReady || reason == NetReason.Blocked || failedRun >= 2)) {
+                    if (now != null && now.path?.startsWith("https://") == true && (!c.playWhenReady || reason == NetReason.Blocked || reason == NetReason.Refused || failedRun >= 2)) {
                         if (c.playWhenReady) c.pause()
                         if (loading == now.id) loading = null
-                        error = if (reason == NetReason.Blocked) tr("Wiedergabe angehalten: Die Quelle sperrt gerade (zu viele Anfragen). Bitte in ein paar Minuten erneut versuchen.")
+                        error = if (reason == NetReason.Refused) tr("Wiedergabe angehalten: Die Quelle lehnt LiDio gerade ab. Meist hilft ein Update – bis dahin andere Quellen nutzen.")
+                            else if (reason == NetReason.Blocked) tr("Wiedergabe angehalten: Die Quelle sperrt gerade (zu viele Anfragen). Bitte in ein paar Minuten erneut versuchen.")
                             else tr("Wiedergabe angehalten: „{title}“ – {why}.", "title" to now.title, "why" to reason.text())
                         return
                     }

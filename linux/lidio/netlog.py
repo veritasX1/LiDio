@@ -56,7 +56,7 @@ REASONS = ("offline", "unavailable", "signin", "timeout")
 
 
 def reason(error):
-    """Why an internet title did not come: offline, unavailable, signin, timeout or blocked (the same five as on Android)."""
+    """Why an internet title did not come: offline, unavailable, signin, timeout, blocked or refused (the same six as on Android)."""
     e, text = error, ""
     while e is not None:
         text += " " + str(e).lower()
@@ -66,6 +66,9 @@ def reason(error):
     # Michelle 12.11.: SoundCloud's „HTTP Error 429“ is a block, not a lost network (yt-dlp says „Unable to download …“).
     if "429" in text or "too many requests" in text or "sperrt gerade" in text:
         return "blocked"
+    # Michelle 12.11.: next SoundCloud answered 401 – the source turns LiDio away; no network fault either.
+    if "http error 401" in text or "unauthorized" in text or "lehnt ab" in text:
+        return "refused"
     if "antwortet nicht" in text or "timed out" in text or "timeout" in text:
         return "timeout"
     if "resolve" in text or "unreachable" in text or "keine verbindung" in text or "kein netz" in text or "name or service" in text:
