@@ -1198,7 +1198,28 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         view.connect("activate", open_row)
         if modern:
             view.set_margin_bottom(96)
-        outer.append(Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, child=view))
+        # Michelle 12.11. (gap 24, like Android and Music): an A–Z index at the right edge – a click jumps to the letter.
+        body = Gtk.Box(vexpand=True)
+        scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, hexpand=True, child=view)
+        body.append(scroller)
+        index = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, margin_end=6, css_classes=["az-index"])
+
+        def jump(letter):
+            for i in range(store.get_n_items()):
+                x = store.get_item(i).x
+                # „#“ (digits, signs) stands at the end, like Music.
+                if isinstance(x, str) and (x == "#" if letter == "#" else (x != "#" and x >= letter)):
+                    # scroll_to only makes the row visible (at the bottom, coming from above) – first the place by its share of the
+                    # list, so the letter stands at the top as the index promises; then made sure it is in view.
+                    adj = scroller.get_vadjustment()
+                    adj.set_value(adj.get_upper() * i / max(1, store.get_n_items()))
+                    GLib.timeout_add(60, lambda i=i: (view.scroll_to(i, Gtk.ListScrollFlags.NONE, None), False)[1]); return
+        for letter in [chr(c) for c in range(ord("A"), ord("Z") + 1)] + ["#"]:
+            b = Gtk.Button(label=letter, css_classes=["flat", "az-letter"]); b.connect("clicked", lambda *_a, l=letter: jump(l))
+            b.update_property([Gtk.AccessibleProperty.LABEL], [_("Zu {letter}", letter=letter)])
+            index.append(b)
+        body.append(index)
+        outer.append(body)
         state = {"all": False}
 
         def rows(items):

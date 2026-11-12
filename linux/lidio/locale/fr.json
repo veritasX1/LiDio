@@ -1377,5 +1377,6 @@
  "Zeile kopiert": "Ligne copiée",
  "Als Datei speichern …": "Enregistrer comme fichier…",
  "Als Datei speichern": "Enregistrer comme fichier",
- "Gespeichert: {name}": "Enregistré : {name}"
+ "Gespeichert: {name}": "Enregistré : {name}",
+ "Zu {letter}": "Aller à {letter}"
 }
