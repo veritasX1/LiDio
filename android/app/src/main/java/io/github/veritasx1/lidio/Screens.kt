@@ -1002,11 +1002,18 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
     }
     // Card 0aaed7d3: "Teilen" like iOS's artist page – the top titles as a list link the receiver's LiDio rebuilds.
     val shareable = shown?.top.orEmpty().filter { !it.unavailable }
-    val trailing: (@Composable () -> Unit)? = if (shareable.isEmpty()) null else { {
-        Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) {
-            val name = shown?.artist?.name?.ifEmpty { null } ?: route.name
-            artistShareScope.launch { shareList(context, state, server, name, null, shareable) }
-        }.semantics { contentDescription = tr("Teilen") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Share, Ink.tint, 22.dp) }
+    // Olaf 12.11.: the artist's picture set by hand (Emby/Jellyfin) – beside „Teilen“ in one capsule.
+    val canPicture = server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin
+    val trailing: (@Composable () -> Unit)? = if (shareable.isEmpty() && !canPicture) null else { {
+        TopGroup {
+            if (canPicture) Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) {
+                state.open(Route.CoverCrop(route.id, shown?.artist?.name?.ifEmpty { null } ?: route.name))
+            }.semantics { contentDescription = tr("Bild wählen …") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Albums, Ink.tint, 22.dp) }
+            if (shareable.isNotEmpty()) Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) {
+                val name = shown?.artist?.name?.ifEmpty { null } ?: route.name
+                artistShareScope.launch { shareList(context, state, server, name, null, shareable) }
+            }.semantics { contentDescription = tr("Teilen") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Share, Ink.tint, 22.dp) }
+        }
     } }
     PageFrame(state, modern, ground, trailing, title = route.name) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {

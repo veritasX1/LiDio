@@ -1347,5 +1347,8 @@
  "„{name}“ wird nicht mehr automatisch geladen.": "« {name} » n’est plus téléchargé automatiquement.",
  "„{name}“ bleibt auf dem Handy – auch was später dazukommt.": "« {name} » reste sur le téléphone – y compris ce qui s’ajoute plus tard.",
  "Vom Handy entfernen": "Retirer du téléphone",
- "Gehörte Kopie entfernen": "Retirer la copie écoutée"
+ "Gehörte Kopie entfernen": "Retirer la copie écoutée",
+ "Cover wählen …": "Choisir la pochette…",
+ "Bild wählen …": "Choisir une image…",
+ "Dein Konto darf auf dem Server keine Bilder setzen – das kann nur ein Konto mit Verwaltungsrechten.": "Votre compte ne peut pas définir d’images sur le serveur – seul un compte administrateur le peut."
 }

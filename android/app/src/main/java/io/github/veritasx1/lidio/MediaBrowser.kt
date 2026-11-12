@@ -525,6 +525,17 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         true
     }.getOrDefault(false)
 
+    /** Any item's picture (album, artist, playlist): marked as LiDio's own, so the automatic covers leave it alone. Emby lets only
+     *  accounts that may manage the library set pictures – that is said plainly (Michelle 12.11.: erikamusik is no admin). */
+    override fun setCover(itemId: String, jpeg: ByteArray): String? = try {
+        Http.send("POST", "$base/Items/$itemId/Images/Primary", android.util.Base64.encodeToString(jpeg, android.util.Base64.NO_WRAP), "image/jpeg", headers)
+        runCatching { if (OWN_COVER !in tagsOf(get("/Users/$userId/Items/$itemId"))) addTag(itemId, OWN_COVER) }
+        null
+    } catch (e: ServerError) {
+        if (e.status == 401 || e.status == 403) tr("Dein Konto darf auf dem Server keine Bilder setzen – das kann nur ein Konto mit Verwaltungsrechten.")
+        else e.message ?: tr("Das Cover ließ sich nicht setzen.")
+    }
+
     private val OWN_COVER = "LiDio: eigenes Cover"
     private val MIXTAPE = "LiDio: Mixtape"
 

@@ -136,6 +136,10 @@ fun TrackMenu(state: AppState, server: MusicServer, track: Track, remove: Pair<S
                     state.notice = if (fewer) tr("{artist} kommt wieder in Mixen und Autoplay.", "artist" to track.artist)
                         else tr("{artist} kommt nicht mehr in Mixen, Sendern und Autoplay.", "artist" to track.artist); onClose() },
                 trailing = { SymbolIcon(if (fewer) Symbol.Plus else Symbol.Close, ink.label, 20.dp) })
+            // Olaf 12.11.: a title's cover is its album's – set by hand when it is missing or wrong.
+            if (track.albumId != null && (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin))
+                ListRow(tr("Cover wählen …"), onClick = { onClose(); state.open(Route.CoverCrop(track.albumId, track.album.ifEmpty { track.title })) },
+                    trailing = { SymbolIcon(Symbol.Albums, ink.label, 20.dp) })
             // Michelle 12.11. (Apple-Music abgleich, gap 9): „Titelinfos“ – what the title is and where it is.
             ListRow(tr("Titelinfos"), onClick = { info = true }, trailing = { SymbolIcon(Symbol.Note, ink.label, 20.dp) })
             ListRow(tr("Zuletzt spielen"), onClick = { state.playback.addToQueue(server, track); onClose() }, trailing = { SymbolIcon(Symbol.PlayLast, ink.label, 20.dp) })

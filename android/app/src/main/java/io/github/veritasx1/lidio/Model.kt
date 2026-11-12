@@ -269,6 +269,10 @@ interface MusicServer {
     /** own = chosen by the user (card 5d1ab4c8): it is marked on the server, and automatic pictures (Deezer, internet lists)
      *  never replace a marked one (Olaf 06.10.2026: „selbst gewählte Playlist-Cover haben immer Vorrang“). */
     fun setPlaylistCover(playlistId: String, jpeg: ByteArray, own: Boolean = false): Boolean = false
+    /** Olaf 12.11.2026: „wenn ein cover nicht existiert oder geladen werden kann, soll man es selber setzen können“ – the picture
+     *  of an album, artist, playlist or Mixtape; null when it is set, else why not (in words). */
+    fun setCover(itemId: String, jpeg: ByteArray): String? =
+        if (setPlaylistCover(itemId, jpeg, own = true)) null else tr("Das Cover ließ sich nicht setzen.")
     /** Marks a playlist as a Mixtape on the server (Emby/Jellyfin tag). */
     fun markMixtape(playlistId: String, on: Boolean = true): Boolean = false
     /** Card f3cba42b: the playlist's sharing (null = this server can't share). */

@@ -116,12 +116,12 @@ fun CoverCropScreen(state: AppState, server: MusicServer, route: Route.CoverCrop
                 val b = bmp ?: return@clickable
                 busy = true
                 scope.launch {
-                    val ok = withContext(Dispatchers.IO) {
-                        runCatching { server.setPlaylistCover(route.playlistId, cut(b, frame, scale, offset), own = true) }.getOrDefault(false)
+                    val problem = withContext(Dispatchers.IO) {
+                        runCatching { server.setCover(route.playlistId, cut(b, frame, scale, offset)) }.getOrElse { it.message ?: tr("Das Cover ließ sich nicht setzen.") }
                     }
                     busy = false
-                    if (ok) { state.notice = tr("Cover von „{name}“ gesetzt.", "name" to route.name); state.generation++; state.back() }
-                    else state.notice = tr("Das Cover ließ sich nicht setzen.")
+                    if (problem == null) { state.notice = tr("Cover von „{name}“ gesetzt.", "name" to route.name); LoadCache.clear(); state.generation++; state.back() }
+                    else state.notice = problem
                 }
             }, contentAlignment = Alignment.Center) {
             Label(if (busy) tr("Wird gesetzt …") else tr("Übernehmen"), 17f, 600, if (ready) Color.White else ink.tertiary)

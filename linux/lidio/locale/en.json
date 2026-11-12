@@ -1347,5 +1347,8 @@
  "„{name}“ wird nicht mehr automatisch geladen.": "“{name}” is no longer downloaded automatically.",
  "„{name}“ bleibt auf dem Handy – auch was später dazukommt.": "“{name}” stays on the phone – including what is added later.",
  "Vom Handy entfernen": "Remove from Phone",
- "Gehörte Kopie entfernen": "Remove Heard Copy"
+ "Gehörte Kopie entfernen": "Remove Heard Copy",
+ "Cover wählen …": "Choose Cover…",
+ "Bild wählen …": "Choose Picture…",
+ "Dein Konto darf auf dem Server keine Bilder setzen – das kann nur ein Konto mit Verwaltungsrechten.": "Your account may not set pictures on the server – only an account with admin rights can."
 }

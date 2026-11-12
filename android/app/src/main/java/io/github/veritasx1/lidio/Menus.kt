@@ -222,7 +222,7 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
                 }
             // Card 5d1ab4c8: an own cover from the photos, the user picks the square section.
             if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin)
-                MenuRow(tr("Cover aus Fotos …"), Symbol.Albums) { onClose(); state.open(Route.CoverCrop(pin.id, pin.name)) }
+                MenuRow(tr("Cover wählen …"), Symbol.Albums) { onClose(); state.open(Route.CoverCrop(pin.id, pin.name)) }
         }
         if (deletable) MenuRow(tr("Umbenennen …"), Symbol.Pencil) { renaming = true }
         val pinned = Pins.has(context, account, pin.id)
@@ -235,6 +235,9 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
                 state.notice = tr("Antippen von „{name}“: {action}", "name" to pin.name, "action" to Pins.actionLabel(nextAction)); onClose()
             }
         }
+        // Olaf 12.11.: an album's cover set by hand – missing, wrong or not loading (Emby/Jellyfin; playlists have it above).
+        if (pin.kind == "album" && !pin.web && (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin))
+            MenuRow(tr("Cover wählen …"), Symbol.Albums) { onClose(); state.open(Route.CoverCrop(pin.id, pin.name)) }
         if (pinned && !pin.web && server.kind != ServerKind.Local) {
             val auto = Pins.autoLoad(context, account, pin.id)
             MenuRow(if (auto) tr("Nicht mehr automatisch laden") else tr("Automatisch laden"), Symbol.Downloaded) {
