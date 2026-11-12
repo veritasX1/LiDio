@@ -1335,5 +1335,7 @@
  "Format": "Format",
  "Liegt": "Stored",
  "Zeile teilen": "Share Line",
- "Größerer Text": "Larger Text"
+ "Größerer Text": "Larger Text",
+ "Sender starten": "Start Station",
+ "Sender zu „{title}“": "Station from “{title}”"
 }

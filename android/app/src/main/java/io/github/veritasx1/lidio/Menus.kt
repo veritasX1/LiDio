@@ -50,7 +50,7 @@ import org.json.JSONObject
 /** Card 81b01b4a, stage B – iOS 26's context menus, "Zur Playlist hinzufügen" and the pins at the top of the library. */
 
 /** Something pinned at the top of the library (up to six, like iOS 26): an album or a playlist. */
-private val menuScope = kotlinx.coroutines.MainScope()
+internal val menuScope = kotlinx.coroutines.MainScope()
 
 data class Pin(val kind: String, val id: String, val name: String, val cover: String?, val web: Boolean = false)
 

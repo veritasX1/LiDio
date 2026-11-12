@@ -118,6 +118,16 @@ fun TrackMenu(state: AppState, server: MusicServer, track: Track, remove: Pair<S
             }
             Box(Modifier.fillMaxWidth().height(0.5.dp).background(ink.separator))
             ListRow(tr("Als Nächstes spielen"), onClick = { state.playback.playNext(server, track); onClose() }, trailing = { SymbolIcon(Symbol.PlayNext, ink.label, 20.dp) })
+            // Michelle 12.11. (Apple-Music abgleich, gap 11): „Sender starten“ – this title, then similar music without end (Autoplay).
+            ListRow(tr("Sender starten"), onClick = {
+                onClose()
+                menuScope.launch {
+                    val similar = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { server.similar(track, 30) }.getOrDefault(emptyList()) }
+                    state.playback.play(server, listOf(track) + similar.filter { it.id != track.id })
+                    if (!state.playback.autoplay) state.playback.toggleAutoplay()
+                    state.notice = tr("Sender zu „{title}“", "title" to track.title)
+                }
+            }, trailing = { SymbolIcon(Symbol.Sparkles, ink.label, 20.dp) })
             // Michelle 12.11. (Apple-Music abgleich, gap 9): „Titelinfos“ – what the title is and where it is.
             ListRow(tr("Titelinfos"), onClick = { info = true }, trailing = { SymbolIcon(Symbol.Note, ink.label, 20.dp) })
             ListRow(tr("Zuletzt spielen"), onClick = { state.playback.addToQueue(server, track); onClose() }, trailing = { SymbolIcon(Symbol.PlayLast, ink.label, 20.dp) })

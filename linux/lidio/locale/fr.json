@@ -1335,5 +1335,7 @@
  "Format": "Format",
  "Liegt": "Emplacement",
  "Zeile teilen": "Partager la ligne",
- "Größerer Text": "Texte plus grand"
+ "Größerer Text": "Texte plus grand",
+ "Sender starten": "Lancer une station",
+ "Sender zu „{title}“": "Station à partir de « {title} »"
 }
