@@ -1284,16 +1284,30 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             page.set_title(artist.name)
             name_row = Gtk.Box(spacing=12, margin_start=28, margin_end=28, margin_top=20, margin_bottom=8)
             name_row.append(Gtk.Label(label=artist.name, xalign=0, css_classes=["large-title"], wrap=True, hexpand=True))
-            if hasattr(server, "set_cover"):
-                # Michelle 12.11. (gap 16, like Android): an own picture for the artist.
+            if getattr(server, "kind", "") != "local":
+                # Michelle 12.11. (gaps 15/16, like Android): share the top titles as a list link, an own picture for the artist.
                 menu = Gtk.MenuButton(icon_name="view-more-horizontal-symbolic", css_classes=["flat", "circular"], valign=Gtk.Align.CENTER,
                                       tooltip_text=_("Mehr"))
                 menu.update_property([Gtk.AccessibleProperty.LABEL], [_("Mehr")])
                 pop = Gtk.Popover(); col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-                pick = Gtk.Button(label=_("Bild wählen …"), css_classes=["flat"]); pick.get_child().set_xalign(0)
-                target = type("Item", (), {"id": artist.id, "name": artist.name, "item_kind": "artist"})()
-                pick.connect("clicked", lambda *_a: (pop.popdown(), self.cover_dialog(target)))
-                col.append(pick); pop.set_child(col); menu.set_popover(pop)
+                share = Gtk.Button(label=_("Teilen (Link kopieren)"), css_classes=["flat"]); share.get_child().set_xalign(0)
+
+                def share_top(*_a, name=artist.name):
+                    pop.popdown()
+                    top_titles = [t for t in own["top"] if t.title]
+                    if not top_titles:
+                        self.toast(_("Noch keine Titel zum Teilen.")); return
+                    from .share import SharedList
+                    account = self.account
+                    run(lambda: SharedList(self.app.share_id(account, server), "", name, [(t.artist, t.title) for t in top_titles]).text(),
+                        lambda text: (self.get_clipboard().set(text), self.toast(_("Link kopiert – z. B. in Signal einfügen."))), self.toast)
+                share.connect("clicked", share_top); col.append(share)
+                if hasattr(server, "set_cover"):
+                    pick = Gtk.Button(label=_("Bild wählen …"), css_classes=["flat"]); pick.get_child().set_xalign(0)
+                    target = type("Item", (), {"id": artist.id, "name": artist.name, "item_kind": "artist"})()
+                    pick.connect("clicked", lambda *_a: (pop.popdown(), self.cover_dialog(target)))
+                    col.append(pick)
+                pop.set_child(col); menu.set_popover(pop)
                 name_row.append(menu)
             head.append(name_row)
             full = [a for a in albums if not 1 <= a.track_count <= 3]

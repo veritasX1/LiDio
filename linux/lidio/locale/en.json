@@ -1363,5 +1363,8 @@
  "{n} Titel aus „{name}“": {
   "one": "{n} song from “{name}”",
   "other": "{n} songs from “{name}”"
- }
+ },
+ "Teilen (Link kopieren)": "Share (Copy Link)",
+ "Noch keine Titel zum Teilen.": "No songs to share yet.",
+ "Link kopiert – z. B. in Signal einfügen.": "Link copied – paste it into Signal, for example."
 }

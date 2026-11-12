@@ -1363,5 +1363,8 @@
  "{n} Titel aus „{name}“": {
   "one": "{n} titre de « {name} »",
   "other": "{n} titres de « {name} »"
- }
+ },
+ "Teilen (Link kopieren)": "Partager (copier le lien)",
+ "Noch keine Titel zum Teilen.": "Pas encore de titres à partager.",
+ "Link kopiert – z. B. in Signal einfügen.": "Lien copié – à coller par exemple dans Signal."
 }
