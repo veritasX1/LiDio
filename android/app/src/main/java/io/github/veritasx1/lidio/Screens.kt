@@ -1048,7 +1048,7 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
             if (server.kind != ServerKind.Web) FavoriteStar(state, server, ItemKind.Artist, route.id)
             if (canPicture) Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) {
                 state.open(Route.CoverCrop(route.id, shown?.artist?.name?.ifEmpty { null } ?: route.name))
-            }.semantics { contentDescription = tr("Bild wählen …") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Albums, Ink.tint, 22.dp) }
+            }.semantics { contentDescription = tr("Bild wählen …") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Photo, Ink.tint, 22.dp) }
             if (shareable.isNotEmpty()) Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) {
                 val name = shown?.artist?.name?.ifEmpty { null } ?: route.name
                 artistShareScope.launch { shareList(context, state, server, name, null, shareable) }

@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 enum class Symbol {
     Play, Pause, Forward, Backward, Shuffle, Repeat, RepeatOne, Queue, Search, Note, Playlists, Artists, Albums,
     Home, Sparkle, Library, Downloaded, Ellipsis, ChevronLeft, ChevronRight, ChevronDown, Gear, SpeakerLow, SpeakerHigh, Plus,
-    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote, Infinity, Grip, Star, Pin, People, Sparkles, Phone, Cloud, CloudOff, ServerDown, PhoneUpload, Cassette, CassetteAdd, Bass, Treble, Pencil,
+    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote, Infinity, Grip, Star, Pin, People, Sparkles, Phone, Cloud, CloudOff, ServerDown, PhoneUpload, Cassette, CassetteAdd, Bass, Treble, Pencil, Photo,
 }
 
 @Composable
@@ -76,6 +76,12 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
             // An upright microphone like SF "music.mic": capsule, holder, stand (the slanted one read as a key).
             box(8.6f, 2.8f, 6.8f, 11.4f, 3.4f, fill = filled)
             shape { m(5.6f, 10.8f); q(5.6f, 17.6f, 12f, 17.6f); q(18.4f, 17.6f, 18.4f, 10.8f); m(12f, 17.6f); l(12f, 21f); m(8.6f, 21f); l(15.4f, 21f) }
+        }
+        // "photo" (Michelle 12.11.: „Bild wählen …“ read like Copy with the two squares): a frame, a hill and a sun.
+        Symbol.Photo -> {
+            box(3f, 5f, 18f, 14f, 2.5f, fill = false)
+            shape { m(3.5f, 17f); l(9f, 11.5f); l(13f, 15.5f); l(15.5f, 13f); l(20.5f, 18f) }
+            drawCircle(color, 1.6f * u, p(16f, 9.5f), style = if (filled) Fill else stroke)
         }
         Symbol.Albums -> {
             box(3.5f, 7f, 15f, 14f, 2.5f, fill = filled)
