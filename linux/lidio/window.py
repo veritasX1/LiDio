@@ -1259,12 +1259,28 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             box.append(b)
         own = {"albums": None, "top": []}
         server = self.server
+        # Michelle 12.11. (gap 18, like Android): until the albums are there, a moving "Lädt …" holds their place; if in the end
+        # there is nothing at all (no albums, titles, text, nothing from the net), a line says so instead of an empty page.
+        holding = Gtk.Box(spacing=10, margin_start=36, margin_top=24)
+        holding.append(Gtk.Spinner(spinning=True)); holding.append(Gtk.Label(label=_("Lädt …"), css_classes=["dim"]))
+        rest.append(holding)
+        waiting = {"extras": hasattr(server, "artist_extras"), "net": bool(PRIVAT), "albums": True}
+
+        def settled(part):
+            waiting[part] = False
+            if any(waiting.values()) or box.get_parent() is None:
+                return
+            if not own["albums"] and not own["top"] and not any(b.get_first_child() for b in (net, similar, about)):
+                rest.append(Gtk.Label(label=_("Zu diesem Interpreten gibt es hier noch nichts."), xalign=0, css_classes=["dim"],
+                                      margin_start=28, margin_top=16))
 
         def heading(holder, text):
             holder.append(Gtk.Label(label=text, xalign=0, css_classes=["section-title"], margin_start=28, margin_top=18, margin_bottom=8))
 
         def show(r):
             artist, albums = r
+            if holding.get_parent() is not None:
+                rest.remove(holding)
             page.set_title(artist.name)
             name_row = Gtk.Box(spacing=12, margin_start=28, margin_end=28, margin_top=20, margin_bottom=8)
             name_row.append(Gtk.Label(label=artist.name, xalign=0, css_classes=["large-title"], wrap=True, hexpand=True))
@@ -1290,9 +1306,12 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             own["albums"] = albums
             # Michelle 12.11. (like Android in LiDio privat): what the artist has in the net and the own server not.
             if PRIVAT:
-                run(lambda: (lambda b: PRIVAT.artist_web(b, with_similar=True) if b else None)(PRIVAT.find_artist(artist.name)), from_net, lambda _m: None)
+                run(lambda: (lambda b: PRIVAT.artist_web(b, with_similar=True) if b else None)(PRIVAT.find_artist(artist.name)), from_net,
+                    lambda _m: settled("net"))
+            settled("albums")
 
         def from_net(answer):
+            GLib.idle_add(lambda: (settled("net"), False)[1])
             if not answer:
                 return
             from .importing import normal
@@ -1343,9 +1362,10 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 self.glass_inset(b)
 
         from .credits import artist_with_shared
-        run(lambda: artist_with_shared(server, artist_id), show, self.toast)
+        run(lambda: artist_with_shared(server, artist_id), show,
+            lambda m: (holding.get_parent() is not None and rest.remove(holding), self.toast(m)))
         if hasattr(server, "artist_extras"):
-            run(lambda: server.artist_extras(artist_id), extras, lambda _m: None)
+            run(lambda: server.artist_extras(artist_id), lambda x: (extras(x), settled("extras")), lambda _m: settled("extras"))
         return page
 
     def _artist_tile(self, artist):
