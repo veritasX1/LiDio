@@ -1109,9 +1109,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 sub = Gtk.Box(spacing=6); row.where.add_css_class("compact"); sub.append(row.where)
                 sub.append(label(t.artist + (f" · {t.album}" if show_art and t.album else ""), "dim caption")); col.append(sub)
             h.append(col)
-            row.star = Gtk.Image.new_from_icon_name("starred-symbolic"); row.star.add_css_class("favorite"); row.star.set_visible(bool(t.favorite))
-            row.star.set_tooltip_text(_("Lieblingstitel"))
-            h.append(row.star)
+            row.star = self._make_star(row); h.append(row.star); self._sync_star(row)
             if not inline:
                 h.append(label(clock(t.duration) if t.duration else "", "track-time", xalign=1))
                 h.append(row.where)
@@ -1134,6 +1132,31 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                     else (PRIVAT_UI.missing_play(self, r.line) if PRIVAT and hasattr(r, "line") else None))
         self._mark_playing()
         return box
+
+    def _make_star(self, holder):
+        """Michelle 12.11. (a769029b, „Klicke bei einem Titel auf den Stern ☆“ – it was only a picture): the row's star is a button –
+        filled for a favourite, appearing on hover for the others, like the heart in Music on the Mac."""
+        b = Gtk.Button(css_classes=["flat", "circular", "row-star"], valign=Gtk.Align.CENTER)
+        b.set_child(Gtk.Image(icon_name="non-starred-symbolic"))
+        b.connect("clicked", lambda *_a: getattr(holder, "track", None) is not None and self._toggle_favorite([holder.track]))
+        motion = Gtk.EventControllerMotion()
+        motion.connect("enter", lambda *_a: (setattr(holder, "hover", True), self._sync_star(holder)))
+        motion.connect("leave", lambda *_a: (setattr(holder, "hover", False), self._sync_star(holder)))
+        holder.add_controller(motion)
+        return b
+
+    def _sync_star(self, holder):
+        star, t = getattr(holder, "star", None), getattr(holder, "track", None)
+        if star is None:
+            return
+        fav = bool(t is not None and t.favorite)
+        shown = t is not None and (fav or getattr(holder, "hover", False))
+        # Opacity, not visibility – the row keeps its width when the star comes and goes.
+        star.set_opacity(1 if shown else 0); star.set_can_target(shown)
+        star.get_child().set_from_icon_name("starred-symbolic" if fav else "non-starred-symbolic")
+        (star.add_css_class if fav else star.remove_css_class)("favorite")
+        tip = _("Aus Lieblingstiteln entfernen") if fav else _("Zu Lieblingstiteln")
+        star.set_tooltip_text(tip); star.update_property([Gtk.AccessibleProperty.LABEL], [tip])
 
     def _move_in_playlist(self, playlist, everything, entry_id, onto):
         moving = next((x for x in everything if getattr(x, "entry_id", None) == entry_id), None)
@@ -1175,7 +1198,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         for r in list(getattr(self, "_rows", [])):
             if r.get_parent() is None:
                 self._rows.remove(r); continue
-            r.star.set_visible(bool(r.track.favorite))
+            self._sync_star(r)
 
     def _offline_changed(self):
         for r in list(getattr(self, "_rows", [])):
@@ -1524,7 +1547,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             artist = label("", "dim caption"); sub.append(artist); col.append(sub); h.append(col)
             h.parts = (c, title, slot, artist)
             # What _refresh_rows/_offline_changed expect of a row: a favourite star (shown beside the title) and the places.
-            h.star = Gtk.Image.new_from_icon_name("starred-symbolic"); h.star.add_css_class("favorite"); h.star.set_visible(False); h.append(h.star)
+            h.track = None; h.star = self._make_star(h); h.append(h.star)
             right = Gtk.GestureClick(button=3)
             right.connect("pressed", lambda g, n, x, y, h=h: self.track_menu(h, x, y, [h.track], None) if getattr(h, "track", None) else None)
             h.add_controller(right)
@@ -1542,7 +1565,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 rows = getattr(self, "_rows", None)
                 if rows is not None and h in rows:
                     rows.remove(h)          # a heading is no title for the star and the playing mark
-                title.set_label(letter); title.set_css_classes(["dim", "caption"]); h.star.set_visible(False)
+                title.set_label(letter); title.set_css_classes(["dim", "caption"]); self._sync_star(h)
                 h.remove_css_class("playing"); h.set_margin_top(10); h.set_margin_bottom(2)
                 return
             title.set_css_classes(["title"]); h.set_margin_top(4); h.set_margin_bottom(4)
@@ -1551,7 +1574,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             while (x := slot.get_first_child()) is not None:
                 slot.remove(x)
             w = Where(self.app.offline, t, lambda: server, net=None if PRIVAT else "absent"); w.add_css_class("compact"); slot.append(w)
-            h.where = w; h.star.set_visible(bool(t.favorite))
+            h.where = w; self._sync_star(h)
             # The playing title in red like the other lists – the bound rows join the ones _mark_playing looks after.
             cur = self.player.current
             (h.add_css_class if cur and cur.id == t.id else h.remove_css_class)("playing")
