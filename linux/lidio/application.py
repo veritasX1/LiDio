@@ -78,6 +78,7 @@ class Application(Adw.Application):
         self._apply_offline()
         self._held = False
         for name, cb, keys in [("quit", lambda *_: self.quit(), ["<Control>q"]), ("servers", lambda *_: self.server_dialog(), []),
+                               ("library-edit", lambda *_: self.window and self.window.library_edit_dialog(), []),
                                ("about", lambda *_: self.about(), []),
                                ("import", lambda *_: self.window and self.window.choose_import_file(), ["<Control><Shift>o"]),
                                ("settings", lambda *_: self.settings_dialog(), ["<Control>comma"]),
@@ -110,6 +111,7 @@ class Application(Adw.Application):
             m.append(_("Musik hochladen …"), "app.upload")
         m.append(_("Einstellungen …"), "app.settings")
         m.append(_("Server …"), "app.servers")
+        m.append(_("Mediathek bearbeiten …"), "app.library-edit")
         m.append(_("Liedtexte aus dem Netz (lrclib.net)"), "app.lyrics-online")
         m.append(_("Hilfe"), "app.help")
         m.append(_("Über LiDio"), "app.about")

@@ -585,8 +585,15 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             pm = Gtk.GestureClick(button=3)
             pm.connect("pressed", lambda g, n, x, y, prow=prow, pin=(kind, pid, name): self._pin_menu(prow, pin, x, y))
             prow.add_controller(pm)
+        hidden = set(self.app._setting("mediathek-aus", []))
         for key, text, icon in self.ENTRIES:
-            self._side_row(key, text, icon, _("Mediathek"))
+            if key in hidden:
+                continue
+            r = self._side_row(key, text, icon, _("Mediathek"))
+            # Michelle 12.11. (gap 7, like Android's „Bearbeiten“): a right click on the library's entries chooses which show.
+            eg = Gtk.GestureClick(button=3)
+            eg.connect("pressed", lambda *_a: self.library_edit_dialog())
+            r.add_controller(eg)
         if PRIVAT:
             self._side_row("netz", _("Aus dem Netz"), "weather-overcast-symbolic", _("Mediathek"))
             self._side_row("upload", _("Musik hochladen"), "lidio-computer-upload-symbolic", _("Mediathek"))
@@ -630,6 +637,24 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             pop.connect("closed", lambda q: GLib.idle_add(lambda: (q.get_parent() is not None and q.unparent(), False)[1]))
             pop.popup()
         run(lambda: self.server.playlist(p.id), show, self.toast)
+
+    def library_edit_dialog(self):
+        d = Adw.AlertDialog(heading=_("Mediathek bearbeiten"), body=_("Was in der Seitenleiste unter „Mediathek“ steht."))
+        lst = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
+        hidden = set(self.app._setting("mediathek-aus", []))
+        for key, text, _icon in self.ENTRIES:
+            row = Adw.SwitchRow(title=text, active=key not in hidden)
+
+            def flip(r, _p, key=key):
+                h = set(self.app._setting("mediathek-aus", []))
+                (h.discard if r.get_active() else h.add)(key)
+                self.app._set("mediathek-aus", sorted(h))
+                self._fill_sidebar(self._playlists)
+            row.connect("notify::active", flip)
+            lst.append(row)
+        d.set_extra_child(lst)
+        d.add_response("ok", _("Fertig")); d.set_close_response("ok")
+        d.present(self)
 
     def _pin_tracks(self, kind, pid, then):
         run(lambda: (self.server.album(pid) if kind == "album" else self.server.playlist(pid))[1], then, self.toast)
