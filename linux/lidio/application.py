@@ -57,6 +57,11 @@ def installed_version():
         return _("unbekannt")
 
 
+
+def KIND_NAMES():
+    """Card 115e2390 (Michelle 12.11.): the kind of an account in words – a folder is no „Local“, and an empty user leaves no „·  ·“."""
+    return {"emby": "Emby", "jellyfin": "Jellyfin", "subsonic": "Navidrome", "navidrome": "Navidrome", "local": _("Ordner auf diesem Computer")}
+
 class Application(Adw.Application):
     def __init__(self):
         # Michelle 11.11. (card a56f517d): with a language chosen in LiDio, libadwaita's own texts („Einstellungen durchsuchen“)
@@ -538,7 +543,8 @@ class Application(Adw.Application):
         if have:
             g = Adw.PreferencesGroup(title=_("Verbunden"))
             for a in have:
-                row = Adw.ActionRow(title=a["name"], subtitle=f"{a['kind'].capitalize()} · {a['user']} · {a['address']}", use_markup=False)
+                row = Adw.ActionRow(title=a["name"], subtitle=" · ".join(x for x in (KIND_NAMES().get(a["kind"], a["kind"].capitalize()), a.get("user"), (a.get("address") or "").replace("\n", ", ")) if x),
+                                   use_markup=False)
                 use = Gtk.CheckButton(active=a["id"] == (accounts.active() or {}).get("id"), valign=Gtk.Align.CENTER)
                 use.connect("toggled", lambda b, a=a: (accounts.set_active(a["id"]), self.window.connect_account(), d.close()) if b.get_active() else None)
                 row.add_prefix(use)
