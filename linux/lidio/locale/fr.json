@@ -1297,5 +1297,6 @@
  },
  "Offline": "Hors ligne",
  "Gehörte Kopien löschen?": "Supprimer les copies écoutées ?",
- "Was du gehört hast, liegt dann nur noch auf dem Server. Geladene Titel bleiben.": "Ce que vous avez écouté ne sera plus que sur le serveur. Les titres téléchargés restent."
+ "Was du gehört hast, liegt dann nur noch auf dem Server. Geladene Titel bleiben.": "Ce que vous avez écouté ne sera plus que sur le serveur. Les titres téléchargés restent.",
+ "Fehlende als Text kopieren": "Copier les manquants en texte"
 }

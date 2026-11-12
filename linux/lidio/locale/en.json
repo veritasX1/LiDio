@@ -1297,5 +1297,6 @@
  },
  "Offline": "Offline",
  "Gehörte Kopien löschen?": "Delete Heard Copies?",
- "Was du gehört hast, liegt dann nur noch auf dem Server. Geladene Titel bleiben.": "What you played is then only on the server. Downloaded songs stay."
+ "Was du gehört hast, liegt dann nur noch auf dem Server. Geladene Titel bleiben.": "What you played is then only on the server. Downloaded songs stay.",
+ "Fehlende als Text kopieren": "Copy Missing as Text"
 }
