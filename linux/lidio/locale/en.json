@@ -1240,5 +1240,12 @@
  "Änderungen verwerfen?": "Discard Changes?",
  "Was du hier geändert hast, wird nicht gespeichert.": "What you changed here won’t be saved.",
  "Verwerfen": "Discard",
- "Weiter bearbeiten": "Keep Editing"
+ "Weiter bearbeiten": "Keep Editing",
+ "Oben rechts auf einer Playlist: Bearbeiten (Reihenfolge, Name), Teilen (mit Personen auf deinem Server zum Hören oder Bearbeiten, oder als Mixtape-Link) und ↓ zum Laden aufs Handy und auf den Server. Unter dem Titel steht, mit wem sie geteilt ist.": "Top right on a playlist: Edit (order, name), Share (with people on your server to listen or edit, or as a Mixtape link) and ↓ to download onto the phone and the server. Below the title you see whom it is shared with.",
+ "„+“ oben legt eins an, oder eine Playlist lange drücken → „Als Mixtape-Link senden“.": "“+” at the top makes one, or long-press a playlist → “Send as Mixtape Link”.",
+ "Als Mixtape-Link senden …": "Send as Mixtape Link…",
+ "Mit Personen auf deinem Server teilen …": "Share with People on Your Server…",
+ "Von einem anderen Konto geteilt": "Shared by another account",
+ "Geteilt mit allen auf diesem Server": "Shared with everyone on this server",
+ "Geteilt mit {names}": "Shared with {names}"
 }

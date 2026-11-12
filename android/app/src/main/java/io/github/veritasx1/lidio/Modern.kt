@@ -244,13 +244,30 @@ fun TopSymbolButton(symbol: Symbol, description: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun TopTextButton(text: String, bold: Boolean = false, onClick: () -> Unit) {
-    if (LocalModern.current) Box(Modifier.height(40.dp).drawBehind {
+fun TopTextButton(text: String, bold: Boolean = false,
+                  /** Card d2c41dcd (Olaf 12.11.: „Bearbeiten“ as glass of its own on the glass bar looked movable – „das müssen wir
+                   *  anders lösen“): inside a [TopGroup] it is plain words, the group is the one glass capsule. */
+                  inGroup: Boolean = false, onClick: () -> Unit) {
+    if (inGroup) Box(Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center) { Label(text, 17f, if (bold) 600 else 500, if (LocalModern.current) Ink.label else Ink.tint) }
+    else if (LocalModern.current) Box(Modifier.height(40.dp).drawBehind {
             drawRoundRect(Color.Black.copy(alpha = 0.05f), topLeft = androidx.compose.ui.geometry.Offset(0f, 1.5f.dp.toPx()), size = size,
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
         }.glass(RoundedCornerShape(20.dp), 0.dp, blur = LocalLiGlas.current != null).clickable(role = Role.Button, onClick = onClick)
         .padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { Label(text, 17f, if (bold) 600 else 500, Ink.label) }
     else Label(text, 17f, if (bold) 600 else 400, Ink.tint, Modifier.padding(horizontal = 8.dp).clickable(role = Role.Button, onClick = onClick))
+}
+
+/** Card d2c41dcd: the buttons top right of a page as ONE glass capsule (like the grouped bar buttons of iOS 26) – words and
+ *  symbols side by side, nothing that looks like a loose piece of glass. Classic look: just the row. */
+@Composable
+fun TopGroup(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    if (LocalModern.current) androidx.compose.foundation.layout.Row(Modifier.height(44.dp).drawBehind {
+            drawRoundRect(Color.Black.copy(alpha = 0.05f), topLeft = androidx.compose.ui.geometry.Offset(0f, 1.5f.dp.toPx()), size = size,
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
+        }.glass(RoundedCornerShape(22.dp), 0.dp, blur = LocalLiGlas.current != null).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, content = content)
+    else androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, content = content)
 }
 
 /** Bottom of the "Modern" look: the mini player as a glass capsule, below it the tab bar as a glass pill and Search as its own

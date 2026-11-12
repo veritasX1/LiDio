@@ -85,7 +85,7 @@ object Guide {
         add(Chapter(tr("Playlists"), listOf(
             tr("Playlists legst du über „Zur Playlist hinzufügen“ an, oder du importierst eine Liste (Mediathek → Playlists → +). LiDio gleicht sie mit deinem Server ab."),
             tr("Titel, die dem Server fehlen, stehen grau an ihrer Stelle."),
-            tr("Oben rechts auf einer Playlist: Freigeben (für alle auf dem Server oder einzelne Personen, zum Hören oder Bearbeiten) und ↓ zum Laden aufs Handy."))))
+            tr("Oben rechts auf einer Playlist: Bearbeiten (Reihenfolge, Name), Teilen (mit Personen auf deinem Server zum Hören oder Bearbeiten, oder als Mixtape-Link) und ↓ zum Laden aufs Handy und auf den Server. Unter dem Titel steht, mit wem sie geteilt ist."))))
         add(Chapter(tr("Ohne Netz hören"), listOf(
             tr("↓ an einem Album oder einer Playlist lädt sie aufs Handy. Was du hörst, behält LiDio auf Wunsch ebenfalls („Gehörtes behalten“). ") +
                 tr("Beides findest du unter Mediathek → Geladen; entfernen per langem Druck."))))

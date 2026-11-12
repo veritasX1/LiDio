@@ -803,7 +803,7 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
             if (!mixtapes && (spotifyIn || deezerUser.isNotEmpty())) item { SectionHeader(tr("Auf deinem Server")) }
             loading(lists, retry) { list ->
                 if (list.isEmpty()) item {
-                    if (mixtapes) EmptyState(Symbol.Cassette, tr("Noch keine Mixtapes"), tr("„+“ oben legt eins an, oder eine Playlist lange drücken → „Als Mixtape teilen“."))
+                    if (mixtapes) EmptyState(Symbol.Cassette, tr("Noch keine Mixtapes"), tr("„+“ oben legt eins an, oder eine Playlist lange drücken → „Als Mixtape-Link senden“."))
                     else EmptyState(Symbol.Playlists, tr("Noch keine Playlists"), tr("„+“ oben holt eine Playlist von Deezer oder aus einer Datei auf deinen Server."))
                 }
                 items(list, key = { it.id }) { playlist ->
@@ -1098,6 +1098,11 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
     var editing by remember(route.id) { mutableStateOf(false) }
     // Olaf 12.11.: „wie kann ich playlists umbenennen?“ – like Apple Music, under „Bearbeiten“ the name is a field; „Fertig“ keeps it.
     var newName by remember(route.id) { mutableStateOf<String?>(null) }
+    // Card c3186684: with whom the playlist is shared – asked once per opening (one question, no swarm over all playlists).
+    var shareState by remember(route.id) { mutableStateOf<Sharing?>(null) }
+    var shareAsked by remember(route.id) { androidx.compose.runtime.mutableIntStateOf(0) }
+    if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin || server.kind == ServerKind.Navidrome)
+        LaunchedEffect(route.id, shareAsked) { shareState = withContext(Dispatchers.IO) { runCatching { server.sharing(route.id) }.getOrNull() } }
     var order by remember(route.id) { mutableStateOf<List<Track>?>(null) }
     var moved by remember(route.id) { mutableStateOf(false) }
     val drag = remember { Reorder() }
@@ -1139,12 +1144,22 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
     Column(Modifier.fillMaxSize()) {
         // Card f3cba42b: "Freigeben" next to ↓ (own server playlists only).
         var sharing by remember { mutableStateOf(false) }
-        if (sharing) load.value?.first?.let { ShareSheet(state, server, it) { sharing = false } }
+        if (sharing) load.value?.first?.let { ShareSheet(state, server, it) { sharing = false; shareState = null; shareAsked++ } }
+        // Olaf 12.11. („teilen ist für gewöhnlich ein abgerundeter kasten mit einem pfeil aus ihm heraus“): ONE share button
+        // (square.and.arrow.up) – with people on the own server, or as a Mixtape link.
+        var teilen by remember { mutableStateOf(false) }
+        if (teilen) load.value?.let { (p, all) ->
+            MenuSheet(tr("Teilen"), p.name, { teilen = false }) {
+                MenuRow(tr("Mit Personen auf deinem Server teilen …"), Symbol.People) { teilen = false; sharing = true }
+                MenuRow(tr("Als Mixtape-Link senden …"), Symbol.Share, last = true) {
+                    teilen = false; scope.launch { sendMixtapeLink(context, state, server, p.id, p.name, all) } }
+            }
+        }
         val modern = LocalModern.current
         var ground by remember(route.id) { mutableStateOf<Color?>(null) }
         PageFrame(state, modern, ground, title = route.name, trailing = load.value?.takeIf { server.kind != ServerKind.Local }?.let { {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (editable) TopTextButton(if (editing) tr("Fertig") else tr("Bearbeiten"), bold = editing) {
+            TopGroup {
+                if (editable) TopTextButton(if (editing) tr("Fertig") else tr("Bearbeiten"), bold = editing, inGroup = true) {
                         if (editing) {
                             editing = false; order = null; if (moved) { moved = false; state.generation++ }
                             val n = newName?.trim(); newName = null
@@ -1154,10 +1169,10 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                         }
                         else { order = it.second; newName = it.first.name; editing = true }
                     }
-                if (editing) return@Row
+                if (editing) return@TopGroup
                 if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin || server.kind == ServerKind.Navidrome)
-                    Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { sharing = true }.semantics { contentDescription = tr("Freigeben") },
-                        contentAlignment = Alignment.Center) { SymbolIcon(Symbol.People, Ink.tint, 24.dp) }
+                    Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { teilen = true }.semantics { contentDescription = tr("Teilen") },
+                        contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Share, Ink.tint, 24.dp) }
                 // Card 492deb31: "Alle 8 laden" counted the 3 titles that aren't available – only what can come is offered.
                 if (server.kind == ServerKind.Web) WebListButton(it.second.filter { t -> !state.playback.isUnavailable(t) }.map { t -> t.asHit(server) }, state, it.first.name,
                     server.cover(it.first.coverId ?: it.second.firstOrNull()?.coverId, 900)) else DownloadButton(state, server, it.second, it.first.name)
@@ -1190,6 +1205,13 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                     editRows(server, list, drag, hide, ::move, ::remove)
                     return@loading
                 }
+                sharedLine(shareState)?.let { line -> item {
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp).semantics(mergeDescendants = true) { }, horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        SymbolIcon(Symbol.People, ink.secondary, 16.dp)
+                        Label(line, 13f, color = ink.secondary, modifier = Modifier.padding(start = 6.dp), lines = 2)
+                    }
+                } }
                 item {
                     PlayButtons(state, server, tracks)
                     // Card ff0a17f0: a playlist from the internet – what the own server has plays from there (looked up once, quietly).

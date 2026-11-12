@@ -165,21 +165,8 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
         }
         if (pin.kind == "playlist" && !pin.web) {
             // Card c9b15c67: the playlist as a link – the Mixtape.
-            MenuRow(tr("Als Mixtape teilen …"), Symbol.Share) {
-                val acc = state.account
-                withTracks { tracks -> if (acc != null) scope.launch {
-                    val id = withContext(Dispatchers.IO) {
-                        // Olaf 06.10.2026: „alle Nutzer sollen dem Mixtape beitragen können“ – everyone on this server may edit it.
-                        runCatching { server.sharing(pin.id)?.let { sh -> server.share(pin.id, sh.users.associate { it.id to "write" }, everyone = true) } }
-                        runCatching { server.markMixtape(pin.id) }
-                        withContext(Dispatchers.Main) { state.generation++ }
-                        state.shareId(acc, server)
-                    }
-                    val shared = SharedList(id, pin.id, pin.name, tracks.map { Wanted(it.title, it.artist) })
-                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, shared.text())
-                        .putExtra(android.content.Intent.EXTRA_SUBJECT, tr("Mixtape „{name}“", "name" to pin.name))
-                    context.startActivity(android.content.Intent.createChooser(send, tr("Mixtape teilen")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                } }
+            MenuRow(tr("Als Mixtape-Link senden …"), Symbol.Share) {
+                withTracks { tracks -> scope.launch { sendMixtapeLink(context, state, server, pin.id, pin.name, tracks) } }
                 onClose()
             }
             // Olaf 06.10.2026: Mixtapes also just for oneself – a playlist is led as a Mixtape or not, sharing is separate.
@@ -491,4 +478,30 @@ fun NameDialog(title: String, start: String, action: String, onClose: () -> Unit
             }
         }
     }
+}
+
+
+/** Card c9b15c67: a playlist as a link – the Mixtape. Everyone on this server may add to it (Olaf 06.10.2026); the link goes out
+ *  through Android's share sheet. */
+suspend fun sendMixtapeLink(context: Context, state: AppState, server: MusicServer, playlistId: String, name: String, tracks: List<Track>) {
+    val acc = state.account ?: return
+    val id = withContext(Dispatchers.IO) {
+        runCatching { server.sharing(playlistId)?.let { sh -> server.share(playlistId, sh.users.associate { it.id to "write" }, everyone = true) } }
+        runCatching { server.markMixtape(playlistId) }
+        withContext(Dispatchers.Main) { state.generation++ }
+        state.shareId(acc, server)
+    }
+    val shared = SharedList(id, playlistId, name, tracks.map { Wanted(it.title, it.artist) })
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, shared.text())
+        .putExtra(android.content.Intent.EXTRA_SUBJECT, tr("Mixtape „{name}“", "name" to name))
+    context.startActivity(android.content.Intent.createChooser(send, tr("Mixtape teilen")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+/** Card c3186684 (Olaf 12.11.: „wenn eine playlist geteilt ist, sollte man es sehen können“): who else has it, in words. */
+fun sharedLine(s: Sharing?): String? = when {
+    s == null -> null
+    s.foreign -> tr("Von einem anderen Konto geteilt")
+    s.everyone -> tr("Geteilt mit allen auf diesem Server")
+    s.users.any { it.level != "none" } -> tr("Geteilt mit {names}", "names" to s.users.filter { it.level != "none" }.joinToString(", ") { it.name })
+    else -> null
 }

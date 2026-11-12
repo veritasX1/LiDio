@@ -1240,5 +1240,12 @@
  "Änderungen verwerfen?": "Abandonner les modifications ?",
  "Was du hier geändert hast, wird nicht gespeichert.": "Vos modifications ici ne seront pas enregistrées.",
  "Verwerfen": "Abandonner",
- "Weiter bearbeiten": "Continuer à modifier"
+ "Weiter bearbeiten": "Continuer à modifier",
+ "Oben rechts auf einer Playlist: Bearbeiten (Reihenfolge, Name), Teilen (mit Personen auf deinem Server zum Hören oder Bearbeiten, oder als Mixtape-Link) und ↓ zum Laden aufs Handy und auf den Server. Unter dem Titel steht, mit wem sie geteilt ist.": "En haut à droite d’une playlist : Modifier (ordre, nom), Partager (avec des personnes de votre serveur pour écouter ou modifier, ou comme lien Mixtape) et ↓ pour télécharger sur le téléphone et le serveur. Sous le titre, vous voyez avec qui elle est partagée.",
+ "„+“ oben legt eins an, oder eine Playlist lange drücken → „Als Mixtape-Link senden“.": "« + » en haut en crée une, ou appuyez longuement sur une playlist → « Envoyer comme lien Mixtape ».",
+ "Als Mixtape-Link senden …": "Envoyer comme lien Mixtape…",
+ "Mit Personen auf deinem Server teilen …": "Partager avec des personnes de votre serveur…",
+ "Von einem anderen Konto geteilt": "Partagée par un autre compte",
+ "Geteilt mit allen auf diesem Server": "Partagée avec tout le serveur",
+ "Geteilt mit {names}": "Partagée avec {names}"
 }

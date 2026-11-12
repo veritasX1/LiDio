@@ -1038,4 +1038,24 @@ class ScreensTest {
         compose.waitUntil(3000) { saved.isNotEmpty() }
         assertEquals(mapOf("a" to "read") to false, saved.single())
     }
+
+    /** Olaf 12.11. (cards c3186684, d2c41dcd): one share button (square.and.arrow.up) with both ways, and the page says with whom
+     *  the playlist is shared. */
+    @Test
+    fun aPlaylistSaysWithWhomItIsSharedAndHasOneShareButton() {
+        val emby = object : MusicServer by server {
+            override val kind = ServerKind.Emby
+            override fun playlist(id: String) = Playlist("p1", "Solarpunk", 2) to server.tracks.take(2)
+            override fun sharing(playlistId: String) = Sharing(listOf(ShareUser("a", "Erika", "read"), ShareUser("b", "Bea", "none")), everyone = false, perUser = true)
+        }
+        val accounts = Accounts(context)
+        accounts.save(Account("test", ServerKind.Emby, "http://test", "test", "geheim", "Emby (Test)"))
+        val state = AppState(accounts, Playback(context)) { emby }.apply { probe = { _, _ -> true }; modern = false }
+        compose.setContent { LiDioTheme(dark = false) { PlaylistScreen(state, emby, Route.PlaylistPage("p1", "Solarpunk")) } }
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Geteilt mit Erika").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithContentDescription("Freigeben").assertCountEquals(0)
+        compose.onNodeWithContentDescription("Teilen").performClick()
+        compose.onNodeWithText("Mit Personen auf deinem Server teilen …").assertExists()
+        compose.onNodeWithText("Als Mixtape-Link senden …").assertExists()
+    }
 }
