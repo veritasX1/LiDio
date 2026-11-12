@@ -463,6 +463,22 @@ class MediaBrowser:
             self._tag(playlist_id, OWN_COVER, True)
         return True
 
+    def set_cover(self, item_id, jpeg):
+        """Olaf 12.11. (card 06f9b5f1): any item's picture – album, artist, playlist – marked as LiDio's own; an account that may not
+        set pictures is told so plainly."""
+        try:
+            _request(f"{self.base}/Items/{item_id}/Images/Primary", {**self._auth(), "Content-Type": "image/jpeg"}, base64.b64encode(jpeg))
+        except ServerError as e:
+            if e.status in (401, 403):
+                raise ServerError(_("Dein Konto darf auf dem Server keine Bilder setzen – das kann nur ein Konto mit Verwaltungsrechten.")) from e
+            raise
+        try:
+            if OWN_COVER not in _tags_of(self._get(f"/Users/{self.user_id}/Items/{item_id}")):
+                self._tag(item_id, OWN_COVER, True)
+        except ServerError:
+            pass
+        return True
+
     def mark_mixtape(self, playlist_id, on=True):
         self._tag(playlist_id, MIXTAPE, on)
 

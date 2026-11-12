@@ -131,6 +131,7 @@ class Player:
         self.load_failed = None      # … and why it did not come: offline, unavailable, signin, timeout
         # Michelle 12.11. („Hörverlauf verwenden“, like Apple Music): off – the server is not told what was played.
         self.use_history = True
+        self.fewer = None            # f(tracks) → tracks without the artists suggested less (set by the app)
         self._token = 0
 
     def uri(self, t):
@@ -448,6 +449,8 @@ class Player:
         def work():
             try:
                 more = [x for x in self.server.similar(t, 25) if x.id not in known]
+                if self.fewer:          # Michelle 12.11.: artists suggested less stay out of Autoplay
+                    more = self.fewer(more)
             except Exception:
                 return
             if more:

@@ -284,6 +284,8 @@ class Application(Adw.Application):
         from . import servers
         servers.MAX_KBIT[0] = int(self._setting("bitrate", 0))
         self.player.use_history = bool(self._setting("hoerverlauf", True))
+        from . import fewer
+        self.player.fewer = lambda tracks: fewer.filter_((self.window.account or {}).get("id", "") if self.window else "", tracks)
 
     def tidy_offline(self, server):
         """Like Android's Keep.tidy: at most once a day, in the background; without the favourites nothing goes."""

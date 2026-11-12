@@ -1,5 +1,6 @@
 """The rest of the Android app's functions for the window (card da6a91d1): Start with mixes, genres, music on this computer,
 the title context menu (like Music on the Mac), favourites, and playlists – new, add, remove, rename, delete, share."""
+import os
 import random
 import gi
 gi.require_version("Gtk", "4.0")
@@ -8,7 +9,7 @@ from gi.repository import Adw, Gio, GLib, Gtk, Gdk
 
 from .covers import Cover
 from .widgets import shelf
-from .i18n import _, ngettext
+from .i18n import _, ngettext, pgettext
 
 
 def _label(text, css=None):
@@ -63,7 +64,9 @@ class MoreMixin:
                          ("t-load", lambda: self.app.offline.download(self._ctx["tracks"])),
                          ("t-unload", lambda: self.ask_unload(self._ctx["tracks"])),
                          ("t-remove", self._remove_from_playlist), ("lcd-fav", self._lcd_favorite),
-                         ("t-share", self._share), ("t-addmix", lambda: self.new_mixtape(self._ctx["tracks"]))]:
+                         ("t-share", self._share), ("t-addmix", lambda: self.new_mixtape(self._ctx["tracks"])),
+                         ("t-station", self._station), ("t-fewer", self._toggle_fewer), ("t-info", self._track_info),
+                         ("t-cover", self._track_cover)]:
             a = Gio.SimpleAction.new(name, None); a.connect("activate", lambda a, p, cb=cb: cb()); self.add_action(a)
         add = Gio.SimpleAction.new("t-add", GLib.VariantType.new("s"))
         add.connect("activate", lambda a, p: self._add_to_playlist(p.get_string()))
@@ -112,10 +115,25 @@ class MoreMixin:
         if getattr(self.server, "kind", "") == "local":
             pass
         elif all(off.has(x) for x in tracks):
-            s3.append(_("Von diesem Computer entfernen"), "win.t-unload")
+            # Michelle 12.11.: say which copy goes – one kept because it was heard, or one loaded on purpose.
+            heard = all(off.index.get(x.id, {}).get("heard") for x in tracks)
+            s3.append(_("Gehörte Kopie entfernen") if heard else _("Von diesem Computer entfernen"), "win.t-unload")
         else:
             s3.append(_("Auf diesem Computer laden"), "win.t-load")
         m.append_section(None, s3)
+        if len(tracks) == 1 and getattr(self.server, "kind", "") != "local":
+            # Michelle 12.11. (second check, like Android's title menu): a station from here, this artist less, the album's cover,
+            # what the title is.
+            from . import fewer
+            acc = (self.account or {}).get("id", "")
+            s5 = Gio.Menu()
+            s5.append(_("Sender starten"), "win.t-station")
+            if t.artist:
+                s5.append(_("{artist} wieder vorschlagen", artist=t.artist) if fewer.has(acc, t) else _("{artist} weniger vorschlagen", artist=t.artist), "win.t-fewer")
+            if t.album_id and hasattr(self.server, "set_cover"):
+                s5.append(_("Cover wählen …"), "win.t-cover")
+            s5.append(_("Titelinfos"), "win.t-info")
+            m.append_section(None, s5)
         if len(tracks) == 1:
             s4 = Gio.Menu()
             if t.album_id:
@@ -268,8 +286,82 @@ class MoreMixin:
             self.new_playlist(tracks); return
         from .window import run
         name = next((p.name for p in self._playlists if p.id == playlist_id), "Playlist")
-        run(lambda: self.server.add_to_playlist(playlist_id, tracks),
-            lambda _a: self.toast(_("Zu „{name}“ hinzugefügt", name=name) + (_(" ({count} Titel)", count=len(tracks)) if len(tracks) > 1 else "")), self.toast)
+        server = self.server
+
+        def add(these):
+            run(lambda: server.add_to_playlist(playlist_id, these),
+                lambda _a: self.toast(_("Zu „{name}“ hinzugefügt", name=name) + (_(" ({count} Titel)", count=len(these)) if len(these) > 1 else "")), self.toast)
+
+        def check(have):
+            # Michelle 12.11. (like Android): already in it – asked first, „Trotzdem hinzufügen“ or only the new ones.
+            def same(a, b):
+                return a.id == b.id or (a.title.lower() == b.title.lower() and a.artist.lower() == b.artist.lower())
+            dup = [t for t in tracks if any(same(t, h) for h in have)]
+            if not dup:
+                return add(tracks)
+            d = Adw.AlertDialog(heading=_("Bereits vorhanden"),
+                                body=(_("„{title}“ ist bereits in dieser Playlist.", title=dup[0].title) if len(tracks) == 1
+                                      else _("{n} der Titel sind bereits in „{name}“.", n=len(dup), name=name)))
+            d.add_response("nein", _("Nicht hinzufügen")); d.add_response("ja", _("Trotzdem hinzufügen")); d.set_close_response("nein")
+            rest = [t for t in tracks if t not in dup]
+            d.connect("response", lambda _d, r: add(tracks) if r == "ja" else (add(rest) if rest else None))
+            d.present(self)
+        run(lambda: server.playlist(playlist_id)[1], check, lambda _m: add(tracks))
+
+    def _station(self):
+        """„Sender starten“: this title, then similar music without end (Autoplay on)."""
+        from .window import run
+        from . import fewer
+        t, server, acc = self._ctx["tracks"][0], self.server, (self.account or {}).get("id", "")
+        run(lambda: fewer.filter_(acc, [x for x in server.similar(t, 30) if x.id != t.id]),
+            lambda more: (self.player.play(server, [t] + more), setattr(self.player, "autoplay", True), self.toast(_("Sender zu „{title}“", title=t.title))),
+            self.toast)
+
+    def _toggle_fewer(self):
+        from . import fewer
+        t, acc = self._ctx["tracks"][0], (self.account or {}).get("id", "")
+        on = not fewer.has(acc, t)
+        fewer.set_(acc, t, on)
+        self.toast(_("{artist} kommt nicht mehr in Mixen, Sendern und Autoplay.", artist=t.artist) if on
+                   else _("{artist} kommt wieder in Mixen und Autoplay.", artist=t.artist))
+
+    def _track_cover(self):
+        t = self._ctx["tracks"][0]
+        target = type("Item", (), {"id": t.album_id, "name": t.album or t.title, "item_kind": "album"})()
+        self.cover_dialog(target)
+
+    def _track_info(self):
+        """„Titelinfos“ like Android: name, artist, album, number, year, length, format, size, where it is."""
+        t = self._ctx["tracks"][0]
+        off = self.app.offline
+        here = off.has(t)
+        rows = [(pgettext("Titelinfo", "Titel"), t.title), (_("Interpret"), t.artist)]
+        if t.album:
+            rows.append((_("Album"), t.album))
+        if t.number:
+            rows.append((_("Nummer"), f"{t.disc}-{t.number}" if (t.disc or 1) > 1 else str(t.number)))
+        if t.year:
+            rows.append((_("Jahr"), str(t.year)))
+        if t.duration:
+            from .window import clock
+            rows.append((_("Dauer"), clock(t.duration)))
+        e = off.index.get(t.id)
+        if e and e.get("file"):
+            rows.append((_("Format"), os.path.splitext(e["file"])[1].lstrip(".").upper()))
+            if e.get("size"):
+                rows.append((_("Größe"), _("{value:.0f} MB", value=e["size"] / 1e6)))
+        where = [_("auf diesem Computer")] if here else []
+        if getattr(self.server, "kind", "") not in ("local", "web"):
+            where.append(_("auf dem Server"))
+        if str(t.id).startswith("http"):
+            where.append(_("im Netz"))
+        rows.append((_("Liegt"), ", ".join(where)))
+        d = Adw.Dialog(title=_("Titelinfos"), content_width=420)
+        tv = Adw.ToolbarView(); tv.add_top_bar(Adw.HeaderBar())
+        page = Adw.PreferencesPage(); g = Adw.PreferencesGroup(); page.add(g)
+        for k, v in rows:
+            g.add(Adw.ActionRow(title=k, subtitle=v or "–", use_markup=False, subtitle_selectable=True, css_classes=["property"]))
+        tv.set_content(page); d.set_child(tv); d.present(self)
 
     def ask_unload(self, tracks, name=None):
         """Olaf 12.11.: taking titles off this computer only after a question (the tick no longer does it)."""
@@ -603,7 +695,9 @@ class MoreMixin:
                 size = side / st["scale"]
                 sub = pix.new_subpixbuf(int(left), int(top), int(min(size, pix.get_width() - left)), int(min(size, pix.get_height() - top)))
                 jpeg = sub.scale_simple(1000, 1000, GdkPixbuf.InterpType.HYPER).save_to_bufferv("jpeg", ["quality"], ["90"])[1]
-                run(lambda: self.server.set_playlist_cover(p.id, jpeg, own=True),
+                setter = (lambda: self.server.set_cover(p.id, jpeg)) if getattr(p, "item_kind", "playlist") != "playlist" and hasattr(self.server, "set_cover") \
+                    else (lambda: self.server.set_playlist_cover(p.id, jpeg, own=True))
+                run(setter,
                     lambda _r: (dlg.close(), self.toast(_("Cover von „{name}“ gesetzt.", name=p.name)), self.reload_playlists(select=p.id)),
                     lambda m: (ok.set_sensitive(True), self.toast(m)))
             ok.connect("clicked", apply)
@@ -871,6 +965,8 @@ class MoreMixin:
         box.append(top)
         body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); box.append(body)
         server = self.server
+        from . import fewer
+        acc = (self.account or {}).get("id", "")
 
         def load():
             if kind == "favoriten":
@@ -886,8 +982,8 @@ class MoreMixin:
                     if t.id not in seen:
                         seen.add(t.id); out.append(t)
                 random.shuffle(out)
-                return out[:50]
-            return server.discover(50)
+                return fewer.filter_(acc, out)[:50]
+            return fewer.filter_(acc, server.discover(50))
 
         def show(tracks):
             while (c := body.get_first_child()) is not None:
