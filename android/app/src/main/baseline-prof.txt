@@ -1,0 +1,4 @@
+# Michelle 12.11. (b957ca48): LiDio's own code compiled ahead at install (startup, screens, search, player).
+# Compose and Media3 bring their own profiles; these rules add the app's classes and methods.
+Lio/github/veritasx1/lidio/**;
+HSPLio/github/veritasx1/lidio/**;->**(**)**

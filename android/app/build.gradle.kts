@@ -22,8 +22,8 @@ android {
         applicationId = "io.github.veritasx1.lidio"
         minSdk = 29
         targetSdk = 35
-        versionCode = 151
-        versionName = "0.4.96"
+        versionCode = 152
+        versionName = "0.4.97"
     }
 
     // "oeffentlich" is LiDio as published. A further variant exists only where its own build file is present (privat.gradle.kts).
@@ -118,6 +118,9 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.2")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
     implementation(composeBom)
+    // Michelle 12.11. (b957ca48): right after installing, LiDio ran interpreted and JIT-compiled while one used it (597 ms in the
+    // search trace) – with ProfileInstaller the phone compiles LiDio's code (src/main/baseline-prof.txt) and Compose's ahead.
+    implementation("androidx.profileinstaller:profileinstaller:1.3.1")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.foundation:foundation")
