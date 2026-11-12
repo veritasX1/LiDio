@@ -965,12 +965,21 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         # Michelle 12.11. (gap 26, like Android): the albums' order chosen last stays.
         if sortable:
             order = self.app._setting("alben-sortierung", order)
-        state = {"order": order, "offset": 0, "busy": False, "done": False, "start": 0}
+        state = {"order": order, "offset": 0, "busy": False, "done": False, "start": 0,
+                 "fav": sortable and self.can_favorite("album") and bool(self.app._setting("alben-nur-favoriten", False))}
 
         def more():
             if state["busy"] or state["done"]:
                 return
             state["busy"] = True
+            if state["fav"]:
+                # Card cfbba4ad: the favourite albums are few – one question, no pages.
+                def got(albums):
+                    added(albums); state["done"] = True
+                    if not albums:
+                        grid.append(Gtk.Label(label=_("Noch keine Lieblingsalben") + " – " + _("Tippe oben auf einer Albumseite auf ★."), css_classes=["dim"]))
+                run(lambda: self.server.favorite_albums(state["order"]), got, failed)
+                return
             run(lambda: self.server.albums(state["order"], 120, state["offset"]), added, failed)
 
         def less():
@@ -999,7 +1008,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         if sortable and hasattr(self.server, "place_of"):
             # Michelle 12.11. (gap 24/20, like Android): in the order by title an A–Z index – one counting question, loaded from there.
             index = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, margin_end=6, css_classes=["az-index"],
-                            visible=state["order"] == "title")
+                            visible=state["order"] == "title" and not state["fav"])
             server = self.server
 
             def jump(letter):
@@ -1041,6 +1050,16 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                     grid.remove(c)
                 more()
             drop.connect("notify::selected", resort)
+            if self.can_favorite("album"):
+                def refilter(on):
+                    state.update(fav=on, offset=0, done=False, start=0, busy=False)
+                    if index is not None:
+                        index.set_visible(not on and state["order"] == "title")
+                    while (c := grid.get_first_child()) is not None:
+                        grid.remove(c)
+                    more()
+                fav = self._fav_filter("alben-nur-favoriten", refilter); fav.set_margin_end(8)
+                top.append(fav)
             top.append(drop)
         outer.append(top); outer.append(grid)
         scroll = self._scroll(outer)
@@ -1120,7 +1139,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 artist.connect("clicked", lambda *_: self.open_credit(album.artist, album.artist_id))
             info.append(artist)
             info.append(label(" · ".join(x for x in [self.genre_name(album.genre) if album.genre else "", str(album.year or "")] if x).upper(), "dim caption"))
-            info.append(self._play_buttons(tracks))
+            info.append(self._play_buttons(tracks, self._fav_button("album", album.id)))
             head.append(info)
             page_box.append(head)
             # Card 8a7dfec3: the same title twice (two files of one song) – hidden on album pages, too, like on Android.
@@ -1163,6 +1182,73 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             page_box.append(foot)
         run(lambda: self.server.album(album_id), show, self.toast)
         return page
+
+    # ---------- ★ on albums, playlists, artists (card cfbba4ad, Apple Music point 7, like Android) ----------
+
+    def favorite_ids(self, done=None):
+        """The server's favourite albums/playlists/artists, asked once per server; done(ids) when they are there."""
+        server = self.server
+        known = getattr(self, "_fav", None)
+        if known and known["server"] is server:
+            if done:
+                if known["ids"] is None:
+                    known["waiting"].append(done)
+                else:
+                    done(known["ids"])
+            return
+        self._fav = known = {"server": server, "ids": None, "waiting": [done] if done else []}
+
+        def got(ids):
+            if self._fav is known:
+                known["ids"] = set(ids or ())
+                for w in known.pop("waiting", []):
+                    w(known["ids"])
+                known["waiting"] = []
+        run(lambda: server.favorite_items(), got, lambda _m: got(set()))
+
+    def can_favorite(self, kind):
+        return kind in getattr(self.server, "favorite_kinds", ())
+
+    def _fav_button(self, kind, item_id):
+        """★ beside Wiedergabe/Zufall: on the server, at once on screen; back if the server says no."""
+        if not item_id or not self.can_favorite(kind):
+            return None
+        b = Gtk.ToggleButton(icon_name="non-starred-symbolic", css_classes=["flat", "circular"], valign=Gtk.Align.CENTER)
+        b.busy = True
+
+        def show(on):
+            b.busy = True; b.set_active(on); b.busy = False
+            b.set_icon_name("starred-symbolic" if on else "non-starred-symbolic")
+            text = _("Aus Favoriten entfernen") if on else _("Favorit")
+            b.set_tooltip_text(text); b.update_property([Gtk.AccessibleProperty.LABEL], [text])
+        show(False)
+        self.favorite_ids(lambda ids: show(item_id in ids))
+        server = self.server
+
+        def toggled(btn):
+            if btn.busy:
+                return
+            on = btn.get_active(); show(on)
+            ids = (self._fav or {}).get("ids")
+            if ids is not None:
+                (ids.add if on else ids.discard)(item_id)
+
+            def failed(m):
+                show(not on)
+                if ids is not None:
+                    (ids.discard if on else ids.add)(item_id)
+                self.toast(m)
+            run(lambda: server.set_favorite_item(kind, item_id, on), lambda _r: None, failed)
+        b.connect("toggled", toggled)
+        return b
+
+    def _fav_filter(self, setting, changed):
+        """„Nur Favoriten“ at the top of a list, remembered (like Android)."""
+        b = Gtk.ToggleButton(css_classes=["glass-chip"], valign=Gtk.Align.CENTER, active=bool(self.app._setting(setting, False)))
+        inner = Gtk.Box(spacing=6); inner.append(Gtk.Image.new_from_icon_name("starred-symbolic")); inner.append(Gtk.Label(label=_("Nur Favoriten")))
+        b.set_child(inner); b.update_property([Gtk.AccessibleProperty.LABEL], [_("Nur Favoriten")])
+        b.connect("toggled", lambda btn: (self.app._set(setting, btn.get_active()), changed(btn.get_active())))
+        return b
 
     def _play_buttons(self, tracks, extra=None, dedup=True):
         tracks = self._dedup(tracks) if dedup else tracks
@@ -1347,7 +1433,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         modern = self.app._setting("modern", True)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         outer.lidio_top = True          # below the floating toolbar in the Modern look (see _page / _look_margins)
-        outer.append(Gtk.Label(label=_("Interpreten"), xalign=0, css_classes=["large-title"], margin_start=28, margin_top=20, margin_bottom=8))
+        head = Gtk.Box(margin_start=28, margin_end=28, margin_top=20, margin_bottom=8)
+        head.append(Gtk.Label(label=_("Interpreten"), xalign=0, hexpand=True, css_classes=["large-title"]))
+        outer.append(head)
         waiting = Gtk.Box(spacing=10, halign=Gtk.Align.START, margin_start=36, margin_top=4, margin_bottom=8)
         waiting.append(Gtk.Spinner(spinning=True)); waiting.append(Gtk.Label(label=_("Lädt Interpreten …"), css_classes=["dim"]))
         outer.append(waiting); outer.waiting = waiting
@@ -1412,9 +1500,13 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             index.append(b)
         body.append(index)
         outer.append(body)
-        state = {"all": False}
+        state = {"all": False, "items": [], "fav": self.can_favorite("artist") and bool(self.app._setting("interpreten-nur-favoriten", False)), "ids": None}
 
         def rows(items):
+            state["items"] = items
+            # Card cfbba4ad (like Android): „Nur Favoriten“ – only the artists with a ★.
+            if state["fav"]:
+                items = [a for a in items if a.id in (state["ids"] or ())]
             out = []
             for letter, group in alpha_sections(items, lambda a: a.name):
                 out.append(letter); out.extend(group)
@@ -1458,6 +1550,17 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         except (TypeError, ValueError):
             pass
         run(self.server.artists, whole, lambda m: (waiting.set_visible(False), self.toast(m)))
+        if self.can_favorite("artist"):
+            def known(ids):
+                state["ids"] = ids
+                if state["fav"] and state["items"]:
+                    merge(rows(state["items"]))
+            self.favorite_ids(known)
+
+            def refilter(on):
+                state["fav"] = on
+                merge(rows(state["items"]))
+            head.append(self._fav_filter("interpreten-nur-favoriten", refilter))
         return self._page(_("Interpreten"), outer)
 
     def artist_page(self, artist_id):
@@ -1602,7 +1705,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 head.prepend(pic)
             if x.get("top"):
                 own["top"] = x["top"]
-                buttons.append(self._wrap(self._play_buttons(x["top"])))
+                buttons.append(self._wrap(self._play_buttons(x["top"], self._fav_button("artist", artist_id))))
                 heading(top, _("Top-Titel"))
                 top.append(self.track_list(x["top"], show_art=True))
             if x.get("similar"):
@@ -1841,7 +1944,14 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                     if line:
                         shared_text.set_label(line); shared.set_visible(True)
                 run(lambda: self.server.sharing(p.id), told, lambda _m: None)
-            info.append(self._play_buttons(tracks, self.playlist_menu(p, tracks)))
+            extra = self.playlist_menu(p, tracks)
+            star = self._fav_button("playlist", p.id)
+            if star is not None:
+                both = Gtk.Box(spacing=12); both.append(star)
+                if extra is not None:
+                    both.append(extra)
+                extra = both
+            info.append(self._play_buttons(tracks, extra))
             head.append(info)
             box.append(head)
             # Card eea4ee65: "Musik hinzufügen" right in the playlist (also an empty Mixtape), like Music.

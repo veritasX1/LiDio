@@ -830,6 +830,35 @@ class ScreensTest {
         shot("05-album-dunkel")
     }
 
+    /** Card cfbba4ad (Apple Music, point 7): ★ on an album page, then „Nur Favoriten“ in Alben shows only that album. */
+    @Test
+    fun aFavouriteAlbumIsFilteredInAlben() {
+        val starred = java.util.concurrent.CopyOnWriteArrayList<Triple<ItemKind, String, Boolean>>()
+        val fav = object : MusicServer by server {
+            override fun setFavoriteItem(kind: ItemKind, id: String, on: Boolean) = starred.add(Triple(kind, id, on))
+            override fun favoriteItems(): Set<String> = emptySet()
+            override fun favoriteAlbums(order: AlbumOrder) = server.albums(order).filter { a -> starred.any { it.second == a.id && it.third } }
+        }
+        val accounts = Accounts(context)
+        accounts.save(Account("test", ServerKind.Navidrome, "http://test", "test", "geheim", "Navidrome (Test)"))
+        val state = AppState(accounts, Playback(context)) { fav }.apply { probe = { _, _ -> true }; modern = false }
+        compose.setContent { LiDioTheme(dark = false) { LiDioApp(state) } }
+        state.open(Route.AlbumPage("a5"))
+        compose.waitUntil(3000) { compose.onAllNodesWithContentDescription("Favorit").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Favorit").performClick()
+        compose.waitUntil(3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); starred.isNotEmpty() }
+        assertEquals(Triple(ItemKind.Album, "a5", true), starred.single())
+        compose.onNodeWithContentDescription("Aus Favoriten entfernen").assertExists()
+
+        state.open(Route.Albums)
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Sortieren").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Sortieren").performClick()
+        compose.onNodeWithText("Nur Favoriten").performClick()
+        compose.waitUntil(3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); compose.onAllNodesWithText("Sampler Nr. 1").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(0, compose.onAllNodesWithText(server.albums(AlbumOrder.Newest).first { it.id != "a5" }.title).fetchSemanticsNodes().size)
+        state.accounts.context.getSharedPreferences("einstellungen", 0).edit().remove("albenNurFavoriten").commit()
+    }
+
     @Test
     fun compilationShowsTheArtists() {
         val state = state()

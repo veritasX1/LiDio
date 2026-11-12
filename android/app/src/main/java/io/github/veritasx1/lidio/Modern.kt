@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -296,6 +297,29 @@ fun TopGroup(content: @Composable androidx.compose.foundation.layout.RowScope.()
         }.glass(RoundedCornerShape(22.dp), 0.dp, blur = LocalLiGlas.current != null).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically, content = content)
     else androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, content = content)
+}
+
+/** Card cfbba4ad (Apple Music, point 7): ★ of an album, playlist or artist at the top of its page – on the server, at once on screen.
+ *  Only where the server keeps it (Emby/Jellyfin all three, Subsonic/Navidrome albums and artists). */
+@Composable
+fun FavoriteStar(state: AppState, server: MusicServer, kind: ItemKind, id: String) {
+    val can = server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin || (server.kind == ServerKind.Navidrome && kind != ItemKind.Playlist)
+    if (!can || id.isEmpty()) return
+    androidx.compose.runtime.LaunchedEffect(server) { state.playback.loadFavoriteItems(server) }
+    val on = state.playback.isFavoriteItem(id)
+    Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { state.playback.toggleFavoriteItem(server, kind, id) }
+        .semantics { contentDescription = if (on) tr("Aus Favoriten entfernen") else tr("Favorit") }, contentAlignment = Alignment.Center) {
+        SymbolIcon(Symbol.Star, Ink.tint, 22.dp, filled = on)
+    }
+}
+
+/** „Nur Favoriten“ at the top of a list (Interpreten, Playlists): ★ filled while it filters. */
+@Composable
+fun FavoritesFilter(on: Boolean, onToggle: () -> Unit) {
+    Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Switch, onClick = onToggle)
+        .semantics { contentDescription = tr("Nur Favoriten"); stateDescription = if (on) tr("An") else tr("Aus") }, contentAlignment = Alignment.Center) {
+        SymbolIcon(Symbol.Star, Ink.tint, 22.dp, filled = on)
+    }
 }
 
 /** Bottom of the "Modern" look: the mini player as a glass capsule, below it the tab bar as a glass pill and Search as its own

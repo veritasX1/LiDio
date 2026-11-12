@@ -55,6 +55,15 @@ def first_sound(key):
 REASONS = ("offline", "unavailable", "signin", "timeout")
 
 
+def closes_source(error):
+    """Whether a failure leaves the whole site alone for a while: its 429 or 401. A 403 is often one title (like Android)."""
+    e, text = error, ""
+    while e is not None:
+        text += " " + str(e).lower()
+        e = e.__cause__ or e.__context__
+    return any(w in text for w in ("http error 429", "too many requests", "sperrt gerade", "http error 401", "unauthorized", "lehnt ab"))
+
+
 def reason(error):
     """Why an internet title did not come: offline, unavailable, signin, timeout, blocked or refused (the same six as on Android)."""
     e, text = error, ""
@@ -64,10 +73,11 @@ def reason(error):
     if "sign in" in text or "not a bot" in text or "anmeld" in text:
         return "signin"
     # Michelle 12.11.: SoundCloud's „HTTP Error 429“ is a block, not a lost network (yt-dlp says „Unable to download …“).
-    if "429" in text or "too many requests" in text or "sperrt gerade" in text:
+    # Only the HTTP status – „429“ alone also matched title numbers (soundcloud:tracks:1142950, Michelle 12.11.).
+    if "http error 429" in text or "too many requests" in text or "sperrt gerade" in text:
         return "blocked"
     # Michelle 12.11.: next SoundCloud answered 401 – the source turns LiDio away; no network fault either.
-    if "http error 401" in text or "unauthorized" in text or "lehnt ab" in text:
+    if "http error 401" in text or "unauthorized" in text or "lehnt ab" in text or "http error 403" in text or "forbidden" in text:
         return "refused"
     if "antwortet nicht" in text or "timed out" in text or "timeout" in text:
         return "timeout"

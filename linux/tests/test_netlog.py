@@ -46,6 +46,11 @@ class BlockTest(unittest.TestCase):
         self.assertFalse(privat.blocked(host, now=1000 + privat.BLOCK_SECONDS))
         self.assertEqual("blocked", netlog.reason(Exception("Quelle sperrt gerade (zu viele Anfragen): soundcloud.com")))
         self.assertEqual("refused", netlog.reason(Exception("ERROR: [soundcloud:tracks] 1: Unable to download JSON metadata: HTTP Error 401: Unauthorized")))
+        # Michelle 12.11.: a title number with 429 in it is no block.
+        self.assertEqual("offline", netlog.reason(Exception("ERROR: [soundcloud:tracks:1142950] x: Temporary failure in name resolution (keine verbindung)")))
+        self.assertFalse(netlog.closes_source(Exception("ERROR: [soundcloud:tracks:1142950] x: Temporary failure in name resolution")))
+        self.assertEqual("refused", netlog.reason(Exception("ERROR: [youtube] x: HTTP Error 403: Forbidden")))
+        self.assertFalse(netlog.closes_source(Exception("ERROR: [youtube] x: HTTP Error 403: Forbidden")))
 
 
 if __name__ == "__main__":

@@ -539,7 +539,21 @@ class MoreMixin:
         new.connect("clicked", lambda *_a: self.new_playlist())
         top.append(new); box.append(top)
         lists = sorted(self._playlists, key=lambda p: p.name.casefold())
-        if not lists:
+        # Card cfbba4ad (like Android): „Nur Favoriten“ – the playlists with a ★; the page is built anew when it changes.
+        if self.can_favorite("playlist"):
+            fav = self._fav_filter("playlists-nur-favoriten", lambda _on: self.show_page("playlists"))
+            fav.set_margin_end(8); top.insert_child_after(fav, top.get_first_child().get_next_sibling())
+            if fav.get_active():
+                ids = (getattr(self, "_fav", None) or {}).get("ids")
+                if ids is None or self._fav.get("server") is not self.server:
+                    # Built anew only while this page is still the one shown.
+                    self.favorite_ids(lambda _ids: box.get_root() is not None and self.show_page("playlists"))
+                    ids = set()
+                lists = [p for p in lists if p.id in ids]
+                if not lists:
+                    box.append(Adw.StatusPage(icon_name="starred-symbolic", title=_("Noch keine Lieblingsplaylists"),
+                                              description=_("Tippe oben auf der Seite einer Playlist auf ★.")))
+        if not lists and not (self.can_favorite("playlist") and self.app._setting("playlists-nur-favoriten", False)):
             box.append(Adw.StatusPage(icon_name="view-list-symbolic", title=_("Noch keine Playlists"),
                                       description=_("„+“ oben legt eine an, oder ein Titel per Rechtsklick → „Zur Playlist hinzufügen“.")))
         grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, max_children_per_line=8, min_children_per_line=2,

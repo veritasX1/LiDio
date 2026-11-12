@@ -432,16 +432,23 @@ fun LibraryScreen(state: AppState, server: MusicServer) {
 fun ArtistsScreen(state: AppState, server: MusicServer) {
     // Card 1bf8600b: the list from last time shows at once (even after a restart), the fresh one replaces it quietly.
     val (artists, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:interpreten", server, state.generation, disk = ArtistsDisk) { server.artists() }
+    // Card cfbba4ad (Apple Music, point 7): „Nur Favoriten“ – the ★ of the artists' pages, remembered.
+    val prefs = remember { state.accounts.context.getSharedPreferences("einstellungen", android.content.Context.MODE_PRIVATE) }
+    val canFavorites = server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin || server.kind == ServerKind.Navidrome
+    var favOnly by remember { mutableStateOf(canFavorites && prefs.getBoolean("interpretenNurFavoriten", false)) }
+    if (canFavorites) LaunchedEffect(server) { state.playback.loadFavoriteItems(server) }
+    val favs = state.playback.favoriteItems.filterValues { it }.keys
     // Card 121e96f0: like Apple Music – sorted without the punctuation in front, sections A–Z and „#“, the index on the right,
     // no › (Apple Music has none with an index).
-    val sections = remember(artists.value) { artists.value?.let { list -> Alpha.sections(list) { it.name } } }
+    val sections = remember(artists.value, favOnly, favs) { artists.value?.let { list -> Alpha.sections(if (favOnly) list.filter { it.id in favs } else list) { it.name } } }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     Column(Modifier.fillMaxSize()) {
-        NavBar(state)
+        NavBar(state, trailing = if (!canFavorites) null else { { FavoritesFilter(favOnly) { favOnly = !favOnly; prefs.edit().putBoolean("interpretenNurFavoriten", favOnly).apply() } } })
         Box(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize().padding(end = if (sections != null) 18.dp else 0.dp), state = list, contentPadding = chromePadding()) {
                 largeTitle(tr("Interpreten"), topInset = false)
                 loading(artists, retry) { _ ->
+                    if (favOnly && sections.isNullOrEmpty()) item { EmptyState(Symbol.Star, tr("Noch keine Lieblingsinterpreten"), tr("Tippe oben auf der Seite eines Interpreten auf ★.")) }
                     sections?.forEach { (letter, rows) ->
                         stickyHeader(key = "abschnitt-$letter") { SectionLetter(letter) }
                         items(rows, key = { it.id }) { artist ->
@@ -468,6 +475,13 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
     val prefs = remember { state.accounts.context.getSharedPreferences("einstellungen", android.content.Context.MODE_PRIVATE) }
     var order by remember { mutableStateOf(runCatching { AlbumOrder.valueOf(prefs.getString("albenSortierung", "")!!) }.getOrDefault(AlbumOrder.Newest)) }
     var sortMenu by remember { mutableStateOf(false) }
+    // Card cfbba4ad (Apple Music, point 7): „Nur Favoriten“ beside the order, remembered like it.
+    val canFavorites = server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin || server.kind == ServerKind.Navidrome
+    var favOnly by remember { mutableStateOf(canFavorites && prefs.getBoolean("albenNurFavoriten", false)) }
+    val favorites = state.playback.favoriteItems.count { it.value }
+    val (favLoad, favRetry) = rememberCachedLoad("${state.account?.id}:${server.kind}:favalben:$order:$favOnly:$favorites:${state.generation}", server, order, favOnly, favorites) {
+        if (!favOnly) emptyList() else server.favoriteAlbums(order)
+    }
     val pages = rememberPages(server, state.generation, order) { offset, size -> server.albums(order, size, offset) }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     // Michelle 11.11.: at the very top a pull moves nothing, so no scroll comes – the pull past the start (the user's own finger,
@@ -492,12 +506,14 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
         if (sortMenu) MenuSheet(tr("Sortieren nach"), null, { sortMenu = false }) {
             val choices = listOf(AlbumOrder.Newest, AlbumOrder.Recent, AlbumOrder.Alphabetical, AlbumOrder.Artist, AlbumOrder.Year)
             choices.forEachIndexed { i, o ->
-                ListRow(o.label, separator = i < choices.lastIndex, onClick = { order = o; prefs.edit().putString("albenSortierung", o.name).apply(); sortMenu = false },
+                ListRow(o.label, separator = i < choices.lastIndex || canFavorites, onClick = { order = o; prefs.edit().putString("albenSortierung", o.name).apply(); sortMenu = false },
                     trailing = { if (o == order) SymbolIcon(Symbol.Check, Ink.tint, 16.dp, weight = 2.4f) })
             }
+            if (canFavorites) ListRow(tr("Nur Favoriten"), separator = false, onClick = { favOnly = !favOnly; prefs.edit().putBoolean("albenNurFavoriten", favOnly).apply(); sortMenu = false },
+                trailing = { if (favOnly) SymbolIcon(Symbol.Check, Ink.tint, 16.dp, weight = 2.4f) })
         }
         // Card 121e96f0: in alphabetical order the A–Z index on the right; a letter not loaded yet is asked of the server.
-        val canJump = order == AlbumOrder.Alphabetical && (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin)
+        val canJump = !favOnly && order == AlbumOrder.Alphabetical && (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin)
         val albumStarts = remember(server, order, state.generation) { java.util.concurrent.ConcurrentHashMap<String, Int>() }
         val albumSections = remember(pages.items) {
             val out = ArrayList<Pair<String, MutableList<Album>>>()
@@ -517,13 +533,19 @@ fun AlbumsScreen(state: AppState, server: MusicServer) {
         Box(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize().padding(end = if (canJump) 18.dp else 0.dp).nestedScroll(pullUp), state = list, contentPadding = chromePadding()) {
                 largeTitle(tr("Alben"), topInset = false)
-                item { Label(order.label, 13f, color = Ink.secondary, modifier = Modifier.padding(horizontal = 16.dp)) }
+                item { Label(if (favOnly) tr("Favoriten · {order}", "order" to order.label) else order.label, 13f, color = Ink.secondary, modifier = Modifier.padding(horizontal = 16.dp)) }
+                if (favOnly) {
+                    loading(favLoad, favRetry) { albums ->
+                        if (albums.isEmpty()) item { EmptyState(Symbol.Star, tr("Noch keine Lieblingsalben"), tr("Tippe oben auf einer Albumseite auf ★.")) }
+                        else albumGrid(state, server, albums)
+                    }
+                }
                 // Card 121e96f0 (Michelle: no headings in the grid): alphabetical – a heading per letter in the server's order.
-                if (order == AlbumOrder.Alphabetical) albumSections.forEach { (letter, albums) ->
+                else if (order == AlbumOrder.Alphabetical) albumSections.forEach { (letter, albums) ->
                     item(key = "abschnitt-$letter-${albums.first().id}") { SectionLetter(letter) }
                     albumGrid(state, server, albums)
                 } else albumGrid(state, server, pages.items)
-                pageFooter(pages)
+                if (!favOnly) pageFooter(pages)
             }
             // Michelle 11.11.: a second tap shortly after a jump got lost – while the jump loaded, the list was empty for a moment
             // and the index left with it. It stays now.
@@ -731,7 +753,14 @@ fun NameSheet(title: String, hint: String, onClose: () -> Unit, onDone: (String)
 fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = false) {
     // mixtapes: the section "Mixtapes" (card c9b15c67) – the same list, only the playlists shared as a Mixtape.
     val (all, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:playlists", server, state.generation) { server.playlists() }
-    val lists = if (!mixtapes) all else Load(all.value?.filter { it.mixtape }, all.error, all.loading)
+    // Card cfbba4ad (Apple Music, point 7): „Nur Favoriten“ – the ★ of the playlists' pages, remembered.
+    val prefs = remember { state.accounts.context.getSharedPreferences("einstellungen", android.content.Context.MODE_PRIVATE) }
+    val canFavorites = !mixtapes && (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin)
+    var favOnly by remember { mutableStateOf(canFavorites && prefs.getBoolean("playlistsNurFavoriten", false)) }
+    if (canFavorites) LaunchedEffect(server) { state.playback.loadFavoriteItems(server) }
+    val favs = state.playback.favoriteItems.filterValues { it }.keys
+    val lists = if (mixtapes) Load(all.value?.filter { it.mixtape }, all.error, all.loading)
+        else if (favOnly) Load(all.value?.filter { it.id in favs }, all.error, all.loading) else all
     val context = androidx.compose.ui.platform.LocalContext.current
     // Michelle 12.11. (card c3186684, „welche sieht Erika?“): the list knows every playlist's sharing, not only of those opened –
     // asked once a day in the background, one playlist a second (Emby on the Pi stays free), each answer kept at once.
@@ -781,7 +810,10 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
                 // A new Mixtape just for oneself: a name, an empty playlist marked as Mixtape – fill it with "Zur Playlist hinzufügen".
                 TopSymbolButton(Symbol.Plus, tr("Neues Mixtape")) { naming = true }
             }) else largeTitle(tr("Playlists"), topInset = false, trailing = {
-                TopSymbolButton(Symbol.Plus, tr("Playlist importieren")) { state.open(Route.Import) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (canFavorites) FavoritesFilter(favOnly) { favOnly = !favOnly; prefs.edit().putBoolean("playlistsNurFavoriten", favOnly).apply() }
+                    TopSymbolButton(Symbol.Plus, tr("Playlist importieren")) { state.open(Route.Import) }
+                }
             })
             // Card ad6de1a3: signed in at Spotify – the own playlists, private ones too.
             if (!mixtapes && spotifyIn) {
@@ -824,6 +856,7 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
             loading(lists, retry) { list ->
                 if (list.isEmpty()) item {
                     if (mixtapes) EmptyState(Symbol.Cassette, tr("Noch keine Mixtapes"), tr("„+“ oben legt eins an, oder eine Playlist lange drücken → „Als Mixtape-Link senden“."))
+                    else if (favOnly) EmptyState(Symbol.Star, tr("Noch keine Lieblingsplaylists"), tr("Tippe oben auf der Seite einer Playlist auf ★."))
                     else EmptyState(Symbol.Playlists, tr("Noch keine Playlists"), tr("„+“ oben holt eine Playlist von Deezer oder aus einer Datei auf deinen Server."))
                 }
                 items(list, key = { it.id }) { playlist ->
@@ -914,7 +947,7 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
     var ground by remember(route.id) { mutableStateOf<Color?>(null) }
     val trailing: (@Composable () -> Unit)? = load.value?.takeIf { server.kind != ServerKind.Local }?.let { {
         if (server.kind == ServerKind.Web) WebListButton(it.second.filter { t -> !state.playback.isUnavailable(t) }.map { t -> t.asHit(server) }, state, album = it.first)
-        else DownloadButton(state, server, it.second, it.first.title) } }
+        else TopGroup { FavoriteStar(state, server, ItemKind.Album, it.first.id); DownloadButton(state, server, it.second, it.first.title) } } }
     PageFrame(state, modern, ground, trailing, title = load.value?.first?.title ?: "") {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             loading(load, retry) { (album, all) ->
@@ -1011,8 +1044,9 @@ fun ArtistScreen(state: AppState, server: MusicServer, route: Route.ArtistPage) 
     val shareable = shown?.top.orEmpty().filter { !it.unavailable }
     // Olaf 12.11.: the artist's picture set by hand (Emby/Jellyfin) – beside „Teilen“ in one capsule.
     val canPicture = server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin
-    val trailing: (@Composable () -> Unit)? = if (shareable.isEmpty() && !canPicture) null else { {
+    val trailing: (@Composable () -> Unit)? = if (shareable.isEmpty() && !canPicture && server.kind != ServerKind.Navidrome) null else { {
         TopGroup {
+            if (server.kind != ServerKind.Web) FavoriteStar(state, server, ItemKind.Artist, route.id)
             if (canPicture) Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) {
                 state.open(Route.CoverCrop(route.id, shown?.artist?.name?.ifEmpty { null } ?: route.name))
             }.semantics { contentDescription = tr("Bild wählen …") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Albums, Ink.tint, 22.dp) }
@@ -1233,6 +1267,7 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                         else { order = it.second; newName = it.first.name; editing = true }
                     }
                 if (editing) return@TopGroup
+                FavoriteStar(state, server, ItemKind.Playlist, it.first.id)
                 if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin || server.kind == ServerKind.Navidrome)
                     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { teilen = true }.semantics { contentDescription = tr("Teilen") },
                         contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Share, Ink.tint, 24.dp) }
@@ -1366,11 +1401,17 @@ private fun LazyListScope.editRows(server: MusicServer, list: List<Track>, drag:
 @Composable
 fun SearchScreen(state: AppState, server: MusicServer) {
     val ink = Ink
-    var query by remember { mutableStateOf(state.searchFor ?: state.searchQuery) }
-    var asked by remember { mutableStateOf(query.trim()) }
-    LaunchedEffect(query) { state.searchQuery = query }
+    // Michelle 12.11. (b957ca48, 25 ms per frame while typing): the text is read only by the field – every letter recomposed the
+    // whole page (all its loads and the list) because the page itself read it here. The page follows the text through a flow
+    // and asks with it 300 ms after the last letter; whether the field is empty is a derived state that changes rarely.
+    val queryState = remember { mutableStateOf(state.searchFor ?: state.searchQuery) }
+    var query by queryState
+    var asked by remember { mutableStateOf(queryState.value.trim()) }
+    val queryEmpty by remember { androidx.compose.runtime.derivedStateOf { queryState.value.isEmpty() } }
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow { queryState.value }.collectLatest { q -> state.searchQuery = q; delay(300); asked = q.trim() }
+    }
     LaunchedEffect(state.searchFor) { state.searchFor?.let { query = it; asked = it; state.searchFor = null } }
-    LaunchedEffect(query) { delay(300); asked = query.trim() }
     // LiDio privat: "Im Netz" beside the own library, like Apple Music's "Apple Music | Deine Mediathek" (card 1843f577).
     val context = androidx.compose.ui.platform.LocalContext.current
     val engine = remember { Variant.engine(context) }
@@ -1532,7 +1573,7 @@ fun SearchScreen(state: AppState, server: MusicServer) {
             ScopeBar(scope, if (asked.isEmpty() || (web && !musicSearch)) listOf(SearchScope.Top) else SearchScope.entries, if (web) source else null,
                 onSource = { source = it; prefs.edit().putString("quelle", it.name).apply() }) { scope = it }
         }
-        if (asked.isEmpty() && query.isEmpty()) searchStart(state, genreServer, recent, genres.value.orEmpty(), onRecent = { query = it; asked = it },
+        if (asked.isEmpty() && queryEmpty) searchStart(state, genreServer, recent, genres.value.orEmpty(), onRecent = { query = it; asked = it },
             onClear = { recent = emptyList(); recentPrefs.edit().remove("zuletzt").apply() })
         else if (playlistSource) {
             if (asked.isNotEmpty()) loading(found, foundRetry) { lists ->

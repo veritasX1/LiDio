@@ -54,6 +54,12 @@ class NetStreamTest {
         // Michelle 12.11.: SoundCloud's block is no lost network.
         assertEquals(NetReason.Blocked, NetReason.of(Exception("ERROR: [soundcloud:tracks] 1: Unable to download JSON metadata: HTTP Error 429: Too Many Requests")))
         assertEquals(NetReason.Refused, NetReason.of(Exception("ERROR: [soundcloud:tracks] 1: Unable to download JSON metadata: HTTP Error 401: Unauthorized")))
+        // Michelle 12.11.: a title number with 429 in it is no block – a lost network stays a lost network.
+        assertEquals(NetReason.Offline, NetReason.of(Exception("ERROR: [soundcloud:tracks:1142950] x: Unable to download: <urlopen error [Errno -3] Temporary failure in name resolution> (keine verbindung)")))
+        assertFalse(NetReason.closesSource(Exception("ERROR: [soundcloud:tracks:1142950] x: Temporary failure in name resolution")))
+        assertEquals(NetReason.Refused, NetReason.of(Exception("ERROR: [youtube] x: Unable to download: HTTP Error 403: Forbidden")))
+        assertFalse(NetReason.closesSource(Exception("ERROR: [youtube] x: HTTP Error 403: Forbidden")))
+        assertTrue(NetReason.closesSource(Exception("ERROR: [soundcloud:tracks] 1: HTTP Error 401: Unauthorized")))
         // The pause LiDio keeps itself fails with the same reason.
         assertEquals(NetReason.Blocked, NetReason.of(java.io.IOException("Quelle sperrt gerade (zu viele Anfragen): soundcloud.com")))
         assertEquals(NetReason.Timeout, NetReason.of(java.net.SocketTimeoutException()))

@@ -201,6 +201,25 @@ class SubsonicServer(base: String, private val user: String, private val passwor
 
     override fun setFavorite(track: Track, on: Boolean): Boolean = runCatching { call(if (on) "star" else "unstar", "id" to track.id) }.isSuccess
 
+    // Subsonic stars albums and artists, not playlists.
+    override fun setFavoriteItem(kind: ItemKind, id: String, on: Boolean): Boolean = kind != ItemKind.Playlist && runCatching {
+        call(if (on) "star" else "unstar", (if (kind == ItemKind.Album) "albumId" else "artistId") to id) }.isSuccess
+
+    override fun favoriteAlbums(order: AlbumOrder): List<Album> =
+        call("getStarred2").optJSONObject("starred2")?.optJSONArray("album").objects().map(::album).let { all ->
+            when (order) {
+                AlbumOrder.Alphabetical -> all.sortedBy { it.title.lowercase() }
+                AlbumOrder.Artist -> all.sortedWith(compareBy({ it.artist.lowercase() }, { it.title.lowercase() }))
+                AlbumOrder.Year -> all.sortedByDescending { it.year ?: 0 }
+                else -> all
+            }
+        }
+
+    override fun favoriteItems(): Set<String>? = runCatching {
+        val s = call("getStarred2").optJSONObject("starred2")
+        (s?.optJSONArray("album").objects() + s?.optJSONArray("artist").objects()).mapNotNull { it.optString("id").ifEmpty { null } }.toSet()
+    }.getOrNull()
+
     override fun favorites(): List<Track> = call("getStarred2").optJSONObject("starred2")?.optJSONArray("song").objects().map(::track)
 
     /** Navidrome: similar titles (Last.fm, if set up there), else more by the same artist. */

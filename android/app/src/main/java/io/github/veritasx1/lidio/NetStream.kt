@@ -67,10 +67,22 @@ enum class NetReason {
         SignIn -> tr("YouTube verlangt Anmeldung")
         Timeout -> tr("Zeitüberschreitung")
         Blocked -> tr("Quelle sperrt gerade (zu viele Anfragen)")
-        Refused -> tr("Quelle lehnt ab (nicht angemeldet)")
+        Refused -> tr("Quelle lehnt ab")
     }
 
     companion object {
+        /** Whether a failure leaves the whole site alone for a while: its 429 or 401 – a 403 is often one title (a region, an
+         *  address run out), so YouTube stays open after one. */
+        fun closesSource(e: Throwable?): Boolean {
+            var t: Throwable? = e
+            while (t != null) {
+                val m = (t.message ?: "").lowercase()
+                if ("http error 429" in m || "too many requests" in m || "sperrt gerade" in m || "http error 401" in m || "unauthorized" in m || "lehnt ab" in m) return true
+                t = t.cause
+            }
+            return false
+        }
+
         /** Reads the reason out of whatever went wrong (the loader's words, the network's exceptions). */
         fun of(e: Throwable?): NetReason {
             var t: Throwable? = e
@@ -79,9 +91,11 @@ enum class NetReason {
                 if (t is java.net.SocketTimeoutException || t is java.util.concurrent.TimeoutException) return Timeout
                 val m = (t.message ?: "").lowercase()
                 // Michelle 12.11.: SoundCloud's „HTTP Error 429“ came out as „Kein Netz“ (yt-dlp says „Unable to download …“).
-                if ("429" in m || "too many requests" in m || "sperrt gerade" in m) return Blocked
-                // Michelle 12.11.: next SoundCloud answered 401 – the source turns LiDio away; no network fault either.
-                if ("http error 401" in m || "unauthorized" in m || "lehnt ab" in m) return Refused
+                // Michelle 12.11.: only the HTTP status – „429“ alone also matched title numbers (soundcloud:tracks:1142950).
+                if ("http error 429" in m || "too many requests" in m || "sperrt gerade" in m) return Blocked
+                // Michelle 12.11.: next SoundCloud answered 401 – the source turns LiDio away; no network fault either. 403 the same
+                // (YouTube's usual refusal), but that one does not close the whole source (see closesSource).
+                if ("http error 401" in m || "unauthorized" in m || "lehnt ab" in m || "http error 403" in m || "forbidden" in m) return Refused
                 if ("sign in" in m || "not a bot" in m || "anmeld" in m) return SignIn
                 if ("unable to resolve host" in m || "network is unreachable" in m || "keine verbindung" in m || "kein netz" in m) return Offline
                 if ("timed out" in m || "timeout" in m || "zeitüberschreitung" in m) return Timeout
@@ -183,7 +197,7 @@ object NetStream {
             return part
         } catch (e: Throwable) {
             val why = NetReason.of(e)
-            if (why == NetReason.Blocked || why == NetReason.Refused) { refusedBy[host] = why == NetReason.Refused; block(host) }
+            if (NetReason.closesSource(e)) { refusedBy[host] = why == NetReason.Refused; block(host) }
             NetLog.failed(page, why, SystemClock.elapsedRealtime() - start)
             mine.completeExceptionally(e)
             throw e

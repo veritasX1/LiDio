@@ -452,6 +452,29 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         Http.send(if (on) "POST" else "DELETE", "$base/Users/$userId/FavoriteItems/${track.id}", if (on) "" else null, "application/json", headers)
     }.isSuccess
 
+    override fun setFavoriteItem(kind: ItemKind, id: String, on: Boolean): Boolean = runCatching {
+        Http.send(if (on) "POST" else "DELETE", "$base/Users/$userId/FavoriteItems/$id", if (on) "" else null, "application/json", headers)
+    }.isSuccess
+
+    override fun favoriteAlbums(order: AlbumOrder): List<Album> {
+        val (sort, direction) = when (order) {
+            AlbumOrder.Alphabetical -> "SortName" to "Ascending"
+            AlbumOrder.Artist -> "AlbumArtist,SortName" to "Ascending"
+            AlbumOrder.Year -> "ProductionYear,SortName" to "Descending"
+            else -> "DateCreated" to "Descending"
+        }
+        return items("IncludeItemTypes" to "MusicAlbum", "Filters" to "IsFavorite", "Fields" to ALBUM_FIELDS, "SortBy" to sort, "SortOrder" to direction)
+            .let(::albums)
+    }
+
+    /** Albums and playlists from the items, album artists from their own list (Emby keeps artists apart). */
+    override fun favoriteItems(): Set<String>? = runCatching {
+        val items = items("IncludeItemTypes" to "MusicAlbum,Playlist", "Filters" to "IsFavorite", "Fields" to "", "EnableImages" to false).map { it.id() }
+        val artists = get("/Artists/AlbumArtists", "UserId" to userId, "Recursive" to true, "Filters" to "IsFavorite", "EnableImages" to false,
+            "EnableUserData" to false).arr("Items").objects().map { it.id() }
+        (items + artists).toSet()
+    }.getOrNull()
+
     override fun favorites(): List<Track> =
         items("IncludeItemTypes" to "Audio", "Filters" to "IsFavorite", "SortBy" to "DatePlayed,SortName", "SortOrder" to "Descending").map(::track)
 

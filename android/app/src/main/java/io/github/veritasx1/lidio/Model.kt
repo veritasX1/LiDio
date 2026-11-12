@@ -3,6 +3,9 @@ package io.github.veritasx1.lidio
 import io.github.veritasx1.lidio.i18n.tr
 
 /** What a music server offers – the same few things for Navidrome, Jellyfin and Emby, so the screens never ask which one. */
+/** What a ★ is on besides a title (card cfbba4ad). */
+enum class ItemKind { Album, Playlist, Artist }
+
 data class Artist(val id: String, val name: String, val albumCount: Int = 0, val coverId: String? = null)
 
 data class Album(val id: String, val title: String, val artist: String, val artistId: String? = null, val year: Int? = null,
@@ -307,6 +310,12 @@ interface MusicServer {
     fun setFavorite(track: Track, on: Boolean): Boolean = false
     /** The favourite titles ("Lieblingstitel" in the Mediathek). */
     fun favorites(): List<Track> = emptyList()
+    /** Card cfbba4ad (Apple Music, point 7): the ★ on albums, playlists and artists, kept on the server. False where it can't. */
+    fun setFavoriteItem(kind: ItemKind, id: String, on: Boolean): Boolean = false
+    /** The ids of the favourite albums, playlists and artists – for „Nur Favoriten“ in the Mediathek. Null where the server keeps none. */
+    fun favoriteItems(): Set<String>? = null
+    /** „Nur Favoriten“ in Alben: the favourite albums in this order (there are few – no pages). */
+    fun favoriteAlbums(order: AlbumOrder): List<Album> = emptyList()
     /** Autoplay ∞: titles like this one, to go on with when the queue ends. */
     fun similar(track: Track, count: Int = 30): List<Track> = emptyList()
 

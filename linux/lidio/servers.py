@@ -580,6 +580,25 @@ class MediaBrowser:
     def set_favorite(self, track, on):
         _request(f"{self.base}/Users/{self.user_id}/FavoriteItems/{track.id}", self._auth(), b"" if on else None, "POST" if on else "DELETE")
 
+    # Card cfbba4ad (Apple Music, point 7, like Android): ★ on albums, playlists and artists – kind is "album", "playlist", "artist".
+    favorite_kinds = ("album", "playlist", "artist")
+
+    def set_favorite_item(self, kind, item_id, on):
+        _request(f"{self.base}/Users/{self.user_id}/FavoriteItems/{item_id}", self._auth(), b"" if on else None, "POST" if on else "DELETE")
+
+    def favorite_items(self):
+        """The ids of the favourite albums, playlists and album artists (Emby keeps artists apart)."""
+        items = [j["Id"] for j in self._items(IncludeItemTypes="MusicAlbum,Playlist", Filters="IsFavorite", Fields="", EnableImages="false")]
+        artists = [j["Id"] for j in self._get("/Artists/AlbumArtists", UserId=self.user_id, Recursive="true", Filters="IsFavorite",
+                                              EnableImages="false", EnableUserData="false").get("Items", [])]
+        return set(items + artists)
+
+    def favorite_albums(self, order="newest"):
+        sort = {"title": ("SortName", "Ascending"), "artist": ("AlbumArtist,SortName", "Ascending"),
+                "year": ("ProductionYear,SortName", "Descending")}.get(order, ("DateCreated", "Descending"))
+        return [self._album(j) for j in self._items(IncludeItemTypes="MusicAlbum", Filters="IsFavorite", Fields=self.ALBUM_FIELDS,
+                                                    SortBy=sort[0], SortOrder=sort[1])]
+
     def similar(self, track, count=30):
         return [self._track(j) for j in self._get(f"/Items/{track.id}/InstantMix", UserId=self.user_id, Limit=count, Fields=self.TRACK_FIELDS)
                 .get("Items", []) if j["Id"] != track.id]
@@ -828,6 +847,26 @@ class Subsonic:
 
     def set_favorite(self, track, on):
         self._call("star" if on else "unstar", id=track.id)
+
+    # Subsonic stars albums and artists, not playlists (like Android).
+    favorite_kinds = ("album", "artist")
+
+    def set_favorite_item(self, kind, item_id, on):
+        self._call("star" if on else "unstar", **({"albumId": item_id} if kind == "album" else {"artistId": item_id}))
+
+    def favorite_items(self):
+        s = self._call("getStarred2")["starred2"]
+        return {j["id"] for j in s.get("album", []) + s.get("artist", [])}
+
+    def favorite_albums(self, order="newest"):
+        albums = [self._album(j) for j in self._call("getStarred2")["starred2"].get("album", [])]
+        if order == "title":
+            albums.sort(key=lambda a: a.title.lower())
+        elif order == "artist":
+            albums.sort(key=lambda a: (a.artist.lower(), a.title.lower()))
+        elif order == "year":
+            albums.sort(key=lambda a: -(a.year or 0))
+        return albums
 
     def similar(self, track, count=30):
         try:

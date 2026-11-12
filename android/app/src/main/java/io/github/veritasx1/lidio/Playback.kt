@@ -255,10 +255,10 @@ class Playback(private val context: Context) {
                     // hold it, and every try raised the source's block. Paused → no next title; a source that blocks, or the
                     // second failure in a row without a sound between, ends it with one clear message.
                     failedRun++
-                    if (now != null && now.path?.startsWith("https://") == true && (!c.playWhenReady || reason == NetReason.Blocked || reason == NetReason.Refused || failedRun >= 2)) {
+                    if (now != null && now.path?.startsWith("https://") == true && (!c.playWhenReady || NetReason.closesSource(e) || failedRun >= 2)) {
                         if (c.playWhenReady) c.pause()
                         if (loading == now.id) loading = null
-                        error = if (reason == NetReason.Refused) tr("Wiedergabe angehalten: Die Quelle lehnt LiDio gerade ab. Meist hilft ein Update – bis dahin andere Quellen nutzen.")
+                        error = if (reason == NetReason.Refused && NetReason.closesSource(e)) tr("Wiedergabe angehalten: Die Quelle lehnt LiDio gerade ab. Meist hilft ein Update – bis dahin andere Quellen nutzen.")
                             else if (reason == NetReason.Blocked) tr("Wiedergabe angehalten: Die Quelle sperrt gerade (zu viele Anfragen). Bitte in ein paar Minuten erneut versuchen.")
                             else tr("Wiedergabe angehalten: „{title}“ – {why}.", "title" to now.title, "why" to reason.text())
                         return
@@ -345,6 +345,26 @@ class Playback(private val context: Context) {
     fun move(from: Int, to: Int) { controller?.run { if (from in 0 until mediaItemCount && to in 0 until mediaItemCount) moveMediaItem(from, to) }; refresh() }
 
     fun isFavorite(track: Track) = favorites[track.id] ?: track.favorite ?: false
+
+    /** Card cfbba4ad (Apple Music, point 7): the ★ of albums, playlists and artists – asked of the server once per server, then
+     *  changed here at once and on the server behind it (like the titles' ★). */
+    val favoriteItems = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+    var favoriteItemsFor by mutableStateOf<MusicServer?>(null)
+        private set
+    fun loadFavoriteItems(server: MusicServer) {
+        if (favoriteItemsFor === server) return
+        favoriteItemsFor = server
+        Thread {
+            val ids = runCatching { server.favoriteItems() }.getOrNull() ?: return@Thread
+            context.mainExecutor.execute { if (favoriteItemsFor === server) { favoriteItems.clear(); ids.forEach { favoriteItems[it] = true } } }
+        }.start()
+    }
+    fun isFavoriteItem(id: String) = favoriteItems[id] == true
+    fun toggleFavoriteItem(server: MusicServer, kind: ItemKind, id: String) {
+        val on = !isFavoriteItem(id)
+        favoriteItems[id] = on
+        Thread { if (!runCatching { server.setFavoriteItem(kind, id, on) }.getOrDefault(false)) context.mainExecutor.execute { favoriteItems[id] = !on } }.start()
+    }
     /** ★: at once on screen, then on the server (Played.server – the one the title came from). */
     fun toggleFavorite(track: Track, server: MusicServer? = Played.server) {
         val on = !isFavorite(track)
