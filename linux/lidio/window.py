@@ -1222,13 +1222,15 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             text = _("Aus Favoriten entfernen") if on else _("Favorit")
             b.set_tooltip_text(text); b.update_property([Gtk.AccessibleProperty.LABEL], [text])
         show(False)
-        self.favorite_ids(lambda ids: show(item_id in ids))
+        b.touched = False
+        # Like Android: a click before the server's list came wins over that list.
+        self.favorite_ids(lambda ids: None if b.touched else show(item_id in ids))
         server = self.server
 
         def toggled(btn):
             if btn.busy:
                 return
-            on = btn.get_active(); show(on)
+            on = btn.get_active(); show(on); btn.touched = True
             ids = (self._fav or {}).get("ids")
             if ids is not None:
                 (ids.add if on else ids.discard)(item_id)
