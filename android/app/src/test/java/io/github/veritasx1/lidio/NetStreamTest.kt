@@ -53,6 +53,8 @@ class NetStreamTest {
         assertEquals(NetReason.SignIn, NetReason.of(Exception("ERROR: [youtube] x: Sign in to confirm you're not a bot")))
         // Michelle 12.11.: SoundCloud's block is no lost network.
         assertEquals(NetReason.Blocked, NetReason.of(Exception("ERROR: [soundcloud:tracks] 1: Unable to download JSON metadata: HTTP Error 429: Too Many Requests")))
+        // The pause LiDio keeps itself fails with the same reason.
+        assertEquals(NetReason.Blocked, NetReason.of(java.io.IOException("Quelle sperrt gerade (zu viele Anfragen): soundcloud.com")))
         assertEquals(NetReason.Timeout, NetReason.of(java.net.SocketTimeoutException()))
         assertEquals(NetReason.Unavailable, NetReason.of(Exception("Video unavailable")))
     }
@@ -110,5 +112,17 @@ class NetStreamTest {
         assertTrue(body.contentEquals(read.toByteArray()))
         assertTrue(server.ranges.toString(), "bytes=65536-" in server.ranges)
         server.socket.close()
+    }
+
+    @org.junit.Test
+    fun aBlockingSourceIsLeftAloneForAWhile() {
+        // Michelle 12.11.: after SoundCloud's 429 the next titles ahead must not ask again at once.
+        assertEquals("soundcloud.com", NetStream.hostOf("https://m.soundcloud.com/artist/title"))
+        val host = "test-sperre.example"
+        assertEquals(false, NetStream.blocked(host, now = 1_000L))
+        NetStream.block(host, now = 1_000L)
+        assertEquals(true, NetStream.blocked(host, now = 1_000L + NetStream.BLOCK_MS - 1))
+        assertEquals(false, NetStream.blocked(host, now = 1_000L + NetStream.BLOCK_MS))
+        assertEquals(false, NetStream.blocked("youtube.com", now = 2_000L))
     }
 }

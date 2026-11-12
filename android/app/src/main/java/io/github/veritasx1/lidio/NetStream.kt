@@ -149,9 +149,24 @@ object NetStream {
 
     fun isKnown(context: Context, page: String) = cached(context, page) != null
 
+    /** How long a blocking source (HTTP 429) is left alone. */
+    const val BLOCK_MS = 10 * 60_000L
+    private val blockedUntil = ConcurrentHashMap<String, Long>()
+    internal fun hostOf(page: String): String = runCatching { java.net.URI(page).host }.getOrNull()?.removePrefix("www.")?.removePrefix("m.") ?: ""
+    internal fun block(host: String, now: Long = SystemClock.elapsedRealtime()) { if (host.isNotEmpty()) blockedUntil[host] = now + BLOCK_MS }
+    internal fun blocked(host: String, now: Long = SystemClock.elapsedRealtime()): Boolean {
+        val until = blockedUntil[host] ?: return false
+        if (now < until) return true
+        blockedUntil.remove(host, until); return false
+    }
+
     /** The sound's address – from the phone, or the one being fetched already, or fetched now (blocking). */
     fun resolve(context: Context, page: String, early: Boolean = false): StreamPart {
         cached(context, page)?.let { NetLog.resolved(page, "speicher", 0, early); return it }
+        // Michelle 12.11. (SoundCloud 429): a source that blocks is left alone for a while – asking on (the next titles ahead,
+        // the next tap) only keeps the block up. Fails at once with the same reason.
+        val host = hostOf(page)
+        if (blocked(host)) throw java.io.IOException("Quelle sperrt gerade (zu viele Anfragen): $host")
         val mine = CompletableFuture<StreamPart>()
         val other = running.putIfAbsent(page, mine)
         if (other != null) return try { other.get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e }
@@ -163,7 +178,9 @@ object NetStream {
             mine.complete(part)
             return part
         } catch (e: Throwable) {
-            NetLog.failed(page, NetReason.of(e), SystemClock.elapsedRealtime() - start)
+            val why = NetReason.of(e)
+            if (why == NetReason.Blocked) block(host)
+            NetLog.failed(page, why, SystemClock.elapsedRealtime() - start)
             mine.completeExceptionally(e)
             throw e
         } finally { running.remove(page, mine) }

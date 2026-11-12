@@ -34,5 +34,18 @@ class NetLogTest(unittest.TestCase):
         self.assertEqual("blocked", netlog.reason(Exception("ERROR: [soundcloud:tracks] 1: Unable to download JSON metadata: HTTP Error 429: Too Many Requests")))
 
 
+class BlockTest(unittest.TestCase):
+    def test_a_blocking_source_is_left_alone_for_a_while(self):
+        # Michelle 12.11. (like Android): after SoundCloud's 429 the next titles must not ask again at once.
+        from lidio import privat
+        self.assertEqual("soundcloud.com", privat.host_of("https://m.soundcloud.com/artist/title"))
+        host = "test-sperre.example"
+        self.assertFalse(privat.blocked(host, now=1000))
+        privat.block(host, now=1000)
+        self.assertTrue(privat.blocked(host, now=1000 + privat.BLOCK_SECONDS - 1))
+        self.assertFalse(privat.blocked(host, now=1000 + privat.BLOCK_SECONDS))
+        self.assertEqual("blocked", netlog.reason(Exception("Quelle sperrt gerade (zu viele Anfragen): soundcloud.com")))
+
+
 if __name__ == "__main__":
     unittest.main()
