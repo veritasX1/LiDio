@@ -157,7 +157,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.set_default_size(1240, 800)
         self.set_size_request(760, 520)
         self._playlists, self._downloads = [], []
-        self.search_scope, self.web_source = "mine", "music"
+        self.search_scope, self.web_source = "mine", "all"      # like Android: „Alle Quellen“ first
         if PRIVAT:
             PRIVAT_UI.follow(app.player)
             app.offline.extra = PRIVAT.copy_of
