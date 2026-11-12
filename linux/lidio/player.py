@@ -284,6 +284,49 @@ class Player:
     def jump(self, queue_index):
         self.index = self.order.index(queue_index); self._load()
 
+    # ---------- output device (Michelle 12.11., gap 41, like Android's „Ausgabegerät“) ----------
+    @staticmethod
+    def outputs():
+        """The sound outputs GStreamer sees (PipeWire/PulseAudio sinks): [(name shown, device)]."""
+        mon = Gst.DeviceMonitor.new()
+        mon.add_filter("Audio/Sink", None)
+        mon.start()
+        try:
+            devices = mon.get_devices()
+        finally:
+            mon.stop()
+        # Each output comes through PipeWire, PulseAudio and raw ALSA – the sound server's one counts (it mixes with the rest of
+        # the desktop); raw ALSA only when there is no sound server. Each name once.
+        def kind(d):
+            try:
+                return d.create_element(None).get_factory().get_name()
+            except Exception:      # noqa: BLE001
+                return ""
+        found = [(d.get_display_name(), d, kind(d)) for d in devices]
+        best = next((k for k in ("pipewiresink", "pulsesink") if any(x[2] == k for x in found)), None)
+        out, seen = [], set()
+        for name, d, k in found:
+            if (best is None or k == best) and name not in seen:
+                seen.add(name); out.append((name, d))
+        return out
+
+    def set_output(self, device):
+        """device None: the system's choice again. Playing goes on from the same place."""
+        pos, was = self.position(), self.playing
+        sink = device.create_element(None) if device is not None else None
+        self.output_name = device.get_display_name() if device is not None else None
+        self.playbin.set_state(Gst.State.NULL)
+        self.playbin.set_property("audio-sink", sink)
+        if self.current is None:
+            return
+        self.playbin.set_state(Gst.State.PAUSED)
+        self.playbin.get_state(2 * Gst.SECOND)
+        if pos:
+            self.seek(pos)
+        if was:
+            self.playbin.set_state(Gst.State.PLAYING)
+        self._changed("state")
+
     def seek(self, seconds):
         # ACCURATE, not KEY_UNIT (card aebf165c): WebM/Opus landed about 9 s early; for audio the exact place costs nothing.
         # With the speed (card 483109af) the seek carries the rate, so spooling does not drop back to 1×.

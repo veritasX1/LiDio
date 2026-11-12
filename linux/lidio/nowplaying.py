@@ -206,7 +206,13 @@ class NowPlaying(Gtk.Overlay):
                                         tooltip_text=_("Größerer Liedtext"), css_classes=["flat", "circular", "np-extra"])
         self.big_btn.update_property([Gtk.AccessibleProperty.LABEL], [_("Größerer Liedtext")])
         self.big_btn.connect("toggled", self._toggle_big)
-        for b in (self.star, self.lyrics_btn, self.big_btn, queue, more):
+        # Gap 41 (like Android): where the sound goes – the system's choice or one of the outputs.
+        out = Gtk.MenuButton(child=Gtk.Image(icon_name="audio-speakers-symbolic", pixel_size=20), tooltip_text=_("Ausgabegerät"),
+                             css_classes=["flat", "circular", "np-extra"])
+        out.update_property([Gtk.AccessibleProperty.LABEL], [_("Ausgabegerät")])
+        out_pop = Gtk.Popover(); out.set_popover(out_pop)
+        out_pop.connect("show", lambda *_a: self._fill_outputs(out_pop))
+        for b in (self.star, self.lyrics_btn, self.big_btn, out, queue, more):
             extras.append(b)
         left.append(extras)
         body.append(left)
@@ -328,6 +334,22 @@ class NowPlaying(Gtk.Overlay):
             b.held = False; b.held_until = time.monotonic() + 0.4
         hold.connect("pressed", pressed); hold.connect("end", stop); hold.connect("cancelled", stop)
         b.add_controller(hold)
+
+    def _fill_outputs(self, pop):
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        col.append(Gtk.Label(label=_("Ausgabegerät"), xalign=0, css_classes=["dim", "caption"], margin_start=8, margin_top=4, margin_bottom=4))
+        current = getattr(self.player, "output_name", None)
+        first = None
+        try:
+            outs = self.player.outputs()
+        except Exception:      # noqa: BLE001 – then only the system's choice
+            outs = []
+        for name, dev in [(_("Wie im System eingestellt"), None)] + outs:
+            b = Gtk.CheckButton(label=name, group=first, active=(name == current) if dev is not None else current is None, margin_start=4)
+            first = first or b
+            b.connect("toggled", lambda btn, dev=dev: btn.get_active() and (pop.popdown(), self.player.set_output(dev)))
+            col.append(b)
+        pop.set_child(col)
 
     def _toggle_big(self, b):
         on = b.get_active()
