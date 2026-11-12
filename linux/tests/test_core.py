@@ -1083,5 +1083,36 @@ class LaderNoteTest(unittest.TestCase):
         self.assertEqual(out, ["Downloading took over 10 minutes – stopped.", "Download failed: HTTP Error 403",
                                "Download failed: yt-dlp delivered no file and gave no reason.", "irgendwas"])
 
+
+class RecentByTitlesTest(unittest.TestCase):
+    """Olaf 12.11. (card 3c35d35b, „lickety jams … seit wochen nicht gehört“): Emby keeps no play state for albums – „Zuletzt
+    gespielt“ comes from the titles played last, each album once, in that order."""
+
+    def test_albums_of_the_titles_played_last(self):
+        import http.server, json, threading, urllib.parse
+        asked = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _send(self, obj):
+                b = json.dumps(obj).encode(); self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+
+            def do_GET(self):
+                q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                asked.append(q)
+                if q.get("IncludeItemTypes") == ["Audio"]:
+                    return self._send({"Items": [{"Id": "t1", "AlbumId": "B"}, {"Id": "t2", "AlbumId": "B"}, {"Id": "t3", "AlbumId": "A"}, {"Id": "t4", "AlbumId": "C"}]})
+                ids = q.get("Ids", [""])[0].split(",")
+                return self._send({"Items": [{"Id": i, "Name": "Album " + i, "Type": "MusicAlbum"} for i in reversed(ids)]})
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        m = MediaBrowser("emby", f"127.0.0.1:{srv.server_port}", "u", "tok", "dev")
+        self.assertEqual([a.id for a in m.albums("recent", 2)], ["B", "A"])
+        self.assertEqual(asked[0]["SortBy"], ["DatePlayed"]); self.assertEqual(asked[0]["Filters"], ["IsPlayed"])
+        self.assertEqual([a.id for a in m.albums("frequent", 5)], ["B", "A", "C"])
+
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()

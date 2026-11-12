@@ -254,10 +254,30 @@ class MediaBrowser:
                      j.get("ChildCount") or 0)
 
     def albums(self, order="newest", size=100, offset=0):
+        # Olaf 12.11. (card 3c35d35b): Emby keeps no play state for albums – recent and frequent come from the titles.
+        if order in ("recent", "frequent"):
+            return self._albums_by_titles(order == "recent", size, offset)
         sort = {"newest": ("DateCreated", "Descending"), "recent": ("DatePlayed", "Descending"), "title": ("SortName", "Ascending"),
                 "frequent": ("PlayCount", "Descending"), "artist": ("AlbumArtist,SortName", "Ascending"), "year": ("ProductionYear,SortName", "Descending")}[order]
         return [self._album(j) for j in self._items(IncludeItemTypes="MusicAlbum", Fields=self.ALBUM_FIELDS, SortBy=sort[0], SortOrder=sort[1],
                                                     Limit=size, StartIndex=offset)]
+
+    def _albums_by_titles(self, recent, size, offset):
+        ids, start = [], 0
+        while len(ids) < offset + size and start < 1000:
+            page = self._items(IncludeItemTypes="Audio", Filters="IsPlayed", SortBy="DatePlayed" if recent else "PlayCount,DatePlayed",
+                               SortOrder="Descending", Fields="AlbumId", Limit=200, StartIndex=start)
+            for j in page:
+                if j.get("AlbumId") and j["AlbumId"] not in ids:
+                    ids.append(j["AlbumId"])
+            if len(page) < 200:
+                break
+            start += 200
+        wanted = ids[offset:offset + size]
+        if not wanted:
+            return []
+        by_id = {a.id: a for a in (self._album(j) for j in self._items(Ids=",".join(wanted), Fields=self.ALBUM_FIELDS))}
+        return [by_id[i] for i in wanted if i in by_id]
 
     def album(self, album_id):
         a = self._album(self._get(f"/Users/{self.user_id}/Items/{album_id}"))

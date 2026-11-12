@@ -303,9 +303,11 @@ fun TrackRow(state: AppState, server: MusicServer, track: Track, number: Int? = 
 
 @Composable
 fun StartScreen(state: AppState, server: MusicServer) {
-    val (recent, retryRecent) = rememberLoad(server, state.generation) { server.albums(AlbumOrder.Recent, 20) }
+    // Michelle 12.11.: with „Hörverlauf verwenden“ off, Start shows nothing that comes from one's listening.
+    val history = state.playback.settings.useHistory
+    val (recent, retryRecent) = rememberLoad(server, state.generation, history) { if (history) server.albums(AlbumOrder.Recent, 20) else emptyList() }
     val (newest, retryNewest) = rememberLoad(server, state.generation) { server.albums(AlbumOrder.Newest, 20) }
-    val (frequent, _) = rememberLoad(server, state.generation) { server.albums(AlbumOrder.Frequent, 20) }
+    val (frequent, _) = rememberLoad(server, state.generation, history) { if (history) server.albums(AlbumOrder.Frequent, 20) else emptyList() }
     val (lists, retryLists) = rememberLoad(server, state.generation) { if (server.kind == ServerKind.Web) server.playlists() else emptyList() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
         largeTitle(tr("Start"))

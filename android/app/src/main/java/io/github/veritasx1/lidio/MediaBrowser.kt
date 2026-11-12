@@ -123,6 +123,9 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
             .filterNot(::various).filterNot { name != null && it.str("Name").equals(name, true) }.map(::artist).take(12) }.getOrDefault(emptyList())
 
     override fun albums(order: AlbumOrder, size: Int, offset: Int): List<Album> {
+        // Olaf 12.11. (card 3c35d35b, „lickety jams … seit wochen nicht gehört“): Emby keeps no play state for albums (LiDio reports
+        // titles), so „DatePlayed“ on albums was frozen. Recent and frequent come from the titles, their albums in that order.
+        if (order == AlbumOrder.Recent || order == AlbumOrder.Frequent) return albumsByTitles(order == AlbumOrder.Recent, size, offset)
         val (sort, direction) = when (order) {
             AlbumOrder.Newest -> "DateCreated" to "Descending"
             AlbumOrder.Recent -> "DatePlayed" to "Descending"
@@ -133,6 +136,23 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         }
         return items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "SortBy" to sort, "SortOrder" to direction, "Limit" to size, "StartIndex" to offset)
             .let(::albums)
+    }
+
+    private fun albumsByTitles(recent: Boolean, size: Int, offset: Int): List<Album> {
+        val ids = LinkedHashSet<String>()
+        var start = 0
+        // The titles in that order, a few hundred at most, until there are enough different albums.
+        while (ids.size < offset + size && start < 1000) {
+            val page = items("IncludeItemTypes" to "Audio", "Filters" to "IsPlayed", "SortBy" to (if (recent) "DatePlayed" else "PlayCount,DatePlayed"),
+                "SortOrder" to "Descending", "Fields" to "AlbumId", "Limit" to 200, "StartIndex" to start)
+            page.forEach { j -> j.str("AlbumId")?.let(ids::add) }
+            if (page.size < 200) break
+            start += 200
+        }
+        val wanted = ids.drop(offset).take(size)
+        if (wanted.isEmpty()) return emptyList()
+        val byId = items("Ids" to wanted.joinToString(","), "Fields" to ALBUM_FIELDS).let(::albums).associateBy { it.id }
+        return wanted.mapNotNull { byId[it] }
     }
 
     /** A merged album ("a+b+c", card 358c962b) brings all its parts, and so does a part opened on its own (from a title, an

@@ -759,12 +759,15 @@ class MoreMixin:
                     slots[key].append(self.problem_banner(text)); self.glass_inset(slots[key])
                 self.toast(text)
             run(lambda: self.server.albums(key, 20), show, failed)
-        albums("recent", _("Zuletzt gespielt"))
+        history = self.app._setting("hoerverlauf", True)      # Michelle 12.11.: off – nothing from one's listening on Start
+        if history:
+            albums("recent", _("Zuletzt gespielt"))
         heading(slots["mixes"], _("Mixe für dich"))
         slots["mixes"].append(shelf([self._mix_tile(_("Lieblings-Mix"), _("Deine Favoriten und Ähnliches"), "favoriten", "mix-pink"),
                                      self._mix_tile(_("Neu entdecken"), _("Noch nie gehört"), "entdecken", "mix-blue")]))
         albums("newest", _("Neu hinzugefügt"))
-        albums("frequent", _("Oft gehört"))
+        if history:
+            albums("frequent", _("Oft gehört"))
         box.append(Gtk.Box(height_request=30))
         return self._page(_("Start"), self._scroll(box, bleed=True))
 
