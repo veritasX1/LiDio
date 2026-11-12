@@ -1286,5 +1286,8 @@
  "Auf diesem Computer behalten": "Keep on This Computer",
  "{value:.0f} MB": "{value:.0f} MB",
  "{value:.1f} GB": "{value:.1f} GB",
- "Was du vom Server hörst, legt LiDio auch auf diesem Computer ab (unter „Geladen“) – das älteste Gehörte geht zuerst.": "What you play from the server LiDio also keeps on this computer (under “Downloaded”) – the oldest heard goes first."
+ "Was du vom Server hörst, legt LiDio auch auf diesem Computer ab (unter „Geladen“) – das älteste Gehörte geht zuerst.": "What you play from the server LiDio also keeps on this computer (under “Downloaded”) – the oldest heard goes first.",
+ "Audioqualität": "Audio Quality",
+ "Original": "Original",
+ "Original spielt die Datei, wie sie auf dem Server liegt; weniger kbit/s spart Leitung": "Original plays the file as it is on the server; fewer kbit/s save bandwidth"
 }

@@ -6,6 +6,9 @@ from dataclasses import dataclass, field
 from .i18n import _
 
 CLIENT, VERSION = "LiDio", "0.1"
+# „Audioqualität“ (kbit/s, 0 = the original file) – set by the app from its settings, read when a title starts.
+MAX_KBIT = [0]
+BITRATES = (0, 320, 256, 192, 128)
 
 
 class ServerError(Exception):
@@ -586,7 +589,9 @@ class MediaBrowser:
         # The universal stream: the original file when GStreamer can play it, else the server converts.
         q = urllib.parse.urlencode({"UserId": self.user_id, "DeviceId": self.device, "api_key" if self.kind == "emby" else "ApiKey": self.token,
                                     "Container": "opus,webm|opus,mp3,aac,m4a|aac,m4a|alac,m4b|aac,flac,webma,webm|webma,wav,ogg",
-                                    "TranscodingContainer": "mp3", "TranscodingProtocol": "http", "AudioCodec": "mp3", "MaxStreamingBitrate": 140000000})
+                                    "TranscodingContainer": "mp3", "TranscodingProtocol": "http", "AudioCodec": "mp3",
+                                    # Michelle 12.11. (gap 4, like Android): the chosen quality – 0 is the original file.
+                                    "MaxStreamingBitrate": MAX_KBIT[0] * 1000 if MAX_KBIT[0] else 140000000})
         return f"{self.base}/Audio/{track.id}/universal?{q}"
 
     def cover_url(self, cover_id, size=300):
@@ -779,6 +784,8 @@ class Subsonic:
         return self.cover_url(album_id, size)
 
     def stream_url(self, track):
+        if MAX_KBIT[0]:
+            return self._url("stream", id=track.id, maxBitRate=MAX_KBIT[0], format="mp3")
         return self._url("stream", id=track.id)
 
     def cover_url(self, cover_id, size=300):

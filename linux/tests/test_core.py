@@ -1025,5 +1025,18 @@ class KeepHeardTest(unittest.TestCase):
             self.assertEqual(sorted(off.index), ["a", "lieb"])
             self.assertEqual(off.tidy(0, set()), 0)                   # „Immer“
 
+
+class QualityTest(unittest.TestCase):
+    """Michelle 12.11. (gap 4, like Android): the chosen audio quality goes into the stream address; 0 is the original file."""
+
+    def test_bitrate_in_the_address(self):
+        from lidio import servers
+        m = MediaBrowser("emby", "x:8096", "u", "tok", "dev"); t = Track("7", "T", "A")
+        self.addCleanup(lambda: servers.MAX_KBIT.__setitem__(0, 0))
+        servers.MAX_KBIT[0] = 0; self.assertIn("MaxStreamingBitrate=140000000", m.stream_url(t))
+        servers.MAX_KBIT[0] = 192; self.assertIn("MaxStreamingBitrate=192000", m.stream_url(t))
+        n = Subsonic("x:4533", "u", "p")
+        self.assertIn("maxBitRate=192", n.stream_url(t)); self.assertIn("format=mp3", n.stream_url(t))
+
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()

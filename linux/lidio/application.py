@@ -281,6 +281,8 @@ class Application(Adw.Application):
 
     def _apply_offline(self):
         self.offline.heard_limit = int(self._setting("gehoertGrenze", 2048)) * 1024 * 1024
+        from . import servers
+        servers.MAX_KBIT[0] = int(self._setting("bitrate", 0))
 
     def tidy_offline(self, server):
         """Like Android's Keep.tidy: at most once a day, in the background; without the favourites nothing goes."""
@@ -434,6 +436,14 @@ class Application(Adw.Application):
         look.add(dup)
         keep = Adw.SwitchRow(title=_("Gehörtes behalten"), subtitle=_("Was du vom Server hörst, legt LiDio auch auf diesem Computer ab (unter „Geladen“) – das älteste Gehörte geht zuerst."),
                              active=self._setting("behalten", False))
+        # Michelle 12.11. (gap 4, like Android's AUDIOQUALITÄT): the original file, or converted by the server to so many kbit/s.
+        from . import servers
+        quality = Adw.ComboRow(title=_("Audioqualität"), subtitle=_("Original spielt die Datei, wie sie auf dem Server liegt; weniger kbit/s spart Leitung"),
+                               model=Gtk.StringList.new([_("Original") if b == 0 else f"{b} kbit/s" for b in servers.BITRATES]))
+        q = self._setting("bitrate", 0)
+        quality.set_selected(servers.BITRATES.index(q) if q in servers.BITRATES else 0)
+        quality.connect("notify::selected", lambda r, _a: (self._set("bitrate", servers.BITRATES[r.get_selected()]), self._apply_offline()))
+        look.add(quality)
         look.add(keep)
         # Michelle 12.11. (card da6a91d1, like Android's OFFLINE part): how much, how long, what is in use, and the copies to go.
         off = self.offline
