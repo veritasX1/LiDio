@@ -1379,5 +1379,12 @@
  "Als Datei speichern": "Enregistrer comme fichier",
  "Gespeichert: {name}": "Enregistré : {name}",
  "Zu {letter}": "Aller à {letter}",
- "Dieser Titel lässt sich hier nicht verschieben.": "Ce titre ne peut pas être déplacé ici."
+ "Dieser Titel lässt sich hier nicht verschieben.": "Ce titre ne peut pas être déplacé ici.",
+ "Fehlgeschlagene ausblenden": "Masquer les échecs",
+ "{p} %": "{p} %",
+ "Ging nicht: {why}": "Échec : {why}",
+ "Erneut": "Réessayer",
+ "yt-dlp aktualisieren": "Mettre à jour yt-dlp",
+ "Aktualisiert …": "Mise à jour…",
+ "yt-dlp {version}": "yt-dlp {version}"
 }

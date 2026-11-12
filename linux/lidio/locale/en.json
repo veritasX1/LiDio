@@ -1379,5 +1379,12 @@
  "Als Datei speichern": "Save as File",
  "Gespeichert: {name}": "Saved: {name}",
  "Zu {letter}": "Go to {letter}",
- "Dieser Titel lässt sich hier nicht verschieben.": "This song can’t be moved here."
+ "Dieser Titel lässt sich hier nicht verschieben.": "This song can’t be moved here.",
+ "Fehlgeschlagene ausblenden": "Hide Failed",
+ "{p} %": "{p} %",
+ "Ging nicht: {why}": "Failed: {why}",
+ "Erneut": "Retry",
+ "yt-dlp aktualisieren": "Update yt-dlp",
+ "Aktualisiert …": "Updating…",
+ "yt-dlp {version}": "yt-dlp {version}"
 }
