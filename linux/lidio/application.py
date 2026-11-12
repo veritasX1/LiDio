@@ -676,10 +676,43 @@ class Application(Adw.Application):
                     again.connect("clicked", rescan)
                     row.add_suffix(again)
                 rm = Gtk.Button(icon_name="user-trash-symbolic", css_classes=["flat"], valign=Gtk.Align.CENTER, tooltip_text=_("Entfernen"))
-                rm.connect("clicked", lambda b, a=a: (accounts.remove(a["id"]), d.close(), self.window.connect_account()))
+
+                def ask_remove(b, a=a):
+                    # Deleting asks first (Michelle 12.11., HIG) – the music on the server stays.
+                    q = Adw.AlertDialog(heading=_("„{name}“ entfernen?", name=a["name"]),
+                                        body=_("LiDio vergisst die Verbindung. Die Musik auf dem Server bleibt."))
+                    q.add_response("cancel", _("Abbrechen")); q.add_response("del", _("Entfernen"))
+                    q.set_response_appearance("del", Adw.ResponseAppearance.DESTRUCTIVE); q.set_close_response("cancel")
+                    q.connect("response", lambda _q, r: (accounts.remove(a["id"]), d.close(), self.window.connect_account()) if r == "del" else None)
+                    q.present(b.get_root())
+                rm.connect("clicked", ask_remove)
                 row.add_suffix(rm)
                 g.add(row)
             page.add(g)
+            current = accounts.active()
+            if current and current["kind"] != "local":
+                # Michelle 12.11. (gap 57, like Android's AddressSettings): the addresses of the server in use, changeable, and which
+                # one answers right now.
+                ag = Adw.PreferencesGroup(title=_("Adressen von „{name}“", name=current["name"]))
+                inner = Adw.EntryRow(title=_("Im WLAN"), text=current.get("address") or "")
+                outer = Adw.EntryRow(title=_("Unterwegs (optional, z. B. musik.example.de)"), text=current.get("external") or "")
+                ag.add(inner); ag.add(outer)
+                in_use = getattr(self.window.server, "address", None) or ""
+                ag.set_description(_("In Benutzung: {address}", address=in_use) if in_use else "")
+                save = Gtk.Button(label=_("Übernehmen"), css_classes=["suggested-action"], halign=Gtk.Align.END, margin_top=8, sensitive=False)
+
+                def changed(*_a):
+                    save.set_sensitive(inner.get_text().strip() != (current.get("address") or "") or outer.get_text().strip() != (current.get("external") or ""))
+                inner.connect("changed", changed); outer.connect("changed", changed)
+
+                def apply(*_a):
+                    if not inner.get_text().strip():
+                        self.window.toast(_("Die Adresse im WLAN fehlt.")); return
+                    accounts.update(current["id"], address=inner.get_text().strip(), external=outer.get_text().strip())
+                    d.close(); self.window.connect_account(); self.window.toast(_("Adressen übernommen"))
+                save.connect("clicked", apply)
+                ag.add(save)
+                page.add(ag)
         g = Adw.PreferencesGroup(title=_("Server hinzufügen"), description=_("Deine Musik von deinem eigenen Server – ohne Abo."))
         kinds = Gtk.StringList.new(["Emby", "Jellyfin", "Navidrome", _("Ordner auf diesem Computer")])
         kind = Adw.ComboRow(title=_("Quelle"), model=kinds)

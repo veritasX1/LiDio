@@ -1391,5 +1391,11 @@
   "other": "{n} songs"
  },
  "↓ an einem Album oder einer Playlist lädt sie aufs Handy und, mit dem LiDio-Lader, auf den Server. Was du hörst, behält LiDio auf Wunsch ebenfalls („Gehörtes behalten“). ": "↓ on an album or a playlist downloads it to the phone and, with the LiDio-Lader, onto the server. What you listen to LiDio can keep, too (“Keep what you heard”). ",
- "Deine Suchbegriffe gehen dann an Deezer. Abschalten jederzeit unter Mediathek → Einstellungen (⚙︎) → Deezer durchsuchen.": "Your search terms then go to Deezer. Switch it off any time under Library → Settings (⚙︎) → Search Deezer."
+ "Deine Suchbegriffe gehen dann an Deezer. Abschalten jederzeit unter Mediathek → Einstellungen (⚙︎) → Deezer durchsuchen.": "Your search terms then go to Deezer. Switch it off any time under Library → Settings (⚙︎) → Search Deezer.",
+ "„{name}“ entfernen?": "Remove “{name}”?",
+ "LiDio vergisst die Verbindung. Die Musik auf dem Server bleibt.": "LiDio forgets the connection. The music on the server stays.",
+ "Adressen von „{name}“": "Addresses of “{name}”",
+ "In Benutzung: {address}": "In use: {address}",
+ "Die Adresse im WLAN fehlt.": "The Wi-Fi address is missing.",
+ "Adressen übernommen": "Addresses saved"
 }

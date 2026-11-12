@@ -912,7 +912,7 @@ class EveryPageOpensTest(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY", "LIDIO_PRIVAT")}
         env.update(XDG_RUNTIME_DIR=run_dir, GDK_BACKEND="broadway", BROADWAY_DISPLAY=disp, XDG_CONFIG_HOME=os.path.join(tmp, "cfg"),
                    XDG_CACHE_HOME=os.path.join(tmp, "cache"), XDG_DATA_HOME=os.path.join(tmp, "data"), MUSIK=music,
-                   GSETTINGS_BACKEND="memory", NO_AT_BRIDGE="1")
+                   GSETTINGS_BACKEND="memory", NO_AT_BRIDGE="1", LIDIO_TESTSCHLUESSEL="1")      # never the user's keyring
         if private:
             env["LIDIO_PRIVAT"] = "1"
         r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60, env=env,

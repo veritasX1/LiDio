@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Drives LiDio for Ubuntu for a test run and renders the window into PNGs (GNOME's screenshot service is closed to other apps).
 Steps come as arguments: shot:<name>  wait:<s>  page:<start|recent|albums|artists|tracks|genres|favorites|downloaded>  load:first  menu:first  unload:all  album:first  play:first
-search:<text>  queue  lyrics  pause  quit.  Use separate XDG_CONFIG_HOME / XDG_CACHE_HOME – never the real ones.
+search:<text>  queue  lyrics  pause  quit.  Use separate XDG_CONFIG_HOME / XDG_CACHE_HOME – never the real ones – and LIDIO_TESTSCHLUESSEL=1
+(passwords in the test config, not the keyring).
   python3 tests/drive.py <out folder> step …"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))

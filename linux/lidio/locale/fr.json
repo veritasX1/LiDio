@@ -1391,5 +1391,11 @@
   "other": "{n} titres"
  },
  "↓ an einem Album oder einer Playlist lädt sie aufs Handy und, mit dem LiDio-Lader, auf den Server. Was du hörst, behält LiDio auf Wunsch ebenfalls („Gehörtes behalten“). ": "↓ sur un album ou une playlist le télécharge sur le téléphone et, avec le LiDio-Lader, sur le serveur. Ce que tu écoutes, LiDio peut aussi le garder (« Garder ce qui a été écouté »). ",
- "Deine Suchbegriffe gehen dann an Deezer. Abschalten jederzeit unter Mediathek → Einstellungen (⚙︎) → Deezer durchsuchen.": "Tes termes de recherche vont alors à Deezer. À désactiver à tout moment sous Bibliothèque → Réglages (⚙︎) → Chercher sur Deezer."
+ "Deine Suchbegriffe gehen dann an Deezer. Abschalten jederzeit unter Mediathek → Einstellungen (⚙︎) → Deezer durchsuchen.": "Tes termes de recherche vont alors à Deezer. À désactiver à tout moment sous Bibliothèque → Réglages (⚙︎) → Chercher sur Deezer.",
+ "„{name}“ entfernen?": "Retirer « {name} » ?",
+ "LiDio vergisst die Verbindung. Die Musik auf dem Server bleibt.": "LiDio oublie la connexion. La musique reste sur le serveur.",
+ "Adressen von „{name}“": "Adresses de « {name} »",
+ "In Benutzung: {address}": "Utilisée : {address}",
+ "Die Adresse im WLAN fehlt.": "L’adresse Wi-Fi manque.",
+ "Adressen übernommen": "Adresses enregistrées"
 }

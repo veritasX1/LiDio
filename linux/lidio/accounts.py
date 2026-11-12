@@ -8,6 +8,29 @@ from gi.repository import Secret
 from .servers import MediaBrowser, Subsonic
 from .i18n import _
 
+# Test runs (LIDIO_TESTSCHLUESSEL=1) keep their passwords in a file of their own config – never in the user's keyring
+# (12.11.: 157 „LiDio – Testordner“ entries had piled up there from test runs).
+_TEST = os.environ.get("LIDIO_TESTSCHLUESSEL") == "1"
+
+
+def _test_file():
+    return os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "lidio", "test-schluessel.json")
+
+
+def _test_load():
+    try:
+        with open(_test_file()) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _test_save(d):
+    os.makedirs(os.path.dirname(_test_file()), exist_ok=True)
+    with open(_test_file(), "w") as f:
+        json.dump(d, f)
+
+
 SCHEMA = Secret.Schema.new("io.github.veritasx1.LiDio", Secret.SchemaFlags.NONE, {"account": Secret.SchemaAttributeType.STRING})
 FOLDER = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "lidio")
 FILE = os.path.join(FOLDER, "konten.json")
@@ -51,15 +74,29 @@ def set_active(account_id):
 
 
 def secret(account):
+    if _TEST:
+        return _test_load().get(account["id"], "")
     return Secret.password_lookup_sync(SCHEMA, {"account": account["id"]}, None) or ""
 
 
 def add(kind, address, external, user, secret_value, name, user_id=""):
     data = _load()
     account = {"id": str(uuid.uuid4()), "kind": kind, "address": address, "external": external, "user": user, "name": name, "user_id": user_id}
-    Secret.password_store_sync(SCHEMA, {"account": account["id"]}, Secret.COLLECTION_DEFAULT, _("LiDio – {name}", name=name), secret_value, None)
+    if _TEST:
+        d = _test_load(); d[account["id"]] = secret_value; _test_save(d)
+    else:
+        Secret.password_store_sync(SCHEMA, {"account": account["id"]}, Secret.COLLECTION_DEFAULT, _("LiDio – {name}", name=name), secret_value, None)
     data["accounts"].append(account); data["active"] = account["id"]; _save(data)
     return account
+
+
+def update(account_id, **changes):
+    """Michelle 12.11. (gap 57, like Android): an account's addresses changed afterwards (WLAN / away)."""
+    data = _load()
+    for a in data["accounts"]:
+        if a["id"] == account_id:
+            a.update({k: v for k, v in changes.items() if k in ("address", "external", "name")})
+    _save(data)
 
 
 def remove(account_id):
@@ -68,7 +105,10 @@ def remove(account_id):
     if data.get("active") == account_id:
         data["active"] = (data["accounts"] or [{}])[0].get("id")
     _save(data)
-    Secret.password_clear_sync(SCHEMA, {"account": account_id}, None)
+    if _TEST:
+        d = _test_load(); d.pop(account_id, None); _test_save(d)
+    else:
+        Secret.password_clear_sync(SCHEMA, {"account": account_id}, None)
 
 
 def server_for(account, address=None):
