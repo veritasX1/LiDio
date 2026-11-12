@@ -127,7 +127,6 @@
  "Deine Musik von deinem eigenen Server – ohne Abo.": "Votre musique depuis votre propre serveur – sans abonnement.",
  "Deine Musik wie auf dem Mac – ohne Abo. Ein kurzer Rundgang zeigt dir die wichtigsten Stellen.": "Votre musique comme sur Mac – sans abonnement. Une courte visite vous montre l’essentiel.",
  "Deine Musik wie auf dem iPhone – ohne Abo. Ein kurzer Rundgang zeigt dir die wichtigsten Stellen.": "Votre musique comme sur iPhone – sans abonnement. Une courte visite vous montre l’essentiel.",
- "Deine Suchbegriffe gehen dann an Deezer. Abschalten jederzeit unter Mediathek → Server.": "Vos termes de recherche sont alors envoyés à Deezer. Désactivable à tout moment sous Bibliothèque → Serveur.",
  "Der Blitz in „Jetzt läuft“ schaltet in die Winamp-2-Ansicht mit Equalizer, Spektrum und Playlist; der Blitz oben links im Winamp-Fenster wieder zurück.": "L’éclair dans « À l’écoute » passe à la vue Winamp 2 avec égaliseur, spectre et playlist ; l’éclair en haut à gauche de la fenêtre Winamp permet de revenir.",
  "Der Blitz unten in „Jetzt läuft“ wechselt in die Winamp-Ansicht, der Blitz im Winamp-Fenster wieder zurück. LiDio merkt sich, welche Ansicht du zuletzt hattest.": "L’éclair en bas de « À l’écoute » passe à la vue Winamp, l’éclair de la fenêtre Winamp permet de revenir. LiDio retient la dernière vue utilisée.",
  "Der Lader hat abgelehnt.": "Le chargeur a refusé.",
@@ -627,7 +626,6 @@
  "„{title}“ von {label}": "« {title} » de {label}",
  "„{value}“ liegt nicht auf deinem Server.": "« {value} » n’est pas sur votre serveur.",
  "‹ Alle Kapitel": "‹ Tous les chapitres",
- "↓ an einem Album oder einer Playlist lädt sie aufs Handy. Was du hörst, behält LiDio auf Wunsch ebenfalls („Gehörtes behalten“). ": "↓ sur un album ou une playlist la télécharge sur le téléphone. Sur demande, LiDio garde aussi ce que vous écoutez (« Garder ce qui est écouté »). ",
  "▶  Wiedergabe": "▶  Lecture",
  "⤮  Zufall": "⤮  Aléatoire",
  "Zurück zur vorigen Seite": "Retour à la page précédente",
@@ -1391,5 +1389,7 @@
  "{n} Titel": {
   "one": "{n} titre",
   "other": "{n} titres"
- }
+ },
+ "↓ an einem Album oder einer Playlist lädt sie aufs Handy und, mit dem LiDio-Lader, auf den Server. Was du hörst, behält LiDio auf Wunsch ebenfalls („Gehörtes behalten“). ": "↓ sur un album ou une playlist le télécharge sur le téléphone et, avec le LiDio-Lader, sur le serveur. Ce que tu écoutes, LiDio peut aussi le garder (« Garder ce qui a été écouté »). ",
+ "Deine Suchbegriffe gehen dann an Deezer. Abschalten jederzeit unter Mediathek → Einstellungen (⚙︎) → Deezer durchsuchen.": "Tes termes de recherche vont alors à Deezer. À désactiver à tout moment sous Bibliothèque → Réglages (⚙︎) → Chercher sur Deezer."
 }

@@ -1816,9 +1816,12 @@ fun ServersScreen(state: AppState) {
                         // Milkdrop's presets (card 93611f35): loaded only on request, deletable here at any time.
                         if (Milk.loaded) {
                             var askDelete by remember { mutableStateOf(false) }
-                            ListRow(tr("Milkdrop-Presets"), if (state.milkPresets) tr("Geladen – antippen zum Löschen") else tr("Nicht geladen – kommen auf Wunsch von projectM"),
+                            // Michelle 12.11. (Hinweis = Knopf): the row only shows; deleting is its own red „Löschen“, after a question.
+                            ListRow(tr("Milkdrop-Presets"), if (state.milkPresets) tr("Geladen") else tr("Nicht geladen – kommen auf Wunsch von projectM"),
                                 height = 60.dp, separator = false, titleColor = ink.label,
-                                onClick = { if (state.milkPresets) askDelete = true else state.withMilkPresets { } })
+                                onClick = if (state.milkPresets) null else ({ state.withMilkPresets { } }),
+                                trailing = if (state.milkPresets) ({ Label(tr("Löschen"), 17f, 400, Color(0xFFFF3B30),
+                                    Modifier.clickable(role = Role.Button) { askDelete = true }.padding(8.dp)) }) else null)
                             if (askDelete) androidx.compose.ui.window.Dialog(onDismissRequest = { askDelete = false }) {
                                 Column(Modifier.clip(RoundedCornerShape(14.dp)).background(ink.elevated).padding(16.dp)) {
                                     Label(tr("Milkdrop-Presets löschen?"), 17f, 600)

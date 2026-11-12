@@ -127,7 +127,6 @@
  "Deine Musik von deinem eigenen Server – ohne Abo.": "Your music from your own server – no subscription.",
  "Deine Musik wie auf dem Mac – ohne Abo. Ein kurzer Rundgang zeigt dir die wichtigsten Stellen.": "Your music as on the Mac – without a subscription. A short tour shows you the most important places.",
  "Deine Musik wie auf dem iPhone – ohne Abo. Ein kurzer Rundgang zeigt dir die wichtigsten Stellen.": "Your music as on the iPhone – without a subscription. A short tour shows you the most important places.",
- "Deine Suchbegriffe gehen dann an Deezer. Abschalten jederzeit unter Mediathek → Server.": "Your search terms then go to Deezer. Switch off any time under Library → Server.",
  "Der Blitz in „Jetzt läuft“ schaltet in die Winamp-2-Ansicht mit Equalizer, Spektrum und Playlist; der Blitz oben links im Winamp-Fenster wieder zurück.": "The lightning bolt in Now Playing switches to the Winamp 2 view with equalizer, spectrum and playlist; the bolt at the top left of the Winamp window switches back.",
  "Der Blitz unten in „Jetzt läuft“ wechselt in die Winamp-Ansicht, der Blitz im Winamp-Fenster wieder zurück. LiDio merkt sich, welche Ansicht du zuletzt hattest.": "The lightning bolt at the bottom of Now Playing switches to the Winamp view, the bolt in the Winamp window switches back. LiDio remembers which view you had last.",
  "Der Lader hat abgelehnt.": "The loader refused.",
@@ -627,7 +626,6 @@
  "„{title}“ von {label}": "“{title}” by {label}",
  "„{value}“ liegt nicht auf deinem Server.": "“{value}” is not on your server.",
  "‹ Alle Kapitel": "‹ All chapters",
- "↓ an einem Album oder einer Playlist lädt sie aufs Handy. Was du hörst, behält LiDio auf Wunsch ebenfalls („Gehörtes behalten“). ": "↓ on an album or playlist downloads it to the phone. If you like, LiDio also keeps what you play (“Keep what you play”). ",
  "▶  Wiedergabe": "▶  Play",
  "⤮  Zufall": "⤮  Shuffle",
  "Zurück zur vorigen Seite": "Back to the previous page",
@@ -1391,5 +1389,7 @@
  "{n} Titel": {
   "one": "{n} song",
   "other": "{n} songs"
- }
+ },
+ "↓ an einem Album oder einer Playlist lädt sie aufs Handy und, mit dem LiDio-Lader, auf den Server. Was du hörst, behält LiDio auf Wunsch ebenfalls („Gehörtes behalten“). ": "↓ on an album or a playlist downloads it to the phone and, with the LiDio-Lader, onto the server. What you listen to LiDio can keep, too (“Keep what you heard”). ",
+ "Deine Suchbegriffe gehen dann an Deezer. Abschalten jederzeit unter Mediathek → Einstellungen (⚙︎) → Deezer durchsuchen.": "Your search terms then go to Deezer. Switch it off any time under Library → Settings (⚙︎) → Search Deezer."
 }

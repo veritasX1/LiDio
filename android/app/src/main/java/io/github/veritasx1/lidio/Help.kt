@@ -87,7 +87,7 @@ object Guide {
             tr("Titel, die dem Server fehlen, stehen grau an ihrer Stelle."),
             tr("Oben rechts auf einer Playlist: Bearbeiten (Reihenfolge, Name), Teilen (mit Personen auf deinem Server zum Hören oder Bearbeiten, oder als Mixtape-Link) und ↓ zum Laden aufs Handy und auf den Server. Unter dem Titel steht, mit wem sie geteilt ist."))))
         add(Chapter(tr("Ohne Netz hören"), listOf(
-            tr("↓ an einem Album oder einer Playlist lädt sie aufs Handy. Was du hörst, behält LiDio auf Wunsch ebenfalls („Gehörtes behalten“). ") +
+            tr("↓ an einem Album oder einer Playlist lädt sie aufs Handy und, mit dem LiDio-Lader, auf den Server. Was du hörst, behält LiDio auf Wunsch ebenfalls („Gehörtes behalten“). ") +
                 tr("Beides findest du unter Mediathek → Geladen; entfernen per langem Druck."))))
         Variant.helpChapter()?.let { add(it) }
         add(Chapter("Winamp", listOf(

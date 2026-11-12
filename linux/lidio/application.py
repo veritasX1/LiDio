@@ -514,9 +514,15 @@ class Application(Adw.Application):
                 on = milk.installed()
                 presets_row.set_subtitle(_("Geladen") if on else _("Nicht geladen – kommen auf Wunsch von projectM"))
                 button.set_label(_("Löschen") if on else _("Laden"))
+                (button.add_css_class if on else button.remove_css_class)("destructive-action")
             def clicked(_b):
                 if milk.installed():
-                    milk.remove(); show_state()
+                    # Michelle 12.11.: 31 MB, only to be had again over the net – asked first, like Android.
+                    q = Adw.AlertDialog(heading=_("Milkdrop-Presets löschen?"), body=_("Sie lassen sich jederzeit wieder laden."))
+                    q.add_response("cancel", _("Abbrechen")); q.add_response("del", _("Löschen"))
+                    q.set_response_appearance("del", Adw.ResponseAppearance.DESTRUCTIVE); q.set_close_response("cancel")
+                    q.connect("response", lambda _q, r: (milk.remove(), show_state()) if r == "del" else None)
+                    q.present(button.get_root())
                 else:
                     self._ask_milk_presets(show_state)
             button.connect("clicked", clicked); show_state()

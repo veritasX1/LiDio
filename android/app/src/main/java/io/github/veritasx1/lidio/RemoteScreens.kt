@@ -68,7 +68,7 @@ fun LazyListScope.publicPlaylists(state: AppState, server: MusicServer, query: S
     if (!hasRemote) item {
         Column(Modifier.padding(16.dp).clip(RoundedCornerShape(10.dp)).background(Ink.card).clickable(role = Role.Button, onClick = onEnableDeezer).padding(14.dp)) {
             Label(tr("Auch öffentliche Playlists bei Deezer suchen"), 17f, 400, Ink.tint)
-            Label(tr("Deine Suchbegriffe gehen dann an Deezer. Abschalten jederzeit unter Mediathek → Server."), 13f, color = Ink.secondary, lines = 3)
+            Label(tr("Deine Suchbegriffe gehen dann an Deezer. Abschalten jederzeit unter Mediathek → Einstellungen (⚙︎) → Deezer durchsuchen."), 13f, color = Ink.secondary, lines = 3)
         }
     }
 }
