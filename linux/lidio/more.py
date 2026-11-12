@@ -695,6 +695,10 @@ class MoreMixin:
                 added.append(shelf([self.album_tile(a) for a in albums])); self.glass_inset(added)
         run(lambda: self.server.albums("year", 12), show_hero)
         run(lambda: self.server.albums("newest", 20), show_added)
+        # Olaf 12.11. (like Android in LiDio privat): new music from the net below – albums, top titles, charts, categories.
+        from .window import PRIVAT, PRIVAT_UI
+        if PRIVAT:
+            PRIVAT_UI.new_sections(self, box)
         return self._page(_("Neu"), self._scroll(box, bleed=True))
 
     def _mix_tile(self, title, sub, kind, css):

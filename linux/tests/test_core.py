@@ -768,5 +768,32 @@ class LaderFollowTest(unittest.TestCase):
         self.assertFalse(P.lader_kind({"kind": "local"}))
         self.assertFalse(P.lader({"kind": "subsonic"}, Track("u", "X", "Y", "")))
 
+
+class NewFromTheNetTest(unittest.TestCase):
+    """Olaf 12.11. („unter android sehe ich bei "neu" auch die neuen sachen verschiedener genres, unter ubuntu nicht“): YouTube Music's
+    albums, playlists and categories are read like on Android."""
+
+    def test_tiles_and_categories_are_read(self):
+        from lidio import privat as P
+        album = {"title": {"runs": [{"text": "Photosynthesis"}]}, "navigationEndpoint": {"browseEndpoint": {"browseId": "MPREb_x"}},
+                 "subtitle": {"runs": [{"text": "Album"}, {"text": " • "}, {"text": "Leaf Dog", "navigationEndpoint": {"browseEndpoint": {
+                     "browseId": "UC1", "browseEndpointContextSupportedConfigs": {"browseEndpointContextMusicConfig": {"pageType": "MUSIC_PAGE_TYPE_ARTIST"}}}}},
+                     {"text": " • "}, {"text": "2026"}]},
+                 "thumbnailRenderer": {"musicThumbnailRenderer": {"thumbnail": {"thumbnails": [{"url": "https://lh3.googleusercontent.com/a=w120-h120"}]}}}}
+        playlist = {"title": {"runs": [{"text": "Top 20"}]}, "navigationEndpoint": {"browseEndpoint": {"browseId": "VLPLx"}}, "subtitle": {"runs": [{"text": "Playlist"}]}}
+        artist = {"title": {"runs": [{"text": "Jemand"}]}, "navigationEndpoint": {"browseEndpoint": {"browseId": "UCx"}}}
+        items = P._items({"a": [{"musicTwoRowItemRenderer": album}, {"musicTwoRowItemRenderer": playlist}, {"musicTwoRowItemRenderer": artist}]})
+        self.assertEqual([(i.kind, i.title) for i in items], [("album", "Photosynthesis"), ("playlist", "Top 20")])
+        self.assertEqual((items[0].sub, items[0].year), ("Leaf Dog", 2026))
+        self.assertIn("w544-h544", items[0].cover)
+
+    def test_a_row_without_its_own_artist_takes_the_albums(self):
+        from lidio import privat as P
+        row = {"playlistItemData": {"videoId": "abc"}, "flexColumns": [
+            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Erstes Blatt"}]}}}],
+            "fixedColumns": [{"musicResponsiveListItemFixedColumnRenderer": {"text": {"runs": [{"text": "3:21"}]}}}]}
+        t = P._song(row, "Photosynthesis", "Leaf Dog", "https://x/c.jpg")
+        self.assertEqual((t.title, t.artist, t.album, t.duration, t.cover_id), ("Erstes Blatt", "Leaf Dog", "Photosynthesis", 201, "https://x/c.jpg"))
+
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()

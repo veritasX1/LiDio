@@ -100,6 +100,48 @@ def step(i=0):
                 return False
     elif s.startswith("page"):
         w.show_page(arg)
+    elif s.startswith("down:"):
+        # The visible page scrolled down by <px> (or to a heading's text: down:=Kategorien entdecken).
+        page = w.nav.get_visible_page()
+        sc = page.get_child() if page else None
+        while sc is not None and not isinstance(sc, Gtk.ScrolledWindow):
+            sc = sc.get_first_child()
+        if sc is not None:
+            adj = sc.get_vadjustment()
+            if arg.startswith("="):
+                def find(x):
+                    while x is not None:
+                        if isinstance(x, Gtk.Label) and x.get_label() == arg[1:]:
+                            return x
+                        y = find(x.get_first_child())
+                        if y:
+                            return y
+                        x = x.get_next_sibling()
+                found = find(sc.get_child())
+                ok, pt = found.compute_point(sc.get_child(), Graphene.Point()) if found else (False, None)
+                if ok:
+                    adj.set_value(pt.y - 20)
+                print("unten bei", arg[1:], "gefunden" if ok else "NICHT gefunden", flush=True)
+            else:
+                adj.set_value(adj.get_value() + float(arg))
+    elif s.startswith("netz:"):
+        # LiDio privat: netz:kategorie (the first category of YouTube Music) or netz:top (the German top titles as a list).
+        from lidio import privat as P
+        from lidio.privat import ui as U
+        if arg == "kategorie":
+            g = P.genres()[0]; print("Kategorie:", g[1], flush=True); w.push(U.genre_page(w, g))
+        else:
+            w.push(U.web_list_page(w, P.WebItem(P.TOP_DE, "Top-Titel Deutschland", "YouTube Music")))
+    elif s == "sections":
+        # Which section headings the visible page has (for „Neu“ from the net).
+        page = w.nav.get_visible_page()
+        def walk(x, out):
+            while x is not None:
+                if isinstance(x, Gtk.Label) and "section-title" in x.get_css_classes():
+                    out.append(x.get_label())
+                walk(x.get_first_child(), out); x = x.get_next_sibling()
+            return out
+        print("Abschnitte:", walk(page.get_child(), []), flush=True)
     elif s.startswith("album:") and arg != "first":
         def walk(x):
             if isinstance(x, Gtk.Label) and x.get_text() == arg:

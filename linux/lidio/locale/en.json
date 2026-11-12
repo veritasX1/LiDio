@@ -1218,5 +1218,23 @@
  "Mixtape umbenennen": "Rename Mixtape",
  "„{old}“ heißt jetzt „{name}“.": "“{old}” is now called “{name}”.",
  "„{name}“ ließ sich nicht umbenennen.": "“{name}” couldn’t be renamed.",
- "Lösen": "Unpin"
+ "Lösen": "Unpin",
+ "Neue Alben im Netz": "New Albums Online",
+ "Auf diesen Computer und über den LiDio-Lader auf den Server": "Onto this computer and, through the LiDio loader, onto the server",
+ "{n} Titel kommt auf diesen Computer und den Server": {
+  "one": "{n} song is coming onto this computer and the server",
+  "other": "{n} songs are coming onto this computer and the server"
+ },
+ "{n} Titel kommen auf diesen Computer und den Server": {
+  "one": "{n} song is coming onto this computer and the server",
+  "other": "{n} songs are coming onto this computer and the server"
+ },
+ "{n} Titel kommt auf diesen Computer": {
+  "one": "{n} song is coming onto this computer",
+  "other": "{n} songs are coming onto this computer"
+ },
+ "{n} Titel kommen auf diesen Computer": {
+  "one": "{n} song is coming onto this computer",
+  "other": "{n} songs are coming onto this computer"
+ }
 }

@@ -1218,5 +1218,23 @@
  "Mixtape umbenennen": "Renommer la mixtape",
  "„{old}“ heißt jetzt „{name}“.": "« {old} » s’appelle maintenant « {name} ».",
  "„{name}“ ließ sich nicht umbenennen.": "Impossible de renommer « {name} ».",
- "Lösen": "Détacher"
+ "Lösen": "Détacher",
+ "Neue Alben im Netz": "Nouveaux albums en ligne",
+ "Auf diesen Computer und über den LiDio-Lader auf den Server": "Sur cet ordinateur et, via le chargeur LiDio, sur le serveur",
+ "{n} Titel kommt auf diesen Computer und den Server": {
+  "one": "{n} titre arrive sur cet ordinateur et le serveur",
+  "other": "{n} titres arrivent sur cet ordinateur et le serveur"
+ },
+ "{n} Titel kommen auf diesen Computer und den Server": {
+  "one": "{n} titre arrive sur cet ordinateur et le serveur",
+  "other": "{n} titres arrivent sur cet ordinateur et le serveur"
+ },
+ "{n} Titel kommt auf diesen Computer": {
+  "one": "{n} titre arrive sur cet ordinateur",
+  "other": "{n} titres arrivent sur cet ordinateur"
+ },
+ "{n} Titel kommen auf diesen Computer": {
+  "one": "{n} titre arrive sur cet ordinateur",
+  "other": "{n} titres arrivent sur cet ordinateur"
+ }
 }
