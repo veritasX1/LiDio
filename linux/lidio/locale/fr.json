@@ -1303,5 +1303,20 @@
  "Suchen → „Im Netz“ sucht bei YouTube Music, YouTube und SoundCloud. Doppelklick spielt sofort; das graue Computer-Symbol lädt den Titel auf diesen Computer und – mit dem LiDio-Lader – auf deinen Server, der Ring am Server-Symbol zeigt, wann er dort ist.\n\n„Neu“ zeigt auch neue Alben, Top-Titel, Charts und Kategorien aus dem Netz; die Interpretenseite weitere Titel und Alben im Netz. Antwortet dein Server einmal nicht, spielt LiDio aus dem Netz weiter und sagt, wenn er wieder da ist.\n\nNur für den privaten Gebrauch.": "Rechercher → « Internet » cherche sur YouTube Music, YouTube et SoundCloud. Un double-clic lit tout de suite ; le symbole gris de l’ordinateur télécharge le titre sur cet ordinateur et – avec le chargeur LiDio – sur votre serveur ; l’anneau du symbole serveur montre quand il y est.\n\n« Nouveautés » montre aussi les nouveaux albums, les top titres, les classements et les catégories d’Internet ; la page de l’artiste d’autres titres et albums en ligne. Si votre serveur ne répond pas, LiDio continue depuis Internet et vous dit quand il est de retour.\n\nUsage privé uniquement.",
  "Zum Lesen ohne LiDio oder zum Ausdrucken": "Pour lire sans LiDio ou imprimer",
  "LiDio-Anleitung.pdf": "Guide-LiDio.pdf",
- "Anleitung gesichert": "Guide enregistré"
+ "Anleitung gesichert": "Guide enregistré",
+ "Geladen, aber Emby hat die Datei noch nicht eingelesen.": "Téléchargé, mais Emby n’a pas encore lu le fichier.",
+ "Hochgeladen, aber Emby hat noch nichts eingelesen.": "Envoyé, mais Emby n’a encore rien lu.",
+ "Im Netz gab es nur ein langes Mix- oder Album-Video (über 20 Minuten) – nicht geladen.": "En ligne, il n’y avait qu’un long mix ou une vidéo d’album (plus de 20 minutes) – non téléchargé.",
+ "Laden dauerte über 10 Minuten – abgebrochen.": "Le téléchargement a duré plus de 10 minutes – arrêté.",
+ "ZIP zu groß.": "ZIP trop volumineux.",
+ "yt-dlp hat keine Datei geliefert und keinen Grund genannt.": "yt-dlp n’a livré aucun fichier et n’a donné aucune raison.",
+ "Datei zu groß.": "Fichier trop volumineux.",
+ "Diese Quelle lädt der Lader nicht.": "Le chargeur ne télécharge pas depuis cette source.",
+ "Keine Musikdateien in diesem Stapel.": "Aucun fichier musical dans ce lot.",
+ "Nicht angemeldet.": "Non connecté.",
+ "Nur Musikdateien, Cover-Bilder oder ZIP.": "Uniquement des fichiers musicaux, des pochettes ou un ZIP.",
+ "Stapel oder Name fehlt.": "Lot ou nom manquant.",
+ "Titel fehlt.": "Titre manquant.",
+ "Übertragung abgebrochen.": "Transfert interrompu.",
+ "Laden ging nicht: {why}": "Échec du téléchargement : {why}"
 }

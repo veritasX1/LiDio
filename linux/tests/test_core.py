@@ -1069,5 +1069,19 @@ class PutBackTest(unittest.TestCase):
         m.put_back("p1", [(1, Track("b", "B", "X"))])
         self.assertEqual(seen, ["/emby/Playlists/p1/Items", "/emby/Playlists/p1/Items/e9/Move/1"])
 
+
+class LaderNoteTest(unittest.TestCase):
+    """Michelle 12.11. (f5344b63): the Lader's German reasons in the app's language; yt-dlp's own words after „Laden ging nicht:“ stay."""
+
+    def test_english(self):
+        import subprocess
+        code = ("import sys; sys.path.insert(0, '.'); from lidio.privat import lader_note; "
+                "print(lader_note('Laden dauerte über 10 Minuten – abgebrochen.')); print(lader_note('Laden ging nicht: HTTP Error 403')); "
+                "print(lader_note('Laden ging nicht: yt-dlp hat keine Datei geliefert und keinen Grund genannt.')); print(lader_note('irgendwas'))")
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=os.path.join(os.path.dirname(__file__), ".."),
+                             env={**os.environ, "LANGUAGE": "en", "LANG": "en_US.UTF-8", "LC_ALL": "en_US.UTF-8"}).stdout.splitlines()
+        self.assertEqual(out, ["Downloading took over 10 minutes – stopped.", "Download failed: HTTP Error 403",
+                               "Download failed: yt-dlp delivered no file and gave no reason.", "irgendwas"])
+
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()

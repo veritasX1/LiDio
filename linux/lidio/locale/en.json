@@ -1303,5 +1303,20 @@
  "Suchen → „Im Netz“ sucht bei YouTube Music, YouTube und SoundCloud. Doppelklick spielt sofort; das graue Computer-Symbol lädt den Titel auf diesen Computer und – mit dem LiDio-Lader – auf deinen Server, der Ring am Server-Symbol zeigt, wann er dort ist.\n\n„Neu“ zeigt auch neue Alben, Top-Titel, Charts und Kategorien aus dem Netz; die Interpretenseite weitere Titel und Alben im Netz. Antwortet dein Server einmal nicht, spielt LiDio aus dem Netz weiter und sagt, wenn er wieder da ist.\n\nNur für den privaten Gebrauch.": "Search → “Internet” searches YouTube Music, YouTube and SoundCloud. A double click plays at once; the grey computer symbol downloads the song onto this computer and – with the LiDio loader – onto your server; the ring at the server symbol shows when it is there.\n\n“New” also shows new albums, top songs, charts and categories from the internet; the artist page more songs and albums online. If your server doesn’t answer, LiDio plays on from the internet and tells you when it is back.\n\nFor private use only.",
  "Zum Lesen ohne LiDio oder zum Ausdrucken": "To read without LiDio or to print",
  "LiDio-Anleitung.pdf": "LiDio-Guide.pdf",
- "Anleitung gesichert": "Guide saved"
+ "Anleitung gesichert": "Guide saved",
+ "Geladen, aber Emby hat die Datei noch nicht eingelesen.": "Downloaded, but Emby hasn’t read the file in yet.",
+ "Hochgeladen, aber Emby hat noch nichts eingelesen.": "Uploaded, but Emby hasn’t read anything in yet.",
+ "Im Netz gab es nur ein langes Mix- oder Album-Video (über 20 Minuten) – nicht geladen.": "Online there was only a long mix or album video (over 20 minutes) – not downloaded.",
+ "Laden dauerte über 10 Minuten – abgebrochen.": "Downloading took over 10 minutes – stopped.",
+ "ZIP zu groß.": "ZIP too large.",
+ "yt-dlp hat keine Datei geliefert und keinen Grund genannt.": "yt-dlp delivered no file and gave no reason.",
+ "Datei zu groß.": "File too large.",
+ "Diese Quelle lädt der Lader nicht.": "The loader doesn’t download from this source.",
+ "Keine Musikdateien in diesem Stapel.": "No music files in this batch.",
+ "Nicht angemeldet.": "Not signed in.",
+ "Nur Musikdateien, Cover-Bilder oder ZIP.": "Only music files, cover pictures or ZIP.",
+ "Stapel oder Name fehlt.": "Batch or name missing.",
+ "Titel fehlt.": "Title missing.",
+ "Übertragung abgebrochen.": "Transfer interrupted.",
+ "Laden ging nicht: {why}": "Download failed: {why}"
 }

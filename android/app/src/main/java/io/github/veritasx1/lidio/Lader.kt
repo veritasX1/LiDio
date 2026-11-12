@@ -15,6 +15,23 @@ import java.net.URL
 object Lader {
     /** Card f5344b63: the Lader on the Pi writes its progress in German; the app says it in its own language. The Pi stays as it is –
      *  its seven sentences are read back into their parts. Anything unknown is shown as it came. */
+    private val FIXED: Map<String, () -> String> = mapOf(
+        "Geladen, aber Emby hat die Datei noch nicht eingelesen." to { tr("Geladen, aber Emby hat die Datei noch nicht eingelesen.") },
+        "Hochgeladen, aber Emby hat noch nichts eingelesen." to { tr("Hochgeladen, aber Emby hat noch nichts eingelesen.") },
+        "Im Netz gab es nur ein langes Mix- oder Album-Video (über 20 Minuten) – nicht geladen." to { tr("Im Netz gab es nur ein langes Mix- oder Album-Video (über 20 Minuten) – nicht geladen.") },
+        "Laden dauerte über 10 Minuten – abgebrochen." to { tr("Laden dauerte über 10 Minuten – abgebrochen.") },
+        "ZIP zu groß." to { tr("ZIP zu groß.") },
+        "yt-dlp hat keine Datei geliefert und keinen Grund genannt." to { tr("yt-dlp hat keine Datei geliefert und keinen Grund genannt.") },
+        "Datei zu groß." to { tr("Datei zu groß.") },
+        "Diese Quelle lädt der Lader nicht." to { tr("Diese Quelle lädt der Lader nicht.") },
+        "Keine Musikdateien in diesem Stapel." to { tr("Keine Musikdateien in diesem Stapel.") },
+        "Nicht angemeldet." to { tr("Nicht angemeldet.") },
+        "Nur Musikdateien, Cover-Bilder oder ZIP." to { tr("Nur Musikdateien, Cover-Bilder oder ZIP.") },
+        "Stapel oder Name fehlt." to { tr("Stapel oder Name fehlt.") },
+        "Titel fehlt." to { tr("Titel fehlt.") },
+        "Übertragung abgebrochen." to { tr("Übertragung abgebrochen.") }
+    )
+
     fun localize(note: String): String {
         val t = note.trim()
         when (t) {
@@ -22,6 +39,9 @@ object Lader {
             "Emby liest ein …" -> return tr("Emby liest ein …")
             "Vergleicht mit der Mediathek …" -> return tr("Vergleicht mit der Mediathek …")
         }
+        // Michelle 12.11. (f5344b63): the Lader's reasons, too – known sentences translated, "Laden ging nicht: …" keeps yt-dlp's words.
+        FIXED[t]?.let { return it() }
+        if (t.startsWith("Laden ging nicht: ")) return tr("Laden ging nicht: {why}", "why" to localize(t.removePrefix("Laden ging nicht: ")))
         Regex("^Emby liest (\\d+) Titel ein …$").find(t)?.let { return tr("Emby liest {n} Titel ein …", "n" to it.groupValues[1]) }
         Regex("^Emby liest ein … (\\d+)/(\\d+)$").find(t)?.let { return tr("Emby liest ein … {a}/{b}", "a" to it.groupValues[1], "b" to it.groupValues[2]) }
         val m = Regex("^(\\d+) von (\\d+) Titeln in der Mediathek(.*)$").find(t) ?: return note
@@ -51,7 +71,8 @@ object Lader {
         c.setRequestProperty("X-Emby-Token", account.secret); c.setRequestProperty("X-LiDio-User", account.userId)
         if (body != null) { c.requestMethod = "POST"; c.doOutput = true; c.setRequestProperty("Content-Type", "application/json"); c.outputStream.use { it.write(body.toByteArray()) } }
         try {
-            if (c.responseCode !in 200..299) throw ServerError(runCatching { JSONObject(c.errorStream.bufferedReader().readText()).optString("error") }.getOrNull() ?: tr("Lader: Fehler {responseCode}", "responseCode" to c.responseCode))
+            if (c.responseCode !in 200..299) throw ServerError(runCatching { JSONObject(c.errorStream.bufferedReader().readText()).optString("error").ifEmpty { null } }.getOrNull()
+                ?.let(::localize) ?: tr("Lader: Fehler {responseCode}", "responseCode" to c.responseCode))
             return c.inputStream.bufferedReader().readText()
         } finally { c.disconnect() }
     }
@@ -134,7 +155,7 @@ object Lader {
         c.setRequestProperty("X-Emby-Token", account.secret); c.setRequestProperty("X-LiDio-User", account.userId)
         c.setRequestProperty("Content-Type", "application/octet-stream")
         c.setFixedLengthStreamingMode(size)
-        fun refusal(code: Int): String = runCatching { JSONObject(c.errorStream.bufferedReader().readText()).optString("error").ifEmpty { null } }.getOrNull()
+        fun refusal(code: Int): String = runCatching { JSONObject(c.errorStream.bufferedReader().readText()).optString("error").ifEmpty { null } }.getOrNull()?.let(::localize)
             ?: if (code == 413) tr("„{name}“ ist zu groß für den Server.", "name" to name) else tr("Lader: Fehler {responseCode}", "responseCode" to code)
         try {
             try {
@@ -187,7 +208,7 @@ object Lader {
         answered = System.currentTimeMillis()
         open.forEach { (k, id) ->
             val st = reply.optJSONObject(id)
-            if (st != null) { unknown.remove(k); jobs[k] = st.optString("state") to st.optString("note"); return@forEach }
+            if (st != null) { unknown.remove(k); jobs[k] = st.optString("state") to localize(st.optString("note")); return@forEach }
             // Unknown twice in a row (not a moment between two answers): once more, then an error.
             val n = (unknown[k] ?: 0) + 1; unknown[k] = n
             if (n < 2) return@forEach
