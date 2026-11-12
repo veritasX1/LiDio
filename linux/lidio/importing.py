@@ -1,7 +1,7 @@
 """Playlists from elsewhere (cards 726c9233, 561fa339, 146a2d74 – the same rules as the Android app's Import.kt/Remote.kt):
 files (M3U/M3U8, PLS, XSPF, CSV, text), public Deezer playlists (no account), Spotify with the user's own app key; compared
 tolerantly with the own server. Nothing is downloaded from anywhere – what is missing is only written down."""
-import base64, csv, io, json, re, unicodedata, urllib.parse, urllib.request
+import base64, csv, functools, io, json, re, unicodedata, urllib.parse, urllib.request
 from dataclasses import dataclass, field
 
 from .servers import ServerError
@@ -146,7 +146,9 @@ _NOISE = re.compile(r"\s*[(\[]\s*(feat\.?|ft\.?|featuring|with|mit|remaster(ed)?
 _DASH = re.compile(r"\s+-\s+(remaster(ed)?|\d{4} remaster(ed)?|live|radio edit|single version|mono|stereo|bonus track)\b.*$", re.I)
 
 
+@functools.lru_cache(maxsize=20000)
 def normal(text):
+    """Kept per text (like Android, Michelle 12.11. b957ca48): a search compares every net hit with every own title."""
     s = _DASH.sub("", _NOISE.sub("", (text or "").lower()))
     s = s.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss").replace("&", " und ").replace(" and ", " und ")
     s = "".join(c for c in unicodedata.normalize("NFD", s) if not unicodedata.combining(c))

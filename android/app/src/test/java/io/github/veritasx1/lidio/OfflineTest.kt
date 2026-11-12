@@ -42,6 +42,19 @@ class OfflineTest {
         assertNull(Offline.stored(context, "acc2", track))
     }
 
+    /** Michelle 12.11. (b957ca48): the heard copy is found through its prefix – and after a removal the other quality still is. */
+    @Test
+    fun aHeardCopyIsFoundAfterRemovals() {
+        val other = track.copy(id = "t9")
+        Index.add(context, "s:acc3:t9:128", Index.encode(other).put("uri", "http://a").toString(), Index.HEARD)
+        Index.add(context, "s:acc3:t9:320", Index.encode(other).put("uri", "http://b").toString(), Index.HEARD)
+        assertEquals("s:acc3:t9:128", Offline.stored(context, "acc3", other)?.first)
+        Index.remove(context, "s:acc3:t9:128")
+        assertEquals("s:acc3:t9:320", Offline.stored(context, "acc3", other)?.first)
+        Index.remove(context, "s:acc3:t9:320")
+        assertNull(Offline.stored(context, "acc3", other))
+    }
+
     @Test
     fun sizes() {
         assertEquals("2 GB", Settings.size(2048)); assertEquals("512 MB", Settings.size(512))

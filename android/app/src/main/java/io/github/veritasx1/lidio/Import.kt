@@ -129,17 +129,29 @@ object Matcher {
     private val noise = Regex("""\s*[(\[]\s*(feat\.?|ft\.?|featuring|with|mit|remaster(ed)?|live|radio edit|single version|album version|explicit|mono|stereo|\d{4} remaster(ed)?)[^)\]]*[)\]]""", RegexOption.IGNORE_CASE)
     private val dashNoise = Regex("""\s+-\s+(remaster(ed)?|\d{4} remaster(ed)?|live|radio edit|single version|mono|stereo|bonus track)\b.*$""", RegexOption.IGNORE_CASE)
 
-    fun normal(text: String): String {
+    // Michelle 12.11. (b957ca48, search: 20 × 39 comparisons took 3.1–3.5 s): the patterns were compiled anew on every call and
+    // every name normalised again for every pair – now compiled once, and each text normalised once (kept, a bounded cache).
+    private val marks = Regex("""\p{M}""")
+    private val other = Regex("""[^a-z0-9 ]""")
+    private val articles = Regex("""\b(the|die|der|das)\b""")
+    private val spaces = Regex("""\s+""")
+    private val artistSplit = Regex(""",|&|\bfeat\.?|\bft\.?|\bx\b|/""", RegexOption.IGNORE_CASE)
+    private val known = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    fun normal(text: String): String = known[text] ?: work(text).also { if (known.size > 20_000) known.clear(); known[text] = it }
+
+    private fun work(text: String): String {
         var s = text.lowercase().replace(noise, "").replace(dashNoise, "")
         s = s.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss").replace("&", " und ").replace(" and ", " und ")
-        s = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("""\p{M}"""), "")
-        s = s.replace(Regex("""[^a-z0-9 ]"""), " ").replace(Regex("""\b(the|die|der|das)\b"""), " ")
-        return s.replace(Regex("""\s+"""), " ").trim()
+        s = Normalizer.normalize(s, Normalizer.Form.NFD).replace(marks, "")
+        s = s.replace(other, " ").replace(articles, " ")
+        return s.replace(spaces, " ").trim()
     }
 
     /** 0…1, Levenshtein on the normalised strings. */
-    fun similar(a: String, b: String): Double {
-        val x = normal(a); val y = normal(b)
+    fun similar(a: String, b: String): Double = distance(normal(a), normal(b))
+
+    private fun distance(x: String, y: String): Double {
         if (x == y) return 1.0
         if (x.isEmpty() || y.isEmpty()) return 0.0
         val d = IntArray(y.length + 1) { it }
@@ -157,9 +169,9 @@ object Matcher {
     /** Artist agreement: any of the listed artists in the track's artist (lists often add or drop featured artists). */
     fun artistScore(wanted: String, have: String): Double {
         if (wanted.isBlank()) return 0.8
-        val names = wanted.split(Regex(""",|&|\bfeat\.?|\bft\.?|\bx\b|/""", RegexOption.IGNORE_CASE)).map(::normal).filter { it.isNotEmpty() }
+        val names = wanted.split(artistSplit).map(::normal).filter { it.isNotEmpty() }
         val h = normal(have)
-        return if (names.any { h.contains(it) || it.contains(h) && h.isNotEmpty() }) 1.0 else names.maxOfOrNull { similar(it, have) } ?: 0.0
+        return if (names.any { h.contains(it) || it.contains(h) && h.isNotEmpty() }) 1.0 else names.maxOfOrNull { distance(it, h) } ?: 0.0
     }
 
     fun score(w: Wanted, t: Track): Double {

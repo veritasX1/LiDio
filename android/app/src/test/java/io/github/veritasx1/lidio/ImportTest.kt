@@ -157,4 +157,17 @@ class ImportTest {
         assertEquals("s", MissingHits.pick(w, listOf(mix, other, song))?.id)
         assertEquals(null, MissingHits.pick(w, listOf(mix)))
     }
+
+    /** Michelle 12.11. (b957ca48): the search compared 20 net hits with 39 own titles in 3.1–3.5 s on the phone – every pattern
+     *  was compiled anew per pair. Now far below that (here on the computer: 780 pairs well under a second, also the first time). */
+    @Test
+    fun manyComparisonsAreQuick() {
+        val net = (1..20).map { Wanted("Wish You Were Here (2011 Remaster) Teil $it", "Pink Floyd feat. Gast $it", seconds = 200 + it) }
+        val own = (1..39).map { Track("o$it", "Shine On You Crazy Diamond (Pts. $it)", "Pink Floyd & Freunde", "", duration = 300 + it) }
+        val t0 = System.nanoTime()
+        repeat(3) { net.forEach { w -> own.forEach { Matcher.score(w, it) } } }
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        assertTrue("$ms ms", ms < 1500)
+        assertEquals(1.0, Matcher.score(Wanted("Time (2011 Remaster)", "Pink Floyd"), Track("x", "Time", "Pink Floyd", "")), 0.0001)
+    }
 }

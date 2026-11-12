@@ -239,19 +239,37 @@ object Index {
     @Synchronized private fun map(context: Context): LinkedHashMap<String, JSONObject> = memory ?: LinkedHashMap<String, JSONObject>().also { m ->
         prefs(context).all.forEach { (k, v) -> (v as? String)?.let { runCatching { m[k] = JSONObject(it) } } }
         memory = m
+        heardKeys.clear(); m.keys.forEach(::noteHeard)
     }
+    /** Michelle 12.11. (b957ca48, search jank): "s:account:id:" → its heard key – every row asked, and that walked all entries. */
+    private val heardKeys = HashMap<String, String>()
+    private fun heardPrefix(key: String): String? {
+        if (!key.startsWith("s:")) return null
+        val a = key.indexOf(':', 2).takeIf { it > 0 } ?: return null
+        val b = key.indexOf(':', a + 1).takeIf { it > 0 } ?: return null
+        return key.substring(0, b + 1)
+    }
+    private fun noteHeard(key: String) { heardPrefix(key)?.let { heardKeys.putIfAbsent(it, key) } }
 
     @Synchronized fun add(context: Context, key: String, json: String, kind: String) {
         val entry = runCatching { JSONObject(json) }.getOrNull() ?: return
         entry.put("kind", kind).put("at", System.currentTimeMillis())
-        map(context)[key] = entry
+        map(context)[key] = entry; noteHeard(key)
         prefs(context).edit().putString(key, entry.toString()).apply()
     }
-    @Synchronized fun remove(context: Context, key: String) { map(context).remove(key); prefs(context).edit().remove(key).apply() }
+    @Synchronized fun remove(context: Context, key: String) {
+        val m = map(context); m.remove(key); prefs(context).edit().remove(key).apply()
+        heardPrefix(key)?.let { p -> if (heardKeys[p] == key) { heardKeys.remove(p); m.keys.firstOrNull { it.startsWith(p) }?.let { heardKeys[p] = it } } }
+    }
     @Synchronized fun entry(context: Context, key: String): JSONObject? = map(context)[key]
     @Synchronized fun all(context: Context): List<Pair<String, JSONObject>> = map(context).map { (k, v) -> k to v }
     /** The heard copy of a title, without going through all entries. */
-    @Synchronized fun heard(context: Context, prefix: String): Pair<String, JSONObject>? = map(context).entries.firstOrNull { it.key.startsWith(prefix) }?.toPair()
+    @Synchronized fun heard(context: Context, prefix: String): Pair<String, JSONObject>? {
+        val m = map(context)
+        // An id with ':' in it does not fit the short prefix – those few still look through the entries.
+        if (prefix.count { it == ':' } != 3) return m.entries.firstOrNull { it.key.startsWith(prefix) }?.toPair()
+        return heardKeys[prefix]?.let { k -> m[k]?.let { k to it } }
+    }
 
     fun encode(t: Track): JSONObject = JSONObject().put("id", t.id).put("title", t.title).put("artist", t.artist).put("album", t.album)
         .put("albumId", t.albumId).put("duration", t.duration).put("number", t.number).put("disc", t.disc).put("year", t.year)
