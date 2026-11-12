@@ -1771,6 +1771,15 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 self.queue_list.append(Gtk.ListBoxRow(child=label(_("Noch nichts gehört."), "dim", wrap=True, lines=2), activatable=False))
             return
         up = self.player.upcoming()
+        if up:
+            # Michelle 12.11. (gap 45, like Android): how many and how long, and „Löschen“ up here – at the end of a long queue
+            # nobody would reach it.
+            head = Gtk.Box(spacing=8, margin_start=8, margin_end=8, margin_top=2, margin_bottom=2)
+            head.append(label(summary(len(up), sum(t.duration or 0 for _p, t in up)), "dim caption")); head.get_first_child().set_hexpand(True)
+            clear = Gtk.Button(label=_("Löschen"), css_classes=["flat", "red-text"], tooltip_text=_("Warteschlange leeren"))
+            clear.connect("clicked", lambda *_a: self.player.remove_positions([p for p, _t in self.player.upcoming()]))
+            head.append(clear)
+            self.queue_list.append(Gtk.ListBoxRow(child=head, activatable=False, selectable=False))
         normal = [(p, t) for p, t in up if t.id not in self.player.autoplayed]
         auto = [(p, t) for p, t in up if t.id in self.player.autoplayed]
         for title, items in (("", normal), (_("Autoplay"), auto)):
@@ -1787,6 +1796,13 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 rm.connect("clicked", lambda w, p=p: self.player.remove(p))
                 h.append(rm)
                 row.set_child(h)
+                # Gap 44 (like Android): drag a title to another place in the queue.
+                drag = Gtk.DragSource(actions=Gdk.DragAction.MOVE)
+                drag.connect("prepare", lambda _s, _x, _y, p=p: Gdk.ContentProvider.new_for_value(str(p)))
+                row.add_controller(drag)
+                drop = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE)
+                drop.connect("drop", lambda _t, value, _x, _y, p=p: (self.player.move(int(value), p), True)[1])
+                row.add_controller(drop)
                 self.queue_list.append(row)
         if not up:
             self.queue_list.append(Gtk.ListBoxRow(child=label(_("Danach geht es mit Ähnlichem weiter.") if self.player.autoplay else _("Nichts mehr in der Warteschlange."),
