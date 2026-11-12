@@ -1092,4 +1092,23 @@ class ScreensTest {
         compose.onNodeWithText("Mit Personen auf deinem Server teilen …").assertExists()
         compose.onNodeWithText("Als Mixtape-Link senden …").assertExists()
     }
+
+    /** Michelle 12.11. (c3186684 ✘): the list knows the sharing of playlists never opened – asked in the background, kept. */
+    @Test
+    fun theListLearnsTheSharingByItself() {
+        val emby = object : MusicServer by server {
+            override val kind = ServerKind.Emby
+            override fun playlists() = listOf(Playlist("q1", "City Pop", 3), Playlist("q2", "Nur meins", 2))
+            override fun sharing(playlistId: String) =
+                Sharing(listOf(ShareUser("a", "erikamusik", if (playlistId == "q1") "read" else "none")), everyone = false, perUser = true)
+        }
+        val accounts = Accounts(context)
+        accounts.save(Account("test", ServerKind.Emby, "http://test", "test", "geheim", "Emby (Test)"))
+        val state = AppState(accounts, Playback(context)) { emby }.apply { probe = { _, _ -> true }; modern = false }
+        compose.setContent { LiDioTheme(dark = false) { PlaylistsScreen(state, emby) } }
+        compose.waitUntil(8000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); SharedSeen.fresh(context, "test", "q2") }
+        assertEquals("Geteilt mit erikamusik", SharedSeen.get(context, "test", "q1"))
+        assertEquals(null, SharedSeen.get(context, "test", "q2"))
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Geteilt mit erikamusik", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    }
 }

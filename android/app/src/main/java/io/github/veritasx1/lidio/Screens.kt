@@ -744,6 +744,19 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
     val (all, retry) = rememberCachedLoad("${state.account?.id}:${server.kind}:playlists", server, state.generation) { server.playlists() }
     val lists = if (!mixtapes) all else Load(all.value?.filter { it.mixtape }, all.error, all.loading)
     val context = androidx.compose.ui.platform.LocalContext.current
+    // Michelle 12.11. (card c3186684, „welche sieht Erika?“): the list knows every playlist's sharing, not only of those opened –
+    // asked once a day in the background, one playlist a second (Emby on the Pi stays free), each answer kept at once.
+    var seenTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin || server.kind == ServerKind.Navidrome)
+        LaunchedEffect(all.value?.size, state.account?.id) {
+            val acc = state.account?.id ?: return@LaunchedEffect
+            all.value.orEmpty().forEach { p ->
+                if (SharedSeen.fresh(context, acc, p.id)) return@forEach
+                kotlinx.coroutines.delay(1000)
+                val got = withContext(Dispatchers.IO) { runCatching { server.sharing(p.id) } }
+                if (got.isSuccess) { SharedSeen.put(context, acc, p.id, sharedLine(got.getOrNull())); seenTick++ }
+            }
+        }
     val deezerUser = remember { state.playback.settings.deezerUser }
     var allDeezer by remember { mutableStateOf(false) }
     var allSpotify by remember { mutableStateOf(false) }
@@ -811,6 +824,7 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
                     var menu by remember { mutableStateOf(false) }
                     if (menu) CollectionMenu(state, server, Pin("playlist", playlist.id, playlist.name, playlist.coverId, server.kind == ServerKind.Web), null, playlist.mixtape) { menu = false }
                     // Card c3186684: „Geteilt mit Erika“ in the list, as far as LiDio knows it from the playlist's page.
+                    seenTick
                     val shared = SharedSeen.get(context, state.account?.id ?: "", playlist.id)
                     ListRow(playlist.name, listOfNotNull(if (playlist.mixtape) tr("Mixtape") else null, shared, playlist.trackCount.takeIf { it > 0 }?.let { tr("{it} Titel", "it" to it) })
                         .joinToString(" · ").ifEmpty { null }, subtitleSymbol = if (playlist.mixtape) Symbol.Cassette else if (shared != null) Symbol.People else null,
@@ -1239,8 +1253,10 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                 sharedLine(shareState)?.let { line -> item {
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp).semantics(mergeDescendants = true) { }, horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically) {
-                        SymbolIcon(Symbol.People, ink.secondary, 16.dp)
-                        Label(line, 13f, color = ink.secondary, modifier = Modifier.padding(start = 6.dp), lines = 2)
+                        // Michelle 12.11.: the page's colours as the header uses them (Ink here, not the one read before the page
+                        // took on the cover's colours) – grey on the dark cover edge was hardly readable.
+                        SymbolIcon(Symbol.People, Ink.secondary, 16.dp)
+                        Label(line, 13f, 600, Ink.secondary, modifier = Modifier.padding(start = 6.dp), lines = 2)
                     }
                 } }
                 item {

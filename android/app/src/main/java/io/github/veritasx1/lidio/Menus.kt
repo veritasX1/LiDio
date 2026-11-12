@@ -562,7 +562,11 @@ object SharedSeen {
     private fun prefs(context: Context) = context.getSharedPreferences("geteilt", Context.MODE_PRIVATE)
     fun put(context: Context, account: String, playlistId: String, line: String?) {
         val e = prefs(context).edit(); val k = "$account:$playlistId"
-        if (line == null) e.remove(k) else e.putString(k, line); e.apply()
+        if (line == null) e.remove(k) else e.putString(k, line)
+        e.putLong("zeit:$k", System.currentTimeMillis()); e.apply()
     }
+    /** Asked within the last day. */
+    fun fresh(context: Context, account: String, playlistId: String): Boolean =
+        System.currentTimeMillis() - prefs(context).getLong("zeit:$account:$playlistId", 0L) < 24 * 3_600_000L
     fun get(context: Context, account: String, playlistId: String): String? = prefs(context).getString("$account:$playlistId", null)
 }
