@@ -56,13 +56,16 @@ REASONS = ("offline", "unavailable", "signin", "timeout")
 
 
 def reason(error):
-    """Why an internet title did not come: offline, unavailable, signin or timeout (the same four as on Android)."""
+    """Why an internet title did not come: offline, unavailable, signin, timeout or blocked (the same five as on Android)."""
     e, text = error, ""
     while e is not None:
         text += " " + str(e).lower()
         e = e.__cause__ or e.__context__
     if "sign in" in text or "not a bot" in text or "anmeld" in text:
         return "signin"
+    # Michelle 12.11.: SoundCloud's „HTTP Error 429“ is a block, not a lost network (yt-dlp says „Unable to download …“).
+    if "429" in text or "too many requests" in text or "sperrt gerade" in text:
+        return "blocked"
     if "antwortet nicht" in text or "timed out" in text or "timeout" in text:
         return "timeout"
     if "resolve" in text or "unreachable" in text or "keine verbindung" in text or "kein netz" in text or "name or service" in text:

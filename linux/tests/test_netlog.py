@@ -30,6 +30,8 @@ class NetLogTest(unittest.TestCase):
         self.assertEqual("timeout", netlog.reason(Exception("yt-dlp antwortet nicht.")))
         self.assertEqual("offline", netlog.reason(Exception("Unable to resolve host")))
         self.assertEqual("unavailable", netlog.reason(Exception("Video unavailable")))
+        # Michelle 12.11.: SoundCloud's block is no lost network, though yt-dlp says „Unable to download“.
+        self.assertEqual("blocked", netlog.reason(Exception("ERROR: [soundcloud:tracks] 1: Unable to download JSON metadata: HTTP Error 429: Too Many Requests")))
 
 
 if __name__ == "__main__":

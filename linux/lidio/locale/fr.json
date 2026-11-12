@@ -1,4 +1,8 @@
 {
+ "Quelle sperrt gerade (zu viele Anfragen)": "La source bloque pour l’instant (trop de requêtes)",
+ "Wiedergabe angehalten: Die Quelle sperrt gerade (zu viele Anfragen). Bitte in ein paar Minuten erneut versuchen.": "Lecture arrêtée : la source bloque pour l’instant (trop de requêtes). Réessayez dans quelques minutes.",
+ "Wiedergabe angehalten: „{title}“ – {why}.": "Lecture arrêtée : « {title} » – {why}.",
+ "Die Quelle sperrt gerade (zu viele Anfragen). In ein paar Minuten erneut versuchen.": "La source bloque pour l’instant (trop de requêtes). Réessayez dans quelques minutes.",
  "  von {owner}": "  par {owner}",
  " ({count} Titel)": " ({count} titres)",
  " ({there} von {total} schon da)": " ({there} sur {total} déjà là)",

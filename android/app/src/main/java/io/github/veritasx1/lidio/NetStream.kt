@@ -59,13 +59,14 @@ object NetLog {
 
 /** Why an internet title could not be fetched – the reasons the loading indicator shows instead of spinning on. */
 enum class NetReason {
-    Offline, Unavailable, SignIn, Timeout;
+    Offline, Unavailable, SignIn, Timeout, Blocked;
 
     fun text(): String = when (this) {
         Offline -> tr("Kein Netz")
         Unavailable -> tr("Titel nicht verfügbar")
         SignIn -> tr("YouTube verlangt Anmeldung")
         Timeout -> tr("Zeitüberschreitung")
+        Blocked -> tr("Quelle sperrt gerade (zu viele Anfragen)")
     }
 
     companion object {
@@ -76,6 +77,8 @@ enum class NetReason {
                 if (t is java.net.UnknownHostException || t is java.net.ConnectException || t is java.net.NoRouteToHostException) return Offline
                 if (t is java.net.SocketTimeoutException || t is java.util.concurrent.TimeoutException) return Timeout
                 val m = (t.message ?: "").lowercase()
+                // Michelle 12.11.: SoundCloud's „HTTP Error 429“ came out as „Kein Netz“ (yt-dlp says „Unable to download …“).
+                if ("429" in m || "too many requests" in m || "sperrt gerade" in m) return Blocked
                 if ("sign in" in m || "not a bot" in m || "anmeld" in m) return SignIn
                 if ("unable to resolve host" in m || "network is unreachable" in m || "keine verbindung" in m || "kein netz" in m) return Offline
                 if ("timed out" in m || "timeout" in m || "zeitüberschreitung" in m) return Timeout

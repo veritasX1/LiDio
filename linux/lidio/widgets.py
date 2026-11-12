@@ -381,7 +381,7 @@ def _round(cr, x, y, w, h):
 
 
 _REASON_TEXT = {"offline": "Kein Netz", "unavailable": "Titel nicht verfügbar", "signin": "YouTube verlangt Anmeldung",
-                "timeout": "Zeitüberschreitung"}
+                "timeout": "Zeitüberschreitung", "blocked": "Quelle sperrt gerade (zu viele Anfragen)"}
 
 
 def reason_text(code):

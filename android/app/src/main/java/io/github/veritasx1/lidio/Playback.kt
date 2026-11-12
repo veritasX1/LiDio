@@ -148,6 +148,8 @@ class Playback(private val context: Context) {
     var loading by mutableStateOf<String?>(null)
         private set
     var loadFailed by mutableStateOf<NetReason?>(null)
+    /** Failures in a row without a sound between (the chain stops at two – Michelle 12.11.). */
+    private var failedRun = 0
         private set
     private var loadSince = 0L
     /** The title that has sounded – a later stall of it (the network changed) is no tap and shows no indicator. */
@@ -249,6 +251,17 @@ class Playback(private val context: Context) {
                     // Card 567ef35c: the indicator ends with a reason, not an endless spin.
                     val reason = if (network) NetReason.Offline else NetReason.of(e)
                     if (now != null && loading == now.id) loadFailed = reason
+                    // Michelle 12.11. (SoundCloud 429): the skipping must not become a chain – 18 titles in 73 s, Pause did not
+                    // hold it, and every try raised the source's block. Paused → no next title; a source that blocks, or the
+                    // second failure in a row without a sound between, ends it with one clear message.
+                    failedRun++
+                    if (now != null && now.path?.startsWith("https://") == true && (!c.playWhenReady || reason == NetReason.Blocked || failedRun >= 2)) {
+                        if (c.playWhenReady) c.pause()
+                        if (loading == now.id) loading = null
+                        error = if (reason == NetReason.Blocked) tr("Wiedergabe angehalten: Die Quelle sperrt gerade (zu viele Anfragen). Bitte in ein paar Minuten erneut versuchen.")
+                            else tr("Wiedergabe angehalten: „{title}“ – {why}.", "title" to now.title, "why" to reason.text())
+                        return
+                    }
                     if (now != null && !network && now.path?.startsWith("https://") == true) {
                         // Grey only when the source itself confirms it (a refused download can be passing) – asked quietly.
                         val server = Played.server
@@ -280,6 +293,7 @@ class Playback(private val context: Context) {
     fun refresh() {
         val c = controller ?: return
         playing = c.isPlaying
+        if (c.isPlaying && c.playbackState == Player.STATE_READY) failedRun = 0
         buffering = c.playbackState == Player.STATE_BUFFERING
         position = c.currentPosition.coerceAtLeast(0)
         length = c.duration.takeIf { it > 0 } ?: ((current?.duration ?: 0) * 1000L)
@@ -387,8 +401,8 @@ class Playback(private val context: Context) {
     }
 
     fun changeSpeed(value: Float) { speed = value; controller?.setPlaybackSpeed(value) }
-    fun toggle() { controller?.run { if (isPlaying) pause() else { if (playbackState == Player.STATE_IDLE) prepare(); play() } }; refresh() }
-    fun next() { controller?.run { seekToNextMediaItem(); expectSound(this) }; refresh() }
+    fun toggle() { failedRun = 0; controller?.run { if (isPlaying) pause() else { if (playbackState == Player.STATE_IDLE) prepare(); play() } }; refresh() }
+    fun next() { failedRun = 0; controller?.run { seekToNextMediaItem(); expectSound(this) }; refresh() }
     /** Back: to the start of the title, or – within the first 3 seconds – to the one before (iPhone behaviour). */
     fun previous() { controller?.run { if (currentPosition > 3000) seekTo(0) else { seekToPreviousMediaItem(); expectSound(this) } }; refresh() }
     /** Michelle 12.11. (Apple-Music abgleich, gap 3): „Löschen“ in „Als Nächstes“ – every title after the playing one goes

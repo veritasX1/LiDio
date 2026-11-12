@@ -51,6 +51,8 @@ class NetStreamTest {
     @Test fun reasons() {
         assertEquals(NetReason.Offline, NetReason.of(java.io.IOException("x", java.net.UnknownHostException("rr1.googlevideo.com"))))
         assertEquals(NetReason.SignIn, NetReason.of(Exception("ERROR: [youtube] x: Sign in to confirm you're not a bot")))
+        // Michelle 12.11.: SoundCloud's block is no lost network.
+        assertEquals(NetReason.Blocked, NetReason.of(Exception("ERROR: [soundcloud:tracks] 1: Unable to download JSON metadata: HTTP Error 429: Too Many Requests")))
         assertEquals(NetReason.Timeout, NetReason.of(java.net.SocketTimeoutException()))
         assertEquals(NetReason.Unavailable, NetReason.of(Exception("Video unavailable")))
     }

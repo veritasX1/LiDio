@@ -133,6 +133,8 @@ class Player:
         self.use_history = True
         self.fewer = None            # f(tracks) → tracks without the artists suggested less (set by the app)
         self._token = 0
+        self.failed_run = 0          # failures in a row without a sound between (the skipping stops at two – Michelle 12.11.)
+        self.failed_playing = False  # whether the failing title was meant to play (not paused by the listener)
 
     def uri(self, t):
         path = self.offline.path(t) if self.offline else None
@@ -249,6 +251,7 @@ class Player:
     def toggle(self):
         if not self.current:
             return
+        self.failed_run = 0
         if self.loading and self.load_failed:
             return self.retry()
         self.playing = not self.playing
@@ -553,6 +556,7 @@ class Player:
             _old, new, _pending = msg.parse_state_changed()
             if new == Gst.State.PLAYING:
                 self._sounded = self._token
+                self.failed_run = 0
             if new == Gst.State.PLAYING and self.loading:
                 # Card 567ef35c: the indicator ends with the first sound; then the next ones are found ahead.
                 netlog.first_sound(self.loading)
@@ -563,6 +567,7 @@ class Player:
                 self._changed("loading")
         elif msg.type == Gst.MessageType.ERROR:
             err, _dbg = msg.parse_error()
+            self.failed_run += 1; self.failed_playing = self.playing
             if self.loading:
                 self.load_failed = "offline" if "Could not" in err.message or "resolve" in err.message else "unavailable"
             self.error = _("Wiedergabe nicht möglich – ") + (_("keine Verbindung zum Server") if "Could not" in err.message or "resolve" in err.message else err.message)

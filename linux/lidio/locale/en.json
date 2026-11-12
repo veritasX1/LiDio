@@ -1,4 +1,8 @@
 {
+ "Quelle sperrt gerade (zu viele Anfragen)": "Source is blocking right now (too many requests)",
+ "Wiedergabe angehalten: Die Quelle sperrt gerade (zu viele Anfragen). Bitte in ein paar Minuten erneut versuchen.": "Playback stopped: the source is blocking right now (too many requests). Please try again in a few minutes.",
+ "Wiedergabe angehalten: „{title}“ – {why}.": "Playback stopped: “{title}” – {why}.",
+ "Die Quelle sperrt gerade (zu viele Anfragen). In ein paar Minuten erneut versuchen.": "The source is blocking right now (too many requests). Try again in a few minutes.",
  "  von {owner}": "  by {owner}",
  " ({count} Titel)": " ({count} tracks)",
  " ({there} von {total} schon da)": " ({there} of {total} already here)",
