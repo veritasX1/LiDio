@@ -89,6 +89,14 @@ def places_sentence(computer, server, net="absent", loading=False):
     return text[:1].upper() + text[1:]
 
 
+def load_icon():
+    """Olaf 12.11. („ich muss … immer die möglichkeit haben die lieder herunterzuladen“ – the grey computer was not seen as a
+    button): an unmistakable ↓ in LiDio's red, like Android's, where a title can be loaded."""
+    img = Gtk.Image(icon_name="folder-download-symbolic", valign=Gtk.Align.CENTER)
+    img.add_css_class("place"); img.add_css_class("have")
+    return img
+
+
 def place_icon(icon, have):
     """One of the three: red when the title is there, grey when not (or not known)."""
     img = Gtk.Image(icon_name=icon, valign=Gtk.Align.CENTER)
@@ -147,7 +155,7 @@ class Where(Places):
         self.stack = Gtk.Stack(valign=Gtk.Align.CENTER, transition_type=Gtk.StackTransitionType.CROSSFADE)
         self.stack.add_named(place_icon("lidio-computer-symbolic", True), "local")
         load = Gtk.Button(css_classes=["flat", "place-button"], tooltip_text=_("Auf diesen Computer laden"))
-        load.set_child(place_icon("lidio-computer-symbolic", False))
+        load.set_child(load_icon())
         load.update_property([Gtk.AccessibleProperty.LABEL], [_("Auf diesen Computer laden")])
         load.connect("clicked", lambda *_: offline.download([track]))
         self.stack.add_named(load, "server")

@@ -90,10 +90,12 @@ class PlaybackService : MediaSessionService() {
     /** Swiped away from the recent apps while paused: stop entirely (nothing left running). */
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = session?.player
+        player?.let { Resume.save(this, it) }          // Michelle 12.11.: the place, before the service goes
         if (player == null || !player.playWhenReady || player.mediaItemCount == 0) stopSelf()
     }
 
     override fun onDestroy() {
+        session?.player?.let { Resume.save(this, it) }
         lockReceiver?.let { runCatching { unregisterReceiver(it) } }
         session?.run { player.release(); release() }
         session = null
@@ -582,7 +584,9 @@ object Resume {
 
     fun save(context: Context, player: Player) {
         val n = player.mediaItemCount
-        if (n == 0) return
+        // Michelle 12.11.: after swiping LiDio away the title came back at 0:00 – a stopped player (idle) reports 0 and must not
+        // overwrite the place kept at the pause.
+        if (n == 0 || player.playbackState == Player.STATE_IDLE) return
         val now = player.currentMediaItemIndex
         val from = (now - MAX / 2).coerceAtLeast(0); val to = (from + MAX).coerceAtMost(n)
         val items = org.json.JSONArray()

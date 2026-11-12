@@ -1185,13 +1185,18 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             own["albums"] = albums
             # Michelle 12.11. (like Android in LiDio privat): what the artist has in the net and the own server not.
             if PRIVAT:
-                run(lambda: (lambda b: PRIVAT.artist_web(b) if b else None)(PRIVAT.find_artist(artist.name)), from_net, lambda _m: None)
+                run(lambda: (lambda b: PRIVAT.artist_web(b, with_similar=True) if b else None)(PRIVAT.find_artist(artist.name)), from_net, lambda _m: None)
 
         def from_net(answer):
             if not answer:
                 return
             from .importing import normal
-            web_top, web_albums, web_singles = answer
+            web_top, web_albums, web_singles, web_similar = answer
+            # Olaf 12.11. (like Android): no similar artists from the own server – the music source's, opening as its list.
+            if web_similar and not own.get("similar"):
+                heading(similar, _("Ähnliche Künstler:innen"))
+                similar.append(shelf([PRIVAT_UI.web_tile(self, a) for a in web_similar[:12]]))
+                self.glass_inset(similar)
             have = {normal(a.title) for a in own["albums"] or []}
             have_songs = {normal(t.title) for t in own["top"]}
             songs = [t for t in web_top if normal(t.title) not in have_songs]
@@ -1222,6 +1227,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 heading(top, _("Top-Titel"))
                 top.append(self.track_list(x["top"], show_art=True))
             if x.get("similar"):
+                own["similar"] = x["similar"]
                 heading(similar, _("Ähnliche Künstler:innen"))
                 similar.append(shelf([self._artist_tile(a) for a in x["similar"]]))
             if x.get("about"):
