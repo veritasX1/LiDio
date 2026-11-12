@@ -410,6 +410,15 @@ class MediaBrowser:
         for i in range(0, len(ids), 100):
             _request(f"{self.base}/Playlists/{playlist_id}/Items?Ids={','.join(ids[i:i + 100])}&UserId={self.user_id}", self._auth(), b"{}")
 
+    def place_of(self, kind, letter):
+        """Card 121e96f0 (like Android's guess): where a letter starts in the server's sorted list – one counting question
+        (NameLessThan, Limit 0). kind: "Audio" or "MusicAlbum"; „#“ is the start."""
+        if letter == "#":
+            return 0
+        j = self._get(f"/Users/{self.user_id}/Items", Recursive="true", IncludeItemTypes=kind, NameLessThan=letter, Limit=0,
+                      EnableImages="false", EnableUserData="false")
+        return int(j.get("TotalRecordCount", 0))
+
     def move_in_playlist(self, playlist_id, track, index):
         """Michelle 12.11. (gap 22, like Android's „Bearbeiten“): one title of the playlist to another place (0 = first)."""
         if not getattr(track, "entry_id", None):

@@ -1539,7 +1539,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         store = Gio.ListStore(item_type=TrackItem)
         tracks = []
         server = self.server
-        state = {"offset": 0, "busy": False, "done": False}
+        state = {"offset": 0, "busy": False, "done": False, "start": 0}
 
         def setup(_f, item):
             h = Gtk.Box(spacing=12, margin_start=28, margin_end=28, margin_top=4, margin_bottom=4)
@@ -1590,10 +1590,55 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         view.connect("activate", lambda v, pos: store.get_item(pos).track is not None and
                      self.player.play(server, tracks, tracks.index(store.get_item(pos).track)))
         self._rows = getattr(self, "_rows", [])
-        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, child=view)
+        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, hexpand=True, child=view)
         if modern:
             view.set_margin_bottom(96)
-        outer.append(scroll)
+        body = Gtk.Box(vexpand=True); body.append(scroll); outer.append(body)
+
+        def items_for(page, letter):
+            """The rows of a page, a heading wherever a new letter starts (forwards only, like Android's sectionRows)."""
+            local = getattr(server, "kind", "") == "local"
+            order = SECTION_ORDER[1:] + ["#"] if local else SECTION_ORDER
+            out = []
+            for t in page:
+                l = alpha_section(t.title) if local else server_section(getattr(t, "sort_name", None) or t.title)
+                if letter is None or (l != letter and order.index(l) > order.index(letter)):
+                    hi = TrackItem(None); hi.letter = l; out.append(hi); letter = l
+                out.append(TrackItem(t))
+            return out, letter
+
+        if hasattr(server, "place_of"):
+            # Michelle 12.11. (gap 24, like Android): an A–Z index – one counting question finds where the letter starts; the list
+            # is loaded from there (and further up when one scrolls back).
+            index = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, margin_end=6, css_classes=["az-index"])
+
+            def jump(letter):
+                def landed(n):
+                    tracks.clear(); store.remove_all()
+                    state.update(offset=n, start=n, done=False, busy=False, letter=None, last=0)
+                    scroll.get_vadjustment().set_value(0)
+                    more()
+                run(lambda: server.place_of("Audio", letter), landed, self.toast)
+            for letter in ["#"] + [chr(c) for c in range(ord("A"), ord("Z") + 1)]:
+                b = Gtk.Button(label=letter, css_classes=["flat", "az-letter"]); b.connect("clicked", lambda *_a, l=letter: jump(l))
+                b.update_property([Gtk.AccessibleProperty.LABEL], [_("Zu {letter}", letter=letter)])
+                index.append(b)
+            body.append(index)
+
+        def earlier(page):
+            """Scrolled back to the top after a jump: the page before goes in above, the view stays where it was."""
+            state["busy"] = False
+            if not page:
+                state["start"] = 0; return
+            state["start"] -= len(page)
+            items, last = items_for(page, None)
+            first = store.get_item(0) if store.get_n_items() else None
+            if first is not None and getattr(first, "letter", None) == last:
+                store.remove(0)          # the same letter goes on – no second heading
+            adj = scroll.get_vadjustment(); before = adj.get_upper()
+            tracks[0:0] = page
+            store.splice(0, 0, items)
+            GLib.idle_add(lambda: (adj.set_value(adj.get_value() + adj.get_upper() - before), False)[1])
 
         def show(page):
             state["busy"] = False
@@ -1602,15 +1647,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             if not tracks and page:
                 head.append(self._play_buttons(page))
             tracks.extend(page)
-            local = getattr(server, "kind", "") == "local"
-            for t in page:
-                # The local folders sort like Alpha.kt; a server in its own order – a heading only forwards (Android's serverSection).
-                l = alpha_section(t.title) if local else server_section(getattr(t, "sort_name", None) or t.title)
-                cur = state.get("letter")
-                order = SECTION_ORDER[1:] + ["#"] if local else SECTION_ORDER
-                if cur is None or (l != cur and order.index(l) > order.index(cur)):
-                    head_item = TrackItem(None); head_item.letter = l; store.append(head_item); state["letter"] = l
-                store.append(TrackItem(t))
+            # The local folders sort like Alpha.kt; a server in its own order – a heading only forwards (Android's serverSection).
+            items, state["letter"] = items_for(page, state.get("letter"))
+            store.splice(store.get_n_items(), 0, items)
             state["offset"] += len(page); state["done"] = len(page) < PAGE
 
         def near_end():
@@ -1629,7 +1668,17 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             off = state["offset"]
             run(lambda: server.tracks(PAGE, off), show, lambda e: (state.update(busy=False), self.toast(e)))
         PAGE = 200
-        scroll.get_vadjustment().connect("value-changed", lambda *_a: more() if near_end() else None)
+        def near_top():
+            adj = scroll.get_vadjustment()
+            return state["start"] > 0 and adj.get_upper() > adj.get_page_size() > 0 and adj.get_value() < 400
+
+        def less():
+            if state["busy"] or time.monotonic() - state.get("last", 0) < 1.0:
+                return
+            state["busy"] = True; state["last"] = time.monotonic()
+            begin = max(0, state["start"] - PAGE); size = state["start"] - begin
+            run(lambda: server.tracks(size, begin), earlier, lambda e: (state.update(busy=False), self.toast(e)))
+        scroll.get_vadjustment().connect("value-changed", lambda *_a: more() if near_end() else (less() if near_top() else None))
         more()
         return self._page(_("Titel"), outer)
 
