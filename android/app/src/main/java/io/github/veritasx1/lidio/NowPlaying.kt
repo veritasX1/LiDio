@@ -547,7 +547,7 @@ private fun QueueView(playback: Playback, server: MusicServer, modifier: Modifie
             }
         }
         // Michelle 11.11. (3391e845, Apple Music iOS 26/27): beside „Als Nächstes“ the three capsules Zufall · Wiederholen · Autoplay.
-        item {
+        item { Column {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Label(tr("Als Nächstes"), 17f, 700, white, Modifier.weight(1f))
                 QueueCapsule(Symbol.Shuffle, tr("Zufall"), playback.shuffle) { playback.toggleShuffle() }
@@ -555,12 +555,19 @@ private fun QueueView(playback: Playback, server: MusicServer, modifier: Modifie
                     playback.repeat != Player.REPEAT_MODE_OFF) { playback.cycleRepeat() }
                 QueueCapsule(Symbol.Infinity, tr("Autoplay"), playback.autoplay) { playback.toggleAutoplay() }
             }
-        }
+            // Michelle 12.11.: „Löschen“ up here, like Music – at the end of a long queue nobody would reach it.
+            if (next.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Label(summary(next.size, next.sumOf { it.value.duration }), 13f, color = soft, modifier = Modifier.weight(1f))
+                Label(tr("Löschen"), 15f, 600, white, Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.16f))
+                    .clickable(role = Role.Button, onClickLabel = tr("Warteschlange leeren")) { playback.clearUpcoming() }.padding(horizontal = 12.dp, vertical = 5.dp))
+            }
+        } }
         if (next.isEmpty()) item { Label(if (playback.autoplay) tr("Danach geht es mit Ähnlichem weiter.") else tr("Nichts mehr in der Warteschlange."), 13f, color = soft, modifier = Modifier.padding(bottom = 8.dp)) }
         items(next, key = { "n${it.index}-${it.value.id}" }) { (i, t) -> row(i, t, dim = false, movable = true) }
-        // Michelle 12.11. (Apple-Music abgleich, gap 3): how much is coming, and „Löschen“ for all of it, like Music.
-        if (next.isNotEmpty()) item {
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                QueueCapsule(Symbol.Infinity, tr("Autoplay"), playback.autoplay) { playback.toggleAutoplay() }
+            }
+            // Michelle 12.11.: „Löschen“ up here, like Music – at the end of a long queue nobody would reach it.
+            if (next.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Label(summary(next.size, next.sumOf { it.value.duration }), 13f, color = soft, modifier = Modifier.weight(1f))
                 Label(tr("Löschen"), 15f, 600, white, Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.16f))
                     .clickable(role = Role.Button, onClickLabel = tr("Warteschlange leeren")) { playback.clearUpcoming() }.padding(horizontal = 12.dp, vertical = 5.dp))

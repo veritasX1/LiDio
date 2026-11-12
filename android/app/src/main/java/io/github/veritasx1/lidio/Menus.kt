@@ -525,7 +525,7 @@ suspend fun renamePlaylist(context: android.content.Context, state: AppState, se
 
 /** A name to type, like iOS's alert with a text field: Abbrechen · [action]. */
 @Composable
-fun NameDialog(title: String, start: String, action: String, onClose: () -> Unit, onDone: (String) -> Unit) {
+fun NameDialog(title: String, start: String, action: String, onClose: () -> Unit, hint: String? = null, onDone: (String) -> Unit) {
     val ink = Ink
     var name by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(start, androidx.compose.ui.text.TextRange(0, start.length))) }
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -533,17 +533,18 @@ fun NameDialog(title: String, start: String, action: String, onClose: () -> Unit
         Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(14.dp)).background(ink.elevated), horizontalAlignment = Alignment.CenterHorizontally) {
             Label(title, 17f, 600, modifier = Modifier.padding(top = 18.dp, start = 16.dp, end = 16.dp))
             Box(Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(ink.grouped).padding(10.dp)) {
-                BasicTextField(name, { name = it }, singleLine = true, textStyle = style(17f, color = ink.label), cursorBrush = SolidColor(ink.tint),
-                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (name.text.isNotBlank()) onDone(name.text) }),
+                if (name.text.isEmpty() && hint != null) Label(hint, 17f, color = ink.tertiary)
+                BasicTextField(name, { name = it.copy(text = it.text.take(80)) }, singleLine = true, textStyle = style(17f, color = ink.label), cursorBrush = SolidColor(ink.tint),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (name.text.isNotBlank()) onDone(name.text.trim()) }),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = title })
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = hint ?: title })
             }
             LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
             Box(Modifier.fillMaxWidth().height(0.5.dp).background(ink.separator))
             Row(Modifier.fillMaxWidth().height(44.dp)) {
                 Box(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) { Label(tr("Abbrechen"), 17f, 400, ink.tint) }
                 Box(Modifier.width(0.5.dp).fillMaxHeight().background(ink.separator))
-                Box(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Button, enabled = name.text.isNotBlank()) { onDone(name.text) }, contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Button, enabled = name.text.isNotBlank()) { onDone(name.text.trim()) }, contentAlignment = Alignment.Center) {
                     Label(action, 17f, 600, if (name.text.isNotBlank()) ink.tint else ink.tertiary) }
             }
         }
