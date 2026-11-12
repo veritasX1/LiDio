@@ -116,6 +116,11 @@ class Places(Gtk.Box):
         self.insert_child_after(new, self.server_icon); self.remove(self.server_icon); self.server_icon = new
         self.server = have; self.say()
 
+    def set_server_widget(self, widget, have):
+        """Card 2cdb3715: the server's place as a widget of its own – a ring while the Lader loads it, a button after a failure."""
+        self.insert_child_after(widget, self.server_icon); self.remove(self.server_icon); self.server_icon = widget
+        self.server = have; self.say()
+
     def set_first(self, widget, have):
         while (c := self.slot.get_first_child()) is not None:
             self.slot.remove(c)

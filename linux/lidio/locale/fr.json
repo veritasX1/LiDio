@@ -1158,5 +1158,30 @@
  "{n} Titel fehlen auf dem Server – „Alle laden“ holt sie auf diesen Computer und über den LiDio-Lader auf den Server": {
   "one": "{n} titre manque sur le serveur – « Tout télécharger » le récupère sur cet ordinateur et, via le téléchargeur LiDio, sur le serveur",
   "other": "{n} titres manquent sur le serveur – « Tout télécharger » les récupère sur cet ordinateur et, via le téléchargeur LiDio, sur le serveur"
+ },
+ "Der LiDio-Lader meldet sich nicht mehr.": "Le chargeur LiDio ne répond plus.",
+ "Der LiDio-Lader hat den Titel nicht angenommen.": "Le chargeur LiDio n’a pas accepté le titre.",
+ "Kam nicht auf den Server – klicken versucht es erneut.": "N’est pas arrivé sur le serveur – cliquez pour réessayer.",
+ "Kommt auf den Server …": "En route vers le serveur …",
+ "Erneut auf den Server laden": "Recharger sur le serveur",
+ "{done} von {n} auf dem Server": "{done} sur {n} sur le serveur",
+ "{done} von {n} geladen": "{done} sur {n} téléchargés",
+ "Sucht {i} von {n} …": "Recherche {i} sur {n} …",
+ "Nichts gefunden": "Rien trouvé",
+ "{n} Titel fehlt auf dem Server – „Alle laden“ holt ihn auf diesen Computer": {
+  "one": "{n} titre manque sur le serveur – « Tout télécharger » le récupère sur cet ordinateur",
+  "other": "{n} titres manquent sur le serveur – « Tout télécharger » les récupère sur cet ordinateur"
+ },
+ "{n} ging nicht": {
+  "one": "{n} a échoué",
+  "other": "{n} ont échoué"
+ },
+ "{n} Titel fehlen auf dem Server – „Alle laden“ holt sie auf diesen Computer": {
+  "one": "{n} titre manque sur le serveur – « Tout télécharger » le récupère sur cet ordinateur",
+  "other": "{n} titres manquent sur le serveur – « Tout télécharger » les récupère sur cet ordinateur"
+ },
+ "{n} gingen nicht": {
+  "one": "{n} a échoué",
+  "other": "{n} ont échoué"
  }
 }

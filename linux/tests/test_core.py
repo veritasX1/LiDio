@@ -666,5 +666,93 @@ class ShadowedTranslationTest(unittest.TestCase):
                             bad.append(f"{os.path.basename(f)}:{fn.lineno}")
         self.assertEqual([], bad)
 
+
+class LaderFollowTest(unittest.TestCase):
+    """Card 2cdb3715 (Olaf 12.11.: the hint must match the button): a title handed to the LiDio-Lader is followed until it is on
+    the server; a Lader that is not there or fails is an error with its reason, not a silent "done"."""
+
+    def _lader(self, states, refuse=False):
+        import http.server, json, threading
+        seen = {"bodies": [], "asked": 0}
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _send(self, code, obj):
+                b = json.dumps(obj).encode(); self.send_response(code); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+
+            def do_POST(self):
+                seen["bodies"].append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+                self._send(500, {"error": "yt-dlp: Video nicht verfügbar"}) if refuse else self._send(200, {"id": "j1"})
+
+            def do_GET(self):
+                i = min(seen["asked"], len(states) - 1); seen["asked"] += 1
+                self._send(200, {"j1": {"state": states[i][0], "note": states[i][1]}})
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        return {"kind": "emby", "address": f"http://127.0.0.1:{srv.server_port}", "id": "x", "user_id": "u"}, seen
+
+    def _privat(self):
+        import time
+        from unittest import mock
+        from lidio import privat as P
+        self.addCleanup(mock.patch.stopall)
+        mock.patch("lidio.accounts.secret", return_value="t").start()
+        mock.patch.object(P.Queue, "_tell", lambda self: None).start()
+        P.ServerJobs.STEP = 0.05
+        P.SERVER = P.ServerJobs()
+        return P, time
+
+    def test_followed_until_on_the_server(self):
+        P, time = self._privat()
+        account, seen = self._lader([("laden", "Lädt …"), ("einlesen", "Emby liest ein …"), ("fertig", "/musik/a.m4a")])
+        t = Track("https://music.youtube.com/watch?v=1", "Asereje", "Las Ketchup", "")
+        self.assertTrue(P.lader(account, t, "pl", "3 · Las Ketchup – Asereje", 3))
+        self.assertTrue(P.SERVER.running(t))
+        for _i in range(100):
+            if P.SERVER.state(t)[0] == "fertig":
+                break
+            time.sleep(0.05)
+        self.assertEqual(P.SERVER.state(t), ("fertig", "/musik/a.m4a"))
+        self.assertEqual(seen["bodies"][0]["position"], 3)
+
+    def test_the_lines_artist_wins_unless_it_is_the_title(self):
+        from lidio import privat as P
+        t = Track("u", "Asereje (Spanglish)", "Las Ketchup", "")
+        self.assertEqual(P.wanted_of("3 · Las Ketchup – Asereje", t), ("Las Ketchup", "Asereje"))
+        self.assertEqual(P.wanted_of("Asereje – Asereje", t), ("Las Ketchup", "Asereje"))
+        self.assertEqual(P.wanted_of(None, t), ("Las Ketchup", "Asereje (Spanglish)"))
+
+    def test_a_refusal_is_an_error_with_its_reason(self):
+        P, _time = self._privat()
+        account, _seen = self._lader([], refuse=True)
+        t = Track("u2", "X", "Y", "")
+        from lidio.servers import ServerError
+        with self.assertRaises(ServerError) as e:
+            P.lader(account, t)
+        self.assertIn("yt-dlp", str(e.exception))
+
+    def test_no_lader_is_said_not_swallowed(self):
+        P, _time = self._privat()
+        q = P.Queue()
+        t = Track("u3", "X", "Y", "")
+        P.Library.download = lambda self, track, progress=None: None
+        account = {"kind": "emby", "address": "http://127.0.0.1:9", "id": "x"}
+        q.add(t, after=lambda tr: P.lader(account, tr))
+        import time
+        for _i in range(100):
+            if P.SERVER.state(t):
+                break
+            time.sleep(0.05)
+        self.assertEqual(P.SERVER.state(t)[0], "fehler")
+        self.assertIsNone(q.state(t))          # the file part itself went through
+
+    def test_no_server_promised_without_a_lader(self):
+        from lidio import privat as P
+        self.assertFalse(P.lader_kind({"kind": "local"}))
+        self.assertFalse(P.lader({"kind": "subsonic"}, Track("u", "X", "Y", "")))
+
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()

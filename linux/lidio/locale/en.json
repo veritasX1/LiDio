@@ -1158,5 +1158,30 @@
  "{n} Titel fehlen auf dem Server – „Alle laden“ holt sie auf diesen Computer und über den LiDio-Lader auf den Server": {
   "one": "{n} song is missing on the server – “Download all” fetches it onto this computer and, through the LiDio loader, onto the server",
   "other": "{n} songs are missing on the server – “Download all” fetches them onto this computer and, through the LiDio loader, onto the server"
+ },
+ "Der LiDio-Lader meldet sich nicht mehr.": "The LiDio loader has stopped responding.",
+ "Der LiDio-Lader hat den Titel nicht angenommen.": "The LiDio loader did not accept the song.",
+ "Kam nicht auf den Server – klicken versucht es erneut.": "Did not reach the server – click to try again.",
+ "Kommt auf den Server …": "Going onto the server …",
+ "Erneut auf den Server laden": "Load onto the server again",
+ "{done} von {n} auf dem Server": "{done} of {n} on the server",
+ "{done} von {n} geladen": "{done} of {n} downloaded",
+ "Sucht {i} von {n} …": "Searching {i} of {n} …",
+ "Nichts gefunden": "Nothing found",
+ "{n} Titel fehlt auf dem Server – „Alle laden“ holt ihn auf diesen Computer": {
+  "one": "{n} song is missing on the server – “Download all” fetches it onto this computer",
+  "other": "{n} songs are missing on the server – “Download all” fetches them onto this computer"
+ },
+ "{n} ging nicht": {
+  "one": "{n} failed",
+  "other": "{n} failed"
+ },
+ "{n} Titel fehlen auf dem Server – „Alle laden“ holt sie auf diesen Computer": {
+  "one": "{n} song is missing on the server – “Download all” fetches it onto this computer",
+  "other": "{n} songs are missing on the server – “Download all” fetches them onto this computer"
+ },
+ "{n} gingen nicht": {
+  "one": "{n} failed",
+  "other": "{n} failed"
  }
 }
