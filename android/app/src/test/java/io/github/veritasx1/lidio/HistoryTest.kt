@@ -1,0 +1,54 @@
+package io.github.veritasx1.lidio
+
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Olaf 12.11.2026: „die ‚Zuletzt gehört‘ Liste stimmt nicht“ – it is the history now: every source, the last heard on top, once. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class HistoryTest {
+    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+    private fun track(id: String, path: String? = null) = Track(id, "Titel $id", "Interpret", "Album", path = path)
+    private fun item(t: Track, key: String) = Playback.item(FakeServer(), t, 0, key, "https://server/$key")
+
+    @Before fun clean() { History.forget(); context.getSharedPreferences("verlauf", 0).edit().clear().commit() }
+
+    @Test
+    fun heardAgainComesBackOnTop() {
+        Played.account = "bea"
+        listOf("a", "b", "c").forEach { Played.note(context, item(track(it), "s:bea:$it:0")) }
+        Played.note(context, item(track("a"), "s:bea:a:0"))
+        assertEquals(listOf("a", "c", "b"), History.titles(context, "bea").map { it.id })
+    }
+
+    @Test
+    fun filesAndTitlesFromTheInternetCountToo() {
+        Played.account = "bea"
+        Played.note(context, item(track("geladen"), "d:bea:geladen"))
+        // A title from the internet played from its file: the key names nobody – the listening user is Played.account.
+        Played.note(context, item(track("yt1", "https://music.youtube.com/watch?v=yt1"), "datei:/x/yt1.m4a"))
+        val l = History.titles(context, "bea")
+        assertEquals(listOf("yt1", "geladen"), l.map { it.id })
+        assertEquals("https://music.youtube.com/watch?v=yt1", l[0].path)   // so it plays from the internet again
+    }
+
+    @Test
+    fun perUserAndKeptAfterARestart() {
+        Played.note(context, item(track("x"), "s:carl:x:0"))
+        History.forget()                                   // the app started anew – read back from the file
+        assertEquals(listOf("x"), History.titles(context, "carl").map { it.id })
+        assertEquals(emptyList<String>(), History.titles(context, "bea").map { it.id })
+    }
+
+    @Test
+    fun keepsTheNewest() {
+        (1..History.MAX + 5).forEach { History.note(context, "bea", track("t$it"), at = it.toLong()) }
+        val l = History.titles(context, "bea")
+        assertEquals(History.MAX, l.size); assertEquals("t${History.MAX + 5}", l.first().id)
+    }
+}

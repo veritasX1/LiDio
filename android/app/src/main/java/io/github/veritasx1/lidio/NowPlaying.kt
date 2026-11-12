@@ -426,8 +426,8 @@ private fun QueueView(playback: Playback, server: MusicServer, modifier: Modifie
     val auto = upcoming.filter { it.value.id in playback.autoplayed }
     val context = androidx.compose.ui.platform.LocalContext.current
     val heard = remember(playback.current?.id) {
-        if (history.isNotEmpty()) emptyList() else Offline.titles(context, playback.accountId).filter { it.second == Index.HEARD }
-            .map { it.first }.filter { it.id != playback.current?.id }.take(20).reversed()
+        if (history.isNotEmpty()) emptyList() else History.titles(context, playback.accountId)
+            .filter { it.id != playback.current?.id }.take(20).reversed()
     }
     val above = if (history.isNotEmpty()) history.size else heard.size
     val list = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = if (above == 0) 0 else above + 1)

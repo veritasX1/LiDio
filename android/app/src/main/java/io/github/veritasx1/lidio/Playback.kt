@@ -91,13 +91,19 @@ class PlaybackService : MediaSessionService() {
 }
 
 /** The title carried in a player item (see Playback.item). */
-fun trackOf(item: MediaItem): Track? = item.mediaMetadata.extras?.getString("track")?.let { runCatching { Index.decode(org.json.JSONObject(it)) }.getOrNull() }
+/** The title a MediaItem carries. Its path travels too – a title from the internet is played from there again (History). */
+fun trackOf(item: MediaItem): Track? = item.mediaMetadata.extras?.getString("track")?.let {
+    runCatching { org.json.JSONObject(it).let { j -> Index.decode(j).copy(path = j.optString("path").ifEmpty { null }) } }.getOrNull() }
 
 /** Remembers which server a playing track belongs to, so the service can report "played" (scrobble). */
 object Played {
     var server: MusicServer? = null
+    /** The listening user – a file's cache key ("datei:…") does not name one (History, card „Zuletzt gehört“). */
+    var account: String = ""
     fun note(context: Context, item: MediaItem) {
         val track = trackOf(item) ?: return
+        val who = item.localConfiguration?.customCacheKey?.split(":")?.takeIf { it.size > 2 && it[0] in setOf("s", "d") }?.get(1) ?: account
+        History.note(context, who, track)
         // The cache key "s:<account>:<id>:…" / "d:<account>:<id>" names the user who is listening.
         item.localConfiguration?.customCacheKey?.split(":")?.getOrNull(1)?.let { Keep.heard(context, it, track.id) }
         val server = server ?: return
@@ -330,7 +336,7 @@ class Playback(private val context: Context) {
         val list = all.filterNot { isUnavailable(it) }
         if (list.isEmpty()) return
         @Suppress("NAME_SHADOWING") val start = wanted?.let { w -> list.indexOfFirst { it.id == w.id } }?.coerceAtLeast(0) ?: 0
-        Played.server = server
+        Played.server = server; Played.account = accountId
         list.forEach { tracks[it.id] = it }
         val kbit = settings.bitrate()
         autoplayed.clear(); autoplayFor = null
@@ -468,7 +474,7 @@ class Playback(private val context: Context) {
                 .setTrackNumber(track.number)
                 .setIsPlayable(true).setIsBrowsable(false)
                 // The whole title travels in the extras: a tag does not survive the way from the app to the service.
-                .setExtras(Bundle().apply { putString("albumId", track.albumId); putString("track", Index.encode(track).toString()) })
+                .setExtras(Bundle().apply { putString("albumId", track.albumId); putString("track", Index.encode(track).put("path", track.path).toString()) })
                 .build())
             .build()
     }

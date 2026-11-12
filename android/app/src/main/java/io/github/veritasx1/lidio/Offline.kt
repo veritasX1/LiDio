@@ -186,6 +186,43 @@ object Offline {
     }
 }
 
+/** "Zuletzt gehört" (Olaf 12.11.2026: „die ‚Zuletzt gehört‘ Liste stimmt nicht“; Michelle: four causes). Before, the list was the
+ *  copies "Gehörtes behalten" had fetched: a title heard again kept its old place, the time was when the copy was complete,
+ *  files and titles from the internet never came in, and with „Nur über WLAN“ or the switch off it stayed empty. Now it is what
+ *  the word says, like Apple Music's history: every title as it starts playing, from every source, the last one on top, once
+ *  each – per user (account). Whether a copy is on the phone only the place symbols tell. */
+object History {
+    const val MAX = 200
+    private fun prefs(context: Context) = context.getSharedPreferences("verlauf", Context.MODE_PRIVATE)
+    private val memory = HashMap<String, MutableList<JSONObject>>()
+
+    @Synchronized private fun list(context: Context, account: String): MutableList<JSONObject> = memory.getOrPut(account) {
+        val saved = prefs(context).getString("a:$account", null)
+        if (saved != null) runCatching { org.json.JSONArray(saved).let { a -> (0 until a.length()).map { a.getJSONObject(it) }.toMutableList() } }
+            .getOrDefault(mutableListOf())
+        // The first time: what was heard before (the kept copies), by when it was last heard.
+        else Offline.titles(context, account).filter { it.second == Index.HEARD }.map { it.first }
+            .map { t -> Index.encode(t).put("path", t.path).put("at", Keep.lastHeard(context, account, t.id)) }
+            .sortedByDescending { it.optLong("at") }.take(MAX).toMutableList()
+    }
+
+    @Synchronized fun note(context: Context, account: String, track: Track, at: Long = System.currentTimeMillis()) {
+        if (account.isEmpty()) return
+        val l = list(context, account)
+        l.removeAll { it.optString("id") == track.id }
+        l.add(0, Index.encode(track).put("path", track.path).put("at", at))
+        while (l.size > MAX) l.removeAt(l.size - 1)
+        prefs(context).edit().putString("a:$account", org.json.JSONArray(l).toString()).apply()
+    }
+
+    /** Last heard first. */
+    @Synchronized fun titles(context: Context, account: String): List<Track> =
+        list(context, account).map { j -> Index.decode(j).copy(path = j.optString("path").ifEmpty { null }) }
+
+    @Synchronized fun clear(context: Context, account: String) { memory.remove(account); prefs(context).edit().putString("a:$account", "[]").apply() }
+    @Synchronized internal fun forget() = memory.clear()
+}
+
 /** Details of the titles that can be played offline (key → title as JSON, kind, when), in a private file. */
 object Index {
     const val DOWNLOADED = "geladen"

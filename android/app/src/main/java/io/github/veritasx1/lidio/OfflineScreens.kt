@@ -114,7 +114,8 @@ fun DownloadedScreen(state: AppState, server: MusicServer) {
     var kind by remember { mutableIntStateOf(0) }
     var version by remember { mutableIntStateOf(0) }
     val titles = remember(account, kind, version) {
-        Offline.titles(context, account).filter { it.second == (if (kind == 0) Index.DOWNLOADED else Index.HEARD) }.map { it.first }
+        if (kind == 1) History.titles(context, account)
+        else Offline.titles(context, account).filter { it.second == Index.DOWNLOADED }.map { it.first }
     }
     LaunchedEffect(Unit) { while (true) { delay(2000); version++ } }
     // "Geladen": albums in the order they came in, their titles by number (disc, then track); a heading only for albums with
@@ -132,10 +133,11 @@ fun DownloadedScreen(state: AppState, server: MusicServer) {
             }
             if (titles.isEmpty()) item {
                 if (kind == 0) EmptyState(Symbol.Downloaded, tr("Noch nichts geladen"), tr("Tippe auf einem Album oder einer Playlist auf den Pfeil."))
-                else EmptyState(Symbol.Phone, tr("Noch nichts gehört"), tr("Hier landet, was du gehört hast – wenn „Gehörtes behalten“ an ist."))
+                else EmptyState(Symbol.Phone, tr("Noch nichts gehört"), tr("Hier steht, was du zuletzt gehört hast – das Neueste oben."))
             } else item {
                 PlayButtons(state, server, ordered)
-                Label(tr("Halte einen Titel gedrückt, um ihn vom Gerät zu entfernen."), 13f, color = ink.secondary, lines = 2,
+                // "Zuletzt gehört" is the history now – not everything in it is on the phone, so no removing hint there.
+                if (kind == 0) Label(tr("Halte einen Titel gedrückt, um ihn vom Gerät zu entfernen."), 13f, color = ink.secondary, lines = 2,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             }
             albums.forEach { list ->
