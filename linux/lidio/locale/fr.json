@@ -1371,5 +1371,6 @@
  "Zur Playlist auf dem Server …": "Ajouter à une playlist du serveur…",
  "Zur Playlist auf dem Server": "Ajouter à une playlist du serveur",
  "„{title}“ kommt über den LiDio-Lader auf den Server und in die Playlist.": "« {title} » arrive sur le serveur via le LiDio-Lader, puis dans la playlist.",
- "„{title}“ kommt in „{name}“ – der Server lädt ihn.": "« {title} » va dans « {name} » – le serveur le télécharge."
+ "„{title}“ kommt in „{name}“ – der Server lädt ihn.": "« {title} » va dans « {name} » – le serveur le télécharge.",
+ "Keine Titel gefunden.": "Aucun titre trouvé."
 }
