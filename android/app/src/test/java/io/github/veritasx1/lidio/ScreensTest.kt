@@ -1,3 +1,5 @@
+@file:OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+
 package io.github.veritasx1.lidio
 
 import androidx.compose.ui.test.junit4.createComposeRule
