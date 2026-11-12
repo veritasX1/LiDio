@@ -196,7 +196,7 @@ class ScreensTest {
         val emby = object : MusicServer by fake { override val kind = ServerKind.Emby }
         val state = AppState(accounts, Playback(context)) { emby }.apply { probe = { _, _ -> true }; modern = false }
         val hits = fake.tracks.take(2).map { WebHit("https://example.invalid/${it.id}", it.title, it.artist, it.album, it.duration, null) }
-        compose.setContent { LiDioTheme(dark = false) { WebListButton(hits, state, "Testliste aus dem Netz") } }
+        compose.setContent { LiDioTheme(dark = false) { WebListButton(hits, state, "Testliste ohne WLAN") } }
         compose.onNodeWithContentDescription("Alle 2 aufs Telefon und auf den Server laden").performClick()
         if (!Settings(context).unmetered()) {
             compose.onNodeWithText("Auf WLAN warten").assertExists()
@@ -1040,7 +1040,8 @@ class ScreensTest {
         compose.setContent { LiDioTheme(dark = false) { LiDioApp(state) } }
         compose.onNodeWithContentDescription("Liste").performTextInput("Die Testtöne – Quinte\nKreis Quartett – Spiralen\nQueen – Bohemian Rhapsody")
         compose.onNodeWithText("3 Titel mit dem Server abgleichen").performClick()
-        compose.waitUntil(5000) { compose.onAllNodesWithText("2 gefunden").fetchSemanticsNodes().isNotEmpty() }   // "Spiralen" found via the artist
+        // 10 s: on Mike the whole class shares one JVM with background work of the tests before (12.11.: 5 s once ran out).
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("2 gefunden").fetchSemanticsNodes().isNotEmpty() }   // "Spiralen" found via the artist
         compose.onNodeWithText("1 fehlen").assertExists()
         shot("09-import-hell")
         compose.onNodeWithText("Als Playlist anlegen (2 Titel)").performClick()
