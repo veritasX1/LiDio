@@ -1337,5 +1337,9 @@
  "Zeile teilen": "Partager la ligne",
  "Größerer Text": "Texte plus grand",
  "Sender starten": "Lancer une station",
- "Sender zu „{title}“": "Station à partir de « {title} »"
+ "Sender zu „{title}“": "Station à partir de « {title} »",
+ "{artist} wieder vorschlagen": "Suggérer à nouveau {artist}",
+ "{artist} weniger vorschlagen": "Suggérer moins {artist}",
+ "{artist} kommt wieder in Mixen und Autoplay.": "{artist} revient dans les mix et la lecture auto.",
+ "{artist} kommt nicht mehr in Mixen, Sendern und Autoplay.": "{artist} ne vient plus dans les mix, stations et lecture auto."
 }

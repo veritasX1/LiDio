@@ -123,11 +123,19 @@ fun TrackMenu(state: AppState, server: MusicServer, track: Track, remove: Pair<S
                 onClose()
                 menuScope.launch {
                     val similar = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { server.similar(track, 30) }.getOrDefault(emptyList()) }
-                    state.playback.play(server, listOf(track) + similar.filter { it.id != track.id })
+                    state.playback.play(server, listOf(track) + Fewer.filter(context, state.account?.id ?: "", similar.filter { it.id != track.id }))
                     if (!state.playback.autoplay) state.playback.toggleAutoplay()
                     state.notice = tr("Sender zu „{title}“", "title" to track.title)
                 }
             }, trailing = { SymbolIcon(Symbol.Sparkles, ink.label, 20.dp) })
+            // Michelle 12.11. (Apple-Music abgleich, gap 12): this artist less in Autoplay, stations and mixes – and back again.
+            val account = state.account?.id ?: ""
+            val fewer = Fewer.has(context, account, track)
+            if (track.artist.isNotBlank()) ListRow(if (fewer) tr("{artist} wieder vorschlagen", "artist" to track.artist) else tr("{artist} weniger vorschlagen", "artist" to track.artist),
+                onClick = { Fewer.set(context, account, track, !fewer)
+                    state.notice = if (fewer) tr("{artist} kommt wieder in Mixen und Autoplay.", "artist" to track.artist)
+                        else tr("{artist} kommt nicht mehr in Mixen, Sendern und Autoplay.", "artist" to track.artist); onClose() },
+                trailing = { SymbolIcon(if (fewer) Symbol.Plus else Symbol.Close, ink.label, 20.dp) })
             // Michelle 12.11. (Apple-Music abgleich, gap 9): „Titelinfos“ – what the title is and where it is.
             ListRow(tr("Titelinfos"), onClick = { info = true }, trailing = { SymbolIcon(Symbol.Note, ink.label, 20.dp) })
             ListRow(tr("Zuletzt spielen"), onClick = { state.playback.addToQueue(server, track); onClose() }, trailing = { SymbolIcon(Symbol.PlayLast, ink.label, 20.dp) })

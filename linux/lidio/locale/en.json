@@ -1337,5 +1337,9 @@
  "Zeile teilen": "Share Line",
  "Größerer Text": "Larger Text",
  "Sender starten": "Start Station",
- "Sender zu „{title}“": "Station from “{title}”"
+ "Sender zu „{title}“": "Station from “{title}”",
+ "{artist} wieder vorschlagen": "Suggest {artist} Again",
+ "{artist} weniger vorschlagen": "Suggest Less of {artist}",
+ "{artist} kommt wieder in Mixen und Autoplay.": "{artist} comes back in mixes and Autoplay.",
+ "{artist} kommt nicht mehr in Mixen, Sendern und Autoplay.": "{artist} no longer comes in mixes, stations and Autoplay."
 }

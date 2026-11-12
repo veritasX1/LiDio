@@ -59,4 +59,15 @@ class HistoryTest {
         assertEquals(emptyList<String>(), History.titles(context, "bea").map { it.id })
         assertEquals(listOf("c"), History.titles(context, "carl").map { it.id })   // only one's own history goes
     }
+
+    /** Michelle 12.11. (Apple-Music abgleich, gap 12): an artist suggested less stays out of the suggestions – only for this user. */
+    @Test
+    fun fewerSuggestionsPerUser() {
+        val a = Track("1", "A", "Las Ketchup", ""); val b = Track("2", "B", "Coldplay", "")
+        Fewer.set(context, "bea", a, true)
+        assertEquals(listOf("2"), Fewer.filter(context, "bea", listOf(a, b)).map { it.id })
+        assertEquals(listOf("1", "2"), Fewer.filter(context, "carl", listOf(a, b)).map { it.id })
+        Fewer.set(context, "bea", Track("3", "C", "las ketchup", ""), false)      // the same artist, written differently
+        assertEquals(listOf("1", "2"), Fewer.filter(context, "bea", listOf(a, b)).map { it.id })
+    }
 }

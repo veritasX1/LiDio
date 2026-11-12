@@ -1968,15 +1968,16 @@ fun MixTile(title: String, subtitle: String, colors: List<Color>, modifier: Modi
 /** A mix's page: its titles, play/shuffle, and "Neu mischen" (a new selection). */
 @Composable
 fun MixScreen(state: AppState, server: MusicServer, kind: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var round by remember { mutableStateOf(0) }
     val (load, retry) = rememberLoad(server, kind, round) {
         when (kind) {
             "favoriten" -> {
                 val favs = server.favorites().shuffled()
                 val similar = favs.take(3).flatMap { f -> runCatching { server.similar(f, 15) }.getOrDefault(emptyList()) }
-                (favs.take(25) + similar).distinctBy { it.id }.shuffled().take(50)
+                Fewer.filter(context, state.account?.id ?: "", (favs.take(25) + similar).distinctBy { it.id }).shuffled().take(50)
             }
-            else -> server.discover(50)
+            else -> Fewer.filter(context, state.account?.id ?: "", server.discover(50))
         }
     }
     Column(Modifier.fillMaxSize()) {

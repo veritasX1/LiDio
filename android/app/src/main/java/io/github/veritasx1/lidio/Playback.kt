@@ -298,7 +298,7 @@ class Playback(private val context: Context) {
         autoplayFor = now.id
         val known = queue.map { it.id }.toSet()
         Thread {
-            val more = runCatching { server.similar(now, 25) }.getOrDefault(emptyList()).filter { it.id !in known }
+            val more = Fewer.filter(context, accountId, runCatching { server.similar(now, 25) }.getOrDefault(emptyList()).filter { it.id !in known })
             if (more.isEmpty()) return@Thread
             context.mainExecutor.execute {
                 val c = controller ?: return@execute

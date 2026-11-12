@@ -61,3 +61,14 @@ object Keep {
         return old.size + web
     }
 }
+
+
+/** Michelle 12.11. (Apple-Music abgleich, gap 12, „Weniger vorschlagen“): artists one does not want suggested – left out of
+ *  Autoplay, stations and the mixes, never out of the library or a search. Per user, on the phone. */
+object Fewer {
+    private fun prefs(context: Context) = context.getSharedPreferences("weniger", Context.MODE_PRIVATE)
+    private fun key(t: Track) = Matcher.normal(t.artist)
+    fun has(context: Context, account: String, t: Track) = prefs(context).getBoolean("$account:${key(t)}", false)
+    fun set(context: Context, account: String, t: Track, on: Boolean) { prefs(context).edit().apply { if (on) putBoolean("$account:${key(t)}", true) else remove("$account:${key(t)}") }.apply() }
+    fun filter(context: Context, account: String, tracks: List<Track>) = tracks.filterNot { has(context, account, it) }
+}
