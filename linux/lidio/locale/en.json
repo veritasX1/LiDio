@@ -1355,5 +1355,7 @@
  "Downloads entfernen?": "Remove Downloads?",
  "„{name}“ bleibt auf dem Server und lässt sich jederzeit wieder laden.": "“{name}” stays on the server and can be downloaded again any time.",
  "„{name}“ ist nicht mehr auf dem Handy.": "“{name}” is no longer on the phone.",
- "Emby antwortet gerade nicht – wartet …": "Emby isn’t answering right now – waiting …"
+ "Emby antwortet gerade nicht – wartet …": "Emby isn’t answering right now – waiting …",
+ "{n} von {total} Titeln fehlen auf dem Server – „Alle laden“ holt sie auf diesen Computer und über den LiDio-Lader auf den Server": "{n} of {total} titles are missing on the server – “Load all” gets them onto this computer and, through the LiDio-Lader, onto the server",
+ "{n} von {total} Titeln fehlen auf dem Server – „Alle laden“ holt sie auf diesen Computer": "{n} of {total} titles are missing on the server – “Load all” gets them onto this computer"
 }

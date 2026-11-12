@@ -1141,5 +1141,34 @@ class RecentByTitlesTest(unittest.TestCase):
         self.assertEqual(asked[0]["SortBy"], ["DatePlayed"]); self.assertEqual(asked[0]["Filters"], ["IsPlayed"])
         self.assertEqual([a.id for a in m.albums("frequent", 5)], ["B", "A", "C"])
 
+class AlbumGapsTest(unittest.TestCase):
+    """Card d46a54bc (Olaf 12.11.: „ubuntu soll mir genau wie android die möglichkeit geben das album zu vervollständigen“): the
+    album at YouTube Music – the titles the server lacks with their place, the server's titles in the album's order."""
+
+    def test_missing_titles_at_their_place(self):
+        from unittest import mock
+        from lidio import privat as P
+        from lidio.servers import Album
+        web = [Track("w1", "Intro", "Band"), Track("w2", "Zwei", "Band"), Track("w3", "Drei (Remastered)", "Band"), Track("w4", "Vier", "Band")]
+        own = [Track("a", "Vier", "Band"), Track("b", "Drei", "Band")]
+        album = Album("X", "Das Album", "Band")
+        with mock.patch.object(P, "album_search", return_value=[P.WebItem("MPREb_x", "Das Album", "Band", kind="album")]), \
+             mock.patch.object(P, "web_list", return_value=("Das Album", "Band", web)):
+            missing, order, total = P.album_gaps(album, own)
+        self.assertEqual(missing, ["1 · Band – Intro", "2 · Band – Zwei"])
+        self.assertEqual(total, 4)
+        self.assertEqual([t.title for t in P.album_sorted(own, order)], ["Drei", "Vier"])
+        self.assertIs(P.Hits.known("1 · Band – Intro"), web[0])
+
+    def test_another_album_is_not_taken(self):
+        from unittest import mock
+        from lidio import privat as P
+        from lidio.servers import Album
+        with mock.patch.object(P, "album_search", return_value=[P.WebItem("MPREb_y", "Ganz anders", "Fremde", kind="album")]), \
+             mock.patch.object(P, "web_list") as wl:
+            self.assertEqual(P.album_gaps(Album("Y", "Mein Album", "Band"), []), ([], {}, 0))
+        wl.assert_not_called()
+
+
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()

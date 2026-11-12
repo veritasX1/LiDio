@@ -1355,5 +1355,7 @@
  "Downloads entfernen?": "Retirer les téléchargements ?",
  "„{name}“ bleibt auf dem Server und lässt sich jederzeit wieder laden.": "« {name} » reste sur le serveur et peut être retéléchargé à tout moment.",
  "„{name}“ ist nicht mehr auf dem Handy.": "« {name} » n’est plus sur le téléphone.",
- "Emby antwortet gerade nicht – wartet …": "Emby ne répond pas pour l’instant – en attente …"
+ "Emby antwortet gerade nicht – wartet …": "Emby ne répond pas pour l’instant – en attente …",
+ "{n} von {total} Titeln fehlen auf dem Server – „Alle laden“ holt sie auf diesen Computer und über den LiDio-Lader auf den Server": "{n} titres sur {total} manquent sur le serveur – « Tout charger » les met sur cet ordinateur et, via le LiDio-Lader, sur le serveur",
+ "{n} von {total} Titeln fehlen auf dem Server – „Alle laden“ holt sie auf diesen Computer": "{n} titres sur {total} manquent sur le serveur – « Tout charger » les met sur cet ordinateur"
 }

@@ -932,7 +932,30 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             page_box.append(head)
             # Card 8a7dfec3: the same title twice (two files of one song) – hidden on album pages, too, like on Android.
             tracks = self._dedup(tracks)
-            page_box.append(self.track_list(tracks, numbers=True))
+            lst = self.track_list(tracks, numbers=True)
+            page_box.append(lst)
+            if PRIVAT and getattr(self.server, "kind", "") != "local":
+                # Card d46a54bc (Olaf 12.11.: „ubuntu soll mir genau wie android die möglichkeit geben das album zu vervollständigen“):
+                # the album at YouTube Music – what the server lacks greyed at its place, above it how many and "Alle laden".
+                at = page_box.get_last_child()
+
+                def gaps(r, tracks=tracks):
+                    missing, order, total = r
+                    if not missing or lst.get_parent() is None:
+                        return
+                    import types
+                    lack = types.SimpleNamespace(id=None, name=album.title, missing=missing, total=total,
+                                                 album_artist=album.artist or (tracks[0].artist if tracks else "") or "Various Artists")
+                    new = self.track_list(PRIVAT.album_sorted(tracks, order), numbers=True)
+                    rows = PRIVAT_UI.missing_rows(self, lack, tracks)
+                    for row in sorted((x for x in rows if x.position), key=lambda x: x.position):
+                        new.insert(row, row.position - 1)
+                    for row in rows:
+                        if not row.position:
+                            new.append(row)
+                    page_box.insert_child_after(PRIVAT_UI.missing_tools(self, lack, None), head)
+                    page_box.insert_child_after(new, lst); page_box.remove(lst)
+                run(lambda: PRIVAT.album_gaps(album, tracks), gaps, lambda e: None)
             foot = label((_("Erschienen {year}\n", year=album.year) if album.year else "") + summary(len(tracks), sum(t.duration for t in tracks)),
                          "dim caption", ellipsize=False)
             foot.set_margin_start(40); foot.set_margin_top(12); foot.set_margin_bottom(30)
