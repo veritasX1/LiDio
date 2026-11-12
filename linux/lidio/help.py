@@ -15,7 +15,7 @@ CHAPTERS = [
     (_("Playlists"), _("Neue Playlist (Strg+N): unten in der Seitenleiste „Neue Playlist …“ oder per Rechtsklick → Zur Playlist hinzufügen. Auf einer Playlist führt ••• zu Umbenennen, Freigeben (für alle auf dem Server oder einzelne Personen, zum Hören oder Ändern) und „Aus Mediathek entfernen“: Haben andere die Playlist, verschwindet sie nur bei dir – zurück holst du sie über „Entfernte Playlists …“ unten in der Seitenleiste; gelöscht wird sie nur, wenn sonst niemand sie hat. Unter dem Namen steht, mit wem sie geteilt ist.\n\nImportieren (Strg+Umschalt+O): eine Datei (M3U, PLS, XSPF, CSV, Text) oder eine öffentliche Playlist von Deezer oder Spotify („Playlists im Netz“). LiDio gleicht sie mit deinem Server ab: grün gefunden, orange unsicher (klicken zum Wählen), rot fehlt. Was fehlt, steht in der Beschreibung der Playlist und grau unter „Fehlt auf dem Server“.")),
     (_("Auf diesem Computer"), _("Der Pfeil ↓ bei einem Titel lädt ihn auf diesen Computer, ↓ oben bei Alben und Playlists alles – immer ein Titel nach dem anderen, mit Fortschrittsring. Ein Computer-Symbol zeigt: liegt hier. So spielt die Musik auch ohne Server.\n\nAlles Geladene steht unter „Geladen“.")),
     (_("Mini-Player und Winamp"), _("Menü ☰ → Mini-Player (Strg+Umschalt+M): ein kleines Fenster wie der MiniPlayer von Musik – oder, mit eingeschaltetem Winamp-Modus (Einstellungen, ab Werk aus) und Einstellungen → Mini-Player „Winamp“, die Winamp-2-Fenster mit echten Skins, Equalizer und Playlist. Skins wählst du mit dem Knopf oben links im Winamp-Fenster, auch aus dem Winamp Skin Museum.\n\nSchließt du das große Fenster, während Musik läuft, spielt LiDio weiter – steuerbar über die Medienanzeige oben und die Medientasten. Fenster schließen: Strg+W, ganz beenden: Strg+Q.")),
-    (_("Datenschutz"), _("LiDio sammelt nichts über dich, hat keine Werbung, keine Statistik und keine Tracker. Es gibt keine Käufe und keine Abos.\n\nVerbindungen gehen nur dorthin, wo du sie auslöst: zu deinem eigenen Server (Musik, Cover, Playlists, Favoriten); zu Deezer, wenn du „Playlists im Netz“ öffnest; zu Spotify nur mit deiner eigenen Spotify-App (Client-ID); zum Skin-Museum (skins.webamp.org) nur, solange die Skin-Auswahl offen ist; Liedtexte: nur wenn „Liedtexte aus dem Netz“ an ist, gehen Titel und Interpret an lrclib.net.\n\nDein Server-Zugang liegt im GNOME-Schlüsselbund, nicht in einer Datei.")),
+    (_("Datenschutz"), _("LiDio sammelt nichts über dich, hat keine Werbung, keine Statistik und keine Tracker. Es gibt keine Käufe und keine Abos.\n\nVerbindungen gehen nur dorthin, wo du sie auslöst: zu deinem eigenen Server (Musik, Cover, Playlists, Favoriten); zu Deezer (api.deezer.com) nur, wenn du unter Einstellungen „Deezer durchsuchen“ einschaltest oder einen Deezer-Link öffnest; zu Spotify nur mit deiner eigenen Spotify-App (Client-ID) oder einem Spotify-Link; zum Skin-Museum (api.webamp.org, die Seite heißt skins.webamp.org) nur, solange die Skin-Auswahl offen ist; Liedtexte: nur wenn „Liedtexte aus dem Netz“ an ist, gehen Titel und Interpret an lrclib.net; Milkdrop-Presets: nur wenn du beim Laden zustimmst, einmal ein ZIP des projectM-Projekts von github.com (geprüft, danach keine Verbindung mehr).\n\nDein Server-Zugang liegt im GNOME-Schlüsselbund, nicht in einer Datei.")),
 ]
 
 TOUR = [
@@ -30,9 +30,16 @@ TOUR = [
 PRIVAT_CHAPTER = (_("Aus dem Netz (LiDio privat)"), _("Suchen → „Im Netz“ sucht bei YouTube Music, YouTube und SoundCloud. Doppelklick spielt sofort; der rote Pfeil ↓ lädt den Titel auf diesen Computer und – mit dem LiDio-Lader – auf deinen Server, der Ring am Server-Symbol zeigt, wann er dort ist.\n\n„Neu“ zeigt auch neue Alben, Top-Titel, Charts und Kategorien aus dem Netz; die Interpretenseite weitere Titel und Alben im Netz. Antwortet dein Server einmal nicht, spielt LiDio aus dem Netz weiter und sagt, wenn er wieder da ist.\n\nNur für den privaten Gebrauch."))
 
 
+# Michelle 12.11. (card ac77686d, like Android's Variant.text("datenschutz")): what LiDio privat connects to besides.
+PRIVAT_PRIVACY = _("LiDio privat verbindet sich zusätzlich mit YouTube Music (music.youtube.com), YouTube, SoundCloud und den Seiten von Links, die du öffnest – zum Suchen, Abspielen und Laden; die Bilder dazu kommen von i.ytimg.com. Dafür lädt es einmal am Tag eine neue Fassung von yt-dlp von github.com. Auf Wunsch spricht es mit dem LiDio-Lader auf deinem Server.")
+
+
 def chapters():
     from .window import PRIVAT
-    return CHAPTERS[:-1] + ([PRIVAT_CHAPTER] if PRIVAT else []) + CHAPTERS[-1:]
+    if not PRIVAT:
+        return CHAPTERS
+    title, text = CHAPTERS[-1]
+    return CHAPTERS[:-1] + [PRIVAT_CHAPTER, (title, text + "\n\n" + PRIVAT_PRIVACY)]
 
 
 def save_pdf(path):

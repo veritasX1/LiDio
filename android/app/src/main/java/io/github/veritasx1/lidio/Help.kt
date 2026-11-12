@@ -101,10 +101,12 @@ object Guide {
     fun privacy(): List<String> = buildList {
         add(tr("LiDio sammelt nichts über dich, hat keine Werbung, keine Statistik und keine Tracker. Es gibt keine Käufe und keine Abos."))
         add(tr("Verbindungen gehen nur dorthin, wo du sie auslöst: zu deinem eigenen Server (Musik, Cover, Playlists, Favoriten)."))
-        add(tr("Zum Skin-Museum (skins.webamp.org) nur, solange die Skin-Auswahl offen ist. Zu Deezer nur, wenn du die Deezer-Suche einschaltest; ") +
+        add(tr("Zum Skin-Museum (api.webamp.org, die Seite heißt skins.webamp.org) nur, solange die Skin-Auswahl offen ist. Zu Deezer nur, wenn du die Deezer-Suche einschaltest oder einen Deezer-Link öffnest; ") +
             tr("zu Spotify nur mit deiner eigenen Spotify-App (Client-ID)."))
         add(if (Variant.PRIVATE) tr("Liedtexte: Titel und Interpret gehen an lrclib.net (frei, ohne Konto), wenn dein Server keinen Text hat.")
             else tr("Liedtexte: nur wenn du „Liedtexte aus dem Netz“ einschaltest, gehen Titel und Interpret an lrclib.net (frei, ohne Konto)."))
+        // Michelle 12.11. (card ac77686d): every connection LiDio can make is named here, with its real host.
+        add(tr("Milkdrop-Presets: nur wenn du beim Laden zustimmst, einmal ein ZIP des projectM-Projekts von github.com (geprüft, danach keine Verbindung mehr)."))
         Variant.text("datenschutz").takeIf { it.isNotEmpty() }?.let { add(it) }
         add(tr("Dein Server-Zugang liegt verschlüsselt auf diesem Gerät. Sicherungen von Android enthalten LiDio nicht."))
     }

@@ -76,6 +76,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 
 // ---------- building blocks ----------
@@ -1409,7 +1410,7 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     var asked by remember { mutableStateOf(queryState.value.trim()) }
     val queryEmpty by remember { androidx.compose.runtime.derivedStateOf { queryState.value.isEmpty() } }
     LaunchedEffect(Unit) {
-        androidx.compose.runtime.snapshotFlow { queryState.value }.collectLatest { q -> state.searchQuery = q; delay(300); asked = q.trim() }
+        androidx.compose.runtime.snapshotFlow { queryState.value }.collectLatest { q: String -> state.searchQuery = q; delay(300); asked = q.trim() }
     }
     LaunchedEffect(state.searchFor) { state.searchFor?.let { query = it; asked = it; state.searchFor = null } }
     // LiDio privat: "Im Netz" beside the own library, like Apple Music's "Apple Music | Deine Mediathek" (card 1843f577).
