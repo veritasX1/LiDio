@@ -1154,9 +1154,10 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         from .widgets import shelf
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         page = self._page(_("Interpret"), self._scroll(box, bleed=True))
-        head, buttons, top, rest, similar, about = (Gtk.Box(orientation=Gtk.Orientation.VERTICAL) for _i in range(6))
-        for b in (head, buttons, top, rest, similar, about):
+        head, buttons, top, rest, net, similar, about = (Gtk.Box(orientation=Gtk.Orientation.VERTICAL) for _i in range(7))
+        for b in (head, buttons, top, rest, net, similar, about):
             box.append(b)
+        own = {"albums": None, "top": []}
         server = self.server
 
         def heading(holder, text):
@@ -1174,6 +1175,30 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                     heading(rest, title)
                     rest.append(shelf([self.album_tile(a) for a in items]))
             self.glass_inset(head); self.glass_inset(rest)
+            own["albums"] = albums
+            # Michelle 12.11. (like Android in LiDio privat): what the artist has in the net and the own server not.
+            if PRIVAT:
+                run(lambda: (lambda b: PRIVAT.artist_web(b) if b else None)(PRIVAT.find_artist(artist.name)), from_net, lambda _m: None)
+
+        def from_net(answer):
+            if not answer:
+                return
+            from .importing import normal
+            web_top, web_albums, web_singles = answer
+            have = {normal(a.title) for a in own["albums"] or []}
+            have_songs = {normal(t.title) for t in own["top"]}
+            songs = [t for t in web_top if normal(t.title) not in have_songs]
+            albums = [a for a in web_albums if normal(a.title) not in have]
+            singles = [a for a in web_singles if normal(a.title) not in have]
+            if songs:
+                heading(net, _("Weitere Titel im Netz") if own["top"] else _("Top-Titel"))
+                holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); net.append(holder)
+                PRIVAT_UI.track_list(self, songs, holder, ahead=False)
+            for title, items in ((_("Weitere Alben im Netz"), albums), (_("Weitere Singles & EPs im Netz"), singles)):
+                if items:
+                    heading(net, title)
+                    net.append(shelf([PRIVAT_UI.web_tile(self, a) for a in items]))
+            self.glass_inset(net)
 
         def extras(x):
             if x.get("picture"):
@@ -1183,6 +1208,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 load(x["picture"], lambda tex: pic.set_paintable(tex))
                 head.prepend(pic)
             if x.get("top"):
+                own["top"] = x["top"]
                 buttons.append(self._wrap(self._play_buttons(x["top"])))
                 heading(top, _("Top-Titel"))
                 top.append(self.track_list(x["top"], show_art=True))

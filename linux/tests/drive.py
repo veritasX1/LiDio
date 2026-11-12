@@ -512,6 +512,11 @@ def step(i=0):
             return {"picture": None, "about": "Eine Testband aus Testtönen. Nur für die Prüfung.",
                     "top": tracks[:5], "similar": [Artist("x" + str(i), f"Testband {i}") for i in range(4)]}
         srv.artist_extras = extras
+    elif s.startswith("netname:"):
+        # LiDio privat: the test artists do not exist in the net – look up <name> there instead (only for the picture).
+        from lidio import privat as P
+        real = P.find_artist
+        P.find_artist = lambda _n, real=real: real(arg)
     elif s == "artist:first":
         a = w.server.artists()[0]
         w.push(w.artist_page(a.id))
