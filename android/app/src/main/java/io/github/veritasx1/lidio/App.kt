@@ -8,6 +8,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -468,7 +469,7 @@ fun LiDioApp(state: AppState) {
                     // the bars' glass layers every frame): the keyboard lies over the bars – while it is open they are hidden anyway, so
                     // neither the bars nor the page as their glass source are drawn.
                     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-                    val keyboard = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+                    val keyboard = WindowInsets.isImeVisible
                     val glassSource = !keyboard
                     Box(Modifier.fillMaxSize().then(if (LiquidGlass && glassSource) Modifier.liGlasQuelle(liquid) else Modifier).background(ink.background).then(if (LiquidGlass || !glassSource) Modifier else Modifier.hazeSource(haze))) {
                         androidx.compose.runtime.CompositionLocalProvider(LocalLiGlas provides null) { Screen(state, server, state.stack().lastOrNull()) }
