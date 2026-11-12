@@ -225,8 +225,10 @@ class DownloadButton(Gtk.Button):
 
 def shelf(children):
     """A horizontal row of tiles that scrolls sideways (Start page, like Music's "Home")."""
-    box = Gtk.Box(spacing=18, margin_start=28, margin_end=28)
+    # Michelle 12.11.: a few tiles spread over the whole width – they stand from the left with the same gap, like Music.
+    box = Gtk.Box(spacing=18, margin_start=28, margin_end=28, halign=Gtk.Align.START)
     for c in children:
+        c.set_hexpand(False)
         box.append(c)
     s = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER, hscrollbar_policy=Gtk.PolicyType.AUTOMATIC)
     s.set_child(box); s.set_propagate_natural_height(True)

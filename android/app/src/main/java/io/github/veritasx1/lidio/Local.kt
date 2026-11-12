@@ -294,7 +294,9 @@ class LocalLibrary(private val context: Context, private val accountId: String, 
         if (q.isEmpty()) return SearchResult()
         val tracks = load()
         return SearchResult(artists().filter { Matcher.normal(it.name).contains(q) }, albumsOf(tracks).filter { Matcher.normal(it.title).contains(q) },
-            tracks.filter { t -> Matcher.normal("${t.title} ${t.artist} ${t.album}").contains(q) }.take(100))
+            // Michelle 12.11. (Ubuntu „Testton“: A3, A2, A1): like an album – artist, album, CD, number, title; SearchRank lies over it.
+            tracks.filter { t -> Matcher.normal("${t.title} ${t.artist} ${t.album}").contains(q) }
+                .sortedWith(compareBy({ it.artist.lowercase() }, { it.album.lowercase() }, { it.disc ?: 1 }, { it.number ?: 0 }, { it.title.lowercase() })).take(100))
     }
 
     /** The file itself (content://…); formats Android can't open go through LiDio's own FFmpeg when it's there. */

@@ -829,7 +829,10 @@ class MoreMixin:
         item(_("Umbenennen …"), lambda: self._ask_name(_("Playlist umbenennen"), p.name, _("Umbenennen"),
                                                     lambda n: run(lambda: self.server.rename_playlist(p.id, n),
                                                                   lambda _r: (self.reload_playlists(select=p.id), self.toast(_("Umbenannt"))), self.toast)))
-        item(_("Freigeben …"), lambda: self.share_dialog(p))
+        # Michelle 12.11. (gap 9): a folder source shares nothing and loads nothing – like the album menu, these stay out there.
+        local = getattr(self.server, "kind", "") == "local"
+        if not local and hasattr(self.server, "sharing"):
+            item(_("Freigeben …"), lambda: self.share_dialog(p))
         if hasattr(self.server, "mark_mixtape"):
             # Card c9b15c67 / 5d1ab4c8: Mixtapes and an own cover.
             item(_("Als Mixtape teilen (Link kopieren)"), lambda: self.share_mixtape(p, tracks))
@@ -837,7 +840,7 @@ class MoreMixin:
                  lambda: run(lambda: self.server.mark_mixtape(p.id, not getattr(p, "mixtape", False)),
                              lambda _r: (self.reload_playlists(select=p.id), self.toast(_("Erledigt"))), self.toast))
             item(_("Cover aus Bild …"), lambda: self.cover_dialog(p))
-        here = [t for t in tracks if self.app.offline.has(t)]
+        here = [] if local else [t for t in tracks if self.app.offline.has(t)]
         if here:
             item(_("Downloads entfernen"), lambda: self.ask_unload(here, p.name))
         col.append(Gtk.Separator(margin_top=4, margin_bottom=4))

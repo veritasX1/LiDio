@@ -223,7 +223,12 @@ class LocalLibrary:
 
     def search(self, query):
         q = query.lower()
-        tracks = [t for t in self._tracks() if q in t.title.lower() or q in t.artist.lower() or q in t.album.lower()][:60]
+        # Michelle 12.11.: „Testton“ gave A3, A2, A1, B2, B1 (the files' order) – like an album: artist, album, CD, number, title;
+        # the words' rank (rank_tracks, like Android's SearchRank) lies over that.
+        from .servers import rank_tracks
+        tracks = [t for t in self._tracks() if q in t.title.lower() or q in t.artist.lower() or q in t.album.lower()]
+        tracks.sort(key=lambda t: (t.artist.casefold(), t.album.casefold(), t.disc or 1, t.number or 0, t.title.casefold()))
+        tracks = rank_tracks(query, tracks)[:60]
         albums = [self._album(a, g) for a, g in self._albums().items() if q in g["e"]["album"].lower() or q in g["e"]["albumartist"].lower()][:24]
         artists = [a for a in self.artists() if q in a.name.lower()][:12]
         return SearchResult(artists, albums, tracks, [p for p in self.playlists() if q in p.name.lower()])
