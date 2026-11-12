@@ -1483,6 +1483,21 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     // Only a finger dragging the list – focusing the field scrolls it into view by itself, and that must not take the focus away.
     val dragged by list.interactionSource.collectIsDraggedAsState()
     LaunchedEffect(dragged) { if (dragged) { keyboard?.hide(); focus.clearFocus() } }
+    // Michelle 12.11. (search 0.4.90: 52 % janky frames, „Pink Floyd“ after 6.8 s): every net hit was compared with every own one
+    // (Matcher.score, regex and Levenshtein) inside the list's content – on the main thread, again at every recomposition. Now
+    // once per answer, off the main thread; the net's part waits for it (a few ms), the own part shows at once.
+    val netOnly by androidx.compose.runtime.produceState<SearchResult?>(null, result.value, own.value) {
+        val net = result.value; val mine = own.value ?: SearchResult()
+        value = if (net == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val t0 = System.nanoTime()
+            val names = mine.artists.map { Matcher.normal(it.name) }.toSet()
+            SearchResult(
+                net.artists.filter { a -> Matcher.normal(a.name) !in names },
+                net.albums.filter { a -> mine.albums.none { Matcher.similar(it.title, a.title) >= 0.9 && Matcher.artistScore(a.artist, it.artist) >= 0.9 } },
+                net.tracks.filter { t -> val w = Wanted(t.title, t.artist, seconds = t.duration); mine.tracks.none { Matcher.score(w, it) >= 0.9 } })
+                .also { android.util.Log.i("LiDioSuche", "abgleich ms=${(System.nanoTime() - t0) / 1_000_000} netz=${net.tracks.size} eigen=${mine.tracks.size}") }
+        }
+    }
     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = chromePadding()) {
         largeTitle(tr("Suchen"))
         item {
@@ -1522,11 +1537,8 @@ fun SearchScreen(state: AppState, server: MusicServer) {
             val top = scope == SearchScope.Top
             val mine = own.value ?: SearchResult()
             val myLists = ownLists.value.orEmpty()
-            // What the own server has is shown once – as ours; the internet's copy of it is left out.
-            val found = SearchResult(
-                netFound.artists.filter { a -> mine.artists.none { Matcher.normal(it.name) == Matcher.normal(a.name) } },
-                netFound.albums.filter { a -> mine.albums.none { Matcher.similar(it.title, a.title) >= 0.9 && Matcher.artistScore(a.artist, it.artist) >= 0.9 } },
-                netFound.tracks.filter { t -> mine.tracks.none { Matcher.score(Wanted(t.title, t.artist, seconds = t.duration), it) >= 0.9 } })
+            // What the own server has is shown once – as ours; the internet's copy of it is left out (worked out above, off the main thread).
+            val found = netOnly ?: SearchResult()
             if (mine.tracks.isNotEmpty() && (top || scope == SearchScope.Titel)) {
                 val shown = if (top) mine.tracks.take(4) else mine.tracks
                 item { SectionHeader(tr("In deiner Mediathek")) }
