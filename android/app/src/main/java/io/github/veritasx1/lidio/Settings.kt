@@ -44,6 +44,11 @@ class Settings(private val context: Context) {
         if (spotifyId.isNotEmpty() && spotifySecret.isNotEmpty()) SpotifyPlaylists(spotifyId, spotifySecret) else null)
 
     /** Card 3: keep what was heard (fetched completely in the background), up to this many MB; load only on WLAN. */
+    /** Michelle 12.11. (Apple Music „Hörverlauf verwenden“, Kompass Privatsphäre): off – nothing heard is remembered here
+     *  („Zuletzt gehört“), and the server is not told what was played (play counts, „Zuletzt gespielt“). */
+    var useHistory: Boolean
+        get() = prefs.getBoolean("hoerverlauf", true)
+        set(value) { prefs.edit().putBoolean("hoerverlauf", value).apply() }
     var keepPlayed: Boolean
         get() = prefs.getBoolean("gehoertBehalten", true)
         set(value) { prefs.edit().putBoolean("gehoertBehalten", value).apply() }

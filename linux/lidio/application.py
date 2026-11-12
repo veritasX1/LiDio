@@ -283,6 +283,7 @@ class Application(Adw.Application):
         self.offline.heard_limit = int(self._setting("gehoertGrenze", 2048)) * 1024 * 1024
         from . import servers
         servers.MAX_KBIT[0] = int(self._setting("bitrate", 0))
+        self.player.use_history = bool(self._setting("hoerverlauf", True))
 
     def tidy_offline(self, server):
         """Like Android's Keep.tidy: at most once a day, in the background; without the favourites nothing goes."""
@@ -308,7 +309,7 @@ class Application(Adw.Application):
         if what == "track" and self.player.current is not None:
             self.offline.heard_now(self.player.current)
         # Olaf 12.11. („Zuletzt gehört“, like Android): every title as it starts, from every source.
-        if what == "track" and self.player.current is not None:
+        if what == "track" and self.player.current is not None and self._setting("hoerverlauf", True):
             from . import history
             acc = (self.window.account or {}).get("id", "") if self.window else ""
             threading.Thread(target=history.note, args=(acc, self.player.current), daemon=True).start()
@@ -519,6 +520,10 @@ class Application(Adw.Application):
         # Card 437eb092 (Olaf 14.10.): volume past 100 % – off from the start, a word of caution when it is switched on.
         play = Adw.PreferencesGroup(title=_("WIEDERGABE").capitalize())     # "Wiedergabe" alone is the play button (en: "Play")
         play.add(quality)      # Michelle 12.11.: the quality belongs to the playback, not to the look
+        history_row = Adw.SwitchRow(title=_("Hörverlauf verwenden"), subtitle=_("„Zuletzt gehört“ und was dein Server als gespielt zählt"),
+                                    active=self._setting("hoerverlauf", True))
+        history_row.connect("notify::active", lambda r, _a: (self._set("hoerverlauf", r.get_active()), self._apply_offline()))
+        play.add(history_row)
         boost = Adw.SwitchRow(title=_("Lautstärke-Boost"), subtitle=_("Lautstärke bis 300 %"),
                               active=self.player.boost)
 

@@ -102,10 +102,12 @@ object Played {
     var account: String = ""
     fun note(context: Context, item: MediaItem) {
         val track = trackOf(item) ?: return
+        // The cache key "s:<account>:<id>:…" / "d:<account>:<id>" names the user who is listening. (How long a copy stays on the
+        // phone counts from the last hearing – that is housekeeping on the phone, not a history, so it stays with „Hörverlauf“ off.)
+        item.localConfiguration?.customCacheKey?.split(":")?.getOrNull(1)?.let { Keep.heard(context, it, track.id) }
+        if (!Settings(context).useHistory) return
         val who = item.localConfiguration?.customCacheKey?.split(":")?.takeIf { it.size > 2 && it[0] in setOf("s", "d") }?.get(1) ?: account
         History.note(context, who, track)
-        // The cache key "s:<account>:<id>:…" / "d:<account>:<id>" names the user who is listening.
-        item.localConfiguration?.customCacheKey?.split(":")?.getOrNull(1)?.let { Keep.heard(context, it, track.id) }
         val server = server ?: return
         Thread { server.played(track) }.start()
     }

@@ -129,6 +129,8 @@ class Player:
         self.offline = None          # set by the application: a title on this computer plays from its file
         self.loading = None          # card 567ef35c: the internet title being fetched (until its first sound)
         self.load_failed = None      # … and why it did not come: offline, unavailable, signin, timeout
+        # Michelle 12.11. („Hörverlauf verwenden“, like Apple Music): off – the server is not told what was played.
+        self.use_history = True
         self._token = 0
 
     def uri(self, t):
@@ -204,7 +206,8 @@ class Player:
             if not local and play and getattr(self.server, "kind", "") not in ("local", "web") and not (is_web and is_web(t)):
                 self._sounded = None
                 GLib.timeout_add(self.SERVER_LIMIT_MS, self._server_silent, token)
-        threading.Thread(target=self.server.played, args=(t,), daemon=True).start()
+        if self.use_history:
+            threading.Thread(target=self.server.played, args=(t,), daemon=True).start()
         self._changed("track")
         self._maybe_autoplay()
 
@@ -489,7 +492,8 @@ class Player:
         GLib.idle_add(self._gapless_done)
 
     def _gapless_done(self):
-        threading.Thread(target=self.server.played, args=(self.current,), daemon=True).start()
+        if self.use_history:
+            threading.Thread(target=self.server.played, args=(self.current,), daemon=True).start()
         self._changed("track"); self._maybe_autoplay()
         return False
 

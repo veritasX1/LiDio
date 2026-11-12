@@ -1320,5 +1320,7 @@
  "Übertragung abgebrochen.": "Transfer interrupted.",
  "Laden ging nicht: {why}": "Download failed: {why}",
  "Vorheriger Titel": "Previous Song",
- "Warteschlange leeren": "Clear queue"
+ "Warteschlange leeren": "Clear queue",
+ "Hörverlauf verwenden": "Use Listening History",
+ "„Zuletzt gehört“ und was dein Server als gespielt zählt": "“Recently heard” and what your server counts as played"
 }

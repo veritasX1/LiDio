@@ -179,6 +179,9 @@ fun OfflineSettings(state: AppState) {
     var autoplay by remember { mutableStateOf(state.playback.autoplay) }
     Label(tr("WIEDERGABE"), 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))
     Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
+        var history by remember { mutableStateOf(settings.useHistory) }
+        ListRow(tr("Hörverlauf verwenden"), tr("„Zuletzt gehört“ und was dein Server als gespielt zählt"), height = 60.dp,
+            trailing = { IosSwitch(history, tr("Hörverlauf verwenden")) { history = it; settings.useHistory = it } })
         ListRow(tr("Autoplay"), tr("Am Ende der Warteschlange geht es mit ähnlicher Musik weiter"), height = 60.dp,
             trailing = { IosSwitch(autoplay, tr("Autoplay")) { autoplay = it; if (it != state.playback.autoplay) state.playback.toggleAutoplay() } })
         // Card 437eb092 (Olaf 14.10.): the volume past 100 % – off from the start, a word of caution before it goes on.

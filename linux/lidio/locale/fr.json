@@ -1320,5 +1320,7 @@
  "Übertragung abgebrochen.": "Transfert interrompu.",
  "Laden ging nicht: {why}": "Échec du téléchargement : {why}",
  "Vorheriger Titel": "Titre précédent",
- "Warteschlange leeren": "Vider la file d’attente"
+ "Warteschlange leeren": "Vider la file d’attente",
+ "Hörverlauf verwenden": "Utiliser l’historique d’écoute",
+ "„Zuletzt gehört“ und was dein Server als gespielt zählt": "« Écoutés récemment » et ce que votre serveur compte comme joué"
 }
