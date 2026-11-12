@@ -77,6 +77,18 @@ def label(text, css=None, xalign=0, ellipsize=True, wrap=False, lines=1):
 
 
 
+
+def shared_line(s):
+    """Card c3186684, like Android's sharedLine: who else has the playlist, in words."""
+    if s is None:
+        return None
+    if getattr(s, "foreign", False):
+        return _("Von einem anderen Konto geteilt")
+    if s.everyone:
+        return _("Geteilt mit allen auf diesem Server")
+    names = [u.name for u in s.users if u.level != "none"]
+    return _("Geteilt mit {names}", names=", ".join(names)) if names else None
+
 class TrackItem(GObject.Object):
     """One title in a Gio.ListStore (card da6a91d1: the virtual title list)."""
     def __init__(self, track):
@@ -1280,6 +1292,15 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 mt = Gtk.Box(spacing=4); mt.append(Gtk.Image.new_from_icon_name("lidio-cassette-symbolic")); mt.append(label(_("Mixtape"), "dim"))
                 info.append(mt)
             info.append(label(summary(len(tracks), sum(t.duration for t in tracks)), "dim"))
+            # Card c3186684 (Olaf 12.11.: „wenn eine playlist geteilt ist, sollte man es sehen können“): with whom, asked once per opening.
+            shared = Gtk.Box(spacing=6, visible=False); shared.append(Gtk.Image.new_from_icon_name("system-users-symbolic"))
+            shared_text = label("", "dim"); shared.append(shared_text); info.append(shared)
+            if hasattr(self.server, "sharing") and getattr(self.server, "kind", "") != "local":
+                def told(s, shared=shared, shared_text=shared_text):
+                    line = shared_line(s)
+                    if line:
+                        shared_text.set_label(line); shared.set_visible(True)
+                run(lambda: self.server.sharing(p.id), told, lambda _m: None)
             info.append(self._play_buttons(tracks, self.playlist_menu(p, tracks)))
             head.append(info)
             box.append(head)

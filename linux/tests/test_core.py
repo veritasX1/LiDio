@@ -795,5 +795,19 @@ class NewFromTheNetTest(unittest.TestCase):
         t = P._song(row, "Photosynthesis", "Leaf Dog", "https://x/c.jpg")
         self.assertEqual((t.title, t.artist, t.album, t.duration, t.cover_id), ("Erstes Blatt", "Leaf Dog", "Photosynthesis", 201, "https://x/c.jpg"))
 
+
+class SharedLineTest(unittest.TestCase):
+    """Card c3186684 (Olaf 12.11.): a shared playlist says so – with whom, for all, or made by another account."""
+
+    def test_words(self):
+        code = ("import sys; sys.path.insert(0, '.'); from lidio.window import shared_line; from lidio.servers import Sharing, ShareUser; "
+                "print(shared_line(Sharing([ShareUser('a','Erika','read'), ShareUser('b','Bea','none')], False, True))); "
+                "print(shared_line(Sharing([], True, False))); print(shared_line(Sharing([], False, True, False, foreign=True))); "
+                "print(shared_line(Sharing([ShareUser('b','Bea','none')], False, True)))")
+        import subprocess
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=os.path.join(os.path.dirname(__file__), ".."),
+                             env={**os.environ, "LANGUAGE": "de"}).stdout.splitlines()
+        self.assertEqual(out, ["Geteilt mit Erika", "Geteilt mit allen auf diesem Server", "Von einem anderen Konto geteilt", "None"])
+
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()
