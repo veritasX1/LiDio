@@ -61,7 +61,7 @@ class MoreMixin:
                          ("t-last", lambda: self._queue(self._ctx["tracks"], next_=False)),
                          ("t-fav", self._toggle_favorite), ("t-album", self._go_album), ("t-artist", self._go_artist),
                          ("t-load", lambda: self.app.offline.download(self._ctx["tracks"])),
-                         ("t-unload", lambda: self.app.offline.remove(self._ctx["tracks"])),
+                         ("t-unload", lambda: self.ask_unload(self._ctx["tracks"])),
                          ("t-remove", self._remove_from_playlist), ("lcd-fav", self._lcd_favorite),
                          ("t-share", self._share), ("t-addmix", lambda: self.new_mixtape(self._ctx["tracks"]))]:
             a = Gio.SimpleAction.new(name, None); a.connect("activate", lambda a, p, cb=cb: cb()); self.add_action(a)
@@ -270,6 +270,16 @@ class MoreMixin:
         name = next((p.name for p in self._playlists if p.id == playlist_id), "Playlist")
         run(lambda: self.server.add_to_playlist(playlist_id, tracks),
             lambda _a: self.toast(_("Zu „{name}“ hinzugefügt", name=name) + (_(" ({count} Titel)", count=len(tracks)) if len(tracks) > 1 else "")), self.toast)
+
+    def ask_unload(self, tracks, name=None):
+        """Olaf 12.11.: taking titles off this computer only after a question (the tick no longer does it)."""
+        d = Adw.AlertDialog(heading=_("Von diesem Computer entfernen?"),
+                            body=(_("„{name}“ bleibt auf dem Server und lässt sich jederzeit wieder laden.", name=name) if name
+                                  else _("Die Titel bleiben auf dem Server und lassen sich jederzeit wieder laden.")))
+        d.add_response("nein", _("Abbrechen")); d.add_response("weg", _("Entfernen"))
+        d.set_response_appearance("weg", Adw.ResponseAppearance.DESTRUCTIVE); d.set_close_response("nein")
+        d.connect("response", lambda _d, r: self.app.offline.remove(tracks) if r == "weg" else None)
+        d.present(self)
 
     def _remove_from_playlist(self):
         from .window import run

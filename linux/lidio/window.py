@@ -901,6 +901,11 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             b = Gtk.Button(label=text, css_classes=["flat"]); b.get_child().set_xalign(0)
             b.connect("clicked", lambda w, a=act: (pop.popdown(), run(tracks_of, a)))
             col.append(b)
+        if getattr(self.server, "kind", "") != "local":
+            # Olaf 12.11.: a list's downloads go from its menu, after a question – the tick on ↓ only shows.
+            gone = Gtk.Button(label=_("Downloads entfernen"), css_classes=["flat", "destructive-text"]); gone.get_child().set_xalign(0)
+            gone.connect("clicked", lambda *_a: (pop.popdown(), run(tracks_of, lambda t: self.ask_unload([x for x in t if self.app.offline.has(x)], pin[2] if pin else None))))
+            col.append(gone)
         pop.set_child(col)
         return pop
 

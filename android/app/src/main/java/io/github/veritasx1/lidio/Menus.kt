@@ -156,6 +156,17 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
         }
         return
     }
+    // Olaf 12.11.: the tick on ↓ removes nothing any more – a list's downloads go from here, after a question.
+    var unloading by remember { mutableStateOf(false) }
+    if (unloading) {
+        Ask(tr("Downloads entfernen?"), tr("„{name}“ bleibt auf dem Server und lässt sich jederzeit wieder laden.", "name" to pin.name), tr("Entfernen"),
+            onYes = {
+                withTracks { tracks -> Offline.remove(context, tracks.flatMap { t -> Offline.copies(context, account, t).let { listOfNotNull(it.first, it.second) } })
+                    state.notice = tr("„{name}“ ist nicht mehr auf dem Handy.", "name" to pin.name) }
+                onClose()
+            }, onNo = onClose)
+        return
+    }
     // Olaf 12.11. („nicht, dass wir versehentlich etwas entfernen was wir nicht wollen“): first who else has it – then either only
     // out of one's own library (it stays for the others), or – nobody else has it – really deleted.
     var plan by remember { mutableStateOf<RemovePlan?>(null) }
@@ -238,6 +249,8 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
         // Olaf 12.11.: an album's cover set by hand – missing, wrong or not loading (Emby/Jellyfin; playlists have it above).
         if (pin.kind == "album" && !pin.web && (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin))
             MenuRow(tr("Cover wählen …"), Symbol.Albums) { onClose(); state.open(Route.CoverCrop(pin.id, pin.name)) }
+        if (!pin.web && server.kind != ServerKind.Local)
+            MenuRow(tr("Downloads entfernen"), Symbol.Trash, color = Red) { unloading = true }
         if (pinned && !pin.web && server.kind != ServerKind.Local) {
             val auto = Pins.autoLoad(context, account, pin.id)
             MenuRow(if (auto) tr("Nicht mehr automatisch laden") else tr("Automatisch laden"), Symbol.Downloaded) {

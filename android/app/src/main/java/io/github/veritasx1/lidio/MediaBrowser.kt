@@ -325,15 +325,21 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     }
 
     override fun search(query: String): SearchResult {
-        val artists = get("/Artists/AlbumArtists", "UserId" to userId, "SearchTerm" to query, "Limit" to 10, "Fields" to "ProviderIds").arr("Items").objects().map(::artist)
-        val albums = items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "SearchTerm" to query, "Limit" to 20).let(::albums)
-        val tracks = items("IncludeItemTypes" to "Audio", "SearchTerm" to query, "Limit" to 50).map(::track)
-        // Card 2957450e: "Coldplay Yellow" – Emby looks at names only, so the artist's own title may be missing among 50 "Yellow"s;
-        // the first word(s) as the artist and the rest as the title ask for it directly (the order comes from SearchRank).
+        // Michelle 12.11. (Olaf: „viel zu schwerfällig … fühlt sich an als würde die app abstürzen“): the questions went one after
+        // the other (50–165 ms each, up to five) – now side by side; together they take as long as the slowest.
         val words = query.trim().split(Regex("\\s+"))
-        val split = (1..minOf(2, words.size - 1)).flatMap { k ->
-            runCatching { artistTitles(words.take(k).joinToString(" "), words.drop(k).joinToString(" ")) }.getOrDefault(emptyList()) }
-        return SearchResult(artists, albums, (split + tracks).distinctBy { it.id })
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(5)
+        try {
+            val artists = pool.submit<List<Artist>> { get("/Artists/AlbumArtists", "UserId" to userId, "SearchTerm" to query, "Limit" to 10, "Fields" to "ProviderIds").arr("Items").objects().map(::artist) }
+            val albums = pool.submit<List<Album>> { items("IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS, "SearchTerm" to query, "Limit" to 20).let(::albums) }
+            val tracks = pool.submit<List<Track>> { items("IncludeItemTypes" to "Audio", "SearchTerm" to query, "Limit" to 50).map(::track) }
+            // Card 2957450e: "Coldplay Yellow" – Emby looks at names only, so the artist's own title may be missing among 50 "Yellow"s;
+            // the first word(s) as the artist and the rest as the title ask for it directly (the order comes from SearchRank).
+            val split = (1..minOf(2, words.size - 1)).map { k ->
+                pool.submit<List<Track>> { runCatching { artistTitles(words.take(k).joinToString(" "), words.drop(k).joinToString(" ")) }.getOrDefault(emptyList()) } }
+            fun <T> got(f: java.util.concurrent.Future<T>): T = try { f.get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e }
+            return SearchResult(got(artists), got(albums), (split.flatMap { got(it) } + got(tracks)).distinctBy { it.id })
+        } finally { pool.shutdownNow() }
     }
 
     /** The "universal" stream: the original file when the phone plays it, else the server converts (e.g. WMA → MP3). */

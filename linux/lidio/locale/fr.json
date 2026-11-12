@@ -1350,5 +1350,9 @@
  "Gehörte Kopie entfernen": "Retirer la copie écoutée",
  "Cover wählen …": "Choisir la pochette…",
  "Bild wählen …": "Choisir une image…",
- "Dein Konto darf auf dem Server keine Bilder setzen – das kann nur ein Konto mit Verwaltungsrechten.": "Votre compte ne peut pas définir d’images sur le serveur – seul un compte administrateur le peut."
+ "Dein Konto darf auf dem Server keine Bilder setzen – das kann nur ein Konto mit Verwaltungsrechten.": "Votre compte ne peut pas définir d’images sur le serveur – seul un compte administrateur le peut.",
+ "Downloads entfernen": "Retirer les téléchargements",
+ "Downloads entfernen?": "Retirer les téléchargements ?",
+ "„{name}“ bleibt auf dem Server und lässt sich jederzeit wieder laden.": "« {name} » reste sur le serveur et peut être retéléchargé à tout moment.",
+ "„{name}“ ist nicht mehr auf dem Handy.": "« {name} » n’est plus sur le téléphone."
 }

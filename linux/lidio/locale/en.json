@@ -1350,5 +1350,9 @@
  "Gehörte Kopie entfernen": "Remove Heard Copy",
  "Cover wählen …": "Choose Cover…",
  "Bild wählen …": "Choose Picture…",
- "Dein Konto darf auf dem Server keine Bilder setzen – das kann nur ein Konto mit Verwaltungsrechten.": "Your account may not set pictures on the server – only an account with admin rights can."
+ "Dein Konto darf auf dem Server keine Bilder setzen – das kann nur ein Konto mit Verwaltungsrechten.": "Your account may not set pictures on the server – only an account with admin rights can.",
+ "Downloads entfernen": "Remove Downloads",
+ "Downloads entfernen?": "Remove Downloads?",
+ "„{name}“ bleibt auf dem Server und lässt sich jederzeit wieder laden.": "“{name}” stays on the server and can be downloaded again any time.",
+ "„{name}“ ist nicht mehr auf dem Handy.": "“{name}” is no longer on the phone."
 }

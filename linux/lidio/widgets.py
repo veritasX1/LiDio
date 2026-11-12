@@ -208,11 +208,9 @@ class DownloadButton(Gtk.Button):
             d.connect("response", lambda d, r: off.cancel() if r == "stop" else None)
             d.present(self.window)
         elif all(i in off.index for i in ids):
-            d = Adw.AlertDialog(heading=_("Von diesem Computer entfernen?"), body=_("Die Titel bleiben auf dem Server und lassen sich jederzeit wieder laden."))
-            d.add_response("nein", _("Abbrechen")); d.add_response("weg", _("Entfernen"))
-            d.set_response_appearance("weg", Adw.ResponseAppearance.DESTRUCTIVE)
-            d.connect("response", lambda d, r: off.remove(self.tracks) if r == "weg" else None)
-            d.present(self.window)
+            # Olaf 12.11.: „ein haken ist eine "entfernen" funktion. sowas darf nicht sein.“ – the tick only shows; removing is in
+            # the menu („Download entfernen“, with a question).
+            return
         else:
             off.download(self.tracks)
 

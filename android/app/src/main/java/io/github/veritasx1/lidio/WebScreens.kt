@@ -431,10 +431,20 @@ object OwnMatches {
             runCatching {
                 val own = ownServer(state) ?: return@runCatching
                 // Quiet, in the background: two at a time – nobody waits for it, and the server is a small Pi.
+                // Michelle 12.11. (search: 44 % janky frames): each answer redrew every row on its own – now they are gathered and
+                // handed to the screen at most every 0.4 s, in one go.
+                val pending = java.util.LinkedHashMap<String, Track?>()
+                var last = 0L
+                fun flush() {
+                    val batch = synchronized(pending) { LinkedHashMap(pending).also { pending.clear() } }
+                    if (batch.isNotEmpty()) main.post { batch.forEach { (k, t) -> if (t != null) found[k] = t; checked[k] = true } }
+                }
                 Matcher.run(own, hits.map { Wanted(it.title, it.artist, it.album ?: "", it.duration) }, parallel = 2, each = { i, r ->
-                    val track = r.track?.takeIf { r.match == Match.Found }
-                    main.post { if (track != null) found[hits[i].key] = track; checked[hits[i].key] = true }
+                    synchronized(pending) { pending[hits[i].key] = r.track?.takeIf { r.match == Match.Found } }
+                    val now = System.currentTimeMillis()
+                    if (now - last > 400) { last = now; flush() }
                 })
+                flush()
             }
             synchronized(running) { running.remove(batch) }
         }

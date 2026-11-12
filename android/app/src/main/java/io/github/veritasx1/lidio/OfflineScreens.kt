@@ -70,7 +70,9 @@ fun DownloadButton(state: AppState, server: MusicServer, tracks: List<Track>, na
     var offering by remember { mutableStateOf(false) }
     var mobile by remember { mutableStateOf(false) }
     val label = when {
-        complete -> tr("Geladen – entfernen")
+        // Olaf 12.11.: „ein haken ist eine "entfernen" funktion. sowas darf nicht sein.“ – the tick only says it; removing is in
+        // the long-press menu („Download entfernen“, with a question).
+        complete -> tr("Alle geladen")
         waits && running > 0 -> tr("Wartet auf WLAN, {done} von {total}", "done" to done, "total" to total)
         running > 0 -> tr("Wird geladen, {done} von {total}", "done" to done, "total" to total)
         else -> tr("Laden")
@@ -90,7 +92,8 @@ fun DownloadButton(state: AppState, server: MusicServer, tracks: List<Track>, na
         if (waits) offering = true
         // Card c69d9935 (Michelle: Sublime showed „1/3“ for good, though nothing loaded – Olaf took it for a running download):
         // like Apple Music, partly loaded with nothing running is ↓ again, and a tap loads the rest; the count only while it loads.
-        else if (complete || running > 0) asking = true
+        else if (complete) Unit
+        else if (running > 0) asking = true
         else Offline.download(context, account, server, tracks.filter { Offline.stored(context, account, it) == null })
     }.semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         when {
