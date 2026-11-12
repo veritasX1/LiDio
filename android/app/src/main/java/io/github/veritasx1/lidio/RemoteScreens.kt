@@ -223,7 +223,7 @@ fun PublicSettings(state: AppState) {
             Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Label(label, 15f, modifier = Modifier.padding(end = 12.dp))
                 Box(Modifier.weight(1f)) {
-                    if (value.isEmpty()) Label("leer", 15f, color = ink.tertiary)
+                    if (value.isEmpty()) Label(tr("leer"), 15f, color = ink.tertiary)
                     BasicTextField(value, set, singleLine = true, textStyle = style(15f, color = ink.label), cursorBrush = SolidColor(ink.tint),
                         visualTransformation = if (label.endsWith("Secret")) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
                         modifier = Modifier.fillMaxWidth().semantics { contentDescription = label })

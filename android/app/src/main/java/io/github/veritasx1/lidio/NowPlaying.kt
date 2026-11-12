@@ -240,7 +240,7 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
             // (card f9a9581e): without it the row is iOS's own – lyrics · order · queue.
             if (state.winamp.mode) Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
                 .clickable(role = Role.Button, onClickLabel = "Winamp-Ansicht") { state.winamp.on = true; state.winamp.save() }
-                .semantics { contentDescription = "Winamp-Ansicht" }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Bolt, soft, 22.dp) }
+                .semantics { contentDescription = tr("Winamp-Ansicht") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Bolt, soft, 22.dp) }
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(if (showQueue) white.copy(alpha = 0.25f) else Color.Transparent)
                 .clickable(role = Role.Button, onClickLabel = tr("Als Nächstes")) { showQueue = !showQueue; showLyrics = false }.semantics { contentDescription = tr("Als Nächstes") },
                 contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Queue, if (showQueue) white else soft, 22.dp) }

@@ -747,8 +747,8 @@ internal fun PlaylistWindow(state: AppState, skin: Skin, k: Scale, width: Int, h
             if (locked) onAdd() else if (selected in queue.indices) { p.remove(selected); selected = -1 }
         }.semantics { contentDescription = tr("Ausgewählten Titel entfernen") })
         Box(Modifier.place(k, 72, height - 30, 25, 18).clickable(role = Role.Button) { selected = -1 }.semantics { contentDescription = tr("Auswahl aufheben") })
-        Box(Modifier.place(k, 101, height - 30, 25, 18).clickable(role = Role.Button, onClick = onMenu).semantics { contentDescription = "Playlist-Optionen" })
-        Box(Modifier.place(k, width - 44, height - 30, 25, 18).clickable(role = Role.Button, onClick = onMenu).semantics { contentDescription = "Listenoptionen" })
+        Box(Modifier.place(k, 101, height - 30, 25, 18).clickable(role = Role.Button, onClick = onMenu).semantics { contentDescription = tr("Playlist-Optionen") })
+        Box(Modifier.place(k, width - 44, height - 30, 25, 18).clickable(role = Role.Button, onClick = onMenu).semantics { contentDescription = tr("Listenoptionen") })
     }
 }
 

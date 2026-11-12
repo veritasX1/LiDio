@@ -161,7 +161,7 @@ fun ImportScreen(state: AppState, server: MusicServer, initial: List<Wanted> = e
                                 }
                                 else wanted = Lists.read(text)
                             }, textStyle = style(15f, color = ink.label),
-                                cursorBrush = SolidColor(ink.tint), modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Liste" })
+                                cursorBrush = SolidColor(ink.tint), modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("Liste") })
                         }
                     }
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {

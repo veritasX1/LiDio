@@ -1189,5 +1189,12 @@
  "Mini-Player": "Mini-lecteur",
  "Wie Musik (Apple)": "Comme Musique (Apple)",
  "Ordner auf diesem Computer": "Dossiers sur cet ordinateur",
- "1,5×": "1,5×"
+ "1,5×": "1,5×",
+ "Liste": "Liste",
+ "{time} Uhr, {date}": "{time}, {date}",
+ "Winamp-Ansicht": "Vue Winamp",
+ "Playlist-Optionen": "Options de la playlist",
+ "Listenoptionen": "Options de la liste",
+ "leer": "vide",
+ "optional": "facultatif"
 }

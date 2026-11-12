@@ -147,7 +147,7 @@ fun WinampLockScreen(state: AppState, onUnlock: (open: Boolean) -> Unit) {
         val dateH = (6 * dateScale.s).roundToInt()
         val clockX = if (wide) (k.px(275) - clockW) / 2 else (width - clockW) / 2
         Canvas(Modifier.pixels(clockX, top, clockW, clockH + dateH + (6 * k.s).roundToInt())
-            .semantics { contentDescription = "%d:%02d Uhr, %s".format(hh, mm, date) }) {
+            .semantics { contentDescription = tr("{time} Uhr, {date}", "time" to "%d:%02d".format(hh, mm), "date" to date) }) {
             fun digit(d: Int, x: Int) = sprite(skin, "DIGIT_$d", x, 0, (9 * big).roundToInt(), clockH)
             digit(hh / 10, 0); digit(hh % 10, (10 * big).roundToInt())
             val colon = colonColour(skin)

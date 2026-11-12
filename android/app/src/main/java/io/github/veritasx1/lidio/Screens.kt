@@ -1718,7 +1718,7 @@ fun AddressSettings(state: AppState, account: Account) {
             Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Label(label, 15f, modifier = Modifier.width(96.dp))
                 Box(Modifier.weight(1f)) {
-                    if (value.isEmpty()) Label("optional", 15f, color = ink.tertiary)
+                    if (value.isEmpty()) Label(tr("optional"), 15f, color = ink.tertiary)
                     BasicTextField(value, set, singleLine = true, textStyle = style(15f, color = ink.label), cursorBrush = SolidColor(ink.tint),
                         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { save() }),
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done,
