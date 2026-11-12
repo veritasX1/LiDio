@@ -564,15 +564,6 @@ private fun QueueView(playback: Playback, server: MusicServer, modifier: Modifie
         } }
         if (next.isEmpty()) item { Label(if (playback.autoplay) tr("Danach geht es mit Ähnlichem weiter.") else tr("Nichts mehr in der Warteschlange."), 13f, color = soft, modifier = Modifier.padding(bottom = 8.dp)) }
         items(next, key = { "n${it.index}-${it.value.id}" }) { (i, t) -> row(i, t, dim = false, movable = true) }
-                QueueCapsule(Symbol.Infinity, tr("Autoplay"), playback.autoplay) { playback.toggleAutoplay() }
-            }
-            // Michelle 12.11.: „Löschen“ up here, like Music – at the end of a long queue nobody would reach it.
-            if (next.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Label(summary(next.size, next.sumOf { it.value.duration }), 13f, color = soft, modifier = Modifier.weight(1f))
-                Label(tr("Löschen"), 15f, 600, white, Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.16f))
-                    .clickable(role = Role.Button, onClickLabel = tr("Warteschlange leeren")) { playback.clearUpcoming() }.padding(horizontal = 12.dp, vertical = 5.dp))
-            }
-        }
         if (auto.isNotEmpty()) {
             item {
                 Column(Modifier.padding(top = 12.dp, bottom = 6.dp)) {
