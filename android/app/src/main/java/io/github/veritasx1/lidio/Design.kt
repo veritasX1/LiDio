@@ -319,11 +319,16 @@ fun SectionHeader(text: String, action: String? = null, onAction: (() -> Unit)? 
     }
 }
 
+/** Card aaafe677: under Robolectric an endless animation keeps Compose from ever being idle (AppNotIdle after 60 s, a few tests
+ *  each run on Mike, a different few each time) – there the turning indicators stand still. On a device they turn as before. */
+val UnderTest: Boolean = android.os.Build.FINGERPRINT == "robolectric"
+
 /** Card 567ef35c: Apple's activity indicator (UIActivityIndicatorView) – eight spokes, the bright one going round in steps.
  *  Shown from the tap on an internet title until its first sound; read out as "Wird geladen". */
 @Composable
 fun ActivityIndicator(color: Color, size: androidx.compose.ui.unit.Dp = 20.dp, modifier: Modifier = Modifier) {
-    val step = androidx.compose.animation.core.rememberInfiniteTransition(label = "Aktivität").animateFloat(0f, 8f,
+    val step = if (UnderTest) androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        else androidx.compose.animation.core.rememberInfiniteTransition(label = "Aktivität").animateFloat(0f, 8f,
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(800, easing = androidx.compose.animation.core.LinearEasing)),
         label = "Schritt")
     val label = tr("Wird geladen")

@@ -157,7 +157,7 @@ fun WebLoadButton(hit: WebHit, state: AppState? = null, playlistId: String? = nu
 fun ProgressRing(progress: Float?, color: Color, size: androidx.compose.ui.unit.Dp = 26.dp) {
     val ink = Ink
     // No number yet (starting, converting): a short arc going round – like the App Store's "preparing".
-    val spin = if (progress == null || progress <= 0f) androidx.compose.animation.core.rememberInfiniteTransition(label = "Ring").animateFloat(0f, 360f,
+    val spin = if (!UnderTest && (progress == null || progress <= 0f)) androidx.compose.animation.core.rememberInfiniteTransition(label = "Ring").animateFloat(0f, 360f,
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "Drehung").value else 0f
     Canvas(Modifier.size(size)) {
         val w = 2.5.dp.toPx()
