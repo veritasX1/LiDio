@@ -21,8 +21,10 @@ interface PublicPlaylists {
 /** Card 2957450e (Olaf: „es soll immer das echte Albumcover gezogen werden – YouTube nur als rückfallebene“): the album's cover at
  *  Deezer (public search, no account) for a title from the internet – only when artist and title fit; else null (YouTube's picture). */
 object RealCover {
+    /** The switch „Echte Albumcover (Deezer)“ (Settings.realCovers) – off, Deezer is not asked. */
+    @Volatile var allowed = true
     fun find(artist: String, title: String, album: String?, base: String = "https://api.deezer.com"): String? = runCatching {
-        if (artist.isBlank() || title.isBlank()) return null
+        if (!allowed || artist.isBlank() || title.isBlank()) return null
         // Deezer's advanced form (artist:"…" track:"…") answers nothing (checked 10.11.2026) – the plain search, judged here.
         val q = "${artist.replace("\"", "")} ${Matcher.normal(title).ifEmpty { title }.replace("\"", "")}"
         val found = JSONObject(Http.get("$base/search?q=${Http.encode(q)}&limit=25")).optJSONArray("data").objects()

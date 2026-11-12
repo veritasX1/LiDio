@@ -208,6 +208,12 @@ fun PublicSettings(state: AppState) {
     Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
         ListRow(tr("Deezer durchsuchen"), tr("Ohne Konto – Suchbegriffe gehen an Deezer"), height = 60.dp,
             trailing = { IosSwitch(deezer, tr("Deezer durchsuchen")) { deezer = it; settings.deezer = it } })
+        // Michelle 12.11. (card ac77686d): the cover question to Deezer, on its own switch (LiDio privat only – only it fetches from the net).
+        if (Variant.PRIVATE) {
+            var covers by remember { mutableStateOf(settings.realCovers) }
+            ListRow(tr("Echte Albumcover (Deezer)"), tr("Für Titel aus dem Netz: Interpret und Titel gehen an Deezer"), height = 60.dp,
+                trailing = { IosSwitch(covers, tr("Echte Albumcover (Deezer)")) { covers = it; settings.realCovers = it } })
+        }
         // Card ad6de1a3: the own Deezer profile – its public playlists under Mediathek › Playlists.
         Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Label(tr("Dein Deezer-Profil"), 15f, modifier = Modifier.padding(end = 12.dp))

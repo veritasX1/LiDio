@@ -9,6 +9,8 @@ class Settings(private val context: Context) {
     /** For what needs the app (card ad6de1a3: the Spotify sign-in lives beside the settings). */
     val appContext: Context get() = context.applicationContext
     private val prefs = context.getSharedPreferences("einstellungen", Context.MODE_PRIVATE)
+    // The cover switch counts from the first Settings on (the download and the missing titles ask RealCover directly).
+    init { RealCover.allowed = prefs.getBoolean("echteCover", true) }
 
     /** kbit/s, 0 = the original file. Default: original on WLAN, 192 on mobile data (spares the data plan). */
     var wifiBitrate: Int
@@ -27,6 +29,11 @@ class Settings(private val context: Context) {
     var deezer: Boolean
         get() = prefs.getBoolean("deezer", false)
         set(value) { prefs.edit().putBoolean("deezer", value).apply() }
+    /** Michelle 12.11. (card ac77686d): the real album cover for a title from the internet is asked of Deezer – on from the start
+     *  (Olaf 10.11.: „echte cover bitte“), but one can turn it off; then the video's picture stays. */
+    var realCovers: Boolean
+        get() = prefs.getBoolean("echteCover", true)
+        set(value) { prefs.edit().putBoolean("echteCover", value).apply(); RealCover.allowed = value }
     /** Card ad6de1a3 (Olaf: „neben all dem andere auch bei spotify oder deezer anmelden“): the own Deezer profile – its public
      *  playlists show under Playlists. Only the number is kept; Deezer needs no account for public lists. */
     var deezerUser: String
