@@ -1404,5 +1404,9 @@
  "Mediathek bearbeiten …": "Edit Library…",
  "„Modern“ sieht aus wie Musik unter iOS 27: Glas, schwebende Leiste, Suche als eigener Knopf. ": "“Modern” looks like Music on iOS 27: glass, floating bar, search as its own button. ",
  "Ausgabegerät": "Output Device",
- "Wie im System eingestellt": "As Set in the System"
+ "Wie im System eingestellt": "As Set in the System",
+ "Ordner von „{name}“": "Folders of “{name}”",
+ "Ordner „{name}“ entfernen?": "Remove folder “{name}”?",
+ "LiDio liest ihn nicht mehr. Die Dateien bleiben auf dem Computer.": "LiDio stops reading it. The files stay on the computer.",
+ "Es ist der letzte Ordner – damit geht auch die Quelle „{name}“. Die Dateien bleiben auf dem Computer.": "It is the last folder – the source “{name}” goes with it. The files stay on the computer."
 }

@@ -691,6 +691,36 @@ class Application(Adw.Application):
                 row.add_suffix(rm)
                 g.add(row)
             page.add(g)
+            for a in [x for x in have if x["kind"] == "local"]:
+                # Michelle 12.11. (gap 58, like Android): one folder of a folder source taken out – the others stay; the last one
+                # takes the source with it (after a question).
+                folders = [f for f in (a.get("address") or "").split("\n") if f]
+                fg = Adw.PreferencesGroup(title=_("Ordner von „{name}“", name=a["name"]))
+                for f in folders:
+                    fr = Adw.ActionRow(title=os.path.basename(f.rstrip("/")) or f, subtitle=f, use_markup=False)
+                    out = Gtk.Button(label=_("Entfernen"), css_classes=["flat", "destructive-text"], valign=Gtk.Align.CENTER)
+
+                    def ask_folder(b, a=a, f=f, folders=folders):
+                        rest = [x for x in folders if x != f]
+                        q = Adw.AlertDialog(heading=_("Ordner „{name}“ entfernen?", name=os.path.basename(f.rstrip("/")) or f),
+                                            body=_("LiDio liest ihn nicht mehr. Die Dateien bleiben auf dem Computer.") if rest else
+                                            _("Es ist der letzte Ordner – damit geht auch die Quelle „{name}“. Die Dateien bleiben auf dem Computer.", name=a["name"]))
+                        q.add_response("cancel", _("Abbrechen")); q.add_response("del", _("Entfernen"))
+                        q.set_response_appearance("del", Adw.ResponseAppearance.DESTRUCTIVE); q.set_close_response("cancel")
+
+                        def answer(_q, r):
+                            if r != "del":
+                                return
+                            if rest:
+                                accounts.update(a["id"], address="\n".join(rest))
+                            else:
+                                accounts.remove(a["id"])
+                            d.close(); self.window.connect_account()
+                        q.connect("response", answer)
+                        q.present(b.get_root())
+                    out.connect("clicked", ask_folder)
+                    fr.add_suffix(out); fg.add(fr)
+                page.add(fg)
             current = accounts.active()
             if current and current["kind"] != "local":
                 # Michelle 12.11. (gap 57, like Android's AddressSettings): the addresses of the server in use, changeable, and which

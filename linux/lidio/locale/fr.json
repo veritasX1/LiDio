@@ -1404,5 +1404,9 @@
  "Mediathek bearbeiten …": "Modifier la bibliothèque…",
  "„Modern“ sieht aus wie Musik unter iOS 27: Glas, schwebende Leiste, Suche als eigener Knopf. ": "« Moderne » ressemble à Musique sous iOS 27 : verre, barre flottante, recherche en bouton séparé. ",
  "Ausgabegerät": "Sortie audio",
- "Wie im System eingestellt": "Comme dans le système"
+ "Wie im System eingestellt": "Comme dans le système",
+ "Ordner von „{name}“": "Dossiers de « {name} »",
+ "Ordner „{name}“ entfernen?": "Retirer le dossier « {name} » ?",
+ "LiDio liest ihn nicht mehr. Die Dateien bleiben auf dem Computer.": "LiDio ne le lit plus. Les fichiers restent sur l’ordinateur.",
+ "Es ist der letzte Ordner – damit geht auch die Quelle „{name}“. Die Dateien bleiben auf dem Computer.": "C’est le dernier dossier – la source « {name} » part avec lui. Les fichiers restent sur l’ordinateur."
 }
