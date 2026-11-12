@@ -1094,5 +1094,15 @@
  "Größe unbekannt": "Size unknown",
  "Abgebrochen bei {at} von {total}": "Stopped at {at} of {total}",
  "Titel nicht verfügbar: keine Tonspur": "Song not available: no audio track",
- "Suchbegriff": "Search term"
+ "Suchbegriff": "Search term",
+ "Auf den Server laden": "Load onto Server",
+ "„Auf den Server laden“ holt die Titel, die dein Server noch nicht hat, über den LiDio-Lader als Album „{album}“ in deine Mediathek – und aufs Telefon.": "“Load onto Server” fetches the songs your server doesn’t have yet through the LiDio loader into your library as the album “{album}” – and onto the phone.",
+ " – grau, mit ↓ aufs Telefon": " – grey, ↓ loads onto the phone",
+ "Alle auf den Server": "All onto Server",
+ "Alle aufs Telefon": "All onto Phone",
+ "{done} von {total} auf dem Server": "{done} of {total} on the server",
+ "Der LiDio-Lader holt {n} Titel in deine Mediathek.": {
+  "one": "The LiDio loader is fetching {n} song into your library.",
+  "other": "The LiDio loader is fetching {n} songs into your library."
+ }
 }

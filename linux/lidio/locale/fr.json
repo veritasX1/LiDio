@@ -1094,5 +1094,15 @@
  "Größe unbekannt": "Taille inconnue",
  "Abgebrochen bei {at} von {total}": "Interrompu à {at} sur {total}",
  "Titel nicht verfügbar: keine Tonspur": "Titre indisponible : pas de piste audio",
- "Suchbegriff": "Terme de recherche"
+ "Suchbegriff": "Terme de recherche",
+ "Auf den Server laden": "Charger sur le serveur",
+ "„Auf den Server laden“ holt die Titel, die dein Server noch nicht hat, über den LiDio-Lader als Album „{album}“ in deine Mediathek – und aufs Telefon.": "« Charger sur le serveur » récupère les titres que votre serveur n’a pas encore, via le téléchargeur LiDio, dans votre bibliothèque comme album « {album} » – et sur le téléphone.",
+ " – grau, mit ↓ aufs Telefon": " – en gris, ↓ charge sur le téléphone",
+ "Alle auf den Server": "Tout sur le serveur",
+ "Alle aufs Telefon": "Tout sur le téléphone",
+ "{done} von {total} auf dem Server": "{done} sur {total} sur le serveur",
+ "Der LiDio-Lader holt {n} Titel in deine Mediathek.": {
+  "one": "Le téléchargeur LiDio récupère {n} titre dans votre bibliothèque.",
+  "other": "Le téléchargeur LiDio récupère {n} titres dans votre bibliothèque."
+ }
 }
