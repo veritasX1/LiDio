@@ -1359,5 +1359,9 @@
  "{n} von {total} Titeln fehlen auf dem Server – „Alle laden“ holt sie auf diesen Computer und über den LiDio-Lader auf den Server": "{n} of {total} titles are missing on the server – “Load all” gets them onto this computer and, through the LiDio-Lader, onto the server",
  "{n} von {total} Titeln fehlen auf dem Server – „Alle laden“ holt sie auf diesen Computer": "{n} of {total} titles are missing on the server – “Load all” gets them onto this computer",
  "Bild von „{name}“ gesetzt.": "Picture of “{name}” set.",
- "Verlauf gelöscht": "History cleared"
+ "Verlauf gelöscht": "History cleared",
+ "{n} Titel aus „{name}“": {
+  "one": "{n} song from “{name}”",
+  "other": "{n} songs from “{name}”"
+ }
 }

@@ -707,6 +707,27 @@ class MoreMixin:
             dlg.present(self)
         Gtk.FileDialog(title=_("Cover aus Bild"), filters=filters).open(self, None, chosen)
 
+    def _choose_playlist(self, tracks, source):
+        """All titles of a list into another playlist or Mixtape (Android: „Zur Playlist hinzufügen“ of a list) – asks first
+        about titles already in it, like a single title."""
+        others = [q for q in getattr(self, "_playlists", []) if q.id != source.id]
+        d = Adw.AlertDialog(heading=_("Zur Playlist hinzufügen"), body=ngettext("{n} Titel aus „{name}“", "{n} Titel aus „{name}“", len(tracks), name=source.name))
+        lst = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
+        new = Adw.ActionRow(title=_("Neue Playlist …"), activatable=True); new.target = None; lst.append(new)
+        for q in others[:80]:
+            row = Adw.ActionRow(title=q.name, activatable=True, subtitle=_("Mixtape") if getattr(q, "mixtape", False) else "")
+            row.target = q.id; lst.append(row)
+        scroll = Gtk.ScrolledWindow(child=lst, min_content_height=min(360, 52 * (len(others) + 1)), hscrollbar_policy=Gtk.PolicyType.NEVER)
+        d.set_extra_child(scroll)
+        d.add_response("cancel", _("Abbrechen")); d.set_close_response("cancel")
+
+        def chosen(_l, row):
+            d.close()
+            self._ctx = {"tracks": list(tracks), "playlist": source}
+            self._add_to_playlist(row.target)
+        lst.connect("row-activated", chosen)
+        d.present(self)
+
     def playlist_menu(self, p, tracks):
         """The ••• of a playlist: rename, share, delete."""
         from .window import run
@@ -718,6 +739,10 @@ class MoreMixin:
             b.connect("clicked", lambda *_: (pop.popdown(), cb()))
             col.append(b)
         item(_("Als Nächstes spielen"), lambda: self._queue(tracks, True))
+        # Michelle 12.11. (gap 56, like Android's playlist menu): last in the queue, into another playlist or Mixtape.
+        item(_("Zuletzt spielen"), lambda: self._queue(tracks, False))
+        if hasattr(self.server, "add_to_playlist") and tracks:
+            item(_("Zur Playlist hinzufügen …"), lambda: self._choose_playlist(tracks, p))
         item(_("Nicht mehr anheften") if self.is_pinned(("playlist", p.id, p.name)) else _("Anheften"), lambda: self.toggle_pin(("playlist", p.id, p.name)))
         item(_("Umbenennen …"), lambda: self._ask_name(_("Playlist umbenennen"), p.name, _("Umbenennen"),
                                                     lambda n: run(lambda: self.server.rename_playlist(p.id, n),
@@ -730,6 +755,9 @@ class MoreMixin:
                  lambda: run(lambda: self.server.mark_mixtape(p.id, not getattr(p, "mixtape", False)),
                              lambda _r: (self.reload_playlists(select=p.id), self.toast(_("Erledigt"))), self.toast))
             item(_("Cover aus Bild …"), lambda: self.cover_dialog(p))
+        here = [t for t in tracks if self.app.offline.has(t)]
+        if here:
+            item(_("Downloads entfernen"), lambda: self.ask_unload(here, p.name))
         col.append(Gtk.Separator(margin_top=4, margin_bottom=4))
 
         def delete():
