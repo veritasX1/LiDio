@@ -97,7 +97,7 @@ class Application(Adw.Application):
 
     def menu_model(self):
         m = Gio.Menu()
-        m.append("Mini-Player", "app.mini")
+        m.append(_("Mini-Player"), "app.mini")
         m.append("Milkdrop", "app.milkdrop")
         m.append(_("Playlist importieren …"), "app.import")
         if PRIVATE:
@@ -410,8 +410,8 @@ class Application(Adw.Application):
         # Card f9a9581e: the Winamp-Modus, off from the start; only with it on can the mini-player be Winamp's windows.
         mode = Adw.SwitchRow(title=_("Winamp-Modus"), subtitle=_("Winamp-2-Ansicht mit Skins, Equalizer und Playlist"), active=self.winamp_mode())
         look.add(mode)
-        small = Adw.ComboRow(title="Mini-Player", subtitle=_("Strg+Umschalt+M. Winamp: mit echten Winamp-2-Skins aus dem Skin-Museum"),
-                             model=Gtk.StringList.new(["Wie Musik (Apple)", "Winamp"]))
+        small = Adw.ComboRow(title=_("Mini-Player"), subtitle=_("Strg+Umschalt+M. Winamp: mit echten Winamp-2-Skins aus dem Skin-Museum"),
+                             model=Gtk.StringList.new([_("Wie Musik (Apple)"), "Winamp"]))
         small.set_selected(1 if self._setting("klein", "apple") == "winamp" else 0)
         small.connect("notify::selected", lambda r, _: self._set("klein", "winamp" if r.get_selected() == 1 else "apple"))
         small.set_visible(mode.get_active())
@@ -548,7 +548,7 @@ class Application(Adw.Application):
                 g.add(row)
             page.add(g)
         g = Adw.PreferencesGroup(title=_("Server hinzufügen"), description=_("Deine Musik von deinem eigenen Server – ohne Abo."))
-        kinds = Gtk.StringList.new(["Emby", "Jellyfin", "Navidrome", "Ordner auf diesem Computer"])
+        kinds = Gtk.StringList.new(["Emby", "Jellyfin", "Navidrome", _("Ordner auf diesem Computer")])
         kind = Adw.ComboRow(title=_("Quelle"), model=kinds)
         folders = []
         pick = Adw.ActionRow(title=_("Ordner wählen …"), subtitle=_("z. B. dein Musik-Ordner – LiDio liest nur diese"), activatable=True, visible=False)

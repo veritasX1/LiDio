@@ -1214,7 +1214,7 @@ class SkinDialog(Adw.Dialog):
             mine.add(row)
         page.add(mine)
         size = Adw.PreferencesGroup(title=_("Größe"))
-        scale = Adw.ComboRow(title=_("Vergrößerung"), model=Gtk.StringList.new(["1×", "1,5×", "2×", "3×"]))
+        scale = Adw.ComboRow(title=_("Vergrößerung"), model=Gtk.StringList.new(["1×", _("1,5×"), "2×", "3×"]))
         scale.set_selected([1, 1.5, 2, 3].index(win.k) if win.k in (1, 1.5, 2, 3) else 2)
         scale.connect("notify::selected", lambda r, _: (setattr(win, "k", [1, 1.5, 2, 3][r.get_selected()]), win.app._set("winampScale", win.k), win._resize()))
         size.add(scale)

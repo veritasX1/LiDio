@@ -1184,5 +1184,10 @@
   "one": "{n} failed",
   "other": "{n} failed"
  },
- "Hier steht, was du zuletzt gehört hast – das Neueste oben.": "This is what you listened to last – the newest on top."
+ "Hier steht, was du zuletzt gehört hast – das Neueste oben.": "This is what you listened to last – the newest on top.",
+ "Quelle:": "Source:",
+ "Mini-Player": "MiniPlayer",
+ "Wie Musik (Apple)": "Like Music (Apple)",
+ "Ordner auf diesem Computer": "Folders on this computer",
+ "1,5×": "1.5×"
 }

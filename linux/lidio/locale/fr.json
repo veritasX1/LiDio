@@ -1184,5 +1184,10 @@
   "one": "{n} a échoué",
   "other": "{n} ont échoué"
  },
- "Hier steht, was du zuletzt gehört hast – das Neueste oben.": "Voici ce que vous avez écouté récemment – le plus récent en haut."
+ "Hier steht, was du zuletzt gehört hast – das Neueste oben.": "Voici ce que vous avez écouté récemment – le plus récent en haut.",
+ "Quelle:": "Source :",
+ "Mini-Player": "Mini-lecteur",
+ "Wie Musik (Apple)": "Comme Musique (Apple)",
+ "Ordner auf diesem Computer": "Dossiers sur cet ordinateur",
+ "1,5×": "1,5×"
 }
