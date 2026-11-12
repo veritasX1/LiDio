@@ -284,6 +284,9 @@ class Application(Adw.Application):
         from . import servers
         servers.MAX_KBIT[0] = int(self._setting("bitrate", 0))
         self.player.use_history = bool(self._setting("hoerverlauf", True))
+        self.player.autoplay = bool(self._setting("autoplay", True))
+        if self.window is not None and hasattr(self.window, "autoplay_btn"):
+            self.window.autoplay_btn.set_active(self.player.autoplay)
         from . import fewer
         self.player.fewer = lambda tracks: fewer.filter_((self.window.account or {}).get("id", "") if self.window else "", tracks)
 
@@ -526,6 +529,25 @@ class Application(Adw.Application):
                                     active=self._setting("hoerverlauf", True))
         history_row.connect("notify::active", lambda r, _a: (self._set("hoerverlauf", r.get_active()), self._apply_offline()))
         play.add(history_row)
+        # Michelle 12.11. (gap 59, like Android): Autoplay as a setting that stays.
+        auto_row = Adw.SwitchRow(title=_("Autoplay"), subtitle=_("Am Ende der Warteschlange geht es mit ähnlicher Musik weiter"),
+                                 active=self._setting("autoplay", True))
+        auto_row.connect("notify::active", lambda r, _a: (self._set("autoplay", r.get_active()), self._apply_offline()))
+        play.add(auto_row)
+        # Michelle 12.11. (gap 63, like Android): „Verlauf löschen“ also here, not only on „Zuletzt gehört“.
+        forget = Adw.ButtonRow(title=_("Verlauf löschen"), css_classes=["destructive-action"]) if hasattr(Adw, "ButtonRow") else \
+            Adw.ActionRow(title=_("Verlauf löschen"), activatable=True)
+
+        def ask_forget(*_a):
+            from . import history
+            q = Adw.AlertDialog(heading=_("Verlauf löschen?"), body=_("„Zuletzt gehört“ wird leer. Geladene Titel bleiben auf diesem Computer."))
+            q.add_response("cancel", _("Abbrechen")); q.add_response("del", _("Verlauf löschen"))
+            q.set_response_appearance("del", Adw.ResponseAppearance.DESTRUCTIVE); q.set_close_response("cancel")
+            acc = ((self.window.account if self.window else None) or {}).get("id", "")
+            q.connect("response", lambda _q, r: (history.clear(acc), self.window and self.window.toast(_("Verlauf gelöscht"))) if r == "del" else None)
+            q.present(forget.get_root())
+        forget.connect("activated", ask_forget)
+        play.add(forget)
         boost = Adw.SwitchRow(title=_("Lautstärke-Boost"), subtitle=_("Lautstärke bis 300 %"),
                               active=self.player.boost)
 

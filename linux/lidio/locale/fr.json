@@ -1357,5 +1357,7 @@
  "„{name}“ ist nicht mehr auf dem Handy.": "« {name} » n’est plus sur le téléphone.",
  "Emby antwortet gerade nicht – wartet …": "Emby ne répond pas pour l’instant – en attente …",
  "{n} von {total} Titeln fehlen auf dem Server – „Alle laden“ holt sie auf diesen Computer und über den LiDio-Lader auf den Server": "{n} titres sur {total} manquent sur le serveur – « Tout charger » les met sur cet ordinateur et, via le LiDio-Lader, sur le serveur",
- "{n} von {total} Titeln fehlen auf dem Server – „Alle laden“ holt sie auf diesen Computer": "{n} titres sur {total} manquent sur le serveur – « Tout charger » les met sur cet ordinateur"
+ "{n} von {total} Titeln fehlen auf dem Server – „Alle laden“ holt sie auf diesen Computer": "{n} titres sur {total} manquent sur le serveur – « Tout charger » les met sur cet ordinateur",
+ "Bild von „{name}“ gesetzt.": "Image de « {name} » définie.",
+ "Verlauf gelöscht": "Historique effacé"
 }

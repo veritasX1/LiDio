@@ -1222,8 +1222,20 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         def show(r):
             artist, albums = r
             page.set_title(artist.name)
-            head.append(Gtk.Label(label=artist.name, xalign=0, css_classes=["large-title"], margin_start=28, margin_top=20, margin_bottom=8,
-                                  wrap=True))
+            name_row = Gtk.Box(spacing=12, margin_start=28, margin_end=28, margin_top=20, margin_bottom=8)
+            name_row.append(Gtk.Label(label=artist.name, xalign=0, css_classes=["large-title"], wrap=True, hexpand=True))
+            if hasattr(server, "set_cover"):
+                # Michelle 12.11. (gap 16, like Android): an own picture for the artist.
+                menu = Gtk.MenuButton(icon_name="view-more-horizontal-symbolic", css_classes=["flat", "circular"], valign=Gtk.Align.CENTER,
+                                      tooltip_text=_("Mehr"))
+                menu.update_property([Gtk.AccessibleProperty.LABEL], [_("Mehr")])
+                pop = Gtk.Popover(); col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+                pick = Gtk.Button(label=_("Bild wählen …"), css_classes=["flat"]); pick.get_child().set_xalign(0)
+                target = type("Item", (), {"id": artist.id, "name": artist.name, "item_kind": "artist"})()
+                pick.connect("clicked", lambda *_a: (pop.popdown(), self.cover_dialog(target)))
+                col.append(pick); pop.set_child(col); menu.set_popover(pop)
+                name_row.append(menu)
+            head.append(name_row)
             full = [a for a in albums if not 1 <= a.track_count <= 3]
             singles = [a for a in albums if 1 <= a.track_count <= 3]
             for title, items in ((_("Alben"), full), (_("Singles & EPs"), singles)):
@@ -1604,9 +1616,10 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self.q_shuffle_btn = self._button("media-playlist-shuffle-symbolic", _("Zufall"), lambda *_: self.player.toggle_shuffle(), toggle=True)
         self.q_repeat_btn = self._button("media-playlist-repeat-symbolic", _("Wiederholen"), lambda *_: self.player.cycle_repeat(), toggle=True)
         self.autoplay_btn = Gtk.ToggleButton(icon_name="media-playlist-consecutive-symbolic", tooltip_text=_("Autoplay – danach ähnliche Musik"),
-                                             active=True, css_classes=["flat"])
+                                             active=self.app._setting("autoplay", True), css_classes=["flat"])
         self.autoplay_btn.update_property([Gtk.AccessibleProperty.LABEL], [_("Autoplay")])
-        self.autoplay_btn.connect("toggled", lambda b: setattr(self.player, "autoplay", b.get_active()))
+        self.autoplay_btn.connect("toggled", lambda b: (setattr(self.player, "autoplay", b.get_active()),
+                                                        self.app._setting("autoplay", True) != b.get_active() and self.app._set("autoplay", b.get_active())))
         for b in (self.q_shuffle_btn, self.q_repeat_btn, self.autoplay_btn):
             top.append(b)
         head.append(top)

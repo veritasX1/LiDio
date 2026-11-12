@@ -700,7 +700,8 @@ class MoreMixin:
                 setter = (lambda: self.server.set_cover(p.id, jpeg)) if getattr(p, "item_kind", "playlist") != "playlist" and hasattr(self.server, "set_cover") \
                     else (lambda: self.server.set_playlist_cover(p.id, jpeg, own=True))
                 run(setter,
-                    lambda _r: (dlg.close(), self.toast(_("Cover von „{name}“ gesetzt.", name=p.name)), self.reload_playlists(select=p.id)),
+                    lambda _r: (dlg.close(), self.toast(_("Bild von „{name}“ gesetzt.", name=p.name) if getattr(p, "item_kind", "") == "artist"
+                                                     else _("Cover von „{name}“ gesetzt.", name=p.name)), self.reload_playlists(select=p.id)),
                     lambda m: (ok.set_sensitive(True), self.toast(m)))
             ok.connect("clicked", apply)
             dlg.present(self)
