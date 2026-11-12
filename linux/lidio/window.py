@@ -955,7 +955,14 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                             new.append(row)
                     page_box.insert_child_after(PRIVAT_UI.missing_tools(self, lack, None), head)
                     page_box.insert_child_after(new, lst); page_box.remove(lst)
-                run(lambda: PRIVAT.album_gaps(album, tracks), gaps, lambda e: None)
+                account = self.account
+
+                def look(tracks=tracks):
+                    r = PRIVAT.album_gaps(album, tracks)
+                    # Titles without a number get the album's in their files (the Lader), so every app sorts them the same.
+                    PRIVAT.number_titles(account, tracks, r[1])
+                    return r
+                run(look, gaps, lambda e: None)
             foot = label((_("Erschienen {year}\n", year=album.year) if album.year else "") + summary(len(tracks), sum(t.duration for t in tracks)),
                          "dim caption", ellipsize=False)
             foot.set_margin_start(40); foot.set_margin_top(12); foot.set_margin_bottom(30)

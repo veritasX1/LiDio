@@ -1160,6 +1160,19 @@ class AlbumGapsTest(unittest.TestCase):
         self.assertEqual([t.title for t in P.album_sorted(own, order)], ["Drei", "Vier"])
         self.assertIs(P.Hits.known("1 · Band – Intro"), web[0])
 
+    def test_titles_without_number_get_theirs(self):
+        from unittest import mock
+        from lidio import privat as P
+        sent = []
+        own = [Track("e1", "Drei (Live)", "Band"), Track("e2", "Vier", "Band", number=4), Track("e3", "Fremd", "Band")]
+        with mock.patch.object(P, "lader_kind", return_value="emby"), \
+             mock.patch.object(P, "_lader", side_effect=lambda a, path, data=None, **k: sent.append((path, data)) or {"ok": True}):
+            self.assertEqual(P.number_titles({}, own, {"drei": 3, "vier": 4}), 1)
+            self.assertEqual(P.number_titles({}, own, {"drei": 3, "vier": 4}), 0)      # once per run
+        self.assertEqual(sent[0][0], "/nummern")
+        import json
+        self.assertEqual(json.loads(sent[0][1])["items"], [{"id": "e1", "track": 3}])
+
     def test_another_album_is_not_taken(self):
         from unittest import mock
         from lidio import privat as P
