@@ -1,6 +1,7 @@
 """The rest of the Android app's functions for the window (card da6a91d1): Start with mixes, genres, music on this computer,
 the title context menu (like Music on the Mac), favourites, and playlists – new, add, remove, rename, delete, share."""
 import os
+import re
 import random
 import gi
 gi.require_version("Gtk", "4.0")
@@ -66,7 +67,7 @@ class MoreMixin:
                          ("t-remove", self._remove_from_playlist), ("lcd-fav", self._lcd_favorite),
                          ("t-share", self._share), ("t-addmix", lambda: self.new_mixtape(self._ctx["tracks"])),
                          ("t-station", self._station), ("t-fewer", self._toggle_fewer), ("t-info", self._track_info),
-                         ("t-cover", self._track_cover)]:
+                         ("t-cover", self._track_cover), ("t-savefile", self._save_file)]:
             a = Gio.SimpleAction.new(name, None); a.connect("activate", lambda a, p, cb=cb: cb()); self.add_action(a)
         add = Gio.SimpleAction.new("t-add", GLib.VariantType.new("s"))
         add.connect("activate", lambda a, p: self._add_to_playlist(p.get_string()))
@@ -141,6 +142,8 @@ class MoreMixin:
             s4.append(_("Zum Interpreten"), "win.t-artist")
             if getattr(self.server, "kind", "") != "local":
                 s4.append(_("Teilen – Link kopieren"), "win.t-share")
+            # Michelle 12.11. (gap 43, Android's „Als Datei teilen“): the song itself as „Interpret - Titel.mp3“.
+            s4.append(_("Als Datei speichern …"), "win.t-savefile")
             m.append_section(None, s4)
         pop = Gtk.PopoverMenu.new_from_model(m)
         pop.set_has_arrow(False); pop.set_parent(widget)
@@ -331,6 +334,38 @@ class MoreMixin:
         t = self._ctx["tracks"][0]
         target = type("Item", (), {"id": t.album_id, "name": t.album or t.title, "item_kind": "album"})()
         self.cover_dialog(target)
+
+    def _save_file(self):
+        """The title as a file wherever one wants it – the copy on this computer if there is one, else the server's file."""
+        import shutil
+        from .window import run
+        t = self._ctx["tracks"][0]
+        local = self.app.offline.path(t)
+        ext = os.path.splitext(local)[1] if local else ""
+        name = re.sub(r'[\\/:*?"<>|]+', "_", f"{t.artist} - {t.title}").strip(" .") + ext
+        server = self.server
+
+        def chosen(d, res):
+            try:
+                target = d.save_finish(res).get_path()
+            except Exception:      # noqa: BLE001 – cancelled
+                return
+
+            def work():
+                if local and os.path.exists(local):
+                    shutil.copyfile(local, target); return target
+                import urllib.request
+                with urllib.request.urlopen(urllib.request.Request(server.download_url(t)), timeout=30) as r, open(target + ".teil", "wb") as f:
+                    shutil.copyfileobj(r, f, 1024 * 1024)
+                    kind = (r.headers.get("Content-Type") or "").split(";")[0].strip()
+                final = target
+                if not os.path.splitext(target)[1]:
+                    final = target + {"audio/mpeg": ".mp3", "audio/flac": ".flac", "audio/x-flac": ".flac", "audio/mp4": ".m4a",
+                                      "audio/ogg": ".ogg", "audio/opus": ".opus"}.get(kind, "")
+                os.replace(target + ".teil", final)
+                return final
+            run(work, lambda path: self.toast(_("Gespeichert: {name}", name=os.path.basename(path))), self.toast)
+        Gtk.FileDialog(title=_("Als Datei speichern"), initial_name=name).save(self, None, chosen)
 
     def _track_info(self):
         """„Titelinfos“ like Android: name, artist, album, number, year, length, format, size, where it is."""

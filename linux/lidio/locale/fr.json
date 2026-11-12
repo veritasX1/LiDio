@@ -1374,5 +1374,8 @@
  "„{title}“ kommt in „{name}“ – der Server lädt ihn.": "« {title} » va dans « {name} » – le serveur le télécharge.",
  "Keine Titel gefunden.": "Aucun titre trouvé.",
  "Größerer Liedtext": "Paroles plus grandes",
- "Zeile kopiert": "Ligne copiée"
+ "Zeile kopiert": "Ligne copiée",
+ "Als Datei speichern …": "Enregistrer comme fichier…",
+ "Als Datei speichern": "Enregistrer comme fichier",
+ "Gespeichert: {name}": "Enregistré : {name}"
 }
