@@ -80,4 +80,20 @@ class HistoryTest {
         Index.add(context, "s:bea:k1:0", Index.encode(t).toString(), Index.HEARD)
         assertEquals(Offline.downloadKey("bea", t) to "s:bea:k1:0", Offline.copies(context, "bea", t))
     }
+
+    /** Olaf 12.11. (Bluetooth headphones): Play after a restart brings back the queue at its title and place. */
+    @Test
+    fun theQueueComesBack() {
+        assertEquals(null, Resume.load(context))
+        val t = Index.encode(track("r1")).toString()
+        context.getSharedPreferences("fortsetzen", 0).edit()
+            .putString("liste", org.json.JSONArray().put(org.json.JSONObject().put("id", "r0").put("uri", "https://server/a").put("key", "s:bea:r0:0").put("track", t))
+                .put(org.json.JSONObject().put("id", "r1").put("uri", "https://server/b").put("key", "s:bea:r1:0").put("track", t)).toString())
+            .putInt("index", 1).putLong("position", 42_000L).commit()
+        val back = Resume.load(context)!!
+        assertEquals(listOf("r0", "r1"), back.mediaItems.map { it.mediaId })
+        assertEquals(1, back.startIndex); assertEquals(42_000L, back.startPositionMs)
+        assertEquals("s:bea:r1:0", back.mediaItems[1].localConfiguration?.customCacheKey)
+        assertEquals("r1", trackOf(back.mediaItems[1])?.id)      // the title travels on, so Played.note and the rows know it
+    }
 }

@@ -60,16 +60,27 @@ class PlaybackService : MediaSessionService() {
             .apply { preloadConfiguration = ExoPlayer.PreloadConfiguration(10_000_000L) }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        session = MediaSession.Builder(this, player).setSessionActivity(open).build()
+        // Olaf 12.11.2026: „man soll die app von bluetooth kopfhörern aus steuern können“ – also after a pause, after the service
+        // ended or the phone started anew: Play on the headphones brings back the last queue at its place (Apple Music does so),
+        // instead of handing the button to another player.
+        session = MediaSession.Builder(this, player).setSessionActivity(open).setCallback(object : MediaSession.Callback {
+            override fun onPlaybackResumption(mediaSession: MediaSession, controller: MediaSession.ControllerInfo) =
+                com.google.common.util.concurrent.Futures.immediateFuture(Resume.load(this@PlaybackService)
+                    ?: MediaSession.MediaItemsWithStartPosition(emptyList(), 0, 0L))
+        }).build()
         // Winamp on the lock screen (when switched on): screen off while playing → LockActivity over the lock.
         lockReceiver = LockScreen.receiver { player.isPlaying }
         registerReceiver(lockReceiver, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF))
         // Card 483109af: Music Haptics follows the playing when it is switched on (it stops itself when switched off).
         MusicHaptics.follow(this) { player.isPlaying }
         player.addListener(object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) MusicHaptics.follow(this@PlaybackService) { player.isPlaying } }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) MusicHaptics.follow(this@PlaybackService) { player.isPlaying }
+                else Resume.save(this@PlaybackService, player)          // paused: the place to come back to
+            }
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                 item?.let { Played.note(this@PlaybackService, it); Offline.keep(this@PlaybackService, it) }
+                Resume.save(this@PlaybackService, player)
             }
         })
     }
@@ -560,4 +571,44 @@ object Sample {
 
     /** The page is left. */
     fun release() = stop()
+}
+
+
+/** Olaf 12.11. (Bluetooth headphones): the queue as it stands – each title's address, cache key and data, which title, where in
+ *  it – kept on the phone, so Play brings it back after the service ended or a restart (MediaSession.onPlaybackResumption). */
+object Resume {
+    private const val MAX = 500
+    private fun prefs(context: Context) = context.getSharedPreferences("fortsetzen", Context.MODE_PRIVATE)
+
+    fun save(context: Context, player: Player) {
+        val n = player.mediaItemCount
+        if (n == 0) return
+        val now = player.currentMediaItemIndex
+        val from = (now - MAX / 2).coerceAtLeast(0); val to = (from + MAX).coerceAtMost(n)
+        val items = org.json.JSONArray()
+        for (i in from until to) {
+            val it = player.getMediaItemAt(i)
+            val c = it.localConfiguration ?: continue
+            items.put(org.json.JSONObject().put("id", it.mediaId).put("uri", c.uri.toString()).put("key", c.customCacheKey)
+                .put("track", it.mediaMetadata.extras?.getString("track")).put("albumId", it.mediaMetadata.extras?.getString("albumId"))
+                .put("art", it.mediaMetadata.artworkUri?.toString()))
+        }
+        prefs(context).edit().putString("liste", items.toString()).putInt("index", now - from)
+            .putLong("position", player.currentPosition.coerceAtLeast(0)).apply()
+    }
+
+    fun load(context: Context): MediaSession.MediaItemsWithStartPosition? = runCatching {
+        val items = org.json.JSONArray(prefs(context).getString("liste", null) ?: return null).objects().map { j ->
+            val track = j.optString("track").takeIf { it.isNotEmpty() }?.let { org.json.JSONObject(it) }
+            MediaItem.Builder().setMediaId(j.getString("id")).setUri(j.getString("uri")).setCustomCacheKey(j.optString("key").ifEmpty { null })
+                .setMediaMetadata(androidx.media3.common.MediaMetadata.Builder()
+                    .setTitle(track?.optString("title")).setArtist(track?.optString("artist")).setAlbumTitle(track?.optString("album"))
+                    .setArtworkUri(j.optString("art").takeIf { it.isNotEmpty() }?.let { Uri.parse(it) })
+                    .setIsPlayable(true).setIsBrowsable(false)
+                    .setExtras(Bundle().apply { putString("albumId", j.optString("albumId").ifEmpty { null }); putString("track", j.optString("track").ifEmpty { null }) })
+                    .build()).build()
+        }
+        if (items.isEmpty()) return null
+        MediaSession.MediaItemsWithStartPosition(items, prefs(context).getInt("index", 0).coerceIn(0, items.size - 1), prefs(context).getLong("position", 0L))
+    }.getOrNull()
 }

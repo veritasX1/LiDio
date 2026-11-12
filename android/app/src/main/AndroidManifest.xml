@@ -77,8 +77,18 @@
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </service>
+        <!-- Olaf 12.11.2026: Play on Bluetooth headphones starts LiDio again after a pause, the service's end or a restart
+             (Media3's receiver hands the button to PlaybackService, which brings back the last queue). -->
+        <receiver
+            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
         <service
             android:name=".Downloads"
             android:exported="false"
