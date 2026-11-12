@@ -1318,5 +1318,7 @@
  "Stapel oder Name fehlt.": "Batch or name missing.",
  "Titel fehlt.": "Title missing.",
  "Übertragung abgebrochen.": "Transfer interrupted.",
- "Laden ging nicht: {why}": "Download failed: {why}"
+ "Laden ging nicht: {why}": "Download failed: {why}",
+ "Vorheriger Titel": "Previous Song",
+ "Warteschlange leeren": "Clear queue"
 }

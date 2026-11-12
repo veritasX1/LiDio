@@ -603,7 +603,7 @@ private fun MiniPlayer(state: AppState, server: MusicServer) {
         .clip(RoundedCornerShape(14.dp)).background(if (ink.dark) Color(0xFF2C2C2E) else Color(0xFFF9F9F9))
         .clickable(onClickLabel = tr("Wiedergabe öffnen")) { state.nowPlaying = true }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Cover(server.cover(track, 120), Modifier.size(40.dp), 6.dp)
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+        Column(Modifier.weight(1f).swipeTitles(playback).padding(horizontal = 12.dp)) {
             Label(track.title, 15f, 500)
             val why = loadingReason(playback, track)
             Label(why ?: track.artist, 13f, color = if (why != null) Red else ink.secondary)

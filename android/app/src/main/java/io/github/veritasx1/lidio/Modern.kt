@@ -46,6 +46,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -258,6 +262,30 @@ fun TopTextButton(text: String, bold: Boolean = false,
     else Label(text, 17f, if (bold) 600 else 400, Ink.tint, Modifier.padding(horizontal = 8.dp).clickable(role = Role.Button, onClick = onClick))
 }
 
+/** Michelle 12.11. (Apple-Music abgleich, gap 2): like Music, a swipe across the mini player's title goes to the next title
+ *  (to the left) or the one before (to the right); the words follow the finger. TalkBack gets the same as two actions. */
+@Composable
+fun Modifier.swipeTitles(playback: Playback): Modifier {
+    val shift = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val far = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() }
+    return this.graphicsLayer { translationX = shift.value; alpha = 1f - (kotlin.math.abs(shift.value) / (far * 3)).coerceIn(0f, 0.6f) }
+        .pointerInput(playback) {
+            detectHorizontalDragGestures(
+                onDragEnd = {
+                    val dx = shift.value
+                    if (dx < -far) playback.next() else if (dx > far) playback.previousTitle()
+                    scope.launch { shift.animateTo(0f) }
+                },
+                onDragCancel = { scope.launch { shift.animateTo(0f) } }) { change, amount ->
+                change.consume(); scope.launch { shift.snapTo(shift.value + amount) }
+            }
+        }
+        .semantics { customActions = listOf(
+            androidx.compose.ui.semantics.CustomAccessibilityAction(tr("Nächster Titel")) { playback.next(); true },
+            androidx.compose.ui.semantics.CustomAccessibilityAction(tr("Vorheriger Titel")) { playback.previousTitle(); true }) }
+}
+
 /** Card d2c41dcd: the buttons top right of a page as ONE glass capsule (like the grouped bar buttons of iOS 26) – words and
  *  symbols side by side, nothing that looks like a loose piece of glass. Classic look: just the row. */
 @Composable
@@ -333,7 +361,7 @@ private fun MiniCapsule(state: AppState, server: MusicServer, track: Track, p: F
         .clickable(onClickLabel = tr("Wiedergabe öffnen")) { state.nowPlaying = true }.padding(start = 8.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Cover(server.cover(track, 120), Modifier.size(40.dp), 20.dp)
-        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+        Column(Modifier.weight(1f).swipeTitles(playback).padding(horizontal = 10.dp)) {
             Label(track.title, 15f, 600)
             val why = loadingReason(playback, track)
             Label(why ?: track.artist, 13f, color = if (why != null) Red else ink.secondary)

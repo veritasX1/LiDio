@@ -1318,5 +1318,7 @@
  "Stapel oder Name fehlt.": "Lot ou nom manquant.",
  "Titel fehlt.": "Titre manquant.",
  "Übertragung abgebrochen.": "Transfert interrompu.",
- "Laden ging nicht: {why}": "Échec du téléchargement : {why}"
+ "Laden ging nicht: {why}": "Échec du téléchargement : {why}",
+ "Vorheriger Titel": "Titre précédent",
+ "Warteschlange leeren": "Vider la file d’attente"
 }

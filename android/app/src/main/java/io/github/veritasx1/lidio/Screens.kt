@@ -765,6 +765,18 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
     val (spotifyLists, retrySpotify) = rememberLoad(spotifyIn, state.generation) { if (!spotifyIn) emptyList() else SpotifyLogin.myPlaylists(appContext) }
     val (deezerLists, retryDeezer) = rememberLoad(deezerUser) { if (deezerUser.isEmpty()) emptyList() else DeezerPlaylists().userPlaylists(deezerUser) }
     var naming by remember { mutableStateOf(false) }
+    // Michelle 12.11. (Apple-Music abgleich, gap 1): like Music, „Neue Playlist …“ on top of the list – an empty one, filled with
+    // „Musik hinzufügen“ on its page or „Zur Playlist hinzufügen“ anywhere.
+    var newList by remember { mutableStateOf(false) }
+    if (newList) NameSheet(tr("Neue Playlist"), tr("Name der Playlist"), { newList = false }) { name ->
+        newList = false
+        mixtapeScope.launch {
+            val made = withContext(Dispatchers.IO) { runCatching { server.createPlaylist(name, emptyList()) }.getOrNull() }
+            state.notice = if (made != null) tr("Playlist „{n}“ angelegt.", "n" to name) else tr("Die Playlist ließ sich nicht anlegen.")
+            state.generation++
+            if (made != null) state.open(Route.PlaylistPage(made.id, made.name, web = server.kind == ServerKind.Web))
+        }
+    }
     if (naming) NameSheet(tr("Neues Mixtape"), tr("Name des Mixtapes"), { naming = false }) { name ->
         naming = false
         mixtapeScope.launch {
@@ -815,6 +827,11 @@ fun PlaylistsScreen(state: AppState, server: MusicServer, mixtapes: Boolean = fa
             }
             // With Deezer/Spotify above, the server's own get their heading.
             if (!mixtapes && (spotifyIn || deezerUser.isNotEmpty())) item { SectionHeader(tr("Auf deinem Server")) }
+            if (!mixtapes) item {
+                ListRow(tr("Neue Playlist …"), onClick = { newList = true }, titleColor = Ink.tint, height = 68.dp,
+                    leading = { Box(Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)).background(Ink.fill.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                        SymbolIcon(Symbol.Plus, Ink.tint, 24.dp, weight = 2.2f) } })
+            }
             loading(lists, retry) { list ->
                 if (list.isEmpty()) item {
                     if (mixtapes) EmptyState(Symbol.Cassette, tr("Noch keine Mixtapes"), tr("„+“ oben legt eins an, oder eine Playlist lange drücken → „Als Mixtape-Link senden“."))

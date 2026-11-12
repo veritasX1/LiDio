@@ -376,6 +376,18 @@ class Playback(private val context: Context) {
     fun next() { controller?.run { seekToNextMediaItem(); expectSound(this) }; refresh() }
     /** Back: to the start of the title, or – within the first 3 seconds – to the one before (iPhone behaviour). */
     fun previous() { controller?.run { if (currentPosition > 3000) seekTo(0) else { seekToPreviousMediaItem(); expectSound(this) } }; refresh() }
+    /** Michelle 12.11. (Apple-Music abgleich, gap 3): „Löschen“ in „Als Nächstes“ – every title after the playing one goes
+     *  (what Autoplay brought, too); the playing one plays on. */
+    fun clearUpcoming() {
+        val c = controller
+        if (c == null) { queue = queue.take(index + 1); return }
+        val from = c.currentMediaItemIndex + 1
+        if (from < c.mediaItemCount) c.removeMediaItems(from, c.mediaItemCount)
+        autoplayed.clear(); refresh()
+    }
+
+    /** Swiping the mini player to the right (Apple Music): the title before – not the start of this one. */
+    fun previousTitle() { controller?.run { if (hasPreviousMediaItem()) { seekToPreviousMediaItem(); expectSound(this) } else seekTo(0) }; refresh() }
     fun seek(ms: Long) { controller?.seekTo(ms); position = ms }
     fun jump(i: Int) { controller?.run { seekTo(i, 0); expectSound(this) }; refresh() }
     fun remove(i: Int) {

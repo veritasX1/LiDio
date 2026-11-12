@@ -61,6 +61,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onClick
 
 /** Now Playing as on the iPhone: the artwork's colour behind everything, big art that shrinks when paused, the
  *  scrubber, the three big buttons, volume; the queue ("Als Nächstes") with shuffle and repeat behind the list button.
@@ -173,12 +177,12 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
 
         var choosingSpeed by remember { mutableStateOf(false) }
         Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            Big(Symbol.Backward, tr("Zurück"), 40.dp) { playback.previous() }
+            SkipButton(playback, forward = false)
             PlayOrLoading(playback, white, 72.dp, 40.dp) {
                 Big(if (playback.playing) Symbol.Pause else Symbol.Play, if (playback.playing) tr("Pause") else tr("Wiedergabe"), 52.dp,
                     onLongClick = { choosingSpeed = true }, longLabel = tr("Geschwindigkeit")) { playback.toggle() }
             }
-            Big(Symbol.Forward, tr("Weiter"), 40.dp) { playback.next() }
+            SkipButton(playback, forward = true)
         }
         // Card 483109af: not at 1× – the speed stands small under the buttons; a tap goes back to 1×.
         if (playback.speed != 1f) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -305,6 +309,39 @@ private fun Big(symbol: Symbol, label: String, size: Dp, onLongClick: (() -> Uni
     Box(Modifier.size(size + 24.dp).clip(CircleShape).combinedClickable(role = Role.Button, onClickLabel = label, onClick = onClick,
             onLongClick = onLongClick, onLongClickLabel = longLabel)
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) { SymbolIcon(symbol, Color.White, size) }
+}
+
+/** Michelle 12.11. (Apple-Music abgleich, gap 4): ⏮ / ⏭ like Music – a tap goes to the title before / after, held they scrub
+ *  through the title, faster the longer they are held; letting go plays on from there. TalkBack: the same as actions. */
+@Composable
+private fun SkipButton(playback: Playback, forward: Boolean) {
+    val scope = rememberCoroutineScope()
+    val label = if (forward) tr("Weiter") else tr("Zurück")
+    Box(Modifier.size(64.dp).clip(CircleShape)
+        .pointerInput(forward) {
+            detectTapGestures(onPress = {
+                var held = false
+                val job = scope.launch {
+                    kotlinx.coroutines.delay(450); held = true
+                    var step = 3_000L; var ticks = 0
+                    while (true) {
+                        val c = playback.controller ?: break
+                        val to = (c.currentPosition + if (forward) step else -step).coerceIn(0L, (c.duration.takeIf { it > 0 } ?: Long.MAX_VALUE) - 500)
+                        playback.seek(to)
+                        kotlinx.coroutines.delay(200); ticks++
+                        if (ticks % 8 == 0) step = (step * 2).coerceAtMost(24_000L)
+                    }
+                }
+                tryAwaitRelease(); job.cancel()
+                if (!held) { if (forward) playback.next() else playback.previous() }
+            })
+        }
+        .semantics {
+            contentDescription = label; role = Role.Button
+            onClick(label) { if (forward) playback.next() else playback.previous(); true }
+            customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction(if (forward) tr("10 Sekunden vor") else tr("10 Sekunden zurück")) {
+                playback.controller?.let { c -> playback.seek((c.currentPosition + if (forward) 10_000 else -10_000).coerceAtLeast(0)) }; true })
+        }, contentAlignment = Alignment.Center) { SymbolIcon(if (forward) Symbol.Forward else Symbol.Backward, Color.White, 40.dp) }
 }
 
 /** „1×“, „1,25×“, „1,5×“, „2×“ – with the decimal sign of the language. */
@@ -500,6 +537,14 @@ private fun QueueView(playback: Playback, server: MusicServer, modifier: Modifie
         }
         if (next.isEmpty()) item { Label(if (playback.autoplay) tr("Danach geht es mit Ähnlichem weiter.") else tr("Nichts mehr in der Warteschlange."), 13f, color = soft, modifier = Modifier.padding(bottom = 8.dp)) }
         items(next, key = { "n${it.index}-${it.value.id}" }) { (i, t) -> row(i, t, dim = false, movable = true) }
+        // Michelle 12.11. (Apple-Music abgleich, gap 3): how much is coming, and „Löschen“ for all of it, like Music.
+        if (next.isNotEmpty()) item {
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Label(summary(next.size, next.sumOf { it.value.duration }), 13f, color = soft, modifier = Modifier.weight(1f))
+                Label(tr("Löschen"), 15f, 600, white, Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.16f))
+                    .clickable(role = Role.Button, onClickLabel = tr("Warteschlange leeren")) { playback.clearUpcoming() }.padding(horizontal = 12.dp, vertical = 5.dp))
+            }
+        }
         if (auto.isNotEmpty()) {
             item {
                 Column(Modifier.padding(top = 12.dp, bottom = 6.dp)) {
