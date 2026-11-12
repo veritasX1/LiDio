@@ -1161,17 +1161,31 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         outer.append(waiting); outer.waiting = waiting
         store = Gio.ListStore(item_type=ArtistItem)
 
+        server = self.server
+        pictures = getattr(server, "kind", "") != "local"
+
         def setup(_f, item):
-            lab = Gtk.Label(xalign=0, margin_start=36, margin_end=28)
-            item.set_child(lab)
+            # Michelle 12.11. (gap 25, like Android): a small round picture before each artist.
+            row = Gtk.Box(spacing=12, margin_start=36, margin_end=28)
+            row.cover = Cover(32, 16); row.append(row.cover)
+            row.lab = Gtk.Label(xalign=0, hexpand=True); row.append(row.lab)
+            item.set_child(row)
 
         def bind(_f, item):
-            lab, x = item.get_child(), item.get_item().x
+            row, x = item.get_child(), item.get_item().x
+            lab = row.lab
             if isinstance(x, str):
-                lab.set_label(x); lab.set_css_classes(["dim", "caption"]); lab.set_margin_top(10); lab.set_margin_bottom(2)
+                row.cover.set_visible(False); row.cover.want = None
+                lab.set_label(x); lab.set_css_classes(["dim", "caption"]); row.set_margin_top(10); row.set_margin_bottom(2)
                 item.set_activatable(False)
             else:
-                lab.set_label(x.name); lab.set_css_classes([]); lab.set_margin_top(6); lab.set_margin_bottom(6)
+                lab.set_label(x.name); lab.set_css_classes([]); row.set_margin_top(4); row.set_margin_bottom(4)
+                row.cover.set_visible(True); row.cover.show(None)
+                # Asked only for rows that stay a moment – flinging through 7,000 artists must not queue 7,000 pictures on the Pi.
+                url = server.cover_url(getattr(x, "cover_id", None) or x.id, 80) if pictures else None
+                row.cover.want = url
+                if url:
+                    GLib.timeout_add(180, lambda c=row.cover, u=url: (c.want == u and c.show(u), False)[1])
                 item.set_activatable(True)
 
         factory = Gtk.SignalListItemFactory(); factory.connect("setup", setup); factory.connect("bind", bind)
