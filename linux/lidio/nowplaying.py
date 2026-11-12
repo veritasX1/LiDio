@@ -195,7 +195,12 @@ class NowPlaying(Gtk.Overlay):
                                css_classes=["flat", "circular", "np-extra"])
         self.star.update_property([Gtk.AccessibleProperty.LABEL], [_("Zu Lieblingstiteln")])
         self.star.connect("clicked", lambda *_a: self.player.current and window._toggle_favorite([self.player.current]))
-        for b in (self.star, self.lyrics_btn, queue, more):
+        # Gap 39 (like Android's „Aa“): the lyrics larger – kept.
+        self.big_btn = Gtk.ToggleButton(label="Aa", active=bool(window.app._setting("liedtext-gross", False)), sensitive=False,
+                                        tooltip_text=_("Größerer Liedtext"), css_classes=["flat", "circular", "np-extra"])
+        self.big_btn.update_property([Gtk.AccessibleProperty.LABEL], [_("Größerer Liedtext")])
+        self.big_btn.connect("toggled", self._toggle_big)
+        for b in (self.star, self.lyrics_btn, self.big_btn, queue, more):
             extras.append(b)
         left.append(extras)
         body.append(left)
@@ -204,6 +209,8 @@ class NowPlaying(Gtk.Overlay):
         self.lyrics_scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, min_content_width=460, min_content_height=520,
                                                 css_classes=["np-lyrics"], visible=False)
         self.lyrics_scroll.set_child(self.lyrics)
+        if window.app._setting("liedtext-gross", False):
+            self.lyrics_scroll.add_css_class("big")
         body.append(self.lyrics_scroll)
         self.add_overlay(body)
 
@@ -288,6 +295,18 @@ class NowPlaying(Gtk.Overlay):
         self.lyrics_on = btn.get_active()
         self.lyrics_scroll.set_visible(getattr(self, "_lines", False) and self.lyrics_on)
 
+    def _toggle_big(self, b):
+        on = b.get_active()
+        self.window.app._set("liedtext-gross", on)
+        (self.lyrics_scroll.add_css_class if on else self.lyrics_scroll.remove_css_class)("big")
+
+    def _share_line(self, text):
+        """Gap 40 (like Android): a line held / right-clicked – copied with artist and title, ready to paste."""
+        t = self.player.current
+        body = f"„{text}“" + (f"\n— {t.artist}, „{t.title}“" if t else "")
+        self.window.get_clipboard().set(body)
+        self._flash(_("Zeile kopiert"))
+
     def show_lyrics(self, lines):
         while (c := self.lyrics.get_first_child()) is not None:
             self.lyrics.remove(c)
@@ -297,12 +316,15 @@ class NowPlaying(Gtk.Overlay):
         # Michelle 11.11.: „Liedtext“ stood lit with no text to see – lit only while it shows, dim without a text (like Music).
         self._lyrics_sync = True
         self.lyrics_btn.set_active(bool(lines) and self.lyrics_on)
-        self.lyrics_btn.set_sensitive(bool(lines))
+        self.lyrics_btn.set_sensitive(bool(lines)); self.big_btn.set_sensitive(bool(lines))
         self._lyrics_sync = False
         for ms, text in lines or []:
             l = Gtk.Label(label=text or "♪", xalign=0, wrap=True, css_classes=["np-line"], max_width_chars=22, width_chars=22, hexpand=True)
             if ms is not None:
                 click = Gtk.GestureClick(); click.connect("released", lambda *_, ms=ms: self.player.seek(ms / 1000)); l.add_controller(click)
+            if text:
+                share = Gtk.GestureClick(button=3); share.connect("pressed", lambda *_a, text=text: self._share_line(text)); l.add_controller(share)
+                hold = Gtk.GestureLongPress(); hold.connect("pressed", lambda *_a, text=text: self._share_line(text)); l.add_controller(hold)
             self.lyrics.append(l); self._labels.append((ms, l))
 
     def tick(self):

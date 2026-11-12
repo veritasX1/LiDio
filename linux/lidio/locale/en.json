@@ -1372,5 +1372,7 @@
  "Zur Playlist auf dem Server": "Add to Playlist on the Server",
  "„{title}“ kommt über den LiDio-Lader auf den Server und in die Playlist.": "“{title}” goes onto the server through the LiDio-Lader and into the playlist.",
  "„{title}“ kommt in „{name}“ – der Server lädt ihn.": "“{title}” goes into “{name}” – the server is downloading it.",
- "Keine Titel gefunden.": "No songs found."
+ "Keine Titel gefunden.": "No songs found.",
+ "Größerer Liedtext": "Larger Lyrics",
+ "Zeile kopiert": "Line copied"
 }

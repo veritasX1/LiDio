@@ -102,6 +102,7 @@ image.missing-x { color: #ff3b30; }
 .np-lyrics { background: transparent; }
 .np-line { font-size: 2.045rem; font-weight: 800; opacity: 0.4; }
 .np-line.now { opacity: 1; }
+.np-lyrics.big .np-line { font-size: 2.7rem; }
 
 /* Modern: Music in macOS 26 (Liquid Glass) – the sidebar floats as a glass panel, controls sit in capsules, bigger radii */
 window.modern .side-panel { margin: 8px 0 8px 8px; border-radius: 18px; background: alpha(@window_fg_color, 0.045);
