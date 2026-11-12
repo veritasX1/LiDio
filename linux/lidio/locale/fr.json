@@ -1196,5 +1196,7 @@
  "Playlist-Optionen": "Options de la playlist",
  "Listenoptionen": "Options de la liste",
  "leer": "vide",
- "optional": "facultatif"
+ "optional": "facultatif",
+ "kommt auf den Server": "en route vers le serveur",
+ "kam nicht auf den Server": "n’est pas arrivé sur le serveur"
 }

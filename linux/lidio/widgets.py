@@ -128,6 +128,9 @@ class Places(Gtk.Box):
 
     def say(self):
         text = places_sentence(self.computer, self.server, self.net, getattr(self, "loading", False))
+        # Card 2cdb3715: what the LiDio-Lader is doing with it, said too (not only shown by a ring).
+        if getattr(self, "server_note", ""):
+            text += ", " + self.server_note
         self.set_tooltip_text(text)
         self.update_property([Gtk.AccessibleProperty.LABEL], [text])
 

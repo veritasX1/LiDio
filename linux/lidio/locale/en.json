@@ -1196,5 +1196,7 @@
  "Playlist-Optionen": "Playlist options",
  "Listenoptionen": "List options",
  "leer": "empty",
- "optional": "optional"
+ "optional": "optional",
+ "kommt auf den Server": "going onto the server",
+ "kam nicht auf den Server": "did not reach the server"
 }
