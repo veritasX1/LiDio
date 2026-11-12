@@ -188,6 +188,8 @@ class MoreMixin:
         self.lcd_star.set_icon_name("starred-symbolic" if on else "non-starred-symbolic")
         self.lcd_star.set_tooltip_text(_("Aus Lieblingstiteln entfernen") if on else _("Zu Lieblingstiteln"))
         (self.lcd_star.add_css_class if on else self.lcd_star.remove_css_class)("favorite")
+        if getattr(self, "now", None) is not None:
+            self.now.sync_star()
 
     def _go_album(self):
         t = self._ctx["tracks"][0]

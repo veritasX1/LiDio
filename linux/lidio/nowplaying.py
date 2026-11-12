@@ -105,6 +105,22 @@ class TrebleButton(BassButton):
 
 
 class NowPlaying(Gtk.Overlay):
+    def sync_star(self):
+        t = self.player.current
+        on = bool(t and t.favorite)
+        self.star.set_visible(bool(t) and hasattr(getattr(self.player, "server", None), "set_favorite"))
+        self.star.get_child().set_from_icon_name("starred-symbolic" if on else "non-starred-symbolic")
+        tip = _("Aus Lieblingstiteln entfernen") if on else _("Zu Lieblingstiteln")
+        self.star.set_tooltip_text(tip); self.star.update_property([Gtk.AccessibleProperty.LABEL], [tip])
+        (self.star.add_css_class if on else self.star.remove_css_class)("favorite")
+
+    def _open_artist(self):
+        t = self.player.current
+        if not t or not t.artist or getattr(self.player, "loading", False):
+            return
+        self.window.close_now_playing()
+        self.window.open_credit(t.artist)
+
     def __init__(self, window):
         super().__init__(css_classes=["now-playing"])
         self.window, self.player = window, window.player
@@ -120,6 +136,9 @@ class NowPlaying(Gtk.Overlay):
         self.title = Gtk.Label(xalign=0, css_classes=["np-title"], ellipsize=Pango.EllipsizeMode.END, max_width_chars=30, margin_top=18)
         self.artist = Gtk.Label(xalign=0, css_classes=["np-artist"], ellipsize=Pango.EllipsizeMode.END, max_width_chars=40)
         left.append(self.title); left.append(self.artist)
+        # Michelle 12.11. (gap 36, like Android): the artist opens the artist's page.
+        go = Gtk.GestureClick(); go.connect("released", lambda *_a: self._open_artist()); self.artist.add_controller(go)
+        self.artist.set_cursor(Gdk.Cursor.new_from_name("pointer")); self.artist.set_tooltip_text(_("Zum Interpreten"))
         self.progress = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 1, 0.001)
         self.progress.set_draw_value(False); self.progress.add_css_class("np-progress")
         self.progress.connect("change-value", lambda s, sc, v: (self.player.seek(v), False)[1])
@@ -171,7 +190,12 @@ class NowPlaying(Gtk.Overlay):
                           css_classes=["flat", "circular", "np-extra"])
         more.update_property([Gtk.AccessibleProperty.LABEL], [_("Mehr")])
         more.connect("clicked", lambda b: self.player.current and window.track_menu(b, b.get_width() / 2, b.get_height(), [self.player.current], None))
-        for b in (self.lyrics_btn, queue, more):
+        # Gap 37 (like Android's full player): ★ for the playing title.
+        self.star = Gtk.Button(child=Gtk.Image(icon_name="non-starred-symbolic", pixel_size=20), tooltip_text=_("Zu Lieblingstiteln"),
+                               css_classes=["flat", "circular", "np-extra"])
+        self.star.update_property([Gtk.AccessibleProperty.LABEL], [_("Zu Lieblingstiteln")])
+        self.star.connect("clicked", lambda *_a: self.player.current and window._toggle_favorite([self.player.current]))
+        for b in (self.star, self.lyrics_btn, queue, more):
             extras.append(b)
         left.append(extras)
         body.append(left)
@@ -233,6 +257,7 @@ class NowPlaying(Gtk.Overlay):
             failed = p.load_failed if p.loading else None
             self.artist.set_text(reason_text(failed) if failed else " — ".join(x for x in (t.artist, t.album) if x))
         if what in ("track", "state") and t:
+            self.sync_star()
             self.title.set_text(t.title); self.artist.set_text(" — ".join(x for x in (t.artist, t.album) if x))
             url = p.server.cover_url(t.cover_id, 900) if t.cover_id and p.server else None
             self.cover.show(url)
