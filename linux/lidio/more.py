@@ -547,7 +547,11 @@ class MoreMixin:
         """Card f3cba42b: for everyone or chosen users of this server, each with "listen" or "listen and change"."""
         from .window import run
         d = Adw.Dialog(title=_("Freigeben"), content_width=420)
-        tv = Adw.ToolbarView(); tv.add_top_bar(Adw.HeaderBar())
+        # Olaf 12.11. (Android card 31603e17): one way to keep and one to leave, as words on top – „Abbrechen“ · „Fertig“, like iOS/macOS.
+        bar = Adw.HeaderBar(show_end_title_buttons=False, show_start_title_buttons=False)
+        cancel = Gtk.Button(label=_("Abbrechen")); cancel.connect("clicked", lambda *_a: d.close()); bar.pack_start(cancel)
+        done = Gtk.Button(label=_("Fertig"), css_classes=["suggested-action"], sensitive=False); bar.pack_end(done)
+        tv = Adw.ToolbarView(); tv.add_top_bar(bar)
         page = Adw.PreferencesPage(); tv.set_content(page); d.set_child(tv)
         d.present(self)
 
@@ -585,8 +589,7 @@ class MoreMixin:
                 for r in rows.values():
                     r.set_sensitive(False)
                 return
-            save = Gtk.Button(label=_("Sichern"), css_classes=["suggested-action", "pill"], halign=Gtk.Align.CENTER, margin_top=12)
-            sg = Adw.PreferencesGroup(); sg.add(save); page.add(sg)
+            save = done; save.set_sensitive(True)
 
             def store(*_a):
                 users = {uid: levels[r.get_selected()][0] for uid, r in rows.items()}
