@@ -167,24 +167,42 @@ class ScreensTest {
         compose.runOnUiThread { Index.remove(context, key) }
     }
 
+    /** Olaf 12.11.2026: „lieber nur einen button, der sowohl auf das handy als auch auf den server lädt“ – one tap, no sheet:
+     *  the playlist comes onto the server (made there) and onto the phone. */
     @Test
-    fun aNetPlaylistGoesOntoThePhoneOnly() {
+    fun aNetPlaylistHasOneButtonForPhoneAndServer() {
         val fake = FakeServer()
         val accounts = Accounts(context)
         accounts.save(Account("test", ServerKind.Emby, "http://test", "test", "geheim", "Emby (Test)"))
+        Settings(context).wifiOnly = false
         val emby = object : MusicServer by fake { override val kind = ServerKind.Emby }
         val state = AppState(accounts, Playback(context)) { emby }.apply { probe = { _, _ -> true }; modern = false }
         val hits = fake.tracks.take(2).map { WebHit("https://example.invalid/${it.id}", it.title, it.artist, it.album, it.duration, null) }
         compose.setContent { LiDioTheme(dark = false) { WebListButton(hits, state, "Testliste aus dem Netz") } }
-        compose.onNodeWithContentDescription("Alle 2 laden").performClick()
-        compose.onNodeWithText("Alle 2 aufs Telefon laden").assertExists()
-        compose.onNodeWithText("Auf den Server übernehmen").assertExists()
-        compose.onAllNodesWithText("Als Playlist auf den Server").assertCountEquals(0)
-        shot("27-netzliste-laden")
-        compose.onNodeWithText("Alle 2 aufs Telefon laden").performClick()
-        compose.waitUntil(5000) { ShadowLooper.idleMainLooper(); state.notice?.contains("vom Server") == true }
-        assertTrue(fake.created.isEmpty())
-        assertFalse(state.notice!!.contains("angelegt"))
+        compose.onNodeWithContentDescription("Alle 2 aufs Telefon und auf den Server laden").performClick()
+        compose.onAllNodesWithText("Alle 2 aufs Telefon laden").assertCountEquals(0)     // no choice any more
+        compose.onAllNodesWithText("Auf den Server übernehmen").assertCountEquals(0)
+        compose.waitUntil(5000) { ShadowLooper.idleMainLooper(); fake.created.isNotEmpty() }
+        assertEquals("Testliste aus dem Netz", fake.created.first().first)
+    }
+
+    /** Off WLAN with „Nur über WLAN laden“ the one button asks once: now over mobile data, or wait. */
+    @Test
+    fun offWifiTheOneButtonAsksNowOrWait() {
+        val fake = FakeServer()
+        val accounts = Accounts(context)
+        accounts.save(Account("test", ServerKind.Emby, "http://test", "test", "geheim", "Emby (Test)"))
+        Settings(context).wifiOnly = true
+        val emby = object : MusicServer by fake { override val kind = ServerKind.Emby }
+        val state = AppState(accounts, Playback(context)) { emby }.apply { probe = { _, _ -> true }; modern = false }
+        val hits = fake.tracks.take(2).map { WebHit("https://example.invalid/${it.id}", it.title, it.artist, it.album, it.duration, null) }
+        compose.setContent { LiDioTheme(dark = false) { WebListButton(hits, state, "Testliste aus dem Netz") } }
+        compose.onNodeWithContentDescription("Alle 2 aufs Telefon und auf den Server laden").performClick()
+        if (!Settings(context).unmetered()) {
+            compose.onNodeWithText("Auf WLAN warten").assertExists()
+            compose.onNodeWithText("Jetzt laden").assertExists()
+        }
+        Settings(context).wifiOnly = false
     }
 
     /** Card 59ffe2fe (Michelle 0.4.3z, „60er – Alle Hits“): once the head has scrolled away a bar lies under back and the buttons,
@@ -829,7 +847,7 @@ class ScreensTest {
     }
 
     /** Card 3130d2bc (Olaf: Leaf Dog – Photosynthesis landed on the phone, not on the server): the ↓ of an album from the internet
-     *  offers the server like a playlist's, and says it comes as this album. */
+     *  brings it onto the phone and the server (Olaf 12.11.: one button). */
     @Test
     fun anAlbumFromTheInternetCanGoOntoTheServer() {
         val accounts = Accounts(context)
@@ -838,11 +856,11 @@ class ScreensTest {
         val album = Album("w1", "Photosynthesis", "Leaf Dog")
         val hits = listOf(WebHit("https://music.youtube.com/watch?v=aaaaaaaaaaa", "Erstes Blatt", "Leaf Dog"),
             WebHit("https://music.youtube.com/watch?v=bbbbbbbbbbb", "Zweites Blatt", "Leaf Dog"))
+        Settings(context).wifiOnly = false
         compose.setContent { LiDioTheme(dark = false) { WebListButton(hits, state, album = album) } }
-        compose.onNodeWithContentDescription("Alle 2 laden").performClick()
-        compose.onNodeWithText("Alle 2 aufs Telefon laden").assertExists()
-        compose.onNodeWithText("Auf den Server laden").assertExists()
-        compose.onNodeWithText("als Album „Photosynthesis“", substring = true).assertExists()
+        // Olaf 12.11.: one button – it says what it does, and there is no sheet with two ways any more.
+        compose.onNodeWithContentDescription("Alle 2 aufs Telefon und auf den Server laden").assertExists()
+        compose.onAllNodesWithText("Auf den Server laden").assertCountEquals(0)
     }
 
     /** Card f33cfee4 (Michelle 11.11., 200 %): the row grows with the text – the subtitle stays whole inside it – and a large title

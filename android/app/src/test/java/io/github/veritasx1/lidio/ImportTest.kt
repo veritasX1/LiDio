@@ -146,4 +146,15 @@ class ImportTest {
         assertEquals("https://e-cdns-images.dzcdn.net/images/cover/abc/1000x1000-000000-80-0-0.jpg",
             RealCover.largest("https://e-cdns-images.dzcdn.net/images/cover/abc/250x250-000000-80-0-0.jpg"))
     }
+
+    /** Card 93acbe19 (Olaf 12.11., Solarpunk „dauert ewig“): a missing title gets no 3-hour mix, and the fitting hit wins. */
+    @Test
+    fun aMissingTitleGetsNoLongMix() {
+        val w = Wanted("Zerofuturism", "Solarpunk Collective")
+        val mix = Track("m", "Zerofuturism – full album", "Solarpunk Collective", "", duration = 3 * 3600)
+        val other = Track("o", "Something else", "Nobody", "", duration = 200)
+        val song = Track("s", "Zerofuturism", "Solarpunk Collective", "", duration = 245)
+        assertEquals("s", MissingHits.pick(w, listOf(mix, other, song))?.id)
+        assertEquals(null, MissingHits.pick(w, listOf(mix)))
+    }
 }

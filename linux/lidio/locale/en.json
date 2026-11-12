@@ -1202,5 +1202,17 @@
  "Gehörte Kopien löschen": "Delete Heard Copies",
  "Verlauf löschen": "Clear History",
  "Verlauf löschen?": "Clear history?",
- "„Zuletzt gehört“ wird leer. Geladene Titel und gehörte Kopien bleiben auf dem Handy.": "“Recently heard” will be empty. Downloaded songs and heard copies stay on the phone."
+ "„Zuletzt gehört“ wird leer. Geladene Titel und gehörte Kopien bleiben auf dem Handy.": "“Recently heard” will be empty. Downloaded songs and heard copies stay on the phone.",
+ "Der LiDio-Lader kennt den Auftrag nicht mehr.": "The LiDio loader no longer knows this job.",
+ "Der LiDio-Lader kennt den Auftrag nicht mehr – ↓ versucht es erneut.": "The LiDio loader no longer knows this job – ↓ tries again.",
+ "Wird erneut geschickt …": "Sending again …",
+ "Hing – wird erneut versucht …": "Stuck – trying again …",
+ "Hing drei Minuten ohne Fortschritt – antippen versucht es erneut.": "Stuck for three minutes without progress – tap to try again.",
+ "Kein WLAN": "No Wi-Fi",
+ "„Nur über WLAN laden“ ist an. Jetzt über Mobilfunk laden oder warten, bis WLAN da ist?": "“Download on Wi-Fi only” is on. Download over mobile data now, or wait for Wi-Fi?",
+ "Jetzt laden": "Download Now",
+ "Auf WLAN warten": "Wait for Wi-Fi",
+ "Alle {size} aufs Telefon und auf den Server laden": "Download all {size} onto the phone and the server",
+ " – „Alle laden“ holt sie aufs Telefon und auf den Server": " – “Download all” fetches them onto the phone and the server",
+ "Der LiDio-Lader antwortet nicht.": "The LiDio loader isn’t answering."
 }

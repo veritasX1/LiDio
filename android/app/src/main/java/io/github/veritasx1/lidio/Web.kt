@@ -122,6 +122,24 @@ object WebDownloads {
     /** Progress of the running titles, 0..1 – apart from the list, so a percent step redraws only the ring that shows it. */
     val progress = androidx.compose.runtime.mutableStateMapOf<String, Float>()
     private val notes = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /** Olaf 12.11.2026: „der download darf dann auch nie hängenbleiben“. When a title gave no sign of life (progress, a step)
+     *  for STALL, its loader is stopped; it is tried once more by itself, then it fails with that reason – never a ring for ever. */
+    const val STALL = 3 * 60_000L
+    private val alive = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val stalled = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+    private val retried = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+    private val watch = Executors.newSingleThreadScheduledExecutor()
+    @Volatile private var watching = false
+    private fun watchStalls(engine: WebEngine) {
+        if (watching) return
+        watching = true
+        watch.scheduleWithFixedDelay({
+            val now = System.currentTimeMillis()
+            alive.forEach { (id, at) -> if (now - at > STALL && stalled.add(id)) runCatching { engine.cancel(id) } }
+        }, 20, 20, java.util.concurrent.TimeUnit.SECONDS)
+    }
+    /** For tests: a title that hangs as if STALL had passed. */
+    internal fun stalledForTest(id: String) { stalled.add(id) }
     fun noteOf(job: WebJob): String = notes[job.id] ?: job.note
 
     /** Card 66bd0f1b (Olaf 06.10.2026): a title loaded from the internet that the own server has by now (LiDio-Lader) is a
@@ -283,9 +301,11 @@ object WebDownloads {
                     } ?: break
                     notify(jobs.first { it.id == job.id })
                     var last = 0L
+                    alive[job.id] = System.currentTimeMillis(); watchStalls(engine)
                     try {
                         var shown = -1f
                         val file = engine.download(job.hit, folder(context), job.id) { p, note ->
+                            alive[job.id] = System.currentTimeMillis()
                             notes[job.id] = note
                             // Only a state change touches the list; the percentage goes to its own map, at most every 2 %.
                             if (note.startsWith("Wird umgewandelt") && jobs.firstOrNull { it.id == job.id }?.state != WebJob.State.Converting)
@@ -294,10 +314,21 @@ object WebDownloads {
                             val now = System.currentTimeMillis()
                             if (now - last > 1000) { last = now; notify(jobs.firstOrNull { it.id == job.id }) }
                         }
+                        alive.remove(job.id); stalled.remove(job.id); retried.remove(job.id)
                         main.post { progress.remove(job.id) }; notes.remove(job.id)
                         change(context, job.id) { it.copy(state = WebJob.State.Done, progress = 1f, note = "", file = file.absolutePath, at = System.currentTimeMillis()) }
                         WebLibrary.added(context)
                     } catch (e: Exception) {
+                        alive.remove(job.id); main.post { progress.remove(job.id) }
+                        if (stalled.remove(job.id) && jobs.any { it.id == job.id }) {
+                            if (retried.add(job.id)) {
+                                change(context, job.id) { it.copy(state = WebJob.State.Waiting, progress = 0f, note = tr("Hing – wird erneut versucht …")) }
+                                continue
+                            }
+                            retried.remove(job.id)
+                            change(context, job.id) { it.copy(state = WebJob.State.Failed, note = tr("Hing drei Minuten ohne Fortschritt – antippen versucht es erneut.")) }
+                            continue
+                        }
                         // A refusal (403) mostly means the loader is out of date – the sites change often. Then: bring it up to
                         // date at once (at most hourly) and try this title once more, without bothering the user.
                         val refused = e.message?.contains("403") == true

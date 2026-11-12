@@ -1202,5 +1202,17 @@
  "Gehörte Kopien löschen": "Supprimer les copies écoutées",
  "Verlauf löschen": "Effacer l’historique",
  "Verlauf löschen?": "Effacer l’historique ?",
- "„Zuletzt gehört“ wird leer. Geladene Titel und gehörte Kopien bleiben auf dem Handy.": "« Écoutés récemment » sera vide. Les titres téléchargés et les copies écoutées restent sur le téléphone."
+ "„Zuletzt gehört“ wird leer. Geladene Titel und gehörte Kopien bleiben auf dem Handy.": "« Écoutés récemment » sera vide. Les titres téléchargés et les copies écoutées restent sur le téléphone.",
+ "Der LiDio-Lader kennt den Auftrag nicht mehr.": "Le chargeur LiDio ne connaît plus cette tâche.",
+ "Der LiDio-Lader kennt den Auftrag nicht mehr – ↓ versucht es erneut.": "Le chargeur LiDio ne connaît plus cette tâche – ↓ réessaie.",
+ "Wird erneut geschickt …": "Nouvel envoi …",
+ "Hing – wird erneut versucht …": "Bloqué – nouvel essai …",
+ "Hing drei Minuten ohne Fortschritt – antippen versucht es erneut.": "Bloqué trois minutes sans progrès – touchez pour réessayer.",
+ "Kein WLAN": "Pas de Wi-Fi",
+ "„Nur über WLAN laden“ ist an. Jetzt über Mobilfunk laden oder warten, bis WLAN da ist?": "« Télécharger uniquement en Wi-Fi » est activé. Télécharger maintenant via les données mobiles ou attendre le Wi-Fi ?",
+ "Jetzt laden": "Télécharger maintenant",
+ "Auf WLAN warten": "Attendre le Wi-Fi",
+ "Alle {size} aufs Telefon und auf den Server laden": "Télécharger les {size} sur le téléphone et le serveur",
+ " – „Alle laden“ holt sie aufs Telefon und auf den Server": " – « Tout télécharger » les récupère sur le téléphone et le serveur",
+ "Der LiDio-Lader antwortet nicht.": "Le chargeur LiDio ne répond pas."
 }

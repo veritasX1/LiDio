@@ -75,9 +75,7 @@ fun WebLoadButton(hit: WebHit, state: AppState? = null, playlistId: String? = nu
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val job = WebDownloads.jobFor(hit.key)
-    // Card a984b806: ↓ asks where to – this phone or the own server (LiDio-Lader on the Pi), like an iOS action sheet.
-    var asking by remember { mutableStateOf(false) }
-    var laderThere by remember { mutableStateOf<Boolean?>(null) }
+    // Olaf 12.11.: one button – ↓ loads onto the phone and, with the LiDio-Lader, onto the server (no sheet asking where to).
     val server = Lader.jobs[hit.key]
     // Olaf 11.11.: after "Alle laden" titles still showed ↓ – those the own server had come onto the phone from there, not from the
     // internet, so the internet's queue knew nothing of them. Their row now shows that download (ring, then ✓) like any other.
@@ -113,22 +111,6 @@ fun WebLoadButton(hit: WebHit, state: AppState? = null, playlistId: String? = nu
             }
         }
         return
-    }
-    if (asking && state != null) MenuSheet(tr("Laden"), hit.title, { asking = false }) {
-        MenuRow(tr("Auf dieses Gerät"), Symbol.Downloaded) { asking = false; WebDownloads.add(context, listOf(hit)) }
-        val ok = laderThere == true
-        ListRow(if (playlistId != null) tr("Auf den Server – in diese Playlist") else tr("Auf den Server"),
-            if (ok) tr("In deine Mediathek auf dem Server") else if (laderThere == null) tr("Prüft …") else tr("Braucht den LiDio-Lader auf dem Pi"),
-            separator = false, height = 60.dp, titleColor = if (ok) ink.label else ink.tertiary,
-            onClick = if (!ok) null else ({
-                asking = false
-                val a = state.account ?: return@ListRow
-                scope.launch {
-                    val err = withContext(Dispatchers.IO) { runCatching { Lader.load(a, state.address, hit, playlistId, line, position) }.exceptionOrNull() }
-                    if (err != null) state.notice = err.message ?: tr("Der Lader hat abgelehnt.")
-                }
-            }), trailing = { SymbolIcon(Symbol.Server, if (ok) ink.label else ink.tertiary, 20.dp) })
-        LaunchedEffect(Unit) { laderThere = withContext(Dispatchers.IO) { Lader.available(state.account, state.address) } }
     }
     val description = when (job?.state) {
         null -> tr("Laden"); WebJob.State.Waiting -> if (WebDownloads.waitsForWifi) tr("Wartet auf WLAN – antippen bricht ab") else tr("Wartet – antippen bricht ab"); WebJob.State.Loading -> tr("Wird geladen – antippen bricht ab")
@@ -386,33 +368,28 @@ fun WebListButton(hits: List<WebHit>, state: AppState? = null, playlist: String?
     // Card 492deb31: "Nur über WLAN laden" is on from the start – on mobile data the server's titles waited silently. Off WLAN the
     // sheet says so and lets them come over mobile data now (the same switch as in the settings).
     val settings = remember { Settings(context) }
-    val waitsForWifi = choosing && settings.wifiOnly && !settings.unmetered()
-    var mobile by remember { mutableStateOf(false) }
+    fun waitsForWifiNow() = settings.wifiOnly && !settings.unmetered()
     // Card baed7aed (Olaf 10.11.: „eigenen knopf“): Michelle tapped „Alle 5 laden“ believing it loads onto the phone only, and the
     // playlist and its titles landed on the server. Now two buttons: onto the phone only (what the server has comes from there, the
     // rest from the internet – nothing changes on the server), and the server's own one: playlist in this order with picture, the
     // missing titles into the library through the LiDio-Lader.
     val albumHits = if (album != null) hits.map { it.copy(album = album.title) } else hits
-    if (choosing && state != null && name != null) MenuSheet(tr("Laden"), name, { choosing = false }) {
-        if (waitsForWifi) ListRow(tr("Auch über Mobilfunk laden"), tr("Sonst wartet es auf WLAN"), height = 60.dp,
-            trailing = { IosSwitch(mobile, tr("Auch über Mobilfunk laden")) { mobile = it } })
-        MenuRow(tr("Alle {size} aufs Telefon laden", "size" to hits.size), Symbol.Downloaded) {
-            choosing = false
-            if (waitsForWifi && mobile) Offline.allowMobile(context)
-            ListToServer.start(context, state, name, cover, albumHits, toServer = false)
-        }
-        MenuRow(if (album != null) tr("Auf den Server laden") else tr("Auf den Server übernehmen"), Symbol.Server, last = true) {
-            choosing = false
-            if (waitsForWifi && mobile) Offline.allowMobile(context)
-            ListToServer.start(context, state, name, cover, albumHits, toServer = true, asPlaylist = album == null, albumArtist = album?.artist)
-        }
-        Label(if (album != null) tr("„Auf den Server laden“ holt die Titel, die dein Server noch nicht hat, über den LiDio-Lader als Album „{album}“ in deine Mediathek – und aufs Telefon.", "album" to album.title)
-            else tr("„Auf den Server übernehmen“ legt die Playlist in dieser Reihenfolge und mit Bild auf deinem Server an und lädt fehlende Titel über den LiDio-Lader in deine Mediathek – und aufs Telefon."),
-            13f, color = Ink.secondary, lines = 10, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+    // Olaf 12.11.2026: „dass der auftrag zwei mal kam liegt aber am interface … dann lieber nur einen button, der sowohl auf das
+    // handy als auch auf den server lädt“. No choice any more: where the own server can take it, the one button brings the
+    // list onto the phone and onto the server (a playlist as a playlist, an album as this album); else onto the phone.
+    fun go() {
+        if (state == null || name == null) return
+        if (canServer) ListToServer.start(context, state, name, cover, albumHits, toServer = true, asPlaylist = album == null, albumArtist = album?.artist)
+        else WebDownloads.add(context, hits)
     }
+    // Card 492deb31: off WLAN with „Nur über WLAN laden“ it asks once – now or on WLAN.
+    if (choosing) Ask(tr("Kein WLAN"), tr("„Nur über WLAN laden“ ist an. Jetzt über Mobilfunk laden oder warten, bis WLAN da ist?"),
+        tr("Jetzt laden"), onYes = { choosing = false; Offline.allowMobile(context); go() },
+        onNo = { choosing = false; go() }, no = tr("Auf WLAN warten"), destructive = false)
     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, enabled = search == null && (busy || done < hits.size)) {
-        if (busy) asking = true else if (canServer) choosing = true else WebDownloads.add(context, hits) }
-        .semantics { contentDescription = when { search != null -> tr("Sucht die Titel auf deinem Server …"); done == hits.size -> tr("Alle geladen"); busy -> tr("Wird geladen, {done} von {size} – antippen bricht ab", "done" to done, "size" to hits.size); else -> tr("Alle {size} laden", "size" to hits.size) } },
+        if (busy) asking = true else if (waitsForWifiNow()) choosing = true else go() }
+        .semantics { contentDescription = when { search != null -> tr("Sucht die Titel auf deinem Server …"); done == hits.size -> tr("Alle geladen"); busy -> tr("Wird geladen, {done} von {size} – antippen bricht ab", "done" to done, "size" to hits.size)
+            canServer -> tr("Alle {size} aufs Telefon und auf den Server laden", "size" to hits.size); else -> tr("Alle {size} laden", "size" to hits.size) } },
         contentAlignment = Alignment.Center) {
         when {
             search != null -> ProgressRing(search.first.toFloat() / search.second.coerceAtLeast(1), ink.tint)
@@ -590,11 +567,21 @@ object MissingHits {
         load(context); if (memory.put(MissingNote.label(line), track) == null) save(context)
     }
     /** Blocking: looks the title up at the music source (only where the variant has one). */
+    /** Olaf 12.11. (Solarpunk list „dauert ewig“, card 93acbe19): the first hit was taken – for some lines a 3-hour mix or a
+     *  whole album as one video, which the Lader then loaded for minutes. A title of a playlist is no mix: hits over 20 minutes
+     *  are left out, and of the rest the one that fits artist and title best is taken (Matcher, as for imports). */
+    fun pick(w: Wanted, hits: List<Track>): Track? {
+        val songs = hits.filter { it.duration in 0..LONGEST }
+        return Matcher.judge(w, songs).track ?: songs.firstOrNull()
+    }
+    const val LONGEST = 20 * 60
+
     fun find(context: android.content.Context, line: String): Track? {
-        known(context, line)?.let { return it }
+        // A long video remembered from before is looked for again.
+        known(context, line)?.takeIf { it.duration <= LONGEST }?.let { return it }
         val server = Variant.webServer(context) ?: return null
         val w = MissingNote.wanted(line)
-        val t = runCatching { server.search(listOf(w.artist, w.title).filter { it.isNotEmpty() }.joinToString(" ")).tracks.firstOrNull() }.getOrNull()
+        val t = runCatching { pick(w, server.search(listOf(w.artist, w.title).filter { it.isNotEmpty() }.joinToString(" ")).tracks) }.getOrNull()
             // Card 2957450e (Olaf: „nicht das echte Cover“): the album's own cover where Deezer knows it, YouTube's picture only else.
             ?.let { found -> RealCover.find(w.artist.ifEmpty { found.artist }, found.title, found.album)?.let { found.copy(artUrl = it) } ?: found }
         if (t == null) none += MissingNote.label(line) else { memory[MissingNote.label(line)] = t; save(context) }
@@ -702,10 +689,10 @@ fun MissingHeader(state: AppState, missing: List<String>,
     val web = remember { Variant.webServer(context) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Label("${missing.size} " + (if (missing.size == 1) tr("Titel fehlt") else tr("Titel fehlen")) + tr(" auf dem Server") +
-            if (!Variant.PRIVATE) tr(" – grau") else if (toServer) tr(" – Server grau, mit ↓ zum Laden") else tr(" – grau, mit ↓ aufs Telefon"),
+            if (!Variant.PRIVATE) tr(" – grau") else if (toServer) tr(" – „Alle laden“ holt sie aufs Telefon und auf den Server") else tr(" – grau, mit ↓ aufs Telefon"),
             13f, color = Ink.secondary, lines = 2, modifier = Modifier.weight(1f))
         // Michelle 11.11.: "In der Warteschlange" stayed for good – once queued, the label follows the jobs themselves.
-        val shown = if (asking != QUEUED) asking ?: (if (toServer) tr("Alle auf den Server") else tr("Alle aufs Telefon")) else {
+        val shown = if (asking != QUEUED) asking ?: (if (toServer) tr("Alle laden") else tr("Alle aufs Telefon")) else {
             WebDownloads.jobs; Offline.revision.intValue
             val keys = missing.mapNotNull { MissingHits.known(context, it) }.map { t -> Variant.key(t.path ?: Variant.watch(t.id)) }
             val done = if (toServer) keys.count { Lader.jobs[it]?.first == "fertig" } else keys.count { WebDownloads.jobFor(it)?.state == WebJob.State.Done }
@@ -730,6 +717,8 @@ fun MissingHeader(state: AppState, missing: List<String>,
                         if (t != null && w != null) {
                             val hit = t.asHit(w).let { h -> if (album != null) h.copy(album = album.title) else h }
                             val place = MissingNote.position(line)
+                            // Olaf 12.11.: one button for both – onto the phone as well, not only onto the server.
+                            withContext(Dispatchers.Main) { WebDownloads.add(context, listOf(hit)) }
                             runCatching { Lader.load(a, address, hit, playlistId, line, if (playlistId != null) place else null,
                                 albumArtist = album?.artist, track = if (album != null) place else null) }.onFailure { failed = it }
                         }

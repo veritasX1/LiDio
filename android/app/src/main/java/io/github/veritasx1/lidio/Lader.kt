@@ -110,6 +110,8 @@ object Lader {
             .put("albumartist", albumArtist).put("track", track)
         val id = JSONObject(request("$b/laden", account, body.toString())).getString("id")
         ids[hit.key] = id; jobs[hit.key] = "wartet" to ""
+        // Kept so poll() can send it once more when the Lader forgot it.
+        sent[hit.key] = { runCatching { JSONObject(request("$b/laden", account, body.toString())).getString("id") }.getOrNull() }
         app?.let { followJobs(it, account, address) }
         return true
     }
@@ -164,11 +166,35 @@ object Lader {
     }
 
     /** Asks for the states of running jobs (blocking). */
+    /** Olaf 12.11.2026: „der download darf dann auch nie hängenbleiben“. A job the Lader no longer knows (it was restarted
+     *  before it could keep its jobs) is sent once more by itself; a Lader that does not answer for [SILENT] or a job that
+     *  stays unknown ends as an error with its reason – the ring never turns for ever. */
+    const val SILENT = 15 * 60_000L
+    private val sent = mutableMapOf<String, () -> String?>()
+    private val unknown = mutableMapOf<String, Int>()
+    private var answered = System.currentTimeMillis()
+
     fun poll(account: Account, address: String) {
         val b = base(account, address) ?: return
         val open = ids.filter { (k, _) -> jobs[k]?.first !in setOf("fertig", "fehler") }
-        if (open.isEmpty()) return
-        val reply = runCatching { JSONObject(request("$b/status?ids=${open.values.joinToString(",")}", account)) }.getOrNull() ?: return
-        open.forEach { (k, id) -> reply.optJSONObject(id)?.let { jobs[k] = it.optString("state") to it.optString("note") } }
+        if (open.isEmpty()) { answered = System.currentTimeMillis(); return }
+        val reply = runCatching { JSONObject(request("$b/status?ids=${open.values.joinToString(",")}", account)) }.getOrNull()
+        if (reply == null) {
+            if (System.currentTimeMillis() - answered > SILENT)
+                open.keys.forEach { jobs[it] = "fehler" to tr("Der LiDio-Lader antwortet nicht.") }
+            return
+        }
+        answered = System.currentTimeMillis()
+        open.forEach { (k, id) ->
+            val st = reply.optJSONObject(id)
+            if (st != null) { unknown.remove(k); jobs[k] = st.optString("state") to st.optString("note"); return@forEach }
+            // Unknown twice in a row (not a moment between two answers): once more, then an error.
+            val n = (unknown[k] ?: 0) + 1; unknown[k] = n
+            if (n < 2) return@forEach
+            val again = sent.remove(k)
+            val newId = again?.let { runCatching { it() }.getOrNull() }
+            if (newId != null) { ids[k] = newId; unknown.remove(k); jobs[k] = "wartet" to tr("Wird erneut geschickt …") }
+            else jobs[k] = "fehler" to tr("Der LiDio-Lader kennt den Auftrag nicht mehr – ↓ versucht es erneut.")
+        }
     }
 }
