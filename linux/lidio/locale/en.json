@@ -1294,5 +1294,8 @@
  "{n} Titel aus der Playlist entfernt": {
   "one": "{n} song removed from the playlist",
   "other": "{n} songs removed from the playlist"
- }
+ },
+ "Offline": "Offline",
+ "Gehörte Kopien löschen?": "Delete Heard Copies?",
+ "Was du gehört hast, liegt dann nur noch auf dem Server. Geladene Titel bleiben.": "What you played is then only on the server. Downloaded songs stay."
 }

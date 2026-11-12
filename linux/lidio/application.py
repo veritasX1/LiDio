@@ -444,7 +444,9 @@ class Application(Adw.Application):
         quality.set_selected(servers.BITRATES.index(q) if q in servers.BITRATES else 0)
         quality.connect("notify::selected", lambda r, _a: (self._set("bitrate", servers.BITRATES[r.get_selected()]), self._apply_offline()))
         look.add(quality)
-        look.add(keep)
+        # Michelle 12.11.: the offline rows as a group of their own, like Android's OFFLINE.
+        offline_group = Adw.PreferencesGroup(title=_("Offline"))
+        offline_group.add(keep)
         # Michelle 12.11. (card da6a91d1, like Android's OFFLINE part): how much, how long, what is in use, and the copies to go.
         off = self.offline
         sizes = [f"{mb // 1024} GB" for mb in off.LIMITS_MB]
@@ -452,7 +454,7 @@ class Application(Adw.Application):
         mb = self._setting("gehoertGrenze", 2048)
         limit.set_selected(off.LIMITS_MB.index(mb) if mb in off.LIMITS_MB else 1)
         limit.connect("notify::selected", lambda r, _a: (self._set("gehoertGrenze", off.LIMITS_MB[r.get_selected()]), self._apply_offline()))
-        limit.set_visible(keep.get_active()); look.add(limit)
+        limit.set_visible(keep.get_active()); offline_group.add(limit)
         labels = {7: _("1 Woche"), 30: _("1 Monat"), 90: _("3 Monate"), 180: _("6 Monate"), 0: _("Immer")}
         days = Adw.ComboRow(title=_("Auf diesem Computer behalten"),
                             subtitle=_("Was du so lange nicht gehört hast, liegt danach nur noch auf dem Server. Lieblingstitel bleiben, solange sie Lieblingstitel sind."),
@@ -460,17 +462,26 @@ class Application(Adw.Application):
         kept_days = self._setting("behaltenTage", 30)
         days.set_selected(off.DAYS.index(kept_days) if kept_days in off.DAYS else 1)
         days.connect("notify::selected", lambda r, _a: self._set("behaltenTage", off.DAYS[r.get_selected()]))
-        look.add(days)
+        offline_group.add(days)
         loaded, heard = off.usage()
 
         def gb(b):
             return _("{value:.1f} GB", value=b / 1e9) if b >= 1e9 else _("{value:.0f} MB", value=b / 1e6)
         used = Adw.ActionRow(title=_("Belegt"), subtitle=_("Geladen {mb} · Gehört {mb2}", mb=gb(loaded), mb2=gb(heard)))
-        look.add(used)
+        offline_group.add(used)
         wipe = Adw.ButtonRow(title=_("Gehörte Kopien löschen"), css_classes=["destructive-action"]) if hasattr(Adw, "ButtonRow") else \
             Adw.ActionRow(title=_("Gehörte Kopien löschen"), activatable=True)
-        wipe.connect("activated", lambda *_a: (off.clear_heard(), used.set_subtitle(_("Geladen {mb} · Gehört {mb2}", mb=gb(off.usage()[0]), mb2=gb(0)))))
-        look.add(wipe)
+        def ask_wipe(*_a):
+            # Michelle 12.11. (HIG): deleting asks first – on Android, too.
+            q = Adw.AlertDialog(heading=_("Gehörte Kopien löschen?"),
+                                body=_("Was du gehört hast, liegt dann nur noch auf dem Server. Geladene Titel bleiben."))
+            q.add_response("cancel", _("Abbrechen")); q.add_response("del", _("Löschen"))
+            q.set_response_appearance("del", Adw.ResponseAppearance.DESTRUCTIVE); q.set_close_response("cancel")
+            q.connect("response", lambda _q, r: (off.clear_heard(), used.set_subtitle(_("Geladen {mb} · Gehört {mb2}", mb=gb(off.usage()[0]), mb2=gb(0))))
+                      if r == "del" else None)
+            q.present(wipe.get_root())
+        wipe.connect("activated", ask_wipe)
+        offline_group.add(wipe)
         keep.connect("notify::active", lambda r, _a: (self._set("behalten", r.get_active()), limit.set_visible(r.get_active())))
         from . import i18n
         codes = [None] + list(i18n.LANGUAGES)
@@ -505,7 +516,7 @@ class Application(Adw.Application):
                     self._ask_milk_presets(show_state)
             button.connect("clicked", clicked); show_state()
             presets_row.add_suffix(button); look.add(presets_row)
-        page.add(look)
+        page.add(look); page.add(offline_group)
         # Card 437eb092 (Olaf 14.10.): volume past 100 % – off from the start, a word of caution when it is switched on.
         play = Adw.PreferencesGroup(title=_("WIEDERGABE").capitalize())     # "Wiedergabe" alone is the play button (en: "Play")
         boost = Adw.SwitchRow(title=_("Lautstärke-Boost"), subtitle=_("Lautstärke bis 300 %"),

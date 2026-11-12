@@ -236,7 +236,11 @@ fun OfflineSettings(state: AppState) {
         ListRow(tr("Belegt"), tr("Geladen {mb} · Gehört {mb2}", "mb" to (mb(usage.first)), "mb2" to (mb(usage.second))), height = 60.dp, separator = true)
         // Michelle 12.11. (card f8eaec41): „Zuletzt gehört“ is the history now – the copies and the list are two things, each
         // with its own words; the history goes only after a question, like „Verlauf löschen“ in Apple Music.
-        ListRow(tr("Gehörte Kopien löschen"), onClick = { Offline.clearHeard(context) }, titleColor = Color(0xFFFF3B30), separator = true)
+        // Michelle 12.11. (HIG): deleting asks first.
+        var askClear by remember { mutableStateOf(false) }
+        ListRow(tr("Gehörte Kopien löschen"), onClick = { askClear = true }, titleColor = Color(0xFFFF3B30), separator = true)
+        if (askClear) Ask(tr("Gehörte Kopien löschen?"), tr("Was du gehört hast, liegt dann nur noch auf dem Server. Geladene Titel bleiben."),
+            tr("Löschen"), onYes = { askClear = false; Offline.clearHeard(context) }, onNo = { askClear = false })
         var askHistory by remember { mutableStateOf(false) }
         ListRow(tr("Verlauf löschen"), onClick = { askHistory = true }, titleColor = Color(0xFFFF3B30), separator = false)
         if (askHistory) Ask(tr("Verlauf löschen?"), tr("„Zuletzt gehört“ wird leer. Geladene Titel und gehörte Kopien bleiben auf dem Handy."),

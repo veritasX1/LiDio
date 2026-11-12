@@ -1294,5 +1294,8 @@
  "{n} Titel aus der Playlist entfernt": {
   "one": "{n} titre retiré de la playlist",
   "other": "{n} titres retirés de la playlist"
- }
+ },
+ "Offline": "Hors ligne",
+ "Gehörte Kopien löschen?": "Supprimer les copies écoutées ?",
+ "Was du gehört hast, liegt dann nur noch auf dem Server. Geladene Titel bleiben.": "Ce que vous avez écouté ne sera plus que sur le serveur. Les titres téléchargés restent."
 }
