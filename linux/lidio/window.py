@@ -1266,8 +1266,30 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         rest.append(holding)
         waiting = {"extras": hasattr(server, "artist_extras"), "net": bool(PRIVAT), "albums": True}
 
+        def net_fill():
+            """Gap 17: once the server's own extras are in – the source's picture and „Über …“ where the server had none."""
+            info = own.get("net_info")
+            if not info or waiting["extras"] or own.get("net_filled") or box.get_parent() is None:
+                return
+            own["net_filled"] = True
+            if info.get("picture") and not own.get("picture"):
+                pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True, height_request=260, css_classes=["artist-picture"],
+                                  margin_start=28, margin_end=28, margin_top=16)
+                from .covers import load
+                load(info["picture"], lambda tex: pic.set_paintable(tex))
+                head.prepend(pic)
+            if info.get("about") and not own.get("about"):
+                # Before the note "Nur für den privaten Gebrauch", which may stand there already.
+                about.prepend(Gtk.Label(label=info["about"], xalign=0, wrap=True, css_classes=["dim"], margin_start=28, margin_end=28,
+                                        margin_bottom=30, max_width_chars=90))
+                about.prepend(Gtk.Label(label=_("Über {name}", name=page.get_title()), xalign=0, css_classes=["section-title"],
+                                        margin_start=28, margin_top=18, margin_bottom=8))
+                self.glass_inset(about)
+
         def settled(part):
             waiting[part] = False
+            if part == "extras":
+                net_fill()
             if any(waiting.values()) or box.get_parent() is None:
                 return
             if not own["albums"] and not own["top"] and not any(b.get_first_child() for b in (net, similar, about)):
@@ -1329,7 +1351,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             if not answer:
                 return
             from .importing import normal
-            web_top, web_albums, web_singles, web_similar = answer
+            web_top, web_albums, web_singles, web_similar, web_info = answer
+            own["net_info"] = web_info; net_fill()
             # Olaf 12.11. (like Android): no similar artists from the own server – the music source's, opening as its list.
             if web_similar and not own.get("similar"):
                 heading(similar, _("Ähnliche Künstler:innen"))
@@ -1344,7 +1367,11 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 heading(net, _("Weitere Titel im Netz") if own["top"] else _("Top-Titel"))
                 holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); net.append(holder)
                 PRIVAT_UI.track_list(self, songs, holder, ahead=False, note=False)
-            for title, items in ((_("Weitere Alben im Netz"), albums), (_("Weitere Singles & EPs im Netz"), singles)):
+            # Like Android: "Weitere …" only when the server has some of its own; else they are simply "Alben" / "Singles & EPs".
+            mine = own["albums"] or []
+            has_full = any(not 1 <= a.track_count <= 3 for a in mine); has_singles = any(1 <= a.track_count <= 3 for a in mine)
+            for title, items in ((_("Weitere Alben im Netz") if has_full else _("Alben"), albums),
+                                 (_("Weitere Singles & EPs im Netz") if has_singles else _("Singles & EPs"), singles)):
                 if items:
                     heading(net, title)
                     net.append(shelf([PRIVAT_UI.web_tile(self, a) for a in items]))
@@ -1353,6 +1380,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self.glass_inset(net)
 
         def extras(x):
+            own["picture"], own["about"] = bool(x.get("picture")), bool(x.get("about"))
             if x.get("picture"):
                 pic = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True, height_request=260, css_classes=["artist-picture"],
                                   margin_start=28, margin_end=28, margin_top=16)
