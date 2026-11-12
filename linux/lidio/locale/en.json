@@ -1411,5 +1411,9 @@
  "Es ist der letzte Ordner – damit geht auch die Quelle „{name}“. Die Dateien bleiben auf dem Computer.": "It is the last folder – the source “{name}” goes with it. The files stay on the computer.",
  "Aus dem Link": "From the Link",
  "Suche unter „Playlists im Netz“ auch öffentliche Playlists bei Deezer – deine Suchbegriffe gehen dann an Deezer.": "Also search public playlists at Deezer under “Playlists on the Web” – your search terms then go to Deezer.",
- "Deine Suchbegriffe gehen dann an Deezer. Abschalten jederzeit unter Einstellungen → Deezer durchsuchen.": "Your search terms then go to Deezer. Switch it off any time under Settings → Search Deezer."
+ "Deine Suchbegriffe gehen dann an Deezer. Abschalten jederzeit unter Einstellungen → Deezer durchsuchen.": "Your search terms then go to Deezer. Switch it off any time under Settings → Search Deezer.",
+ "Audioqualität über getaktete Verbindung": "Audio Quality on a Metered Connection",
+ "Z. B. über den Hotspot des Handys – weniger kbit/s spart dein Datenvolumen": "E.g. through the phone’s hotspot – fewer kbit/s save your data",
+ "Nur über ungetaktete Verbindung laden": "Download Only on Unmetered Connections",
+ "Über den Hotspot des Handys wartet das Laden, bis wieder WLAN oder Kabel da ist": "On the phone’s hotspot, downloading waits until Wi-Fi or cable is back"
 }

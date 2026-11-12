@@ -1411,5 +1411,9 @@
  "Es ist der letzte Ordner – damit geht auch die Quelle „{name}“. Die Dateien bleiben auf dem Computer.": "C’est le dernier dossier – la source « {name} » part avec lui. Les fichiers restent sur l’ordinateur.",
  "Aus dem Link": "Depuis le lien",
  "Suche unter „Playlists im Netz“ auch öffentliche Playlists bei Deezer – deine Suchbegriffe gehen dann an Deezer.": "Cherche aussi les playlists publiques de Deezer sous « Playlists sur le Web » – tes termes de recherche vont alors à Deezer.",
- "Deine Suchbegriffe gehen dann an Deezer. Abschalten jederzeit unter Einstellungen → Deezer durchsuchen.": "Tes termes de recherche vont alors à Deezer. À désactiver à tout moment sous Réglages → Chercher sur Deezer."
+ "Deine Suchbegriffe gehen dann an Deezer. Abschalten jederzeit unter Einstellungen → Deezer durchsuchen.": "Tes termes de recherche vont alors à Deezer. À désactiver à tout moment sous Réglages → Chercher sur Deezer.",
+ "Audioqualität über getaktete Verbindung": "Qualité audio sur connexion limitée",
+ "Z. B. über den Hotspot des Handys – weniger kbit/s spart dein Datenvolumen": "Par ex. via le partage de connexion du téléphone – moins de kbit/s économise tes données",
+ "Nur über ungetaktete Verbindung laden": "Télécharger seulement sans connexion limitée",
+ "Über den Hotspot des Handys wartet das Laden, bis wieder WLAN oder Kabel da ist": "Sur le partage de connexion du téléphone, le téléchargement attend le Wi-Fi ou le câble"
 }

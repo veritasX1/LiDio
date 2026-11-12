@@ -1066,6 +1066,26 @@ class QualityTest(unittest.TestCase):
         self.assertIn("maxBitRate=192", n.stream_url(t)); self.assertIn("format=mp3", n.stream_url(t))
 
 
+class MeteredTest(unittest.TestCase):
+    """Michelle 12.11. (gaps 60/62, like Android's WLAN / mobile): on a metered connection loading waits until it is free."""
+
+    def test_loading_waits_on_metered(self):
+        from unittest import mock
+        from lidio.offline import Offline
+        off = Offline.__new__(Offline)
+        import threading, collections
+        off._stop = threading.Event(); off._lock = threading.Lock(); off.waiting = collections.OrderedDict(); off.live = {}
+        off.only_unmetered = True
+        fetched = []
+        off._fetch = lambda t: fetched.append(t.id)
+        off._changed_idle = lambda: False
+        off.waiting["a"] = Track("a", "T", "A")
+        state = {"metered": True}
+        with mock.patch.object(Offline, "metered", staticmethod(lambda: state["metered"])), mock.patch("time.sleep", lambda s: state.update(metered=False)):
+            off._work()
+        self.assertEqual(fetched, ["a"])
+
+
 class PutBackTest(unittest.TestCase):
     """Michelle 12.11. (gap 5, like Android): a title taken out of a playlist comes back at its place with „Widerrufen“."""
 

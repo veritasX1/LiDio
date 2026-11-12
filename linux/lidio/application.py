@@ -284,7 +284,14 @@ class Application(Adw.Application):
     def _apply_offline(self):
         self.offline.heard_limit = int(self._setting("gehoertGrenze", 2048)) * 1024 * 1024
         from . import servers
-        servers.MAX_KBIT[0] = int(self._setting("bitrate", 0))
+        # Gap 62 (like Android's WLAN / mobile): on a metered connection its own quality.
+        metered = self.offline.metered()
+        servers.MAX_KBIT[0] = int(self._setting("bitrate-getaktet", self._setting("bitrate", 0)) if metered else self._setting("bitrate", 0))
+        self.offline.only_unmetered = bool(self._setting("nur-ungetaktet", False))
+        if not getattr(self, "_watching_net", False):
+            from gi.repository import Gio
+            self._watching_net = True
+            Gio.NetworkMonitor.get_default().connect("notify::network-metered", lambda *_a: self._apply_offline())
         self.player.use_history = bool(self._setting("hoerverlauf", True))
         self.player.autoplay = bool(self._setting("autoplay", True))
         if self.window is not None and hasattr(self.window, "autoplay_btn"):
@@ -451,9 +458,20 @@ class Application(Adw.Application):
         q = self._setting("bitrate", 0)
         quality.set_selected(servers.BITRATES.index(q) if q in servers.BITRATES else 0)
         quality.connect("notify::selected", lambda r, _a: (self._set("bitrate", servers.BITRATES[r.get_selected()]), self._apply_offline()))
+        quality_m = Adw.ComboRow(title=_("Audioqualität über getaktete Verbindung"),
+                                 subtitle=_("Z. B. über den Hotspot des Handys – weniger kbit/s spart dein Datenvolumen"),
+                                 model=Gtk.StringList.new([_("Original") if b == 0 else f"{b} kbit/s" for b in servers.BITRATES]))
+        qm = self._setting("bitrate-getaktet", q)
+        quality_m.set_selected(servers.BITRATES.index(qm) if qm in servers.BITRATES else 0)
+        quality_m.connect("notify::selected", lambda r, _a: (self._set("bitrate-getaktet", servers.BITRATES[r.get_selected()]), self._apply_offline()))
+        unmetered = Adw.SwitchRow(title=_("Nur über ungetaktete Verbindung laden"),
+                                  subtitle=_("Über den Hotspot des Handys wartet das Laden, bis wieder WLAN oder Kabel da ist"),
+                                  active=self._setting("nur-ungetaktet", False))
+        unmetered.connect("notify::active", lambda r, _a: (self._set("nur-ungetaktet", r.get_active()), self._apply_offline()))
         # Michelle 12.11.: the offline rows as a group of their own, like Android's OFFLINE.
         offline_group = Adw.PreferencesGroup(title=_("Offline"))
         offline_group.add(keep)
+        offline_group.add(unmetered)
         # Michelle 12.11. (card da6a91d1, like Android's OFFLINE part): how much, how long, what is in use, and the copies to go.
         off = self.offline
         sizes = [f"{mb // 1024} GB" for mb in off.LIMITS_MB]
@@ -533,6 +551,7 @@ class Application(Adw.Application):
         # Card 437eb092 (Olaf 14.10.): volume past 100 % – off from the start, a word of caution when it is switched on.
         play = Adw.PreferencesGroup(title=_("WIEDERGABE").capitalize())     # "Wiedergabe" alone is the play button (en: "Play")
         play.add(quality)      # Michelle 12.11.: the quality belongs to the playback, not to the look
+        play.add(quality_m)
         history_row = Adw.SwitchRow(title=_("Hörverlauf verwenden"), subtitle=_("„Zuletzt gehört“ und was dein Server als gespielt zählt"),
                                     active=self._setting("hoerverlauf", True))
         history_row.connect("notify::active", lambda r, _a: (self._set("hoerverlauf", r.get_active()), self._apply_offline()))

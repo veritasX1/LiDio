@@ -181,8 +181,23 @@ class Offline:
                     pass
         self._write(); self._changed()
 
+    # Michelle 12.11. (gap 60, like Android's „Nur über WLAN laden“): on a metered connection (a phone's hotspot, mobile data)
+    # loading waits until the connection is free again – set by the app from its setting.
+    only_unmetered = False
+
+    @staticmethod
+    def metered():
+        from gi.repository import Gio
+        try:
+            return bool(Gio.NetworkMonitor.get_default().get_network_metered())
+        except Exception:      # noqa: BLE001
+            return False
+
     def _work(self):
+        import time
         while not self._stop.is_set():
+            if self.only_unmetered and self.metered():
+                time.sleep(5); continue
             with self._lock:
                 if not self.waiting:
                     break
