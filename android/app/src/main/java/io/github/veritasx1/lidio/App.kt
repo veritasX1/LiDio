@@ -431,6 +431,8 @@ fun LiDioApp(state: AppState) {
             if (state.fallback) return@LaunchedEffect
             delay(20_000)
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { Keep.tidy(context, account.id, server) } }
+            // Michelle 12.11. (gap 15): pins that keep themselves on the phone get what came into them since.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { Pins.sync(context, account.id, server) } }
         }
         // Under Now Playing the rest is still drawn, but TalkBack must not read it (nor find a second "Pause").
         if (state.modern) {

@@ -1341,5 +1341,9 @@
  "{artist} wieder vorschlagen": "Suggest {artist} Again",
  "{artist} weniger vorschlagen": "Suggest Less of {artist}",
  "{artist} kommt wieder in Mixen und Autoplay.": "{artist} comes back in mixes and Autoplay.",
- "{artist} kommt nicht mehr in Mixen, Sendern und Autoplay.": "{artist} no longer comes in mixes, stations and Autoplay."
+ "{artist} kommt nicht mehr in Mixen, Sendern und Autoplay.": "{artist} no longer comes in mixes, stations and Autoplay.",
+ "Nicht mehr automatisch laden": "Stop Automatic Download",
+ "Automatisch laden": "Download Automatically",
+ "„{name}“ wird nicht mehr automatisch geladen.": "“{name}” is no longer downloaded automatically.",
+ "„{name}“ bleibt auf dem Handy – auch was später dazukommt.": "“{name}” stays on the phone – including what is added later."
 }

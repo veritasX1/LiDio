@@ -38,11 +38,16 @@ object Keep {
         if (!force && System.currentTimeMillis() - last < 20 * 3600_000L) return 0
         // Without knowing the favourites nothing is touched (a favourite must never disappear by mistake).
         val favourites = runCatching { server.favorites().map { it.id }.toSet() }.getOrNull() ?: return 0
+        // Michelle 12.11. (gap 15): what an auto-loading pin holds stays, too – else it would go and come back every day.
+        val pinned = Pins.all(context, account).filter { Pins.autoLoad(context, account, it.id) && !it.web }.flatMap { p ->
+            runCatching { if (p.kind == "album") server.album(p.id).second else server.playlist(p.id).second }.getOrNull()?.map { it.id }
+                ?: return 0      // not knowing what a pin holds: touch nothing, like the favourites
+        }.toSet()
         val limit = System.currentTimeMillis() - days * 86_400_000L
         val old = Index.all(context).filter { (key, entry) ->
             val parts = key.split(":")
             val id = parts.getOrNull(2) ?: return@filter false
-            parts.getOrNull(1) == account && id !in favourites && maxOf(lastHeard(context, account, id), entry.optLong("at")) < limit
+            parts.getOrNull(1) == account && id !in favourites && id !in pinned && maxOf(lastHeard(context, account, id), entry.optLong("at")) < limit
         }.map { it.first }
         Offline.remove(context, old)
         old.filter { it.startsWith("d:") }.forEach { Index.remove(context, it) }

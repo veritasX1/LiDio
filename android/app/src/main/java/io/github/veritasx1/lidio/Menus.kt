@@ -74,6 +74,20 @@ object Pins {
     fun action(context: Context, account: String, id: String): String = prefs(context).getString("tippen:$account:$id", "oeffnen") ?: "oeffnen"
     fun setAction(context: Context, account: String, id: String, action: String) { prefs(context).edit().putString("tippen:$account:$id", action).apply() }
     fun actionLabel(action: String) = when (action) { "wiedergabe" -> tr("Wiedergabe"); "zufall" -> tr("Zufall"); else -> tr("Öffnen") }
+
+    /** Michelle 12.11. (Apple-Music abgleich, gap 15): a pin may keep itself on the phone – loaded now, and what comes into it
+     *  later is loaded after the next start (a while after it, quietly; the downloads keep to „Nur über WLAN laden“). */
+    fun autoLoad(context: Context, account: String, id: String) = prefs(context).getBoolean("laden:$account:$id", false)
+    fun setAutoLoad(context: Context, account: String, id: String, on: Boolean) { prefs(context).edit().putBoolean("laden:$account:$id", on).apply() }
+
+    /** Blocking. Loads what the auto-loading pins lack on the phone. */
+    fun sync(context: Context, account: String, server: MusicServer) {
+        for (p in all(context, account).filter { autoLoad(context, account, it.id) && !it.web }) {
+            val tracks = runCatching { if (p.kind == "album") server.album(p.id).second else server.playlist(p.id).second }.getOrNull() ?: continue
+            val missing = tracks.filter { Offline.stored(context, account, it) == null }
+            if (missing.isNotEmpty()) Offline.download(context, account, server, missing)
+        }
+    }
 }
 
 /** Card ac276900: clear margin around a menu in a popup window – the shadow (24 dp) fades out in it instead of being cut off by the
@@ -219,6 +233,15 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
             MenuRow(tr("Beim Antippen: {action}", "action" to Pins.actionLabel(now)), Symbol.Pin) {
                 Pins.setAction(context, account, pin.id, nextAction); state.generation++
                 state.notice = tr("Antippen von „{name}“: {action}", "name" to pin.name, "action" to Pins.actionLabel(nextAction)); onClose()
+            }
+        }
+        if (pinned && !pin.web && server.kind != ServerKind.Local) {
+            val auto = Pins.autoLoad(context, account, pin.id)
+            MenuRow(if (auto) tr("Nicht mehr automatisch laden") else tr("Automatisch laden"), Symbol.Downloaded) {
+                Pins.setAutoLoad(context, account, pin.id, !auto); onClose()
+                if (!auto) withTracks { tracks -> Offline.download(context, account, server, tracks.filter { Offline.stored(context, account, it) == null }) }
+                state.notice = if (auto) tr("„{name}“ wird nicht mehr automatisch geladen.", "name" to pin.name)
+                    else tr("„{name}“ bleibt auf dem Handy – auch was später dazukommt.", "name" to pin.name)
             }
         }
         MenuRow(if (pinned) tr("Lösen") else tr("Anheften"), Symbol.Pin, last = !deletable, filled = pinned) {
