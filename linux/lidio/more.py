@@ -890,8 +890,13 @@ class MoreMixin:
             def failed(text):
                 # Michelle 10.11.: Start stayed empty with a refused sign-in – a banner at the top says why (a status page did not
                 # fit the shelf's height).
-                if key == "recent":
-                    slots[key].append(self.problem_banner(text)); self.glass_inset(slots[key])
+                if not slots.get("told"):
+                    slots["told"] = True
+                    slots[key].append(self.problem_banner(text))
+                    # Michelle 12.11. (gap 2, like Android): without the server, what is on this computer still plays.
+                    go = Gtk.Button(label=_("Geladene Musik ansehen"), css_classes=["flat", "red-text"], halign=Gtk.Align.CENTER, margin_top=6)
+                    go.connect("clicked", lambda *_a: self.show_page("downloaded"))
+                    slots[key].append(go); self.glass_inset(slots[key])
                 self.toast(text)
             run(lambda: self.server.albums(key, 20), show, failed)
         history = self.app._setting("hoerverlauf", True)      # Michelle 12.11.: off – nothing from one's listening on Start

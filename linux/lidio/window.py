@@ -964,7 +964,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.END, hexpand=True)
             info.append(label(album.title, "album-title", wrap=True, lines=2))
             artist = Gtk.Button(css_classes=["flat"], halign=Gtk.Align.START); artist.set_child(label(album.artist, "album-artist"))
-            if album.artist_id:
+            # Michelle 12.11. (gap 21): without the server's artist id the name still leads to the artist (looked up by name).
+            if album.artist:
                 artist.connect("clicked", lambda *_: self.open_credit(album.artist, album.artist_id))
             info.append(artist)
             info.append(label(" · ".join(x for x in [self.genre_name(album.genre) if album.genre else "", str(album.year or "")] if x).upper(), "dim caption"))
