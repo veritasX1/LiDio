@@ -626,6 +626,20 @@ class Application(Adw.Application):
                 use = Gtk.CheckButton(active=a["id"] == (accounts.active() or {}).get("id"), valign=Gtk.Align.CENTER)
                 use.connect("toggled", lambda b, a=a: (accounts.set_active(a["id"]), self.window.connect_account(), d.close()) if b.get_active() else None)
                 row.add_prefix(use)
+                if a["kind"] == "local":
+                    # Michelle 12.11. (gap 8, like Android): new music in the folders – read them again now, not only at the next start.
+                    again = Gtk.Button(icon_name="view-refresh-symbolic", css_classes=["flat"], valign=Gtk.Align.CENTER, tooltip_text=_("Ordner neu durchsuchen"))
+                    again.update_property([Gtk.AccessibleProperty.LABEL], [_("Ordner neu durchsuchen")])
+
+                    def rescan(b, a=a):
+                        from .window import run
+                        b.set_sensitive(False)
+                        lib = accounts.server_for(a)
+                        run(lib.scan, lambda n: (b.set_sensitive(True), self.window.toast(_("{n} Titel in deinen Ordnern", n=n)),
+                                                 self.window.server and getattr(self.window.server, "kind", "") == "local" and self.window.connect_account()),
+                            lambda m: (b.set_sensitive(True), self.window.toast(m)))
+                    again.connect("clicked", rescan)
+                    row.add_suffix(again)
                 rm = Gtk.Button(icon_name="user-trash-symbolic", css_classes=["flat"], valign=Gtk.Align.CENTER, tooltip_text=_("Entfernen"))
                 rm.connect("clicked", lambda b, a=a: (accounts.remove(a["id"]), d.close(), self.window.connect_account()))
                 row.add_suffix(rm)
