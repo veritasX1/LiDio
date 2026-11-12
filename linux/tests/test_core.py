@@ -1038,5 +1038,36 @@ class QualityTest(unittest.TestCase):
         n = Subsonic("x:4533", "u", "p")
         self.assertIn("maxBitRate=192", n.stream_url(t)); self.assertIn("format=mp3", n.stream_url(t))
 
+
+class PutBackTest(unittest.TestCase):
+    """Michelle 12.11. (gap 5, like Android): a title taken out of a playlist comes back at its place with „Widerrufen“."""
+
+    def test_back_at_its_place(self):
+        import http.server, json, threading
+        seen = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _send(self, obj):
+                b = json.dumps(obj).encode(); self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+
+            def do_GET(self):
+                if "/Playlists/p1/Items" in self.path:
+                    return self._send({"Items": [{"Id": "a", "Name": "A", "PlaylistItemId": "e1", "Type": "Audio"},
+                                                 {"Id": "c", "Name": "C", "PlaylistItemId": "e3", "Type": "Audio"},
+                                                 {"Id": "b", "Name": "B", "PlaylistItemId": "e9", "Type": "Audio"}]})
+                return self._send({"Id": "p1", "Name": "Liste", "Items": []})
+
+            def do_POST(self):
+                seen.append(self.path.split("?")[0]); self._send({})
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        m = MediaBrowser("emby", f"127.0.0.1:{srv.server_port}", "u", "tok", "dev")
+        m.put_back("p1", [(1, Track("b", "B", "X"))])
+        self.assertEqual(seen, ["/emby/Playlists/p1/Items", "/emby/Playlists/p1/Items/e9/Move/1"])
+
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()

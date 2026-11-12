@@ -389,6 +389,15 @@ class MediaBrowser:
         for i in range(0, len(ids), 100):
             _request(f"{self.base}/Playlists/{playlist_id}/Items?Ids={','.join(ids[i:i + 100])}&UserId={self.user_id}", self._auth(), b"{}")
 
+    def put_back(self, playlist_id, placed):
+        """Michelle 12.11. (gap 5, like Android's „Widerrufen“): removed titles back at their places – [(index, track), …]."""
+        self.add_to_playlist(playlist_id, [t for _i, t in placed])
+        entries = self.playlist(playlist_id)[1]
+        tail = entries[len(entries) - len(placed):]
+        for (index, _t), e in sorted(zip(placed, tail), key=lambda x: x[0][0]):
+            if getattr(e, "entry_id", None):
+                _request(f"{self.base}/Playlists/{playlist_id}/Items/{e.entry_id}/Move/{index}", self._auth(), b"")
+
     def remove_from_playlist(self, playlist_id, tracks):
         # Emby/Jellyfin remove by the entry id – the same title twice stays once (card 29c6affc).
         entries = [t.entry_id for t in tracks if getattr(t, "entry_id", None)]

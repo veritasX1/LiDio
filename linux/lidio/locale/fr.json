@@ -1289,5 +1289,10 @@
  "Was du vom Server hörst, legt LiDio auch auf diesem Computer ab (unter „Geladen“) – das älteste Gehörte geht zuerst.": "Ce que vous écoutez depuis le serveur, LiDio le garde aussi sur cet ordinateur (sous « Téléchargés ») – le plus ancien part en premier.",
  "Audioqualität": "Qualité audio",
  "Original": "Original",
- "Original spielt die Datei, wie sie auf dem Server liegt; weniger kbit/s spart Leitung": "Original lit le fichier tel qu’il est sur le serveur ; moins de kbit/s économise la connexion"
+ "Original spielt die Datei, wie sie auf dem Server liegt; weniger kbit/s spart Leitung": "Original lit le fichier tel qu’il est sur le serveur ; moins de kbit/s économise la connexion",
+ "Wieder in der Playlist": "De retour dans la playlist",
+ "{n} Titel aus der Playlist entfernt": {
+  "one": "{n} titre retiré de la playlist",
+  "other": "{n} titres retirés de la playlist"
+ }
 }

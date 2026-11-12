@@ -8,7 +8,7 @@ from gi.repository import Adw, Gio, GLib, Gtk, Gdk
 
 from .covers import Cover
 from .widgets import shelf
-from .i18n import _
+from .i18n import _, ngettext
 
 
 def _label(text, css=None):
@@ -276,8 +276,31 @@ class MoreMixin:
         p, tracks = self._ctx["playlist"], self._ctx["tracks"]
         if not p:
             return
-        run(lambda: self.server.remove_from_playlist(p.id, tracks),
-            lambda _a: (self.toast(_("Aus der Playlist entfernt")), self.nav.replace([self.playlist_page(p.id, p.name)])), self.toast)
+        server = self.server
+
+        def work():
+            # Where they stood, for „Widerrufen“ (Michelle 12.11., gap 5).
+            try:
+                whole = server.playlist(p.id)[1]
+                ids = {getattr(t, "entry_id", None) or t.id for t in tracks}
+                placed = [(i, t) for i, t in enumerate(whole) if (getattr(t, "entry_id", None) or t.id) in ids]
+            except Exception:      # noqa: BLE001
+                placed = [(10 ** 6, t) for t in tracks]
+            server.remove_from_playlist(p.id, tracks)
+            return placed
+
+        def again(placed):
+            back = getattr(server, "put_back", None)
+            run(lambda: back(p.id, placed) if back else server.add_to_playlist(p.id, [t for _i, t in placed]),
+                lambda _a: (self.toast(_("Wieder in der Playlist")), self.nav.replace([self.playlist_page(p.id, p.name)])), self.toast)
+
+        def done(placed):
+            t = Adw.Toast(title=ngettext("{n} Titel aus der Playlist entfernt", "{n} Titel aus der Playlist entfernt", len(placed)),
+                          button_label=_("Widerrufen"), timeout=6, use_markup=False)
+            t.connect("button-clicked", lambda *_a: again(placed))
+            self.toasts.add_toast(t)
+            self.nav.replace([self.playlist_page(p.id, p.name)])
+        run(work, done, self.toast)
 
     def reload_playlists(self, select=None):
         from .window import run
