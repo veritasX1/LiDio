@@ -899,7 +899,7 @@ class EveryPageOpensTest(unittest.TestCase):
             "from gi.repository import GLib, Gio\n"
             "from lidio.application import Application\n"
             "app = Application(); app.set_flags(app.get_flags() | Gio.ApplicationFlags.NON_UNIQUE)\n"
-            "keys = ['start', 'new', 'mixtapes', 'web-lists', 'genres', 'downloaded', 'recent', 'albums', 'artists', 'tracks', 'favorites']\n"
+            "keys = ['start', 'new', 'playlists', 'mixtapes', 'web-lists', 'genres', 'downloaded', 'recent', 'albums', 'artists', 'tracks', 'favorites']\n"
             "def go(i=0):\n"
             "    w = app.window\n"
             "    if w is None or w.server is None: GLib.timeout_add(200, go, i); return False\n"

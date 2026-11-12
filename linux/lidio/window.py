@@ -566,7 +566,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
     ENTRIES = [("recent", _("Zuletzt hinzugefügt"), "document-open-recent-symbolic"), ("artists", _("Interpreten"), "avatar-default-symbolic"),
                ("albums", _("Alben"), "media-optical-symbolic"), ("tracks", _("Titel"), "audio-x-generic-symbolic"),
                ("genres", _("Genres"), "view-grid-symbolic"), ("favorites", _("Lieblingstitel"), "starred-symbolic"),
-               ("downloaded", _("Geladen"), "folder-download-symbolic"), ("mixtapes", _("Mixtapes"), "lidio-cassette-symbolic")]
+               ("downloaded", _("Geladen"), "folder-download-symbolic"), ("playlists", _("Playlists"), "view-list-symbolic"),
+               ("mixtapes", _("Mixtapes"), "lidio-cassette-symbolic")]
 
     def _fill_sidebar(self, playlists):
         selected = getattr(self.sidebar.get_selected_row(), "key", None)
@@ -696,6 +697,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             page = self.new_page()
         elif key == "mixtapes":
             page = self.mixtapes_page()
+        elif key == "playlists":
+            page = self.playlists_page()
         elif key == "netz" and PRIVAT:
             page = PRIVAT_UI.library_page(self)
         elif key == "web-lists":

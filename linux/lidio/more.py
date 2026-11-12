@@ -528,6 +528,39 @@ class MoreMixin:
                 group.add(row)
         run(self.server.hidden_playlists, show, self.toast)
 
+    def playlists_page(self):
+        """Michelle 12.11. (gap 8, like Android's playlist page): all playlists as tiles – cover, name, count – with „+“ for a new
+        one; a right click gives the playlist's menu."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        top = Gtk.Box(margin_start=28, margin_end=28, margin_top=20, margin_bottom=8)
+        top.append(_label(_("Playlists"), "large-title")); top.append(Gtk.Box(hexpand=True))
+        new = Gtk.Button(icon_name="list-add-symbolic", css_classes=["flat", "circular"], valign=Gtk.Align.CENTER, tooltip_text=_("Neue Playlist …"))
+        new.update_property([Gtk.AccessibleProperty.LABEL], [_("Neue Playlist …")])
+        new.connect("clicked", lambda *_a: self.new_playlist())
+        top.append(new); box.append(top)
+        lists = sorted(self._playlists, key=lambda p: p.name.casefold())
+        if not lists:
+            box.append(Adw.StatusPage(icon_name="view-list-symbolic", title=_("Noch keine Playlists"),
+                                      description=_("„+“ oben legt eine an, oder ein Titel per Rechtsklick → „Zur Playlist hinzufügen“.")))
+        grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, max_children_per_line=8, min_children_per_line=2,
+                           column_spacing=16, row_spacing=16, margin_start=28, margin_end=28, margin_bottom=28, valign=Gtk.Align.START)
+        for p in lists:
+            tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, width_request=170)
+            c = Cover(170, 8)
+            c.show("mixtape:" + p.name if getattr(p, "mixtape", False) and not getattr(p, "own_cover", False) else
+                   self.server.cover_url(p.cover_id, 360) if p.cover_id else None)
+            tile.append(c)
+            name = _label(p.name, "tile-title"); name.set_max_width_chars(1); name.set_hexpand(True); name.set_ellipsize(3); tile.append(name)
+            tile.append(_label(ngettext("{n} Titel", "{n} Titel", p.count or 0) if p.count else (_("Mixtape") if getattr(p, "mixtape", False) else ""), "dim"))
+            click = Gtk.GestureClick(); click.connect("released", lambda *_a, p=p: self.push(self.playlist_page(p.id, p.name)))
+            tile.add_controller(click); tile.set_cursor(Gdk.Cursor.new_from_name("pointer"))
+            menu = Gtk.GestureClick(button=3)
+            menu.connect("pressed", lambda g, n, x, y, tile=tile, p=p: self._side_menu(tile, p, x, y))
+            tile.add_controller(menu)
+            grid.append(tile)
+        box.append(grid)
+        return self._page(_("Playlists"), self._scroll(box))
+
     def mixtapes_page(self):
         """Card c9b15c67: the playlists led as Mixtapes – shared or just for oneself; "+" makes a new one."""
         from .window import run
