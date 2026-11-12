@@ -848,5 +848,52 @@ class HiddenPlaylistsTest(unittest.TestCase):
         m.hide_playlist("p2", "Mando Flow", hidden=False)
         self.assertEqual(len(m.playlists()), 2)
 
+
+class EveryPageOpensTest(unittest.TestCase):
+    """Michelle 12.11. (2d19e58 broke „Neu“ in the public version): every page of the sidebar opens, in both versions – headless
+    (Broadway when there is one), with a test folder account, nothing of the user's."""
+
+    def _run(self, private):
+        import subprocess, tempfile, shutil
+        if not shutil.which("gtk4-broadwayd"):
+            self.skipTest("kein gtk4-broadwayd")
+        tmp = tempfile.mkdtemp(prefix="lidio-seiten-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        run_dir = tempfile.mkdtemp(prefix="bw", dir="/tmp"); self.addCleanup(shutil.rmtree, run_dir, True)
+        disp = ":" + str(40 + (os.getpid() % 40))
+        bw = subprocess.Popen(["gtk4-broadwayd", disp], env={**os.environ, "XDG_RUNTIME_DIR": run_dir}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(bw.kill)
+        import time; time.sleep(0.8)
+        music = os.path.join(tmp, "musik"); os.makedirs(music)
+        code = (
+            "import sys, os; sys.path.insert(0, '.')\n"
+            "from lidio import accounts\n"
+            "a = accounts.add('local', os.environ['MUSIK'], '', '', '', 'Testordner')\n"
+            "from gi.repository import GLib, Gio\n"
+            "from lidio.application import Application\n"
+            "app = Application(); app.set_flags(app.get_flags() | Gio.ApplicationFlags.NON_UNIQUE)\n"
+            "keys = ['start', 'new', 'mixtapes', 'web-lists', 'genres', 'downloaded', 'recent', 'albums', 'artists', 'tracks', 'favorites']\n"
+            "def go(i=0):\n"
+            "    w = app.window\n"
+            "    if w is None or w.server is None: GLib.timeout_add(200, go, i); return False\n"
+            "    if i >= len(keys): print('ALLE', flush=True); app.quit(); return False\n"
+            "    w.show_page(keys[i]); print('SEITE', keys[i], flush=True); GLib.timeout_add(150, go, i + 1); return False\n"
+            "GLib.timeout_add(500, go)\n"
+            "GLib.timeout_add(30000, lambda: (print('ZEIT', flush=True), app.quit()))\n"
+            "app.run([])\n")
+        env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY", "LIDIO_PRIVAT")}
+        env.update(XDG_RUNTIME_DIR=run_dir, GDK_BACKEND="broadway", BROADWAY_DISPLAY=disp, XDG_CONFIG_HOME=os.path.join(tmp, "cfg"),
+                   XDG_CACHE_HOME=os.path.join(tmp, "cache"), XDG_DATA_HOME=os.path.join(tmp, "data"), MUSIK=music,
+                   GSETTINGS_BACKEND="memory", NO_AT_BRIDGE="1")
+        if private:
+            env["LIDIO_PRIVAT"] = "1"
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60, env=env,
+                           cwd=os.path.join(os.path.dirname(__file__), ".."))
+        self.assertIn("ALLE", r.stdout, r.stdout[-500:] + r.stderr[-1500:])
+        self.assertNotIn("Traceback", r.stderr, r.stderr[-1500:])
+
+    def test_public(self):
+        self._run(False)
+
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()

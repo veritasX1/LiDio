@@ -25,7 +25,8 @@ try:       # optional extension package – not part of the published source
     if not PRIVAT.available():
         PRIVAT = None
 except ImportError:
-    PRIVAT = None
+    # Michelle 12.11.: PRIVAT_UI was only set in the private branch – „Neu“ of the public version broke on importing it.
+    PRIVAT = PRIVAT_UI = None
 
 
 # Michelle 10.11.: pages that pass no fail (albums, Start …) stayed empty when the server refused – the window hears it instead.
