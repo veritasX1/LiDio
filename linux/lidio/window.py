@@ -567,6 +567,10 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         for p in playlists:
             row = self._side_row(("playlist", p.id, p.name), p.name, "lidio-cassette-symbolic" if getattr(p, "mixtape", False) else "view-list-symbolic", _("Playlists"))
             self._mark_shared(row, shared_seen.get(acc, p.id))
+            # Michelle 12.11. (gap 9, like Android's long press): a right click on a playlist or Mixtape gives its menu.
+            menu = Gtk.GestureClick(button=3)
+            menu.connect("pressed", lambda g, n, x, y, row=row, p=p: self._side_menu(row, p, x, y))
+            row.add_controller(menu)
         # Card c3186684: which ones are shared – learnt in the background, one a second, once a day.
         if hasattr(self.server, "sharing") and getattr(self.server, "kind", "") != "local":
             def told(pid, line):
@@ -584,6 +588,20 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             if selected is not None and row.key == selected:
                 self.sidebar.select_row(row); break
         self._sel_guard = False
+
+    def _side_menu(self, row, p, x, y):
+        def show(r):
+            _p, tracks = r
+            if row.get_parent() is None:
+                return
+            btn = self.playlist_menu(p, tracks)
+            pop = btn.get_popover(); btn.set_popover(None)
+            pop.set_parent(row); pop.set_has_arrow(True)
+            rect = Gdk.Rectangle(); rect.x, rect.y, rect.width, rect.height = int(x), int(y), 1, 1
+            pop.set_pointing_to(rect)
+            pop.connect("closed", lambda q: GLib.idle_add(lambda: (q.get_parent() is not None and q.unparent(), False)[1]))
+            pop.popup()
+        run(lambda: self.server.playlist(p.id), show, self.toast)
 
     def _side_row(self, key, text, icon, section):
         box = Gtk.Box(spacing=10)
