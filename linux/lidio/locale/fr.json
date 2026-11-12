@@ -1104,5 +1104,59 @@
  "Der LiDio-Lader holt {n} Titel in deine Mediathek.": {
   "one": "Le téléchargeur LiDio récupère {n} titre dans votre bibliothèque.",
   "other": "Le téléchargeur LiDio récupère {n} titres dans votre bibliothèque."
+ },
+ "Dieser Titel lässt sich nicht abspielen.": "Ce titre ne peut pas être lu.",
+ "Laden – auf diesen Computer und den Server": "Télécharger – sur cet ordinateur et le serveur",
+ "Wartet – klicken bricht ab": "En attente – cliquer pour annuler",
+ "Fehlt auf dem Server – Doppelklick spielt aus dem Netz": "Absent du serveur – double-clic pour lire depuis Internet",
+ "{n} Titel fehlt auf dem Server – „Alle laden“ holt sie auf diesen Computer und über den LiDio-Lader auf den Server": {
+  "one": "{n} titre manque sur le serveur – « Tout télécharger » le récupère sur cet ordinateur et, via le téléchargeur LiDio, sur le serveur",
+  "other": "{n} titres manquent sur le serveur – « Tout télécharger » les récupère sur cet ordinateur et, via le téléchargeur LiDio, sur le serveur"
+ },
+ "Hochladen geht mit Emby oder Jellyfin und dem LiDio-Lader.": "L’envoi fonctionne avec Emby ou Jellyfin et le téléchargeur LiDio.",
+ "Eigene Musik, z. B. gerippte CDs, auf deinen Server – Dateien, ZIPs oder ganze Ordner. Alle, die auf dem Server Musik hören, sehen sie danach. Gibt es ein Lied schon, bleibt die bessere Qualität.": "Votre propre musique, p. ex. des CD extraits, sur votre serveur – fichiers, ZIP ou dossiers entiers. Tous ceux qui écoutent sur le serveur la voient ensuite. Si un morceau existe déjà, la meilleure qualité est conservée.",
+ "Name (Album, CD oder Künstler)": "Nom (album, CD ou artiste)",
+ "Nichts gewählt": "Rien de choisi",
+ "Dateien …": "Fichiers …",
+ "Ordner …": "Dossiers …",
+ "Nur wo gewünscht – je Album eine, in der Reihenfolge der CD.": "Seulement si souhaité – une par album, dans l’ordre du CD.",
+ "Musik und ZIP": "Musique et ZIP",
+ "{n} Titel · nur für den privaten Gebrauch": {
+  "one": "{n} titre · pour un usage privé uniquement",
+  "other": "{n} titres · pour un usage privé uniquement"
+ },
+ "{title} – Musikvideo": "{title} – Clip musical",
+ "Sucht das Musikvideo …": "Recherche du clip …",
+ "Videoausgabe fehlt (gst-plugin-gtk4)": "Sortie vidéo manquante (gst-plugin-gtk4)",
+ "{n} Datei": {
+  "one": "{n} fichier",
+  "other": "{n} fichiers"
+ },
+ "Lässt sich nicht abspielen (bei der Quelle gesperrt oder entfernt)": "Lecture impossible (bloqué ou supprimé à la source)",
+ "Nur für den privaten Gebrauch.": "Pour un usage privé uniquement.",
+ "Sucht im Netz …": "Recherche sur Internet …",
+ "Noch nichts aus dem Netz": "Rien depuis Internet pour l’instant",
+ "Suche oben, wähle „Im Netz“ und klicke bei einem Titel auf die Wolke.": "Cherchez en haut, choisissez « Internet » et cliquez sur le nuage à côté d’un titre.",
+ "Im Netz nichts Passendes gefunden.": "Rien de correspondant trouvé sur Internet.",
+ "Kein Musikvideo gefunden": "Aucun clip trouvé",
+ "Im Netz nichts Passendes gefunden": "Rien de correspondant trouvé sur Internet",
+ "Lässt sich nicht abspielen": "Lecture impossible",
+ "Im Netz nichts zu „{q}“.": "Rien sur Internet pour « {q} ».",
+ "Ordner hochladen": "Envoyer des dossiers",
+ "Laden ging nicht – klicken versucht es erneut.": "Le téléchargement a échoué – cliquer pour réessayer.",
+ "Hochgeladen": "Envoyé",
+ "Der Server liest noch ein – die Titel erscheinen gleich.": "Le serveur les importe encore – les titres apparaîtront bientôt.",
+ "Der LiDio-Lader auf dem Server antwortet nicht.": "Le téléchargeur LiDio sur le serveur ne répond pas.",
+ "Aus dem Netz nicht möglich – {why}": "Impossible depuis Internet – {why}",
+ "Titel aus dem Netz lassen sich nicht als Lieblingstitel merken – erst laden.": "Les titres d’Internet ne peuvent pas être mis en favoris – téléchargez-les d’abord.",
+ "Lädt hoch: {name}": "Envoi : {name}",
+ "yt-dlp antwortet nicht.": "yt-dlp ne répond pas.",
+ "„{title}“ lässt sich nicht abspielen.": "« {title} » ne peut pas être lu.",
+ "Laden aus dem Netz ging nicht.": "Le téléchargement depuis Internet a échoué.",
+ "Spotify ist nicht erreichbar.": "Spotify est injoignable.",
+ "Einlesen ging nicht.": "L’importation a échoué.",
+ "{n} Titel fehlen auf dem Server – „Alle laden“ holt sie auf diesen Computer und über den LiDio-Lader auf den Server": {
+  "one": "{n} titre manque sur le serveur – « Tout télécharger » le récupère sur cet ordinateur et, via le téléchargeur LiDio, sur le serveur",
+  "other": "{n} titres manquent sur le serveur – « Tout télécharger » les récupère sur cet ordinateur et, via le téléchargeur LiDio, sur le serveur"
  }
 }

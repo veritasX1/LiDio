@@ -1104,5 +1104,59 @@
  "Der LiDio-Lader holt {n} Titel in deine Mediathek.": {
   "one": "The LiDio loader is fetching {n} song into your library.",
   "other": "The LiDio loader is fetching {n} songs into your library."
+ },
+ "Dieser Titel lässt sich nicht abspielen.": "This song can’t be played.",
+ "Laden – auf diesen Computer und den Server": "Download – onto this computer and the server",
+ "Wartet – klicken bricht ab": "Waiting – click to cancel",
+ "Fehlt auf dem Server – Doppelklick spielt aus dem Netz": "Missing on the server – double-click plays it from the internet",
+ "{n} Titel fehlt auf dem Server – „Alle laden“ holt sie auf diesen Computer und über den LiDio-Lader auf den Server": {
+  "one": "{n} song is missing on the server – “Download all” fetches it onto this computer and, through the LiDio loader, onto the server",
+  "other": "{n} songs are missing on the server – “Download all” fetches them onto this computer and, through the LiDio loader, onto the server"
+ },
+ "Hochladen geht mit Emby oder Jellyfin und dem LiDio-Lader.": "Uploading works with Emby or Jellyfin and the LiDio loader.",
+ "Eigene Musik, z. B. gerippte CDs, auf deinen Server – Dateien, ZIPs oder ganze Ordner. Alle, die auf dem Server Musik hören, sehen sie danach. Gibt es ein Lied schon, bleibt die bessere Qualität.": "Your own music, e.g. ripped CDs, onto your server – files, ZIPs or whole folders. Everyone who listens on the server sees it afterwards. If a song is already there, the better quality stays.",
+ "Name (Album, CD oder Künstler)": "Name (album, CD or artist)",
+ "Nichts gewählt": "Nothing chosen",
+ "Dateien …": "Files …",
+ "Ordner …": "Folders …",
+ "Nur wo gewünscht – je Album eine, in der Reihenfolge der CD.": "Only where wanted – one per album, in the CD’s order.",
+ "Musik und ZIP": "Music and ZIP",
+ "{n} Titel · nur für den privaten Gebrauch": {
+  "one": "{n} song · for private use only",
+  "other": "{n} songs · for private use only"
+ },
+ "{title} – Musikvideo": "{title} – Music Video",
+ "Sucht das Musikvideo …": "Looking for the music video …",
+ "Videoausgabe fehlt (gst-plugin-gtk4)": "Video output missing (gst-plugin-gtk4)",
+ "{n} Datei": {
+  "one": "{n} file",
+  "other": "{n} files"
+ },
+ "Lässt sich nicht abspielen (bei der Quelle gesperrt oder entfernt)": "Can’t be played (blocked or removed at the source)",
+ "Nur für den privaten Gebrauch.": "For private use only.",
+ "Sucht im Netz …": "Searching the internet …",
+ "Noch nichts aus dem Netz": "Nothing from the internet yet",
+ "Suche oben, wähle „Im Netz“ und klicke bei einem Titel auf die Wolke.": "Search above, choose “Internet” and click the cloud next to a song.",
+ "Im Netz nichts Passendes gefunden.": "Nothing matching found on the internet.",
+ "Kein Musikvideo gefunden": "No music video found",
+ "Im Netz nichts Passendes gefunden": "Nothing matching found on the internet",
+ "Lässt sich nicht abspielen": "Can’t be played",
+ "Im Netz nichts zu „{q}“.": "Nothing on the internet for “{q}”.",
+ "Ordner hochladen": "Upload Folders",
+ "Laden ging nicht – klicken versucht es erneut.": "Download failed – click to try again.",
+ "Hochgeladen": "Uploaded",
+ "Der Server liest noch ein – die Titel erscheinen gleich.": "The server is still reading them in – the songs will appear shortly.",
+ "Der LiDio-Lader auf dem Server antwortet nicht.": "The LiDio loader on the server doesn’t answer.",
+ "Aus dem Netz nicht möglich – {why}": "Not possible from the internet – {why}",
+ "Titel aus dem Netz lassen sich nicht als Lieblingstitel merken – erst laden.": "Songs from the internet can’t be kept as favourites – download them first.",
+ "Lädt hoch: {name}": "Uploading: {name}",
+ "yt-dlp antwortet nicht.": "yt-dlp doesn’t answer.",
+ "„{title}“ lässt sich nicht abspielen.": "“{title}” can’t be played.",
+ "Laden aus dem Netz ging nicht.": "Downloading from the internet failed.",
+ "Spotify ist nicht erreichbar.": "Spotify can’t be reached.",
+ "Einlesen ging nicht.": "Reading in failed.",
+ "{n} Titel fehlen auf dem Server – „Alle laden“ holt sie auf diesen Computer und über den LiDio-Lader auf den Server": {
+  "one": "{n} song is missing on the server – “Download all” fetches it onto this computer and, through the LiDio loader, onto the server",
+  "other": "{n} songs are missing on the server – “Download all” fetches them onto this computer and, through the LiDio loader, onto the server"
  }
 }

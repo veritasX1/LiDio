@@ -518,7 +518,7 @@ class MoreMixin:
         item(_("Nicht mehr anheften") if self.is_pinned(("playlist", p.id, p.name)) else _("Anheften"), lambda: self.toggle_pin(("playlist", p.id, p.name)))
         item(_("Umbenennen …"), lambda: self._ask_name(_("Playlist umbenennen"), p.name, _("Umbenennen"),
                                                     lambda n: run(lambda: self.server.rename_playlist(p.id, n),
-                                                                  lambda _: (self.reload_playlists(select=p.id), self.toast(_("Umbenannt"))), self.toast)))
+                                                                  lambda _r: (self.reload_playlists(select=p.id), self.toast(_("Umbenannt"))), self.toast)))
         item(_("Freigeben …"), lambda: self.share_dialog(p))
         if hasattr(self.server, "mark_mixtape"):
             # Card c9b15c67 / 5d1ab4c8: Mixtapes and an own cover.

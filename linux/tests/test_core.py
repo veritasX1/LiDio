@@ -649,5 +649,22 @@ class LicenceCatalogTest(unittest.TestCase):
             catalog = json.load(open(os.path.join(here, "..", "lidio", "locale", lang + ".json"), encoding="utf-8"))
             self.assertEqual([], sorted(wanted - set(catalog)), lang)
 
+
+class ShadowedTranslationTest(unittest.TestCase):
+    """12.11. (card 7e9ca90d): a parameter called „_“ (lambda _: …, def f(*_)) hides the translation – _("Umbenannt") inside it
+    called the result instead and the rename's answer broke. No function may have „_“ as a parameter and call _() inside."""
+    def test_no_parameter_hides_the_translation(self):
+        import ast, glob
+        here = os.path.join(os.path.dirname(__file__), "..", "lidio")
+        bad = []
+        for f in glob.glob(os.path.join(here, "**", "*.py"), recursive=True):
+            for fn in ast.walk(ast.parse(open(f, encoding="utf-8").read())):
+                if isinstance(fn, (ast.FunctionDef, ast.Lambda)):
+                    a = fn.args
+                    if "_" in [x.arg for x in a.args + a.kwonlyargs] + ([a.vararg.arg] if a.vararg else []):
+                        if any(isinstance(n, ast.Call) and getattr(n.func, "id", None) == "_" for n in ast.walk(fn)):
+                            bad.append(f"{os.path.basename(f)}:{fn.lineno}")
+        self.assertEqual([], bad)
+
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()
