@@ -1618,9 +1618,15 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
 
     def _recent_searches(self):
         recent = self.app._setting("zuletzt-gesucht", [])
-        if not recent:
+        # Michelle 12.11. (gap 34, like Android): below them „Kategorien entdecken“ – the genres known already (no question to the
+        # server for it).
+        from .more import GenresKept
+        kept = (GenresKept.read(self.server)[0] or []) if self.server else []
+        if not recent and not kept:
             return
         box = self._search_page()
+        if not recent:
+            self._genre_shelf(box, kept); return
         head = Gtk.Box(spacing=12, margin_start=28, margin_end=28, margin_top=20, margin_bottom=6)
         head.append(Gtk.Label(label=_("Zuletzt gesucht"), xalign=0, hexpand=True, css_classes=["section-title"]))
         clear = Gtk.Button(label=_("Löschen"), css_classes=["flat", "red-text"])
@@ -1629,6 +1635,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self.app._set("zuletzt-gesucht", [])
             while (c := box.get_first_child()) is not None:
                 box.remove(c)
+            self._recent_searches()
         clear.connect("clicked", wipe); head.append(clear); box.append(head)
         lst = Gtk.ListBox(css_classes=["tracklist"], margin_start=28, margin_end=28)
         for q in recent:
@@ -1637,6 +1644,23 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             row.set_child(h); lst.append(row)
         lst.connect("row-activated", lambda l, r: (self.search.set_text(r.query), self._keep_search(r.query), self._search_now(r.query)))
         box.append(lst)
+        if kept:
+            self._genre_shelf(box, kept)
+
+    def _genre_shelf(self, box, genres):
+        box.append(Gtk.Label(label=_("Kategorien entdecken"), xalign=0, css_classes=["section-title"], margin_start=28, margin_top=20, margin_bottom=8))
+        grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, max_children_per_line=6, min_children_per_line=2,
+                           column_spacing=12, row_spacing=12, margin_start=28, margin_end=28, margin_bottom=28, valign=Gtk.Align.START)
+        for i, g in enumerate(genres[:12]):
+            tile = Gtk.Box(width_request=160, height_request=80, css_classes=["genre-tile"])
+            prov = Gtk.CssProvider(); prov.load_from_string(f"* {{ background: {self.GENRE_COLORS[i % len(self.GENRE_COLORS)]}; }}")
+            tile.get_style_context().add_provider(prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            tile.append(Gtk.Label(label=self.genre_name(g.name), xalign=0, valign=Gtk.Align.END, vexpand=True, wrap=True, css_classes=["genre-title"],
+                                  margin_start=12, margin_bottom=8))
+            click = Gtk.GestureClick(); click.connect("released", lambda *_a, g=g: self.push(self.genre_page(g)))
+            tile.add_controller(click); tile.set_cursor(Gdk.Cursor.new_from_name("pointer"))
+            grid.append(tile)
+        box.append(grid)
 
     def _search_page(self):
         """The one search page – filled anew for each search instead of replacing the whole page (card bc1257a8)."""
