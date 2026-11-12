@@ -1391,8 +1391,10 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     val (more, _) = rememberCachedLoad("suche:${state.account?.id}:1:${asked}:${web}:${everywhere}", asked, web, everywhere) {
         if (!web || !everywhere || asked.isEmpty() || isLink(asked) || engine == null) Triple(emptyList<WebHit>(), emptyList<WebHit>(), emptyList<RemoteList>())
         else kotlinx.coroutines.runBlocking(Dispatchers.IO) {
-            val yt = async { runCatching { engine.search(WebSource.Video, asked, 8) }.getOrDefault(emptyList()) }
-            val sc = async { runCatching { engine.search(WebSource.Sounds, asked, 8) }.getOrDefault(emptyList()) }
+            // Michelle 12.11. (b957ca48): with yt-dlp each letter typed started two Python processes (8 for „pink“, ~50 s of CPU,
+            // the whole phone stalled) – only the in-app search here; nothing found is better than a stalled phone.
+            val yt = async { runCatching { engine.quickSearch(WebSource.Video, asked, 8) }.getOrDefault(emptyList()) }
+            val sc = async { runCatching { engine.quickSearch(WebSource.Sounds, asked, 8) }.getOrDefault(emptyList()) }
             val dz = async { runCatching { DeezerPlaylists().search(asked).take(8) }.getOrDefault(emptyList()) }
             val sp = async { runCatching { state.playback.settings.publicSources().firstOrNull { it.source == Source.Spotify }?.search(asked)?.take(8) }.getOrNull().orEmpty() }
             Triple(yt.await(), sc.await(), dz.await() + sp.await())

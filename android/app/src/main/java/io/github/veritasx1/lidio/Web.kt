@@ -58,6 +58,8 @@ val WebHit.key: String get() = Variant.key(url)
 interface WebEngine {
     /** Titles for a search at one source (the ones with searchable = true). */
     fun search(source: WebSource, query: String, count: Int = 20): List<WebHit>
+    /** Only what costs little (no yt-dlp/Python) – for searches made beside others while typing ("Alle Quellen"). */
+    fun quickSearch(source: WebSource, query: String, count: Int = 20): List<WebHit> = search(source, query, count)
     /** What is behind a link: one title, or a list's name and its titles. */
     fun open(link: String): Pair<String, List<WebHit>>
     /** Loads one title into the folder; progress 0..1 and a short German status. Returns the file. */
