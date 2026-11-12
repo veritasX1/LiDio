@@ -608,10 +608,14 @@ class Application(Adw.Application):
         treble.add_suffix(steps); play.add(treble)
         page.add(play)
         lyr = Adw.PreferencesGroup(title=_("Liedtexte"))
+        deezer = Adw.SwitchRow(title=_("Deezer durchsuchen"), subtitle=_("Suche unter „Playlists im Netz“ auch öffentliche Playlists bei Deezer – deine Suchbegriffe gehen dann an Deezer."),
+                               active=self._setting("deezer", False))
+        deezer.connect("notify::active", lambda r, _a: self._set("deezer", r.get_active()))
         net = Adw.SwitchRow(title=_("Liedtexte aus dem Netz"), subtitle=_("Fehlt einer auf dem Server, fragt LiDio lrclib.net (nur Titel und Interpret)."),
                             active=self._setting("liedtexteNetz", LYRICS_ONLINE_DEFAULT))
         net.connect("notify::active", lambda r, _: (self._set("liedtexteNetz", r.get_active()), self.lookup_action("lyrics-online").set_state(GLib.Variant("b", r.get_active()))))
         lyr.add(net); page.add(lyr)
+        web = Adw.PreferencesGroup(title=_("Playlists im Netz")); web.add(deezer); page.add(web)
         sp = Adw.PreferencesGroup(title=_("Spotify-Playlists (optional)"),
                                   description=_("Spotify gibt Playlists nur an eigene Apps heraus: auf developer.spotify.com kostenlos eine App anlegen und Client-ID und Secret hier eintragen. Sie bleiben auf diesem Computer (Secret im Schlüsselbund)."))
         cid = Adw.EntryRow(title="Client-ID", text=self._setting("spotifyId", ""))

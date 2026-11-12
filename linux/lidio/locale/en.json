@@ -1409,5 +1409,7 @@
  "Ordner „{name}“ entfernen?": "Remove folder “{name}”?",
  "LiDio liest ihn nicht mehr. Die Dateien bleiben auf dem Computer.": "LiDio stops reading it. The files stay on the computer.",
  "Es ist der letzte Ordner – damit geht auch die Quelle „{name}“. Die Dateien bleiben auf dem Computer.": "It is the last folder – the source “{name}” goes with it. The files stay on the computer.",
- "Aus dem Link": "From the Link"
+ "Aus dem Link": "From the Link",
+ "Suche unter „Playlists im Netz“ auch öffentliche Playlists bei Deezer – deine Suchbegriffe gehen dann an Deezer.": "Also search public playlists at Deezer under “Playlists on the Web” – your search terms then go to Deezer.",
+ "Deine Suchbegriffe gehen dann an Deezer. Abschalten jederzeit unter Einstellungen → Deezer durchsuchen.": "Your search terms then go to Deezer. Switch it off any time under Settings → Search Deezer."
 }

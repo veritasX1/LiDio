@@ -1409,5 +1409,7 @@
  "Ordner „{name}“ entfernen?": "Retirer le dossier « {name} » ?",
  "LiDio liest ihn nicht mehr. Die Dateien bleiben auf dem Computer.": "LiDio ne le lit plus. Les fichiers restent sur l’ordinateur.",
  "Es ist der letzte Ordner – damit geht auch die Quelle „{name}“. Die Dateien bleiben auf dem Computer.": "C’est le dernier dossier – la source « {name} » part avec lui. Les fichiers restent sur l’ordinateur.",
- "Aus dem Link": "Depuis le lien"
+ "Aus dem Link": "Depuis le lien",
+ "Suche unter „Playlists im Netz“ auch öffentliche Playlists bei Deezer – deine Suchbegriffe gehen dann an Deezer.": "Cherche aussi les playlists publiques de Deezer sous « Playlists sur le Web » – tes termes de recherche vont alors à Deezer.",
+ "Deine Suchbegriffe gehen dann an Deezer. Abschalten jederzeit unter Einstellungen → Deezer durchsuchen.": "Tes termes de recherche vont alors à Deezer. À désactiver à tout moment sous Réglages → Chercher sur Deezer."
 }

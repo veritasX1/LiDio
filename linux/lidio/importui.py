@@ -27,7 +27,9 @@ class ImportMixin:
         return out
 
     def remote_search_sources(self):
-        return self.remote_sources()
+        """Michelle 12.11. (gaps 35/61, like Android's „Deezer durchsuchen“, off until one switches it on): search terms go to
+        Deezer only when wanted. Links and the own profile work regardless."""
+        return [s for s in self.remote_sources() if s.source != "Deezer" or self.app._setting("deezer", False)]
 
     # ---------- Playlists im Netz ----------
     def web_lists_page(self):
@@ -97,7 +99,19 @@ class ImportMixin:
                 entry.set_text(""); self.push(self.remote_page(I.RemoteList(link[0], link[1], ""))); return False
             if len(q) < 2:
                 return False
-            sources = self.remote_sources()
+            sources = self.remote_search_sources()
+            if not sources:
+                # Gap 35: the question first – the terms would go to Deezer.
+                while (c := results.get_first_child()) is not None:
+                    results.remove(c)
+                card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_start=28, margin_end=28, css_classes=["card"])
+                on = Gtk.Button(label=_("Auch öffentliche Playlists bei Deezer suchen"), css_classes=["flat", "red-text"], halign=Gtk.Align.START)
+                card.append(on)
+                card.append(_label(_("Deine Suchbegriffe gehen dann an Deezer. Abschalten jederzeit unter Einstellungen → Deezer durchsuchen."), "dim",
+                                   wrap=True))
+                on.connect("clicked", lambda *_a: (self.app._set("deezer", True), search()))
+                results.append(card)
+                return False
 
             def work():
                 out = []
