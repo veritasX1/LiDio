@@ -1434,11 +1434,19 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     // Start page (card 81b01b4a): recent searches (a search counts when it stood for 2 s) and genres.
     val recentPrefs = remember { context.getSharedPreferences("suchen", android.content.Context.MODE_PRIVATE) }
     var recent by remember { mutableStateOf(recentPrefs.getString("zuletzt", "")!!.split("\n").filter { it.isNotBlank() }) }
-    LaunchedEffect(asked) {
-        if (asked.length < 3 || isLink(asked)) return@LaunchedEffect
-        delay(2000)
-        recent = (listOf(asked) + recent.filter { !it.equals(asked, true) }).take(10)
+    // Michelle 12.11. (card 059d9e4a): „solarpu“ and „solarpun“ were kept – every pause of 2 s counted. Now a search counts when it
+    // was used: the search key, a hit played, or the page left with a term that stood (like iOS); and the beginnings of a kept term
+    // ("solarpu" before "solarpunk") go.
+    val stoodSince = remember { longArrayOf(0L) }
+    LaunchedEffect(asked) { stoodSince[0] = System.currentTimeMillis() }
+    fun keep(term: String) {
+        if (term.length < 3 || isLink(term)) return
+        recent = (listOf(term) + recent.filter { !it.equals(term, true) && !term.startsWith(it, ignoreCase = true) }).take(10)
         recentPrefs.edit().putString("zuletzt", recent.joinToString("\n")).apply()
+    }
+    val leaving = androidx.compose.runtime.rememberUpdatedState(asked)
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { if (System.currentTimeMillis() - stoodSince[0] >= 2000) keep(leaving.value) }
     }
     val genreServer = if (web) webServer ?: server else server
     // Card f2c5617f: kept on the phone, refreshed quietly at most once a day.
@@ -1452,7 +1460,7 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     // Only a change while the page is open (not what already played when it opened).
     val before = remember { arrayOf(playingId, loadingId) }
     LaunchedEffect(playingId, loadingId) {
-        if (playingId != before[0] || loadingId != before[1]) { keyboard?.hide(); focus.clearFocus() }
+        if (playingId != before[0] || loadingId != before[1]) { keyboard?.hide(); focus.clearFocus(); keep(asked) }
         before[0] = playingId; before[1] = loadingId
     }
     // Only a finger dragging the list – focusing the field scrolls it into view by itself, and that must not take the focus away.
@@ -1467,6 +1475,8 @@ fun SearchScreen(state: AppState, server: MusicServer) {
                 Box(Modifier.weight(1f).padding(start = 6.dp)) {
                     if (query.isEmpty()) Label(if (web) tr("Interpreten, Alben, Titel oder Link") else tr("Interpreten, Alben, Titel, Playlists"), 17f, color = ink.secondary)
                     BasicTextField(query, { query = it }, singleLine = true, textStyle = style(17f, color = ink.label), cursorBrush = SolidColor(ink.tint),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { asked = query.trim(); keep(asked); keyboard?.hide() }),
                         modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("Suchbegriff") })
                 }
                 if (query.isNotEmpty()) Box(Modifier.clickable(role = Role.Button, onClickLabel = tr("Löschen")) { query = "" }) { SymbolIcon(Symbol.Close, ink.secondary, 16.dp) }
