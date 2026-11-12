@@ -119,7 +119,7 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                 Cover(server.cover(track, 200), Modifier.size(64.dp), 6.dp, onTint = { tint = it })
                 Column(Modifier.weight(1f).padding(start = 12.dp)) { Label(track.title, 17f, 600, white); Label(track.artist, 15f, color = soft) }
             }
-            LyricsView(lyrics!!, playback.position, Modifier.weight(1f)) { ms -> playback.seek(ms); if (!playback.playing) playback.toggle() }
+            LyricsView(lyrics!!, playback.position, Modifier.weight(1f), playback.current) { ms -> playback.seek(ms); if (!playback.playing) playback.toggle() }
         } else if (showQueue) {
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Cover(server.cover(track, 200), Modifier.size(64.dp), 6.dp, onTint = { tint = it })
@@ -430,22 +430,43 @@ private fun NowPlayingMenu(state: AppState, server: MusicServer, track: Track, o
 /** Lyrics like Music on iOS: big bold lines, the one being sung bright, the others dim; the list follows the song and a tap on a
  *  line jumps there. Unsynchronised texts simply scroll. */
 @Composable
-private fun LyricsView(lines: List<LyricLine>, position: Long, modifier: Modifier, onSeek: (Long) -> Unit) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun LyricsView(lines: List<LyricLine>, position: Long, modifier: Modifier, track: Track?, onSeek: (Long) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val synced = lines.any { it.ms != null }
     val current = if (synced) Lyrics.current(lines, position) else -1
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    // Michelle 12.11. (Apple-Music abgleich, gap 10): larger text („Aa“, kept), and a line held down is shared with title and artist.
+    val prefs = remember { context.getSharedPreferences("liedtext", android.content.Context.MODE_PRIVATE) }
+    var big by remember { mutableStateOf(prefs.getBoolean("gross", false)) }
+    val grow = if (big) 1.3f else 1f
     LaunchedEffect(current) {
-        android.util.Log.i("LiDioText", "zeile=$current von ${lines.size} position=$position ms=${lines.getOrNull(current)?.ms}")
         if (current >= 0) list.animateScrollToItem((current - 1).coerceAtLeast(0))
     }
-    LazyColumn(modifier.fillMaxWidth(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 12.dp, bottom = 160.dp)) {
-        itemsIndexed(lines) { i, line ->
-            val now = i == current
-            val alpha by androidx.compose.animation.core.animateFloatAsState(if (!synced || now) 1f else 0.35f, label = "Zeile")
-            Label(line.text.ifEmpty { "♪" }, if (synced) 26f else 22f, 700, Color.White.copy(alpha = alpha),
-                Modifier.fillMaxWidth().clickable(enabled = line.ms != null) { line.ms?.let(onSeek) }.padding(vertical = 8.dp), lines = 6)
+    Box(modifier.fillMaxWidth()) {
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 12.dp, bottom = 160.dp)) {
+            itemsIndexed(lines) { i, line ->
+                val now = i == current
+                val alpha by androidx.compose.animation.core.animateFloatAsState(if (!synced || now) 1f else 0.35f, label = "Zeile")
+                Label(line.text.ifEmpty { "♪" }, (if (synced) 26f else 22f) * grow, 700, Color.White.copy(alpha = alpha),
+                    Modifier.fillMaxWidth().combinedClickable(enabled = line.text.isNotBlank() || line.ms != null,
+                        onLongClickLabel = tr("Zeile teilen"), onLongClick = { if (line.text.isNotBlank()) shareLine(context, line.text, track) }) { line.ms?.let(onSeek) }
+                        .padding(vertical = 8.dp), lines = 6)
+            }
+        }
+        Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = if (big) 0.9f else 0.16f))
+            .toggleable(value = big, role = Role.Switch, onValueChange = { big = it; prefs.edit().putBoolean("gross", it).apply() })
+            .semantics { contentDescription = tr("Größerer Text") }, contentAlignment = Alignment.Center) {
+            Label("Aa", 15f, 700, if (big) Color(0xFF1C1C1E) else Color.White)
         }
     }
+}
+
+/** A line of the lyrics to others – „…“ with title and artist, through Android's share sheet. */
+private fun shareLine(context: android.content.Context, text: String, track: Track?) {
+    val body = "„$text“" + (track?.let { "\n— ${it.artist}, „${it.title}“" } ?: "")
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, body)
+    context.startActivity(android.content.Intent.createChooser(send, tr("Zeile teilen")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 /** The queue like Music on iOS (card 81b01b4a): "Verlauf" above (scroll up), "Als Nächstes", then what Autoplay added.
