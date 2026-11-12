@@ -34,4 +34,15 @@ class WebTest {
                 "12 von 12 Titeln in der Mediathek, 3 Playlists", "Etwas ganz anderes"))
             assertEquals(t, Lader.localize(t))
     }
+
+    /** Card d46a54bc: an album's titles without a number go to the Lader with their place at the source – once each. */
+    @Test fun titlesWithoutNumberGetTheirPlace() {
+        val lader = TinyHttp { p -> if (p.endsWith("/nummern")) """{"ok":true}""" else null }
+        val account = Account("n1", ServerKind.Emby, "http://127.0.0.1:${lader.port}", "u", "tok", userId = "a".repeat(32))
+        val tracks = listOf(Track("e1", "Drei (Live)", "Band", ""), Track("e2", "Vier", "Band", "", number = 4), Track("e3", "Fremd", "Band", ""))
+        val order = mapOf("drei" to 3, "vier" to 4)
+        assertEquals(1, Lader.numbers(account, account.address, tracks, order))
+        assertEquals(0, Lader.numbers(account, account.address, tracks, order))
+        assertEquals(1, lader.seen.count { it.first.endsWith("/nummern") })
+    }
 }

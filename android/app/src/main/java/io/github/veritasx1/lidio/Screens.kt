@@ -904,7 +904,12 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
     val gapsOf = remember(route.id) { mutableStateOf(AlbumGaps.Gaps()) }
     LaunchedEffect(load.value) {
         val (album, tracks) = load.value ?: return@LaunchedEffect
-        if (Variant.PRIVATE) gapsOf.value = withContext(Dispatchers.IO) { AlbumGaps.find(context, server, album, tracks) }
+        if (Variant.PRIVATE) gapsOf.value = withContext(Dispatchers.IO) {
+            AlbumGaps.find(context, server, album, tracks).also { g ->
+                // Card d46a54bc: titles without a number get the album's in their files (the Lader) – every app sorts them alike then.
+                state.account?.let { a -> runCatching { Lader.numbers(a, state.address, tracks, g.order) } }
+            }
+        }
     }
     var ground by remember(route.id) { mutableStateOf<Color?>(null) }
     val trailing: (@Composable () -> Unit)? = load.value?.takeIf { server.kind != ServerKind.Local }?.let { {

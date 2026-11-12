@@ -111,6 +111,23 @@ object Lader {
         }
     }
 
+    private val numbered = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    /** Card d46a54bc (Olaf 12.11.: albums complete, in order): the album's titles without a number get their place at the source –
+     *  the Lader writes it into the files it once loaded (only those, only where none is). Once per title and run; blocking,
+     *  quiet – an older Lader without it just says no. Returns how many were sent. */
+    fun numbers(account: Account, address: String, tracks: List<Track>, order: Map<String, Int>): Int {
+        if (!Variant.PRIVATE || order.isEmpty()) return 0
+        val b = base(account, address) ?: return 0
+        val items = org.json.JSONArray()
+        tracks.filter { it.number == null && it.id !in numbered }.forEach { t ->
+            val n = order[Matcher.normal(t.title)] ?: AlbumGaps.cores(t.title).firstNotNullOfOrNull { order["core:$it"] } ?: return@forEach
+            items.put(JSONObject().put("id", t.id).put("track", n)); numbered += t.id
+        }
+        if (items.length() == 0) return 0
+        return runCatching { request("$b/nummern", account, JSONObject().put("items", items).toString()); items.length() }.getOrDefault(0)
+    }
+
     /** A job for this title is waiting, loading or being read in (not done, not failed). */
     fun running(key: String): Boolean = jobs[key]?.first.let { it != null && it != "fertig" && it != "fehler" }
 
