@@ -249,6 +249,8 @@ class SubsonicServer(base: String, private val user: String, private val passwor
     }.isSuccess
 
     /** Card 6088ff17. */
+    override fun renamePlaylist(playlistId: String, name: String): Boolean =
+        runCatching { call("updatePlaylist", "playlistId" to playlistId, "name" to name) }.isSuccess
     override fun deletePlaylist(playlistId: String): Boolean = runCatching { call("deletePlaylist", "id" to playlistId) }.isSuccess
 
     override fun noteMissing(playlistId: String, missing: List<String>): Boolean = runCatching {

@@ -1214,5 +1214,9 @@
  "Auf WLAN warten": "Attendre le Wi-Fi",
  "Alle {size} aufs Telefon und auf den Server laden": "Télécharger les {size} sur le téléphone et le serveur",
  " – „Alle laden“ holt sie aufs Telefon und auf den Server": " – « Tout télécharger » les récupère sur le téléphone et le serveur",
- "Der LiDio-Lader antwortet nicht.": "Le chargeur LiDio ne répond pas."
+ "Der LiDio-Lader antwortet nicht.": "Le chargeur LiDio ne répond pas.",
+ "Mixtape umbenennen": "Renommer la mixtape",
+ "„{old}“ heißt jetzt „{name}“.": "« {old} » s’appelle maintenant « {name} ».",
+ "„{name}“ ließ sich nicht umbenennen.": "Impossible de renommer « {name} ».",
+ "Lösen": "Détacher"
 }

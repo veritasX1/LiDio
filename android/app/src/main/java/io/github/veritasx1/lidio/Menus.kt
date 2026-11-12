@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -23,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -111,6 +115,15 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
     // Card 6088ff17: own playlists and Mixtapes can go again (iOS: "Aus Mediathek löschen", red, last, with a question first).
     val deletable = pin.kind == "playlist" && (!pin.web || pin.id.startsWith("eigene-"))
     var asking by remember { mutableStateOf(false) }
+    // Olaf 12.11.: „wie kann ich playlists umbenennen?“ – like Apple Music, from the menu of a playlist (and on its page under „Bearbeiten“).
+    var renaming by remember { mutableStateOf(false) }
+    if (renaming) {
+        NameDialog(if (mixtape == true) tr("Mixtape umbenennen") else tr("Playlist umbenennen"), pin.name, tr("Umbenennen"), onClose) { n ->
+            scope.launch { renamePlaylist(context, state, server, pin, n) }
+            onClose()
+        }
+        return
+    }
     if (asking) {
         Ask(if (mixtape == true) tr("Mixtape löschen?") else tr("Playlist löschen?"),
             tr("„{name}“ wird gelöscht. Die Titel bleiben in deiner Mediathek.", "name" to pin.name), tr("Löschen"),
@@ -168,8 +181,9 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
             if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin)
                 MenuRow(tr("Cover aus Fotos …"), Symbol.Albums) { onClose(); state.open(Route.CoverCrop(pin.id, pin.name)) }
         }
+        if (deletable) MenuRow(tr("Umbenennen …"), Symbol.Pencil) { renaming = true }
         val pinned = Pins.has(context, account, pin.id)
-        MenuRow(if (pinned) "Lösen" else tr("Anheften"), Symbol.Pin, last = !deletable, filled = pinned) {
+        MenuRow(if (pinned) tr("Lösen") else tr("Anheften"), Symbol.Pin, last = !deletable, filled = pinned) {
             val on = Pins.toggle(context, account, pin); state.generation++
             state.notice = if (on) tr("„{name}“ angeheftet – oben in der Mediathek.", "name" to pin.name) else tr("„{name}“ gelöst.", "name" to pin.name); onClose()
         }
@@ -420,5 +434,45 @@ fun ArtistChoiceSheet(state: AppState, server: MusicServer, route: Route.ArtistP
             MenuRow(artist.name, Symbol.Artists, last = !whole && i == found.lastIndex) { close(); state.open(Route.ArtistPage(artist.id, artist.name, route.web)) }
         }
         if (whole) MenuRow(route.name, Symbol.Artists, last = true) { close(); state.open(route) }
+    }
+}
+
+
+/** Olaf 12.11.2026: renames a playlist on its server; a pin keeps up with the new name. Says how it went. */
+suspend fun renamePlaylist(context: android.content.Context, state: AppState, server: MusicServer, pin: Pin, name: String): Boolean {
+    val n = name.trim()
+    if (n.isEmpty() || n == pin.name) return false
+    val ok = withContext(Dispatchers.IO) { server.renamePlaylist(pin.id, n) }
+    val account = state.account?.id ?: ""
+    if (ok && Pins.has(context, account, pin.id)) { Pins.toggle(context, account, pin); Pins.toggle(context, account, pin.copy(name = n)) }
+    state.generation++
+    state.notice = if (ok) tr("„{old}“ heißt jetzt „{name}“.", "old" to pin.name, "name" to n) else tr("„{name}“ ließ sich nicht umbenennen.", "name" to pin.name)
+    return ok
+}
+
+/** A name to type, like iOS's alert with a text field: Abbrechen · [action]. */
+@Composable
+fun NameDialog(title: String, start: String, action: String, onClose: () -> Unit, onDone: (String) -> Unit) {
+    val ink = Ink
+    var name by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(start, androidx.compose.ui.text.TextRange(0, start.length))) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+        Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(14.dp)).background(ink.elevated), horizontalAlignment = Alignment.CenterHorizontally) {
+            Label(title, 17f, 600, modifier = Modifier.padding(top = 18.dp, start = 16.dp, end = 16.dp))
+            Box(Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(ink.grouped).padding(10.dp)) {
+                BasicTextField(name, { name = it }, singleLine = true, textStyle = style(17f, color = ink.label), cursorBrush = SolidColor(ink.tint),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (name.text.isNotBlank()) onDone(name.text) }),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = title })
+            }
+            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+            Box(Modifier.fillMaxWidth().height(0.5.dp).background(ink.separator))
+            Row(Modifier.fillMaxWidth().height(44.dp)) {
+                Box(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) { Label(tr("Abbrechen"), 17f, 400, ink.tint) }
+                Box(Modifier.width(0.5.dp).fillMaxHeight().background(ink.separator))
+                Box(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Button, enabled = name.text.isNotBlank()) { onDone(name.text) }, contentAlignment = Alignment.Center) {
+                    Label(action, 17f, 600, if (name.text.isNotBlank()) ink.tint else ink.tertiary) }
+            }
+        }
     }
 }

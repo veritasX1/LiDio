@@ -1096,6 +1096,8 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
     // Card 29f2d48d (Olaf: „Titel in den Mixtapes verschieben“): like Apple Music, "Bearbeiten" → drag the ≡ on the right.
     val editable = server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin || server.kind == ServerKind.Navidrome
     var editing by remember(route.id) { mutableStateOf(false) }
+    // Olaf 12.11.: „wie kann ich playlists umbenennen?“ – like Apple Music, under „Bearbeiten“ the name is a field; „Fertig“ keeps it.
+    var newName by remember(route.id) { mutableStateOf<String?>(null) }
     var order by remember(route.id) { mutableStateOf<List<Track>?>(null) }
     var moved by remember(route.id) { mutableStateOf(false) }
     val drag = remember { Reorder() }
@@ -1143,8 +1145,14 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
         PageFrame(state, modern, ground, title = route.name, trailing = load.value?.takeIf { server.kind != ServerKind.Local }?.let { {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (editable) TopTextButton(if (editing) tr("Fertig") else tr("Bearbeiten"), bold = editing) {
-                        if (editing) { editing = false; order = null; if (moved) { moved = false; state.generation++ } }
-                        else { order = it.second; editing = true }
+                        if (editing) {
+                            editing = false; order = null; if (moved) { moved = false; state.generation++ }
+                            val n = newName?.trim(); newName = null
+                            if (!n.isNullOrEmpty() && n != it.first.name) scope.launch {
+                                renamePlaylist(context, state, server, Pin("playlist", it.first.id, it.first.name, null, server.kind == ServerKind.Web), n)
+                            }
+                        }
+                        else { order = it.second; newName = it.first.name; editing = true }
                     }
                 if (editing) return@Row
                 if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin || server.kind == ServerKind.Navidrome)
@@ -1169,6 +1177,14 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                 }
                 val list = order
                 if (editing && list != null) {
+                    item {
+                        val hint = if (playlist.mixtape) tr("Name des Mixtapes") else tr("Name der Playlist")
+                        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(ink.card).padding(12.dp)) {
+                            androidx.compose.foundation.text.BasicTextField(newName ?: playlist.name, { newName = it }, singleLine = true,
+                                textStyle = style(17f, color = ink.label), cursorBrush = androidx.compose.ui.graphics.SolidColor(ink.tint),
+                                modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint })
+                        }
+                    }
                     editRows(server, list, drag, hide, ::move, ::remove)
                     return@loading
                 }

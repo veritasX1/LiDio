@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 enum class Symbol {
     Play, Pause, Forward, Backward, Shuffle, Repeat, RepeatOne, Queue, Search, Note, Playlists, Artists, Albums,
     Home, Sparkle, Library, Downloaded, Ellipsis, ChevronLeft, ChevronRight, ChevronDown, Gear, SpeakerLow, SpeakerHigh, Plus,
-    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote, Infinity, Grip, Star, Pin, People, Sparkles, Phone, Cloud, CloudOff, ServerDown, PhoneUpload, Cassette, CassetteAdd, Bass, Treble,
+    Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote, Infinity, Grip, Star, Pin, People, Sparkles, Phone, Cloud, CloudOff, ServerDown, PhoneUpload, Cassette, CassetteAdd, Bass, Treble, Pencil,
 }
 
 @Composable
@@ -156,6 +156,9 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
             l(7.9f, 13.7f); l(3f, 9.5f); l(9.4f, 8.9f); close() }
         // "pin": a pushpin.
         Symbol.Pin -> { shape(filled) { m(9f, 3.5f); l(15f, 3.5f); l(14f, 9.5f); l(17.5f, 13f); l(6.5f, 13f); l(10f, 9.5f); close() }; shape { m(12f, 13f); l(12f, 20.5f) } }
+        // "pencil": rename (Olaf 12.11.).
+        Symbol.Pencil -> { shape { m(4f, 20f); l(5f, 15.5f); l(15.5f, 5f); q(17f, 3.5f, 18.5f, 5f); l(19f, 5.5f); q(20.5f, 7f, 19f, 8.5f); l(8.5f, 19f); close() }
+            shape { m(13.5f, 7f); l(17f, 10.5f) } }
         // "person.2": sharing.
         Symbol.People -> { drawCircle(color, 3.2f * u, p(9f, 8f), style = stroke); shape { m(3f, 19.5f); q(3f, 13.5f, 9f, 13.5f); q(15f, 13.5f, 15f, 19.5f) }
             drawCircle(color, 2.6f * u, p(16.5f, 8.5f), style = stroke); shape { m(16.5f, 13.6f); q(21f, 13.8f, 21f, 19f) } }

@@ -378,7 +378,7 @@
  "Playlist löschen …": "Delete playlist…",
  "Playlist statt Milkdrop": "Playlist instead of Milkdrop",
  "Playlist suchen oder Link einfügen": "Search playlists or paste a link",
- "Playlist umbenennen": "Rename playlist",
+ "Playlist umbenennen": "Rename Playlist",
  "Playlist „{name}“ angelegt": "Playlist “{name}” created",
  "Playlist „{n}“ angelegt.": "Playlist “{n}” created.",
  "Playlists": "Playlists",
@@ -1214,5 +1214,9 @@
  "Auf WLAN warten": "Wait for Wi-Fi",
  "Alle {size} aufs Telefon und auf den Server laden": "Download all {size} onto the phone and the server",
  " – „Alle laden“ holt sie aufs Telefon und auf den Server": " – “Download all” fetches them onto the phone and the server",
- "Der LiDio-Lader antwortet nicht.": "The LiDio loader isn’t answering."
+ "Der LiDio-Lader antwortet nicht.": "The LiDio loader isn’t answering.",
+ "Mixtape umbenennen": "Rename Mixtape",
+ "„{old}“ heißt jetzt „{name}“.": "“{old}” is now called “{name}”.",
+ "„{name}“ ließ sich nicht umbenennen.": "“{name}” couldn’t be renamed.",
+ "Lösen": "Unpin"
 }

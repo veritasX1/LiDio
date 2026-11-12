@@ -286,6 +286,8 @@ interface MusicServer {
     fun removeFromPlaylist(playlistId: String, index: Int, trackId: String): Boolean = false
     /** Card 6088ff17: deletes the playlist (or Mixtape) itself – its titles stay in the library. False where the server can't. */
     fun deletePlaylist(playlistId: String): Boolean = false
+    /** Olaf 12.11.2026: „wie kann ich playlists umbenennen? das scheint bisher nicht zu gehen“ – false where it cannot. */
+    fun renamePlaylist(playlistId: String, name: String): Boolean = false
 
     /** The song's text as the server has it (.lrc beside the file, embedded …), as LRC or plain text; null when none (card 7ac89c11). */
     fun lyrics(track: Track): String? = null

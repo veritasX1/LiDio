@@ -448,6 +448,13 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         Http.send("DELETE", "$base/Playlists/$playlistId/Items?EntryIds=${Http.encode(entry)}", null, "application/json", headers)
     }.isSuccess
 
+    /** Olaf 12.11.: the name through the API (Emby writes its playlist files itself – never touch those, lesson of 05.10.). */
+    override fun renamePlaylist(playlistId: String, name: String): Boolean = runCatching {
+        val item = get("/Users/$userId/Items/$playlistId")
+        item.put("Name", name).put("SortName", name)
+        Http.post("$base/Items/$playlistId", item.toString(), headers)
+    }.isSuccess
+
     /** Card 6088ff17: a playlist is an item – DELETE /Items/{id} (Jellyfin, Emby 4.8+); older Emby only knows POST …/Delete. */
     override fun deletePlaylist(playlistId: String): Boolean =
         runCatching { Http.send("DELETE", "$base/Items/$playlistId", null, "application/json", headers) }.isSuccess ||

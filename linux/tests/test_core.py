@@ -687,6 +687,8 @@ class LaderFollowTest(unittest.TestCase):
                 self._send(500, {"error": "yt-dlp: Video nicht verfügbar"}) if refuse else self._send(200, {"id": "j1"})
 
             def do_GET(self):
+                if not states:
+                    return self._send(200, {})          # a Lader that knows none of the jobs (restarted)
                 i = min(seen["asked"], len(states) - 1); seen["asked"] += 1
                 self._send(200, {"j1": {"state": states[i][0], "note": states[i][1]}})
         srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
@@ -724,6 +726,18 @@ class LaderFollowTest(unittest.TestCase):
         self.assertEqual(P.wanted_of("3 · Las Ketchup – Asereje", t), ("Las Ketchup", "Asereje"))
         self.assertEqual(P.wanted_of("Asereje – Asereje", t), ("Las Ketchup", "Asereje"))
         self.assertEqual(P.wanted_of(None, t), ("Las Ketchup", "Asereje (Spanglish)"))
+
+    def test_a_forgotten_job_is_said(self):
+        """Michelle 12.11.: after a restart the Lader answers {} – that is „kennt den Auftrag nicht mehr“, not a ring for 15 minutes."""
+        P, time = self._privat()
+        account, _seen = self._lader([])
+        t = Track("u9", "X", "Y", "")
+        P.SERVER.sent(account, t, "vergessen")
+        for _i in range(100):
+            if P.SERVER.state(t)[0] == "fehler":
+                break
+            time.sleep(0.05)
+        self.assertEqual(P.SERVER.state(t)[0], "fehler")
 
     def test_a_refusal_is_an_error_with_its_reason(self):
         P, _time = self._privat()

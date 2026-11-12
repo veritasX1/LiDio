@@ -274,6 +274,13 @@ class LocalLibrary(private val context: Context, private val accountId: String, 
         file.writeText(json.toString()); return true
     }
 
+    override fun renamePlaylist(playlistId: String, name: String): Boolean {
+        val file = File(dir, "$accountId-playlists.json")
+        val json = runCatching { JSONObject(file.readText()) }.getOrDefault(JSONObject())
+        val p = json.optJSONObject(playlistId) ?: return false
+        p.put("name", name); file.writeText(json.toString()); return true
+    }
+
     /** Card 6088ff17. */
     override fun deletePlaylist(playlistId: String): Boolean {
         val file = File(dir, "$accountId-playlists.json")

@@ -158,6 +158,21 @@ class ServerApiTest {
         assertFalse(navidrome.removeFromPlaylist("pl1", 1, "s3"))
     }
 
+    /** Olaf 12.11.2026: „wie kann ich playlists umbenennen?“ – Emby/Jellyfin save the item with its new name, Navidrome updatePlaylist. */
+    @Test
+    fun playlistsCanBeRenamed() {
+        answers["/emby/Users/u1/Items/epl"] = """{"Id":"epl","Name":"Alt","Type":"Playlist"}"""
+        answers["/emby/Items/epl"] = ""
+        assertTrue(MediaBrowserServer(ServerKind.Emby, base, "u1", "tok").renamePlaylist("epl", "Solarpunk"))
+        val save = seen.last()
+        assertEquals("/emby/Items/epl", save.first.substringBefore('?'))
+        assertEquals("POST", save.second[":method"])
+
+        answers["/rest/updatePlaylist"] = """{"subsonic-response":{"status":"ok"}}"""
+        assertTrue(SubsonicServer(base, "test", "pw").renamePlaylist("pl1", "Neu & gut"))
+        assertTrue(seen.last().first.let { it.startsWith("/rest/updatePlaylist") && it.contains("playlistId=pl1") && it.contains("name=Neu") })
+    }
+
     /** Card 6088ff17: a playlist itself goes – Emby/Jellyfin as an item (DELETE /Items/{id}), Navidrome with deletePlaylist. */
     @Test
     fun playlistsGo() {
