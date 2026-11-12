@@ -2125,7 +2125,12 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 # Michelle 11.11.: a magnifier like the other empty pages (Music too); a folder is not „dein Server“.
                 where = (_("In deinen Ordnern nichts zu „{q}“.", q=q) if getattr(self.server, "kind", "") == "local"
                          else _("Auf deinem Server nichts zu „{q}“.", q=q))
-                box.append(Adw.StatusPage(icon_name="system-search-symbolic", title=_("Keine Treffer"), description=GLib.markup_escape_text(where)))
+                if PRIVAT:
+                    # Michelle 12.11. (gap 28/29): with the internet's hits below, the big status page was squeezed to a cut-off
+                    # magnifier – one quiet line instead, like Music above its other sections.
+                    box.append(Gtk.Label(label=where, xalign=0, wrap=True, css_classes=["dim"], margin_start=28, margin_end=28, margin_top=6, margin_bottom=10))
+                else:
+                    box.append(Adw.StatusPage(icon_name="system-search-symbolic", title=_("Keine Treffer"), description=GLib.markup_escape_text(where)))
             # Michelle 11.11. (card bc1257a8): in Music the artists come first, round, then albums, then titles.
             from .widgets import shelf
             if r.artists:
