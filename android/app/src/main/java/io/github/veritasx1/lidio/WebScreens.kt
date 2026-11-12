@@ -359,13 +359,17 @@ fun Track.asHit(server: MusicServer) = WebHit(path ?: Variant.watch(id), title, 
 
 /** Album/playlist from the internet: the App Store's ↓ in the navigation bar loads all its titles; a ring while they come in. */
 @Composable
-fun WebListButton(hits: List<WebHit>, state: AppState? = null, playlist: String? = null, cover: String? = null) {
+fun WebListButton(hits: List<WebHit>, state: AppState? = null, playlist: String? = null, cover: String? = null,
+                  /** Card 3130d2bc (Olaf: „Alle laden“ on Leaf Dog – Photosynthesis landed on the phone, not on the server): an
+                   *  album offers the same choice as a playlist – phone, or the server, where it comes as this album. */
+                  album: Album? = null) {
     val ink = Ink
     val context = LocalContext.current
     val jobs = hits.mapNotNull { WebDownloads.jobFor(it.key) }
     val done = jobs.count { it.state == WebJob.State.Done }
     val busy = jobs.any { it.state == WebJob.State.Waiting || it.state == WebJob.State.Loading || it.state == WebJob.State.Converting }
-    val search = playlist?.let { ListToServer.searching[it] }
+    val name = playlist ?: album?.title
+    val search = name?.let { ListToServer.searching[it] }
     // Olaf 05.10.2026: a list that is loading can be stopped – a tap asks, like the server lists' button.
     var asking by remember { mutableStateOf(false) }
     if (asking) Ask(tr("Laden abbrechen?"), tr("Was schon geladen ist, bleibt auf dem Telefon."), tr("Laden stoppen"), onYes = {
@@ -377,7 +381,7 @@ fun WebListButton(hits: List<WebHit>, state: AppState? = null, playlist: String?
     // Card 55744d14 (Olaf 06.10.2026): a playlist from the internet can come along as a playlist on the own server – switch on
     // by default. Only where the own server can take it (Emby/Jellyfin with the LiDio-Lader).
     val account = state?.account
-    val canServer = playlist != null && Variant.PRIVATE && account != null && (account.kind == ServerKind.Emby || account.kind == ServerKind.Jellyfin)
+    val canServer = name != null && Variant.PRIVATE && account != null && (account.kind == ServerKind.Emby || account.kind == ServerKind.Jellyfin)
     var choosing by remember { mutableStateOf(false) }
     // Card 492deb31: "Nur über WLAN laden" is on from the start – on mobile data the server's titles waited silently. Off WLAN the
     // sheet says so and lets them come over mobile data now (the same switch as in the settings).
@@ -388,20 +392,22 @@ fun WebListButton(hits: List<WebHit>, state: AppState? = null, playlist: String?
     // playlist and its titles landed on the server. Now two buttons: onto the phone only (what the server has comes from there, the
     // rest from the internet – nothing changes on the server), and the server's own one: playlist in this order with picture, the
     // missing titles into the library through the LiDio-Lader.
-    if (choosing && state != null && playlist != null) MenuSheet(tr("Laden"), playlist, { choosing = false }) {
+    val albumHits = if (album != null) hits.map { it.copy(album = album.title) } else hits
+    if (choosing && state != null && name != null) MenuSheet(tr("Laden"), name, { choosing = false }) {
         if (waitsForWifi) ListRow(tr("Auch über Mobilfunk laden"), tr("Sonst wartet es auf WLAN"), height = 60.dp,
             trailing = { IosSwitch(mobile, tr("Auch über Mobilfunk laden")) { mobile = it } })
         MenuRow(tr("Alle {size} aufs Telefon laden", "size" to hits.size), Symbol.Downloaded) {
             choosing = false
             if (waitsForWifi && mobile) Offline.allowMobile(context)
-            ListToServer.start(context, state, playlist, cover, hits, toServer = false)
+            ListToServer.start(context, state, name, cover, albumHits, toServer = false)
         }
-        MenuRow(tr("Auf den Server übernehmen"), Symbol.Plus, last = true) {
+        MenuRow(if (album != null) tr("Auf den Server laden") else tr("Auf den Server übernehmen"), Symbol.Server, last = true) {
             choosing = false
             if (waitsForWifi && mobile) Offline.allowMobile(context)
-            ListToServer.start(context, state, playlist, cover, hits, toServer = true)
+            ListToServer.start(context, state, name, cover, albumHits, toServer = true, asPlaylist = album == null, albumArtist = album?.artist)
         }
-        Label(tr("„Auf den Server übernehmen“ legt die Playlist in dieser Reihenfolge und mit Bild auf deinem Server an und lädt fehlende Titel über den LiDio-Lader in deine Mediathek – und aufs Telefon."),
+        Label(if (album != null) tr("„Auf den Server laden“ holt die Titel, die dein Server noch nicht hat, über den LiDio-Lader als Album „{album}“ in deine Mediathek – und aufs Telefon.", "album" to album.title)
+            else tr("„Auf den Server übernehmen“ legt die Playlist in dieser Reihenfolge und mit Bild auf deinem Server an und lädt fehlende Titel über den LiDio-Lader in deine Mediathek – und aufs Telefon."),
             13f, color = Ink.secondary, lines = 10, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
     }
     Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, enabled = search == null && (busy || done < hits.size)) {
@@ -496,8 +502,9 @@ object ListToServer {
     val searching = androidx.compose.runtime.mutableStateMapOf<String, Pair<Int, Int>>()
 
     /** [toServer] false: only onto the phone – the server is only asked what it has, nothing is made or loaded there (card baed7aed). */
-    fun start(context: android.content.Context, state: AppState, name: String, cover: String?, hits: List<WebHit>, toServer: Boolean) {
-        val asPlaylist = toServer
+    fun start(context: android.content.Context, state: AppState, name: String, cover: String?, hits: List<WebHit>, toServer: Boolean,
+              /** false: an album (card 3130d2bc) – no playlist on the server, the titles come as that album. */
+              asPlaylist: Boolean = toServer, albumArtist: String? = null) {
         val account = state.account ?: return
         if (name in searching) return
         state.notice = tr("Sucht die Titel auf deinem Server …")
@@ -531,7 +538,8 @@ object ListToServer {
                     // The missing ones into the library – in ascending order, so each lands at its place in the playlist.
                     if (lader) missing.forEach { i ->
                         val line = "${i + 1} · ${hits[i].artist} – ${hits[i].title}"
-                        runCatching { Lader.load(account, address, hits[i], made?.id, if (made != null) line else null, if (made != null) i + 1 else null) }
+                        runCatching { Lader.load(account, address, hits[i], made?.id, if (made != null) line else null, if (made != null) i + 1 else null,
+                            albumArtist = albumArtist, track = if (!asPlaylist) i + 1 else null) }
                     }
                     // Card 492deb31: "Nur über WLAN laden" holds the internet's titles as well, so all of them wait.
                     val waiting = !WebDownloads.mayLoad(context)
@@ -670,8 +678,12 @@ object AlbumGaps {
 
 /** Above the playlist when titles are missing: how many, and (LiDio privat) "Alle laden". */
 @Composable
-fun MissingHeader(state: AppState, missing: List<String>) {
+fun MissingHeader(state: AppState, missing: List<String>,
+                  /** Card 3130d2bc (Olaf: „der hinweis … sollte dann auch dem knopf entsprechen“): the button loads what the line says
+                   *  is missing onto the server – into this playlist at its place, or into this album with its number. */
+                  playlistId: String? = null, album: Album? = null) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf<String?>(null) }
     // Covers and lengths of the missing titles come in at once, one after the other, in the background (card 02ec07ef).
     LaunchedEffect(missing) {
@@ -679,20 +691,56 @@ fun MissingHeader(state: AppState, missing: List<String>) {
             if (MissingHits.known(context, line) == null) { withContext(Dispatchers.IO) { MissingHits.find(context, line) }; MissingTick.value.intValue++ }
         }
     }
+    // Whether the own server can take them (Emby/Jellyfin with the LiDio-Lader) – else the button says honestly: onto the phone.
+    val account = state.account
+    var lader by remember(account?.id) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(account?.id, state.address) {
+        lader = if (!Variant.PRIVATE || account == null || (account.kind != ServerKind.Emby && account.kind != ServerKind.Jellyfin)) false
+            else withContext(Dispatchers.IO) { runCatching { Lader.available(account, state.address) }.getOrDefault(false) }
+    }
+    val toServer = lader == true
+    val web = remember { Variant.webServer(context) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Label("${missing.size} " + (if (missing.size == 1) tr("Titel fehlt") else tr("Titel fehlen")) + tr(" auf dem Server") +
-            if (Variant.PRIVATE) tr(" – Server grau, mit ↓ zum Laden") else tr(" – grau"), 13f, color = Ink.secondary, lines = 2, modifier = Modifier.weight(1f))
-        // Michelle 11.11.: "In der Warteschlange" stayed for good, though both titles were loaded long since – once queued, the
-        // label follows the downloads themselves: how many are loaded, then "Geladen".
-        val shown = if (asking != QUEUED) asking ?: tr("Alle laden") else {
-            WebDownloads.jobs
-            val states = missing.mapNotNull { MissingHits.known(context, it) }.map { t -> WebDownloads.jobFor(Variant.key(t.path ?: Variant.watch(t.id)))?.state }
-            val done = states.count { it == WebJob.State.Done }
-            if (states.isNotEmpty() && done == states.size) tr("Geladen") else tr("{done} von {total} geladen", "done" to done, "total" to missing.size)
+            if (!Variant.PRIVATE) tr(" – grau") else if (toServer) tr(" – Server grau, mit ↓ zum Laden") else tr(" – grau, mit ↓ aufs Telefon"),
+            13f, color = Ink.secondary, lines = 2, modifier = Modifier.weight(1f))
+        // Michelle 11.11.: "In der Warteschlange" stayed for good – once queued, the label follows the jobs themselves.
+        val shown = if (asking != QUEUED) asking ?: (if (toServer) tr("Alle auf den Server") else tr("Alle aufs Telefon")) else {
+            WebDownloads.jobs; Offline.revision.intValue
+            val keys = missing.mapNotNull { MissingHits.known(context, it) }.map { t -> Variant.key(t.path ?: Variant.watch(t.id)) }
+            val done = if (toServer) keys.count { Lader.jobs[it]?.first == "fertig" } else keys.count { WebDownloads.jobFor(it)?.state == WebJob.State.Done }
+            if (keys.isNotEmpty() && done == keys.size) (if (toServer) tr("Auf dem Server") else tr("Geladen"))
+            else if (toServer) tr("{done} von {total} auf dem Server", "done" to done, "total" to missing.size)
+            else tr("{done} von {total} geladen", "done" to done, "total" to missing.size)
         }
-        if (Variant.PRIVATE) Label(shown, 15f, 400, LiRed, Modifier.clickable(role = Role.Button, enabled = asking == null) {
+        if (Variant.PRIVATE && lader != null) Label(shown, 15f, 400, LiRed, Modifier.clickable(role = Role.Button, enabled = asking == null) {
             asking = tr("Sucht …")
-            WebDownloads.addSearched(context, missing.map(MissingNote::wanted)) { done, total -> asking = if (done < total) "$done/$total" else QUEUED }
+            if (!toServer) {
+                WebDownloads.addSearched(context, missing.map(MissingNote::wanted)) { done, total -> asking = if (done < total) "$done/$total" else QUEUED }
+                return@clickable
+            }
+            val a = account ?: return@clickable
+            val address = state.address.ifEmpty { a.address }
+            scope.launch {
+                var failed: Throwable? = null
+                missing.forEachIndexed { i, line ->
+                    withContext(Dispatchers.IO) {
+                        val t = MissingHits.known(context, line) ?: MissingHits.find(context, line)
+                        val w = web
+                        if (t != null && w != null) {
+                            val hit = t.asHit(w).let { h -> if (album != null) h.copy(album = album.title) else h }
+                            val place = MissingNote.position(line)
+                            runCatching { Lader.load(a, address, hit, playlistId, line, if (playlistId != null) place else null,
+                                albumArtist = album?.artist, track = if (album != null) place else null) }.onFailure { failed = it }
+                        }
+                    }
+                    asking = "${i + 1}/${missing.size}"
+                }
+                Lader.app?.let { Lader.followJobs(it, a, address) }
+                asking = QUEUED
+                state.notice = failed?.let { tr("Auf den Server laden ging nicht: {why}", "why" to (it.message ?: tr("Unbekannter Fehler"))) }
+                    ?: io.github.veritasx1.lidio.i18n.trn("Der LiDio-Lader holt {n} Titel in deine Mediathek.", "Der LiDio-Lader holt {n} Titel in deine Mediathek.", missing.size)
+            }
         }.padding(start = 12.dp))
     }
 }

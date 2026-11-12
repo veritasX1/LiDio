@@ -826,6 +826,23 @@ class ScreensTest {
         compose.onNodeWithText("Tippe auf ★.", substring = true).assertExists()
     }
 
+    /** Card 3130d2bc (Olaf: Leaf Dog – Photosynthesis landed on the phone, not on the server): the ↓ of an album from the internet
+     *  offers the server like a playlist's, and says it comes as this album. */
+    @Test
+    fun anAlbumFromTheInternetCanGoOntoTheServer() {
+        val accounts = Accounts(context)
+        accounts.save(Account("test", ServerKind.Emby, "http://test", "test", "geheim", "Emby (Test)"))
+        val state = AppState(accounts, Playback(context)) { server }.apply { probe = { _, _ -> true }; modern = false }
+        val album = Album("w1", "Photosynthesis", "Leaf Dog")
+        val hits = listOf(WebHit("https://music.youtube.com/watch?v=aaaaaaaaaaa", "Erstes Blatt", "Leaf Dog"),
+            WebHit("https://music.youtube.com/watch?v=bbbbbbbbbbb", "Zweites Blatt", "Leaf Dog"))
+        compose.setContent { LiDioTheme(dark = false) { WebListButton(hits, state, album = album) } }
+        compose.onNodeWithContentDescription("Alle 2 laden").performClick()
+        compose.onNodeWithText("Alle 2 aufs Telefon laden").assertExists()
+        compose.onNodeWithText("Auf den Server laden").assertExists()
+        compose.onNodeWithText("als Album „Photosynthesis“", substring = true).assertExists()
+    }
+
     /** Card f33cfee4 (Michelle 11.11., 200 %): the row grows with the text – the subtitle stays whole inside it – and a large title
      *  with buttons beside it keeps its whole word. */
     @Test

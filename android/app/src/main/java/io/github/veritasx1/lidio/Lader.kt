@@ -94,7 +94,10 @@ object Lader {
 
     /** Hands a title to the Lader (blocking); afterwards its state is followed with poll(). true: sent now; false: it is on its way
      *  already (Michelle 11.11.: the import said "2 von 2" while nothing had reached the Lader). */
-    fun load(account: Account, address: String, hit: WebHit, playlistId: String? = null, line: String? = null, position: Int? = null): Boolean {
+    fun load(account: Account, address: String, hit: WebHit, playlistId: String? = null, line: String? = null, position: Int? = null,
+             /** Card 3130d2bc (Olaf: an album from the internet belongs on the server as an album): its artist and the title's
+              *  number on it – the Lader writes them into the tags, so the library files it under that album. */
+             albumArtist: String? = null, track: Int? = null): Boolean {
         // One job per title while it runs: a second tap or a second screen does not send it again. Michelle 11.11.: once done it
         // may go again – the title may have been deleted since, or it is wanted in another playlist.
         if (running(hit.key)) return false
@@ -104,6 +107,7 @@ object Lader {
         val artist = w?.artist?.takeIf { it.isNotEmpty() && !it.equals(w.title, ignoreCase = true) } ?: hit.artist
         val body = JSONObject().put("url", hit.url).put("artist", artist).put("title", w?.title ?: hit.title)
             .put("album", hit.album ?: "").put("playlistId", playlistId).put("line", line).put("position", position)
+            .put("albumartist", albumArtist).put("track", track)
         val id = JSONObject(request("$b/laden", account, body.toString())).getString("id")
         ids[hit.key] = id; jobs[hit.key] = "wartet" to ""
         app?.let { followJobs(it, account, address) }

@@ -862,7 +862,7 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
     }
     var ground by remember(route.id) { mutableStateOf<Color?>(null) }
     val trailing: (@Composable () -> Unit)? = load.value?.takeIf { server.kind != ServerKind.Local }?.let { {
-        if (server.kind == ServerKind.Web) WebListButton(it.second.filter { t -> !state.playback.isUnavailable(t) }.map { t -> t.asHit(server) })
+        if (server.kind == ServerKind.Web) WebListButton(it.second.filter { t -> !state.playback.isUnavailable(t) }.map { t -> t.asHit(server) }, state, album = it.first)
         else DownloadButton(state, server, it.second, it.first.title) } }
     PageFrame(state, modern, ground, trailing, title = load.value?.first?.title ?: "") {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
@@ -889,7 +889,7 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
                 item { Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(0.5.dp).background(ink.separator)) }
                 // Card c569f2c1: an incomplete album shows what the server lacks, grey at its place (LiDio privat).
                 val gaps = if (discs) emptyList() else gapsOf.value.missing
-                if (gaps.isNotEmpty()) item { MissingHeader(state, gaps) }
+                if (gaps.isNotEmpty()) item { MissingHeader(state, gaps, album = album) }
                 val rows = withMissing(tracks, gaps)
                 fun queue(): List<Track> = rows.mapNotNull { r -> if (r is Track) r else MissingHits.known(context, r as String) }
                 itemsIndexed(rows, key = { i, r -> if (r is Track) r.id else "m$i-$r" }) { i, r ->
@@ -1186,7 +1186,7 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                 }
                 // Card f23bb4f0: what the server lacks stands in its place, greyed, like an unavailable title in Apple Music.
                 val rows = withMissing(tracks, playlist.missing)
-                if (playlist.missing.isNotEmpty()) item { MissingHeader(state, playlist.missing) }
+                if (playlist.missing.isNotEmpty()) item { MissingHeader(state, playlist.missing, playlistId = playlist.id) }
                 // Olaf 05.10.2026: the playlist plays through in its order – server titles and the missing ones that
                 // were found in the internet or loaded onto the phone; the rest is skipped.
                 fun queue(): List<Track> = rows.mapNotNull { r -> if (r is Track) r else MissingHits.known(context, r as String) }
