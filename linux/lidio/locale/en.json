@@ -1325,5 +1325,13 @@
  "„Zuletzt gehört“ und was dein Server als gespielt zählt": "“Recently heard” and what your server counts as played",
  "Öffnen": "Open",
  "Beim Antippen: {action}": "On Tap: {action}",
- "Antippen von „{name}“: {action}": "Tapping “{name}”: {action}"
+ "Antippen von „{name}“: {action}": "Tapping “{name}”: {action}",
+ "Titelinfos": "Song Info",
+ "Titelinfo|Titel": "Title",
+ "Albuminterpret": "Album Artist",
+ "Nummer": "Number",
+ "Jahr": "Year",
+ "Dauer": "Duration",
+ "Format": "Format",
+ "Liegt": "Stored"
 }

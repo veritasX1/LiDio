@@ -1325,5 +1325,13 @@
  "„Zuletzt gehört“ und was dein Server als gespielt zählt": "« Écoutés récemment » et ce que votre serveur compte comme joué",
  "Öffnen": "Ouvrir",
  "Beim Antippen: {action}": "Au toucher : {action}",
- "Antippen von „{name}“: {action}": "Toucher « {name} » : {action}"
+ "Antippen von „{name}“: {action}": "Toucher « {name} » : {action}",
+ "Titelinfos": "Infos sur le titre",
+ "Titelinfo|Titel": "Titre",
+ "Albuminterpret": "Artiste de l’album",
+ "Nummer": "Numéro",
+ "Jahr": "Année",
+ "Dauer": "Durée",
+ "Format": "Format",
+ "Liegt": "Emplacement"
 }

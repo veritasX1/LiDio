@@ -9,6 +9,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -104,6 +108,8 @@ fun TrackMenu(state: AppState, server: MusicServer, track: Track, remove: Pair<S
     val ink = Ink
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var info by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (info) { TrackInfo(state, server, track, onClose); return }
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
         Column(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(14.dp)).background(ink.elevated)) {
             Column(Modifier.padding(16.dp)) {
@@ -112,6 +118,8 @@ fun TrackMenu(state: AppState, server: MusicServer, track: Track, remove: Pair<S
             }
             Box(Modifier.fillMaxWidth().height(0.5.dp).background(ink.separator))
             ListRow(tr("Als Nächstes spielen"), onClick = { state.playback.playNext(server, track); onClose() }, trailing = { SymbolIcon(Symbol.PlayNext, ink.label, 20.dp) })
+            // Michelle 12.11. (Apple-Music abgleich, gap 9): „Titelinfos“ – what the title is and where it is.
+            ListRow(tr("Titelinfos"), onClick = { info = true }, trailing = { SymbolIcon(Symbol.Note, ink.label, 20.dp) })
             ListRow(tr("Zuletzt spielen"), onClick = { state.playback.addToQueue(server, track); onClose() }, trailing = { SymbolIcon(Symbol.PlayLast, ink.label, 20.dp) })
             var picking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             var mixing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -152,5 +160,37 @@ fun TrackMenu(state: AppState, server: MusicServer, track: Track, remove: Pair<S
                     trailing = { SymbolIcon(Symbol.Trash, Red, 20.dp) })
             }
         }
+    }
+}
+
+
+/** „Titelinfos“ like Music's „Informationen“: name, artist, album, year, length, format, size, and where the title is. */
+@Composable
+fun TrackInfo(state: AppState, server: MusicServer, track: Track, onClose: () -> Unit) {
+    val ink = Ink
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val (full, _) = rememberLoad(track.id, server) { runCatching { server.track(track.id) }.getOrNull() ?: track }
+    val t = full.value ?: track
+    val onPhone = state.account?.let { Offline.stored(context, it.id, t) } != null || WebDownloads.fileFor(t) != null
+    val rows = listOfNotNull(
+        io.github.veritasx1.lidio.i18n.trc("Titelinfo", "Titel") to t.title, tr("Interpret") to t.artist, t.album.takeIf { it.isNotBlank() }?.let { tr("Album") to it },
+        (t.albumArtist?.takeIf { it.isNotBlank() && it != t.artist })?.let { tr("Albuminterpret") to it },
+        t.number?.let { tr("Nummer") to (t.disc?.takeIf { d -> d > 1 }?.let { d -> "$d-$it" } ?: it.toString()) },
+        t.year?.let { tr("Jahr") to it.toString() },
+        t.duration.takeIf { it > 0 }?.let { tr("Dauer") to duration(it) },
+        t.suffix?.takeIf { it.isNotBlank() }?.let { tr("Format") to it.uppercase() },
+        t.size.takeIf { it > 0 }?.let { tr("Größe") to mb(it) },
+        tr("Liegt") to listOfNotNull(if (onPhone) tr("auf dem Handy") else null,
+            if (server.kind != ServerKind.Web && server.kind != ServerKind.Local) tr("auf dem Server") else null,
+            if (server.kind == ServerKind.Web || t.path?.startsWith("https://") == true) tr("im Netz") else null).joinToString(", "))
+    MenuSheet(tr("Titelinfos"), t.title, onClose) {
+        rows.forEachIndexed { i, (k, v) ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).semantics(mergeDescendants = true) { }) {
+                Label(k, 15f, color = ink.secondary, modifier = Modifier.width(110.dp))
+                Label(v, 15f, lines = 3, modifier = Modifier.weight(1f))
+            }
+            if (i < rows.size - 1) Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(0.5.dp).background(ink.separator))
+        }
+        Spacer(Modifier.height(8.dp))
     }
 }
