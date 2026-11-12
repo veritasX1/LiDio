@@ -600,7 +600,6 @@
  "öffentliche Fassung": "public version",
  "„Immer im Vordergrund“: Rechtsklick in die Titelleiste des Fensters (Alt+Leertaste) → „Immer im Vordergrund“.": "“Always on top”: right-click the window’s title bar (Alt+Space) → “Always on Top”.",
  "„Jetzt läuft“ nach unten wischen schließt es.": "Swipe Now Playing down to close it.",
- "„Modern“ sieht aus wie Musik unter iOS 26: Glas, schwebende Leiste, Suche als eigener Knopf. ": "“Modern” looks like Music on iOS 26: glass, floating bar, search as its own button. ",
  "„Original“ spielt die Datei, wie sie auf dem Server liegt. Kleinere Werte lässt der Server umrechnen – das spart Datenvolumen.": "“Original” plays the file as it is on the server. Smaller values let the server convert it – that saves data.",
  "„Unterwegs“ ist eine zweite Adresse für außer Haus (zum Beispiel deine lisoftware.de-Adresse). Im WLAN nimmt LiDio die schnelle Adresse, sonst die zweite – von selbst.": "“On the go” is a second address for outside your home (e.g. your dynamic DNS address). On Wi-Fi LiDio takes the fast address, otherwise the second – by itself.",
  "„{name}“ angeheftet – oben in der Mediathek.": "“{name}” pinned – at the top of the library.",
@@ -1402,5 +1401,6 @@
  "Was darin ist und später dazukommt, liegt auch auf diesem Computer.": "What is in it, and what comes in later, is kept on this computer too.",
  "Mediathek bearbeiten": "Edit Library",
  "Was in der Seitenleiste unter „Mediathek“ steht.": "What shows in the sidebar under “Library”.",
- "Mediathek bearbeiten …": "Edit Library…"
+ "Mediathek bearbeiten …": "Edit Library…",
+ "„Modern“ sieht aus wie Musik unter iOS 27: Glas, schwebende Leiste, Suche als eigener Knopf. ": "“Modern” looks like Music on iOS 27: glass, floating bar, search as its own button. "
 }

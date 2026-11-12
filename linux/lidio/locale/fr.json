@@ -600,7 +600,6 @@
  "öffentliche Fassung": "version publique",
  "„Immer im Vordergrund“: Rechtsklick in die Titelleiste des Fensters (Alt+Leertaste) → „Immer im Vordergrund“.": "« Toujours au premier plan » : clic droit sur la barre de titre de la fenêtre (Alt+Espace) → « Toujours au premier plan ».",
  "„Jetzt läuft“ nach unten wischen schließt es.": "Balayer « À l’écoute » vers le bas le ferme.",
- "„Modern“ sieht aus wie Musik unter iOS 26: Glas, schwebende Leiste, Suche als eigener Knopf. ": "« Moderne » ressemble à Musique sous iOS 26 : verre, barre flottante, recherche en bouton séparé. ",
  "„Original“ spielt die Datei, wie sie auf dem Server liegt. Kleinere Werte lässt der Server umrechnen – das spart Datenvolumen.": "« Original » lit le fichier tel qu’il est sur le serveur. Des valeurs plus petites le font convertir par le serveur – cela économise des données.",
  "„Unterwegs“ ist eine zweite Adresse für außer Haus (zum Beispiel deine lisoftware.de-Adresse). Im WLAN nimmt LiDio die schnelle Adresse, sonst die zweite – von selbst.": "« En déplacement » est une seconde adresse pour l’extérieur (p. ex. votre adresse DNS dynamique). Sur le Wi-Fi, LiDio prend l’adresse rapide, sinon la seconde – automatiquement.",
  "„{name}“ angeheftet – oben in der Mediathek.": "« {name} » épinglé – en haut de la bibliothèque.",
@@ -1402,5 +1401,6 @@
  "Was darin ist und später dazukommt, liegt auch auf diesem Computer.": "Ce qu’il contient, et ce qui s’y ajoute, est aussi gardé sur cet ordinateur.",
  "Mediathek bearbeiten": "Modifier la bibliothèque",
  "Was in der Seitenleiste unter „Mediathek“ steht.": "Ce qui figure dans la barre latérale sous « Bibliothèque ».",
- "Mediathek bearbeiten …": "Modifier la bibliothèque…"
+ "Mediathek bearbeiten …": "Modifier la bibliothèque…",
+ "„Modern“ sieht aus wie Musik unter iOS 27: Glas, schwebende Leiste, Suche als eigener Knopf. ": "« Moderne » ressemble à Musique sous iOS 27 : verre, barre flottante, recherche en bouton séparé. "
 }

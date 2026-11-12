@@ -1836,7 +1836,7 @@ fun ServersScreen(state: AppState) {
                         }
                     }
                 }
-                Label(tr("„Modern“ sieht aus wie Musik unter iOS 26: Glas, schwebende Leiste, Suche als eigener Knopf. ") +
+                Label(tr("„Modern“ sieht aus wie Musik unter iOS 27: Glas, schwebende Leiste, Suche als eigener Knopf. ") +
                     if (w.mode) tr("Der Blitz unten in „Jetzt läuft“ wechselt in die Winamp-Ansicht, der Blitz im Winamp-Fenster wieder zurück. LiDio merkt sich, welche Ansicht du zuletzt hattest.")
                     else tr("Mit dem Winamp-Modus bekommt „Jetzt läuft“ einen Blitz für die Ansicht im Stil von Winamp 2."),
                     13f, color = ink.secondary, lines = 3, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 20.dp))
