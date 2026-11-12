@@ -458,8 +458,29 @@ class GlassBox(Gtk.Box):
     def _calm(self):
         self._calm_timer = None
         self.busy = False
+        self._start_fade()
         self.queue_draw()
         return False
+
+    level = 0.0        # 0 = full glass, 1 = the plain tint while scrolling – moved there softly
+
+    def _start_fade(self):
+        if getattr(self, "_fade_id", None) is None:
+            self._fade_last = None
+            self._fade_id = self.add_tick_callback(self._fade)
+
+    def _fade(self, _w, clock):
+        now = clock.get_frame_time() / 1e6
+        dt = 1 / 60 if self._fade_last is None else min(0.1, now - self._fade_last)
+        self._fade_last = now
+        target = 1.0 if self.busy else 0.0
+        step = dt / (0.15 if target > self.level else 0.35)       # in quickly, back slowly
+        self.level = min(target, self.level + step) if target > self.level else max(target, self.level - step)
+        self.queue_draw()
+        if self.level == target:
+            self._fade_id = None
+            return False
+        return True
 
     def set_source(self, source):
         """What the glass shows – may come later than the glass (the sidebar is made before the content, card a9a752f0)."""
@@ -474,12 +495,18 @@ class GlassBox(Gtk.Box):
         # Michelle 11.11. (Olaf: „der inhalt hängt beim scrollen hinterher“): with glass 48–55 frames/s while scrolling, without 60.
         # While the content behind changes frame by frame, the glass draws no content – only its denser tint, sheen and edge – and
         # comes back in full 0.18 s after the last change.
+        # Olaf 12.11.: „unter ubuntu springt der glas effekt von aus zu an immer hin und her. das nervt tierisch“ – any small
+        # change behind (a ring, a cover coming in) flipped it for 0.18 s. Now only lasting movement counts (scrolling: at least
+        # 6 changes within 0.25 s), it stays calm for 0.6 s after, and the change is a soft fade (see _fade), never a jump.
         now = GLib.get_monotonic_time()
-        if now - getattr(self, "_last_change", 0) < 50_000:
+        recent = [t for t in getattr(self, "_changes", []) if now - t < 250_000] + [now]
+        self._changes = recent[-12:]
+        if len(recent) >= 6:
             self.busy = True
             if getattr(self, "_calm_timer", None):
                 GLib.source_remove(self._calm_timer)
-            self._calm_timer = GLib.timeout_add(180, self._calm)
+            self._calm_timer = GLib.timeout_add(600, self._calm)
+            self._start_fade()
         self._last_change = now
         self.queue_draw()
         if self.busy:
@@ -540,13 +567,18 @@ class GlassBox(Gtk.Box):
         r = h / 2 if self.radius is None else self.radius
         rr = Gsk.RoundedRect(); rr.init_from_rect(rect, r)
         s.push_rounded_clip(rr)
-        if self.busy:
+        if self.level >= 0.999:
             # Scrolling: no content behind, the tint alone (dense enough to read), sheen and edge below as usual.
             a = max(0.82, self.tint_alpha or 0)
             tint = Gdk.RGBA(); tint.parse(f"rgba(44,44,46,{a:.3f})" if self.dark else f"rgba(250,250,252,{a:.3f})")
             s.append_color(tint, rect)
             self._sheen_and_edge(s, rect, rr, h)
             return
+        if self.level > 0.001:
+            # On the way: the glass as usual, the scrolling tint laid over it in part (drawn after the content, see _glass_end).
+            self._fading = self.level
+        else:
+            self._fading = 0.0
         # More colour, like Kyant's glass (saturation 1.5): standard luminance weights.
         sat, lr, lg, lb = 1.5, 0.2126, 0.7152, 0.0722
         m = [lr * (1 - sat) + sat, lr * (1 - sat), lr * (1 - sat), 0,
@@ -580,6 +612,11 @@ class GlassBox(Gtk.Box):
         a = max(self.tint_alpha if self.tint_alpha is not None else (0.55 if self.dark else 0.6), self.least_tint or 0)   # until the first measurement
         tint = Gdk.RGBA(); tint.parse(f"rgba(44,44,46,{a:.3f})" if self.dark else f"rgba(255,255,255,{a:.3f})")
         s.append_color(tint, rect)
+        if getattr(self, "_fading", 0.0) > 0:
+            # Fading towards the scrolling tint: it covers the content in part, by how far the fade has come.
+            b = max(0.82, self.tint_alpha or 0) * self._fading
+            over = Gdk.RGBA(); over.parse(f"rgba(44,44,46,{b:.3f})" if self.dark else f"rgba(250,250,252,{b:.3f})")
+            s.append_color(over, rect)
         self._sheen_and_edge(s, rect, rr, h)
 
     def _sheen_and_edge(self, s, rect, rr, h):
