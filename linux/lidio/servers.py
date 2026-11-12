@@ -197,6 +197,17 @@ def mistaken(j):
         (j.get("Name") or "").strip().lower() not in VARIOUS_NAMES
 
 
+def _primary(j, fallback=True):
+    """Michelle 12.11. (card 06f9b5f1, like Android's "id#tag"): the picture's tag in the cover id – a picture replaced (here, on
+    the server, on the phone) gets a new address, so this computer's cover store loads it again instead of the old one forever."""
+    tag = (j.get("ImageTags") or {}).get("Primary")
+    if tag:
+        return f"{j['Id']}#{tag}"
+    if fallback and j.get("AlbumPrimaryImageTag") and j.get("AlbumId"):
+        return f"{j['AlbumId']}#{j['AlbumPrimaryImageTag']}"
+    return None
+
+
 class MediaBrowser:
     """Emby and Jellyfin. Emby lives under /emby and takes X-Emby-Token; Jellyfin under / with "Authorization: MediaBrowser …"."""
     # Lists stay light: title counts, paths and media data cost Emby seconds (measured on Olaf's server, 05.10.2026).
@@ -236,7 +247,7 @@ class MediaBrowser:
     @staticmethod
     def _track(j):
         artists = j.get("Artists") or []
-        cover = j["Id"] if "Primary" in (j.get("ImageTags") or {}) else (j.get("AlbumId") if j.get("AlbumPrimaryImageTag") else None)
+        cover = _primary(j)
         return Track(j["Id"], j.get("Name") or _("Unbekannt"), ", ".join(artists) or j.get("AlbumArtist") or _("Unbekannt"), j.get("Album") or "",
                      j.get("AlbumId"), int((j.get("RunTimeTicks") or 0) / 10_000_000), j.get("IndexNumber"), j.get("ParentIndexNumber"),
                      j.get("ProductionYear"), cover, bool((j.get("UserData") or {}).get("IsFavorite")))
@@ -244,13 +255,13 @@ class MediaBrowser:
     @staticmethod
     def _artist(j):
         """Card e05d2e1f: no picture for an artist Emby mistook for "Various Artists" (the "VA – Compilations" word cloud)."""
-        return Artist(j["Id"], j.get("Name") or "?", j["Id"] if "Primary" in (j.get("ImageTags") or {}) and not mistaken(j) else None)
+        return Artist(j["Id"], j.get("Name") or "?", _primary(j, fallback=False) if not mistaken(j) else None)
 
     @staticmethod
     def _album(j):
         aa = (j.get("AlbumArtists") or [{}])[0]
         return Album(j["Id"], j.get("Name") or _("Unbekanntes Album"), j.get("AlbumArtist") or aa.get("Name") or _("Unbekannt"), aa.get("Id"),
-                     j.get("ProductionYear"), j["Id"] if "Primary" in (j.get("ImageTags") or {}) else None, (j.get("Genres") or [None])[0],
+                     j.get("ProductionYear"), _primary(j, fallback=False), (j.get("Genres") or [None])[0],
                      j.get("ChildCount") or 0)
 
     def albums(self, order="newest", size=100, offset=0):
@@ -314,7 +325,7 @@ class MediaBrowser:
             a = self._get(f"/Users/{self.user_id}/Items/{artist_id}", Fields="Overview,BackdropImageTags")
             key = "api_key" if self.kind == "emby" else "ApiKey"
             if "Primary" in (a.get("ImageTags") or {}) and not mistaken(a):
-                out["picture"] = self.cover_url(artist_id, 1200)
+                out["picture"] = self.cover_url(_primary(a, fallback=False) or artist_id, 1200)    # the tag: a new picture shows
             elif a.get("BackdropImageTags") and not mistaken(a):
                 out["picture"] = f"{self.base}/Items/{artist_id}/Images/Backdrop/0?maxWidth=1200&quality=90&{key}={self.token}"
             if not mistaken(a):
@@ -379,7 +390,7 @@ class MediaBrowser:
 
     @staticmethod
     def _playlist(j, count=0):
-        return Playlist(j["Id"], j.get("Name") or "Playlist", count, j["Id"] if "Primary" in (j.get("ImageTags") or {}) else None,
+        return Playlist(j["Id"], j.get("Name") or "Playlist", count, _primary(j, fallback=False),
                         MissingNote.read(j.get("Overview")), MissingNote.origin(j.get("Overview")), MIXTAPE in _tags_of(j), OWN_COVER in _tags_of(j))
 
     def playlist(self, playlist_id):
@@ -675,7 +686,9 @@ class MediaBrowser:
         return f"{self.base}/Audio/{track.id}/universal?{q}"
 
     def cover_url(self, cover_id, size=300):
-        return f"{self.base}/Items/{cover_id}/Images/Primary?maxHeight={size}&maxWidth={size}&quality=90&{'api_key' if self.kind == 'emby' else 'ApiKey'}={self.token}"
+        item, _sep, tag = str(cover_id).partition("#")
+        return (f"{self.base}/Items/{item}/Images/Primary?maxHeight={size}&maxWidth={size}&quality=90" + (f"&tag={tag}" if tag else "") +
+                f"&{'api_key' if self.kind == 'emby' else 'ApiKey'}={self.token}")
 
     def album_cover(self, album_id, size=300):
         """An album without its own picture: the embedded cover of one of its titles."""

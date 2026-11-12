@@ -783,11 +783,21 @@ class MoreMixin:
                     else (lambda: self.server.set_playlist_cover(p.id, jpeg, own=True))
                 run(setter,
                     lambda _r: (dlg.close(), self.toast(_("Bild von „{name}“ gesetzt.", name=p.name) if getattr(p, "item_kind", "") == "artist"
-                                                     else _("Cover von „{name}“ gesetzt.", name=p.name)), self.reload_playlists(select=p.id)),
+                                                     else _("Cover von „{name}“ gesetzt.", name=p.name)), self.reload_playlists(select=p.id),
+                                       self._reopen_after_cover(p)),
                     lambda m: (ok.set_sensitive(True), self.toast(m)))
             ok.connect("clicked", apply)
             dlg.present(self)
         Gtk.FileDialog(title=_("Cover aus Bild"), filters=filters).open(self, None, chosen)
+
+    def _reopen_after_cover(self, p):
+        """Michelle 12.11. (06f9b5f1): the open album or artist page shows the new picture at once – built anew in its place."""
+        kind = getattr(p, "item_kind", "playlist")
+        page = self.nav.get_visible_page()
+        if kind not in ("album", "artist") or page is None or page.get_title() != p.name:
+            return
+        self.nav.pop()
+        self.push(self.album_page(p.id) if kind == "album" else self.artist_page(p.id))
 
     def _choose_playlist(self, tracks, source):
         """All titles of a list into another playlist or Mixtape (Android: „Zur Playlist hinzufügen“ of a list) – asks first

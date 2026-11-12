@@ -30,7 +30,11 @@ class Servers(unittest.TestCase):
     def test_emby_track(self):
         t = MediaBrowser._track({"Id": "1", "Name": "Lied", "Artists": ["A", "B"], "Album": "Al", "AlbumId": "9", "RunTimeTicks": 1_850_000_000,
                                   "IndexNumber": 3, "AlbumPrimaryImageTag": "x", "UserData": {"IsFavorite": True}})
-        self.assertEqual((t.artist, t.duration, t.cover_id, t.favorite), ("A, B", 185, "9", True))
+        # Michelle 12.11. (06f9b5f1, like Android): the picture's tag rides along – a replaced picture gets a new address.
+        self.assertEqual((t.artist, t.duration, t.cover_id, t.favorite), ("A, B", 185, "9#x", True))
+        mb = MediaBrowser.__new__(MediaBrowser); mb.base, mb.kind, mb.token = "http://emby", "emby", "k"
+        self.assertIn("/Items/9/Images/Primary?", mb.cover_url(t.cover_id)); self.assertIn("&tag=x&", mb.cover_url(t.cover_id))
+        self.assertNotIn("tag=", mb.cover_url("9"))
 
     def test_emby_artist_taken_for_various_artists(self):
         # Card e05d2e1f: Emby gave an artist the ids and picture of "Various Artists" – no picture, the namesake's on the page.
@@ -38,11 +42,11 @@ class Servers(unittest.TestCase):
         wrong = {"Id": "ar1", "Name": "Die Testtöne", "ImageTags": {"Primary": "x"}, "ProviderIds": va}
         right = {"Id": "ar2", "Name": "Die Testtöne", "ImageTags": {"Primary": "y"}, "ProviderIds": {"MusicBrainzArtist": "0000"}}
         various = {"Id": "ar3", "Name": "Various Artists", "ImageTags": {"Primary": "z"}, "ProviderIds": va}
-        self.assertEqual([MediaBrowser._artist(j).cover_id for j in (wrong, right, various)], [None, "ar2", "ar3"])
+        self.assertEqual([MediaBrowser._artist(j).cover_id for j in (wrong, right, various)], [None, "ar2#y", "ar3#z"])
         m = MediaBrowser("emby", "x:8096", "u", "tok", "dev")
         m._get = lambda path, **q: wrong if path.endswith("/ar1") else {"Items": [wrong, right, various]}
         m._items = lambda **q: []
-        self.assertEqual(m.artist("ar1")[0].cover_id, "ar2")
+        self.assertEqual(m.artist("ar1")[0].cover_id, "ar2#y")
 
     def test_emby_add_music_finds_by_artist_and_album(self):
         # Card a6ffa818: "Stranglers" found nothing in „Musik hinzufügen“ – Emby's title search looks at the names only.
