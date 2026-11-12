@@ -8,7 +8,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -468,8 +468,8 @@ fun LiDioApp(state: AppState) {
                     // Michelle 12.11. (b957ca48, typing in Suchen 25–31 ms per frame; trace: RenderThread ~21 ms, „flush layers“ and
                     // the bars' glass layers every frame): the keyboard lies over the bars – while it is open they are hidden anyway, so
                     // neither the bars nor the page as their glass source are drawn.
-                    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-                    val keyboard = WindowInsets.isImeVisible
+                    // The keyboard's real height (isImeVisible said „open“ under Robolectric, where no keyboard exists).
+                    val keyboard = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
                     val glassSource = !keyboard
                     Box(Modifier.fillMaxSize().then(if (LiquidGlass && glassSource) Modifier.liGlasQuelle(liquid) else Modifier).background(ink.background).then(if (LiquidGlass || !glassSource) Modifier else Modifier.hazeSource(haze))) {
                         androidx.compose.runtime.CompositionLocalProvider(LocalLiGlas provides null) { Screen(state, server, state.stack().lastOrNull()) }
