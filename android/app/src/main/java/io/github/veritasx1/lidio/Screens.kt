@@ -1444,6 +1444,10 @@ fun SearchScreen(state: AppState, server: MusicServer) {
         recent = (listOf(term) + recent.filter { !it.equals(term, true) && !term.startsWith(it, ignoreCase = true) }).take(10)
         recentPrefs.edit().putString("zuletzt", recent.joinToString("\n")).apply()
     }
+    // Michelle 12.11.: only a title the user started from here counts – not the next one the queue moves on to by itself.
+    val started = state.playback.started
+    val startedBefore = remember { intArrayOf(started) }
+    LaunchedEffect(started) { if (started != startedBefore[0]) { startedBefore[0] = started; keep(asked) } }
     val leaving = androidx.compose.runtime.rememberUpdatedState(asked)
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose { if (System.currentTimeMillis() - stoodSince[0] >= 2000) keep(leaving.value) }
@@ -1460,7 +1464,7 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     // Only a change while the page is open (not what already played when it opened).
     val before = remember { arrayOf(playingId, loadingId) }
     LaunchedEffect(playingId, loadingId) {
-        if (playingId != before[0] || loadingId != before[1]) { keyboard?.hide(); focus.clearFocus(); keep(asked) }
+        if (playingId != before[0] || loadingId != before[1]) { keyboard?.hide(); focus.clearFocus() }
         before[0] = playingId; before[1] = loadingId
     }
     // Only a finger dragging the list – focusing the field scrolls it into view by itself, and that must not take the focus away.
@@ -1653,7 +1657,7 @@ fun ServersScreen(state: AppState) {
                 Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
                     all.forEachIndexed { i, account ->
                         ListRow(account.name.ifEmpty { account.address }, if (account.kind == ServerKind.Local) tr("{count} Ordner", "count" to (LocalLibrary.decode(account.address).size))
-                            else "${account.kind.label} · ${account.user}", height = 60.dp,
+                            else listOf(account.kind.label, account.user).filter { it.isNotBlank() }.joinToString(" · "), height = 60.dp,
                             separator = i < all.lastIndex, onClick = { state.use(account) },
                             leading = { SymbolIcon(Symbol.Server, ink.tint, 24.dp) },
                             trailing = { if (account.id == state.account?.id) SymbolIcon(Symbol.Check, ink.tint, 18.dp, weight = 2.4f) })

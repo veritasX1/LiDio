@@ -327,7 +327,12 @@ class Playback(private val context: Context) {
     /** Called before the first song starts – MainActivity asks for notifications there, once (card 8b325217). */
     var beforeFirstPlay: (() -> Unit)? = null
 
+    /** Counts the plays the user started (not the queue moving on) – the search keeps its term on one (card 059d9e4a). */
+    var started by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
     fun play(server: MusicServer, all: List<Track>, start: Int = 0, shuffled: Boolean = false) {
+        started++
         beforeFirstPlay?.invoke(); beforeFirstPlay = null
         val c = controller ?: return
         // Grey titles are left out; the tapped one keeps its place among the rest.
