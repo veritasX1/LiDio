@@ -1655,9 +1655,23 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         """Michelle 12.11. (like Android in LiDio privat): a title from the own server cannot be had because the server is away – the
         same title and the next ones play on from the net, and LiDio says when the server is back."""
         p = self.player
-        if not PRIVAT or p.server is PRIVAT.WEB or p.current is None or _("keine Verbindung zum Server") not in (p.error or ""):
+        if not PRIVAT or p.server is PRIVAT.WEB or p.current is None or getattr(p.server, "kind", "") == "local" or not self.account:
             return False
+        # Michelle 12.11.: not the error's words decide (Emby hanging, starting anew, a timeout look different) – the server itself
+        # is asked: answers it, the error stands; else the music goes on from the net.
         rest = [p.current] + [t for _i, t in p.upcoming()][:15]
+        error, acc = p.error, self.account
+
+        def decided(there):
+            if there:
+                self.toast(error)
+            else:
+                self._continue_from_net(rest)
+        run(lambda: accounts.answers(acc), decided, lambda _m: self.toast(error))
+        return True
+
+    def _continue_from_net(self, rest):
+        p = self.player
         self.toast(_("Dein Server antwortet gerade nicht – LiDio spielt aus dem Netz weiter."))
 
         def first():

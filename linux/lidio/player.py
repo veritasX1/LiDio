@@ -182,7 +182,8 @@ class Player:
         self.loading, self.load_failed = None, None
         local = self.offline.path(t) if self.offline else None
         resolve = getattr(self.server, "resolve", None)
-        if getattr(self.server, "kind", "") == "web" and not local and resolve:
+        is_web = getattr(self.server, "is_web", None)
+        if (getattr(self.server, "kind", "") == "web" or (is_web and is_web(t))) and not local and resolve:
             # Card 567ef35c: an internet title is fetched off the window's thread (it took the window 3 s before), and the
             # play button spins ("Wird geladen") from the click until the first sound – or shows why it did not come.
             self.loading = t.id
@@ -198,11 +199,23 @@ class Player:
             GLib.timeout_add(self.LOAD_LIMIT_MS, self._too_long, token)
         else:
             self._start(token, GLib.filename_to_uri(local) if local else self.server.stream_url(t), play, None)
+            # Michelle 12.11.: Emby hanging gives no error, the title just never sounds – after SERVER_LIMIT_MS that is an error
+            # like any other (and LiDio privat goes on from the net when the server does not answer).
+            if not local and play and getattr(self.server, "kind", "") not in ("local", "web") and not (is_web and is_web(t)):
+                self._sounded = None
+                GLib.timeout_add(self.SERVER_LIMIT_MS, self._server_silent, token)
         threading.Thread(target=self.server.played, args=(t,), daemon=True).start()
         self._changed("track")
         self._maybe_autoplay()
 
     LOAD_LIMIT_MS = 10_000
+    SERVER_LIMIT_MS = 12_000
+
+    def _server_silent(self, token):
+        if token == self._token and getattr(self, "_sounded", None) != token and self.playing:
+            self.error = _("Wiedergabe nicht möglich – ") + _("keine Verbindung zum Server")
+            self.playing = False; self.playbin.set_state(Gst.State.NULL); self._changed("error")
+        return False
 
     def _start(self, token, uri, play, err):
         if token != self._token:
@@ -488,6 +501,8 @@ class Player:
             GLib.timeout_add(60, self._apply_rate)
         elif msg.type == Gst.MessageType.STATE_CHANGED and msg.src == self.playbin:
             _old, new, _pending = msg.parse_state_changed()
+            if new == Gst.State.PLAYING:
+                self._sounded = self._token
             if new == Gst.State.PLAYING and self.loading:
                 # Card 567ef35c: the indicator ends with the first sound; then the next ones are found ahead.
                 netlog.first_sound(self.loading)

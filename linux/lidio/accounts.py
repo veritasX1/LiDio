@@ -92,11 +92,13 @@ def answers(account, address=None):
         if not a:
             continue
         try:
-            urllib.request.urlopen(normal(a) + probe, timeout=1.5)
+            urllib.request.urlopen(normal(a) + probe, timeout=3)
             return True
-        except urllib.error.HTTPError:
-            return True
-        except Exception:      # noqa: BLE001
+        except urllib.error.HTTPError as e:
+            # Michelle 12.11.: Emby hanging or starting anew answers 5xx – that is „away“ for the music, too.
+            if e.code < 500:
+                return True
+        except Exception:      # noqa: BLE001 – no answer, a timeout
             continue
     return False
 

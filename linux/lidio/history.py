@@ -62,3 +62,35 @@ def clear(account_id):
 
 def from_net(track):
     return str(track.id).startswith("http")
+
+
+class Mixed:
+    """Michelle 12.11.: „Zuletzt gehört“ is ONE list, newest on top, the own server's titles and the net's mixed – played as one
+    queue: each title from where it is (the net's through LiDio privat's source, the rest from the own server)."""
+    kind = "mixed"
+
+    def __init__(self, own, web):
+        self.own, self.web = own, web
+        self._urls = getattr(web, "_urls", {})
+
+    def is_web(self, t):
+        return from_net(t)
+
+    def resolve(self, t):
+        return self.web.resolve(t)
+
+    def stream_url(self, t):
+        return self.web.stream_url(t) if from_net(t) else self.own.stream_url(t)
+
+    def cover_url(self, cover_id, size=300):
+        return cover_id if cover_id and str(cover_id).startswith("http") else self.own.cover_url(cover_id, size)
+
+    def played(self, t):
+        (self.web if from_net(t) else self.own).played(t)
+
+    def similar(self, t, count=30):
+        return (self.web if from_net(t) else self.own).similar(t, count)
+
+    def ahead(self, tracks):
+        if hasattr(self.web, "ahead"):
+            self.web.ahead([t for t in tracks if from_net(t)])

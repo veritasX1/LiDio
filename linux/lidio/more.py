@@ -298,8 +298,6 @@ class MoreMixin:
         from .window import PRIVAT, PRIVAT_UI
         acc = (self.account or {}).get("id", "")
         items = history.tracks(acc)
-        own = [t for t in items if not history.from_net(t)]
-        net = [t for t in items if history.from_net(t)]
         if not items:
             box.append(Adw.StatusPage(icon_name="document-open-recent-symbolic", title=_("Noch nichts gehört"),
                                       description=_("Hier steht, was du zuletzt gehört hast – das Neueste oben.")))
@@ -313,13 +311,33 @@ class MoreMixin:
             d.connect("response", lambda d, r: (history.clear(acc), self.nav.replace([self.downloaded_page(True)])) if r == "del" else None)
             d.present(self)
         clear.connect("clicked", ask)
-        if own:
-            box.append(self._wrap(self._play_buttons(own, dedup=False)))
-            box.append(self.track_list(own, show_art=True))
-        if net and PRIVAT:
-            box.append(Gtk.Label(label=_("Aus dem Netz"), xalign=0, css_classes=["section-title"], margin_start=28, margin_top=16, margin_bottom=8))
-            holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); box.append(holder)
-            PRIVAT_UI.track_list(self, net, holder, ahead=False)
+        # Michelle 12.11.: ONE list, newest on top – a title from the net only told apart by its place symbols, like Android.
+        shown = [t for t in items if PRIVAT or not history.from_net(t)]
+        source = history.Mixed(self.server, PRIVAT.WEB) if PRIVAT else self.server
+        row = Gtk.Box(spacing=12, margin_top=14)
+        for text, shuffled in ((_("▶  Wiedergabe"), False), (_("⤮  Zufall"), True)):
+            b = Gtk.Button(css_classes=["red-button"], sensitive=bool(shown)); b.set_child(Gtk.Label(label=text))
+            b.connect("clicked", lambda *_a, s=shuffled: self.player.play(source, shown, shuffled=s)); row.append(b)
+        box.append(self._wrap(row))
+        lst = Gtk.ListBox(css_classes=["tracklist"], selection_mode=Gtk.SelectionMode.SINGLE, margin_start=28, margin_end=28)
+        lst.set_activate_on_single_click(False)
+        from .widgets import Where
+        for i, t in enumerate(shown):
+            r = Gtk.ListBoxRow(); r.index = i; r.track = t
+            h = Gtk.Box(spacing=12)
+            c = Cover(40, 4); c.show(source.cover_url(t.cover_id, 80) if t.cover_id else None); h.append(c)
+            col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+            col.append(_label(t.title, "title"))
+            sub = Gtk.Box(spacing=6); col.append(sub); h.append(col)
+            if history.from_net(t):
+                places = PRIVAT_UI.load_button(self, t)
+            else:
+                places = Where(self.app.offline, t, lambda: self.server, net=None if PRIVAT else "absent")
+            places.add_css_class("compact"); sub.append(places)
+            sub.append(_label(t.artist + (f" · {t.album}" if t.album else ""), "dim caption"))
+            r.set_child(h); lst.append(r)
+        lst.connect("row-activated", lambda _l, r: self.player.play(source, shown, r.index))
+        box.append(lst)
         box.append(clear)
         box.append(Gtk.Box(height_request=30))
         return self._page(_("Geladen"), self._scroll(box))

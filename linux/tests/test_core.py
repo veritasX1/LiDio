@@ -914,6 +914,25 @@ class HeardHistoryTest(unittest.TestCase):
             self.assertEqual([t.id for t in history.tracks("erika")], ["z"])
             history.clear("otto"); self.assertEqual(history.tracks("otto"), [])
 
+    def test_one_queue_from_both_places(self):
+        """Michelle 12.11.: one list – each title plays from where it is."""
+        from lidio import history
+
+        class Own:
+            def stream_url(self, t): return "own:" + t.id
+            def cover_url(self, c, size=300): return "owncover:" + c
+
+        class Web:
+            _urls = {}
+            def stream_url(self, t): return "web:" + t.id
+            def resolve(self, t): return "web:" + t.id
+        m = history.Mixed(Own(), Web())
+        net = Track("https://music.youtube.com/watch?v=1", "N", "X", cover_id="https://i.ytimg.com/x.jpg")
+        mine = Track("42", "M", "Y", cover_id="c42")
+        self.assertEqual((m.stream_url(net), m.stream_url(mine)), ("web:" + net.id, "own:42"))
+        self.assertTrue(m.is_web(net)); self.assertFalse(m.is_web(mine))
+        self.assertEqual((m.cover_url(net.cover_id), m.cover_url("c42")), ("https://i.ytimg.com/x.jpg", "owncover:c42"))
+
 
 class SharedSeenTest(unittest.TestCase):
     """Card c3186684 (Michelle 12.11.): the list learns every playlist's sharing by itself, slowly, and keeps it a day."""
@@ -961,6 +980,22 @@ class ServerAwayTest(unittest.TestCase):
         self.assertTrue(accounts.answers({"kind": "emby", "address": f"127.0.0.1:{srv.server_port}"}))
         self.assertFalse(accounts.answers({"kind": "emby", "address": "127.0.0.1:9", "external": ""}))
         self.assertTrue(accounts.answers({"kind": "local", "address": "/x"}))
+
+    def test_a_hanging_emby_is_away(self):
+        """Michelle 12.11.: Emby starting anew answers 503 – away for the music, too."""
+        import http.server, threading
+        from lidio import accounts
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                self.send_response(503); self.end_headers()
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        self.assertFalse(accounts.answers({"kind": "emby", "address": f"127.0.0.1:{srv.server_port}", "external": ""}))
 
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()
