@@ -1884,9 +1884,34 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self._searched = None; self._recent_searches()
         self._search_timer = GLib.timeout_add(600, lambda: (setattr(self, "_search_timer", None), self._search_now(q), False)[-1]) if len(q) >= 2 else None
 
+    def _open_link(self, q):
+        """Michelle 12.11. (gap 32, like Android): a link pasted into the search field opens what it points to – a Deezer or
+        Spotify playlist (compared with the server), in LiDio privat a YouTube (Music) list, album or title. True when it was one."""
+        from .importing import parse_link, RemoteList
+        link = parse_link(q)
+        if link:
+            self.push(self.remote_page(RemoteList(link[0], link[1], ""))); return True
+        if PRIVAT and re.search(r"(youtube\.com|youtu\.be)/", q):
+            m = re.search(r"/browse/(MPRE[\w-]+)", q)
+            if m:
+                self.push(PRIVAT_UI.web_list_page(self, PRIVAT.WebItem(m.group(1), "", "", None, "album"))); return True
+            m = re.search(r"[?&]list=([\w-]+)", q)
+            if m:
+                lid = m.group(1)
+                self.push(PRIVAT_UI.web_list_page(self, PRIVAT.WebItem(lid if lid.startswith(("PL", "OLAK", "RD", "VL")) else lid, "", "", None,
+                                                                                "album" if lid.startswith("OLAK") else "playlist")))
+                return True
+            m = re.search(r"(?:v=|youtu\.be/)([\w-]{11})", q)
+            if m:
+                PRIVAT_UI.play_web(self, [PRIVAT.web_track("https://music.youtube.com/watch?v=" + m.group(1), _("Aus dem Link"), "")])
+                return True
+        return False
+
     def _search_now(self, q):
         if getattr(self, "_search_timer", None):
             GLib.source_remove(self._search_timer); self._search_timer = None
+        if q.startswith(("http://", "https://", "spotify:")) and self._open_link(q):
+            self.search.set_text(""); return
         showing = getattr(self, "_search_pg", None) is not None and self.nav.get_visible_page() is self._search_pg
         if len(q) >= 2 and (q != getattr(self, "_searched", None) or not showing):
             self._searched = q

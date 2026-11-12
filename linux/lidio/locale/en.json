@@ -1408,5 +1408,6 @@
  "Ordner von „{name}“": "Folders of “{name}”",
  "Ordner „{name}“ entfernen?": "Remove folder “{name}”?",
  "LiDio liest ihn nicht mehr. Die Dateien bleiben auf dem Computer.": "LiDio stops reading it. The files stay on the computer.",
- "Es ist der letzte Ordner – damit geht auch die Quelle „{name}“. Die Dateien bleiben auf dem Computer.": "It is the last folder – the source “{name}” goes with it. The files stay on the computer."
+ "Es ist der letzte Ordner – damit geht auch die Quelle „{name}“. Die Dateien bleiben auf dem Computer.": "It is the last folder – the source “{name}” goes with it. The files stay on the computer.",
+ "Aus dem Link": "From the Link"
 }
