@@ -1207,5 +1207,15 @@ class MoveInPlaylistTest(unittest.TestCase):
             m.move_in_playlist("P1", Track("b", "Zwei", "Band"), 0)
 
 
+class AlbumDuplicatesTest(unittest.TestCase):
+    """Michelle 12.11. (gap 3): the same album twice on Start shows once – the fuller one, at the first one's place."""
+
+    def test_once(self):
+        from lidio.importing import albums_without_duplicates
+        from lidio.servers import Album
+        a = [Album("1", "Platte", "Band", track_count=3), Album("2", "Andere", "Band"), Album("3", "Platte ", "band", track_count=12)]
+        self.assertEqual([x.id for x in albums_without_duplicates(a)], ["3", "2"])
+
+
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()

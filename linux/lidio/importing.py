@@ -239,6 +239,19 @@ def missing_text(results):
     return "\n".join(str(r.wanted) for r in results if r.match == MISSING)
 
 
+def albums_without_duplicates(albums):
+    """Michelle 12.11. (gap 3, like Android's Duplicates.albums): the same album twice (two folders, two editions) shows once – the
+    one with the most titles, at the place of the first."""
+    best, order = {}, []
+    for a in albums:
+        k = normal(a.title) + "|" + normal(a.artist)
+        if k not in best:
+            best[k] = a; order.append(k)
+        elif (a.track_count or 0) > (best[k].track_count or 0):
+            best[k] = a
+    return [best[k] for k in order]
+
+
 def without_duplicates(tracks):
     """The same title by the same artist with about the same length – once (setting "Doppelte ausblenden")."""
     groups, out = {}, []

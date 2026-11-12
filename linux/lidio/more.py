@@ -917,6 +917,9 @@ class MoreMixin:
 
         def albums(key, title):
             def show(items):
+                if self.app._setting("doppelte", True):
+                    from .importing import albums_without_duplicates
+                    items = albums_without_duplicates(items or [])
                 if items:
                     heading(slots[key], title)
                     slots[key].append(shelf([self.album_tile(a) for a in items]))
