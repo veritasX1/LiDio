@@ -1132,7 +1132,28 @@ class MoreMixin:
             box.append(Adw.StatusPage(icon_name="folder-download-symbolic", title=_("Noch nichts geladen"),
                                       description=_("Klicke bei einem Titel auf das Server-Symbol oder bei Alben und Playlists auf den Pfeil – dann spielt die Musik auch ohne Verbindung zum Server.")))
         else:
-            box.append(self._wrap(self._play_buttons(tracks)))
-            box.append(self.track_list(tracks, show_art=True))
+            # Michelle 12.11. (gap 12, like Android): albums in the order they came in, their titles by CD and number; an album
+            # with more than one title gets a head with „Entfernen“ (a single title under its own album head looked doubled).
+            groups = {}
+            for t in self._dedup(tracks):       # as the list shows them, so the heads stand at their place
+                groups.setdefault(t.album_id or t.album or t.id, []).append(t)
+            albums = [sorted(g, key=lambda t: (t.disc or 1, t.number or 0)) for g in groups.values()]
+            ordered = [t for g in albums for t in g]
+            box.append(self._wrap(self._play_buttons(ordered, dedup=False)))
+            lst = self.track_list(ordered, show_art=True)
+            at = 0
+            for g in albums:
+                if len(g) > 1:
+                    head = Gtk.Box(spacing=12, margin_top=12, margin_bottom=4)
+                    c = Cover(44, 6); c.show(self.server.cover_url(g[0].cover_id, 120) if g[0].cover_id and self.server else None); head.append(c)
+                    col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+                    col.append(_label(g[0].album or _("Einzelne Titel"), "title")); col.append(_label(g[0].artist, "dim caption")); head.append(col)
+                    gone = Gtk.Button(label=_("Entfernen"), css_classes=["flat", "destructive-text"], valign=Gtk.Align.CENTER)
+                    gone.connect("clicked", lambda *_a, g=g: self.ask_unload(g, g[0].album or None))
+                    head.append(gone)
+                    lst.insert(Gtk.ListBoxRow(child=head, activatable=False, selectable=False), at)
+                    at += 1
+                at += len(g)
+            box.append(lst)
             box.append(Gtk.Box(height_request=30))
         return self._page(_("Geladen"), self._scroll(box))
