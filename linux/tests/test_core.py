@@ -914,5 +914,32 @@ class HeardHistoryTest(unittest.TestCase):
             self.assertEqual([t.id for t in history.tracks("erika")], ["z"])
             history.clear("otto"); self.assertEqual(history.tracks("otto"), [])
 
+
+class SharedSeenTest(unittest.TestCase):
+    """Card c3186684 (Michelle 12.11.): the list learns every playlist's sharing by itself, slowly, and keeps it a day."""
+
+    def test_learns_once_and_keeps(self):
+        import tempfile, threading
+        from unittest import mock
+        from lidio.servers import Playlist, Sharing, ShareUser
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"XDG_CACHE_HOME": d}):
+            from lidio import shared_seen
+            from lidio.window import shared_line
+            asked, done = [], threading.Event()
+
+            class S:
+                def sharing(self, pid):
+                    asked.append(pid)
+                    return Sharing([ShareUser("a", "erikamusik", "read" if pid == "q1" else "none")], False, True)
+            told = []
+            lists = [Playlist("q1", "City Pop", 3), Playlist("q2", "Nur meins", 2)]
+            shared_seen.learn(S(), "otto", lists, shared_line, lambda pid, line: (told.append((pid, line)), len(told) == 2 and done.set()), pause=0)
+            self.assertTrue(done.wait(5))
+            self.assertEqual(shared_seen.get("otto", "q1"), "Geteilt mit erikamusik")
+            self.assertIsNone(shared_seen.get("otto", "q2"))
+            shared_seen.learn(S(), "otto", lists, shared_line, lambda *_a: None, pause=0)
+            import time; time.sleep(0.3)
+            self.assertEqual(asked, ["q1", "q2"])        # fresh for a day: not asked again
+
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()

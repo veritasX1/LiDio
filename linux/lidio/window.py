@@ -544,8 +544,16 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         if PRIVAT:
             self._side_row("netz", _("Aus dem Netz"), "weather-overcast-symbolic", _("Mediathek"))
             self._side_row("upload", _("Musik hochladen"), "lidio-computer-upload-symbolic", _("Mediathek"))
+        from . import shared_seen
+        acc = (self.account or {}).get("id", "")
         for p in playlists:
-            self._side_row(("playlist", p.id, p.name), p.name, "lidio-cassette-symbolic" if getattr(p, "mixtape", False) else "view-list-symbolic", _("Playlists"))
+            row = self._side_row(("playlist", p.id, p.name), p.name, "lidio-cassette-symbolic" if getattr(p, "mixtape", False) else "view-list-symbolic", _("Playlists"))
+            self._mark_shared(row, shared_seen.get(acc, p.id))
+        # Card c3186684: which ones are shared – learnt in the background, one a second, once a day.
+        if hasattr(self.server, "sharing") and getattr(self.server, "kind", "") != "local":
+            def told(pid, line):
+                GLib.idle_add(lambda: (self._mark_shared(self._side_row_for(pid), line), False)[1])
+            shared_seen.learn(self.server, acc, list(playlists), shared_line, told)
         if self.server:
             self._side_row("new-playlist", _("Neue Playlist …"), "list-add-symbolic", _("Playlists"))
             # Olaf 12.11.: what one took out of one's library comes back from here (it stayed on the server for the others).
@@ -564,6 +572,27 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         box.append(Gtk.Image.new_from_icon_name(icon)); box.append(label(text))
         row = Gtk.ListBoxRow(child=box); row.key, row.section = key, section
         self.sidebar.append(row)
+        return row
+
+    def _side_row_for(self, playlist_id):
+        for i in range(400):
+            row = self.sidebar.get_row_at_index(i)
+            if row is None:
+                return None
+            if isinstance(row.key, tuple) and row.key[0] == "playlist" and row.key[1] == playlist_id:
+                return row
+
+    def _mark_shared(self, row, line):
+        """A small people symbol at the end of a shared playlist's row, the words as its tooltip (card c3186684)."""
+        if row is None:
+            return
+        box = row.get_child(); old = getattr(row, "shared_icon", None)
+        if old is not None:
+            box.remove(old); row.shared_icon = None
+        if line:
+            icon = Gtk.Image(icon_name="system-users-symbolic", css_classes=["dim"], hexpand=True, halign=Gtk.Align.END)
+            box.append(icon); row.shared_icon = icon
+        row.set_tooltip_text(line)
 
     def _side_header(self, row, before):
         if before is None or before.section != row.section:
@@ -1304,6 +1333,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             if hasattr(self.server, "sharing") and getattr(self.server, "kind", "") != "local":
                 def told(s, shared=shared, shared_text=shared_text):
                     line = shared_line(s)
+                    from . import shared_seen
+                    shared_seen.put((self.account or {}).get("id", ""), p.id, line)
+                    self._mark_shared(self._side_row_for(p.id), line)
                     if line:
                         shared_text.set_label(line); shared.set_visible(True)
                 run(lambda: self.server.sharing(p.id), told, lambda _m: None)
