@@ -1776,7 +1776,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         head.append(top)
         q.append(head)
         self.queue_list = Gtk.ListBox(css_classes=["tracklist"], selection_mode=Gtk.SelectionMode.NONE)
-        self.queue_list.connect("row-activated", lambda l, r: (self.player.jump(self.player.order[r.position]) if hasattr(r, "position") else None))
+        self.queue_list.connect("row-activated", lambda l, r: (self.player.jump(self.player.order[r.position]) if hasattr(r, "position") else
+                                                                (self._play_saved(r.saved) if hasattr(r, "saved") else None)))
         s = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER); s.set_child(self.queue_list)
         q.append(s)
         self.panel_stack.add_named(q, "queue")
@@ -1798,12 +1799,33 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             self.panel_stack.set_visible_child_name("lyrics"); self.app.load_lyrics()
         self.inner.set_show_sidebar(btn.get_active() or self.queue_btn.get_active())
 
+    def _play_saved(self, t):
+        from . import history
+        source = history.Mixed(self.server, PRIVAT.WEB) if PRIVAT else self.server
+        self.player.play(source, [t])
+
     def _fill_queue(self):
         while (r := self.queue_list.get_row_at_index(0)) is not None:
             self.queue_list.remove(r)
         if getattr(self, "history_tab", None) is not None and self.history_tab.get_active():
             # "Verlauf": what was played before in this queue, the latest on top; a click plays it again from there.
             past = list(reversed(self.player.history()))
+            if not past and self.app._setting("hoerverlauf", True):
+                # Michelle 12.11. (gap 46, like Android): a fresh queue has no past yet – then the saved history ("Zuletzt gehört");
+                # a click plays that title.
+                from . import history
+                saved = history.tracks((self.account or {}).get("id", ""))[:30]
+                for t in saved:
+                    row = Gtk.ListBoxRow(); row.saved = t
+                    h = Gtk.Box(spacing=10, margin_start=8, margin_end=8)
+                    c = Cover(36, 4); c.show(self.server.cover_url(t.cover_id, 80) if t.cover_id and self.server and not history.from_net(t) else
+                                             (t.cover_id if history.from_net(t) else None)); h.append(c)
+                    col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+                    col.append(label(t.title)); col.append(label(t.artist, "dim caption"))
+                    h.append(col); row.set_child(h)
+                    self.queue_list.append(row)
+                if saved:
+                    return
             for p, t in past:
                 row = Gtk.ListBoxRow(); row.position = p
                 h = Gtk.Box(spacing=10, margin_start=8, margin_end=8)
