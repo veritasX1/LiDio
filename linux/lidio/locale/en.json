@@ -1198,5 +1198,9 @@
  "leer": "empty",
  "optional": "optional",
  "kommt auf den Server": "going onto the server",
- "kam nicht auf den Server": "did not reach the server"
+ "kam nicht auf den Server": "did not reach the server",
+ "Gehörte Kopien löschen": "Delete heard copies",
+ "Verlauf löschen": "Clear history",
+ "Verlauf löschen?": "Clear history?",
+ "„Zuletzt gehört“ wird leer. Geladene Titel und gehörte Kopien bleiben auf dem Handy.": "“Recently heard” will be empty. Downloaded songs and heard copies stay on the phone."
 }

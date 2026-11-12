@@ -51,4 +51,12 @@ class HistoryTest {
         val l = History.titles(context, "bea")
         assertEquals(History.MAX, l.size); assertEquals("t${History.MAX + 5}", l.first().id)
     }
+
+    @Test
+    fun clearedStaysClearedAfterARestart() {
+        History.note(context, "bea", track("a")); History.note(context, "carl", track("c"))
+        History.clear(context, "bea"); History.forget()
+        assertEquals(emptyList<String>(), History.titles(context, "bea").map { it.id })
+        assertEquals(listOf("c"), History.titles(context, "carl").map { it.id })   // only one's own history goes
+    }
 }

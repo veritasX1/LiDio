@@ -1198,5 +1198,9 @@
  "leer": "vide",
  "optional": "facultatif",
  "kommt auf den Server": "en route vers le serveur",
- "kam nicht auf den Server": "n’est pas arrivé sur le serveur"
+ "kam nicht auf den Server": "n’est pas arrivé sur le serveur",
+ "Gehörte Kopien löschen": "Supprimer les copies écoutées",
+ "Verlauf löschen": "Effacer l’historique",
+ "Verlauf löschen?": "Effacer l’historique ?",
+ "„Zuletzt gehört“ wird leer. Geladene Titel und gehörte Kopien bleiben auf dem Handy.": "« Écoutés récemment » sera vide. Les titres téléchargés et les copies écoutées restent sur le téléphone."
 }

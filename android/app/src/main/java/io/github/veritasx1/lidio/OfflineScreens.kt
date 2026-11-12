@@ -234,7 +234,13 @@ fun OfflineSettings(state: AppState) {
         ListRow(tr("Nur über WLAN laden"), height = 48.dp, trailing = { IosSwitch(wifi, tr("Nur über WLAN laden")) {
             wifi = it; Offline.allowMobile(context, !it) } })
         ListRow(tr("Belegt"), tr("Geladen {mb} · Gehört {mb2}", "mb" to (mb(usage.first)), "mb2" to (mb(usage.second))), height = 60.dp, separator = true)
-        ListRow(tr("Gehörtes löschen"), onClick = { Offline.clearHeard(context) }, titleColor = Color(0xFFFF3B30), separator = false)
+        // Michelle 12.11. (card f8eaec41): „Zuletzt gehört“ is the history now – the copies and the list are two things, each
+        // with its own words; the history goes only after a question, like „Verlauf löschen“ in Apple Music.
+        ListRow(tr("Gehörte Kopien löschen"), onClick = { Offline.clearHeard(context) }, titleColor = Color(0xFFFF3B30), separator = true)
+        var askHistory by remember { mutableStateOf(false) }
+        ListRow(tr("Verlauf löschen"), onClick = { askHistory = true }, titleColor = Color(0xFFFF3B30), separator = false)
+        if (askHistory) Ask(tr("Verlauf löschen?"), tr("„Zuletzt gehört“ wird leer. Geladene Titel und gehörte Kopien bleiben auf dem Handy."),
+            tr("Verlauf löschen"), onYes = { askHistory = false; History.clear(context, account) }, onNo = { askHistory = false })
     }
     Label(tr("Eine neue Höchstgrenze gilt ab dem nächsten Start von LiDio. Aufgeräumt wird einmal am Tag beim Start."), 13f, color = ink.secondary,
         lines = 3, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 20.dp))
