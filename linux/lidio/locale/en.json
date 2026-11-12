@@ -1322,5 +1322,8 @@
  "Vorheriger Titel": "Previous Song",
  "Warteschlange leeren": "Clear queue",
  "Hörverlauf verwenden": "Use Listening History",
- "„Zuletzt gehört“ und was dein Server als gespielt zählt": "“Recently heard” and what your server counts as played"
+ "„Zuletzt gehört“ und was dein Server als gespielt zählt": "“Recently heard” and what your server counts as played",
+ "Öffnen": "Open",
+ "Beim Antippen: {action}": "On Tap: {action}",
+ "Antippen von „{name}“: {action}": "Tapping “{name}”: {action}"
 }

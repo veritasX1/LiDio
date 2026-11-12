@@ -68,6 +68,12 @@ object Pins {
             .put("cover", it.cover).put("web", it.web) }).toString()).apply()
         return next.any { it.id == pin.id }
     }
+
+    /** Michelle 12.11. (Apple-Music abgleich, gap 6): what a tap on a pin does – open it (as before), play it or shuffle it. */
+    val ACTIONS = listOf("oeffnen", "wiedergabe", "zufall")
+    fun action(context: Context, account: String, id: String): String = prefs(context).getString("tippen:$account:$id", "oeffnen") ?: "oeffnen"
+    fun setAction(context: Context, account: String, id: String, action: String) { prefs(context).edit().putString("tippen:$account:$id", action).apply() }
+    fun actionLabel(action: String) = when (action) { "wiedergabe" -> tr("Wiedergabe"); "zufall" -> tr("Zufall"); else -> tr("Öffnen") }
 }
 
 /** Card ac276900: clear margin around a menu in a popup window – the shadow (24 dp) fades out in it instead of being cut off by the
@@ -206,6 +212,15 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
         }
         if (deletable) MenuRow(tr("Umbenennen …"), Symbol.Pencil) { renaming = true }
         val pinned = Pins.has(context, account, pin.id)
+        // Michelle 12.11. (gap 6): a pin's tap – open, play or shuffle (Apple Music: „Tippaktion“).
+        if (pinned) {
+            val now = Pins.action(context, account, pin.id)
+            val nextAction = Pins.ACTIONS[(Pins.ACTIONS.indexOf(now) + 1) % Pins.ACTIONS.size]
+            MenuRow(tr("Beim Antippen: {action}", "action" to Pins.actionLabel(now)), Symbol.Pin) {
+                Pins.setAction(context, account, pin.id, nextAction); state.generation++
+                state.notice = tr("Antippen von „{name}“: {action}", "name" to pin.name, "action" to Pins.actionLabel(nextAction)); onClose()
+            }
+        }
         MenuRow(if (pinned) tr("Lösen") else tr("Anheften"), Symbol.Pin, last = !deletable, filled = pinned) {
             val on = Pins.toggle(context, account, pin); state.generation++
             state.notice = if (on) tr("„{name}“ angeheftet – oben in der Mediathek.", "name" to pin.name) else tr("„{name}“ gelöst.", "name" to pin.name); onClose()
@@ -351,8 +366,16 @@ fun PinnedGrid(state: AppState, server: MusicServer) {
         pins.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { p ->
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).combinedClickable(role = Role.Button, onLongClick = { menu = p }, onLongClickLabel = tr("Mehr")) {
-                        state.open(if (p.kind == "album") Route.AlbumPage(p.id, web = p.web) else Route.PlaylistPage(p.id, p.name, web = p.web)) }) {
+                    val tap = Pins.action(context, state.account?.id ?: "", p.id)
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).combinedClickable(role = Role.Button, onLongClick = { menu = p }, onLongClickLabel = tr("Mehr"),
+                        onClickLabel = Pins.actionLabel(tap)) {
+                        if (tap == "oeffnen") state.open(if (p.kind == "album") Route.AlbumPage(p.id, web = p.web) else Route.PlaylistPage(p.id, p.name, web = p.web))
+                        else menuScope.launch {
+                            val tracks = withContext(Dispatchers.IO) { runCatching { if (p.kind == "album") server.album(p.id).second else server.playlist(p.id).second }.getOrNull() }
+                            if (tracks.isNullOrEmpty()) state.notice = tr("„{name}“ ließ sich nicht laden.", "name" to p.name)
+                            else state.playback.play(server, tracks, shuffled = tap == "zufall")
+                        }
+                    }) {
                         Cover(p.cover?.let { server.cover(it, 300) }, Modifier.fillMaxWidth().aspectRatio(1f), 10.dp,
                             fallback = if (p.kind == "album") ({ server.albumCoverFallback(p.id, 300) }) else null)
                         Label(p.name, 12f, 500, modifier = Modifier.padding(top = 4.dp))

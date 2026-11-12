@@ -1322,5 +1322,8 @@
  "Vorheriger Titel": "Titre précédent",
  "Warteschlange leeren": "Vider la file d’attente",
  "Hörverlauf verwenden": "Utiliser l’historique d’écoute",
- "„Zuletzt gehört“ und was dein Server als gespielt zählt": "« Écoutés récemment » et ce que votre serveur compte comme joué"
+ "„Zuletzt gehört“ und was dein Server als gespielt zählt": "« Écoutés récemment » et ce que votre serveur compte comme joué",
+ "Öffnen": "Ouvrir",
+ "Beim Antippen: {action}": "Au toucher : {action}",
+ "Antippen von „{name}“: {action}": "Toucher « {name} » : {action}"
 }
