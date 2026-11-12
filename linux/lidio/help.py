@@ -2,7 +2,7 @@
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gtk
+from gi.repository import Adw, GLib, Gtk
 from .i18n import _
 
 CHAPTERS = [
@@ -12,7 +12,7 @@ CHAPTERS = [
     ("Abspielen", _("Doppelklick auf einen Titel spielt ihn; ein Klick wählt aus (mit Strg oder Umschalt mehrere). Leertaste: Wiedergabe/Pause, Strg+→ / Strg+←: weiter/zurück, Strg+↑ / Strg+↓: lauter/leiser, Strg+L: zum laufenden Titel.\n\nRechtsklick auf einen Titel: Als Nächstes spielen, Zuletzt spielen, Lieblingstitel, Zur Playlist hinzufügen, Auf diesem Computer laden, Zum Album, Zum Interpreten. Rechtsklick auf ein Album: Wiedergabe, Zufall, Als Nächstes.")),
     (_("Jetzt läuft"), _("Unten in der schwebenden Kapsel (im klassischen Aussehen oben in der Mitte) siehst du, was läuft. Klick aufs Cover (oder Strg+Umschalt+F) öffnet den Vollbild-Player mit großem Cover und mitlaufendem Liedtext; Esc schließt ihn.\n\nRechts daneben: Liedtext und „Als Nächstes“ (die Warteschlange, mit Autoplay – danach geht es mit ähnlicher Musik weiter). Der ★ neben dem Titel macht ihn zum Lieblingstitel – gespeichert auf deinem Server.")),
     (_("Lauter und mehr Bass"), _("Leise über Bluetooth? Einstellungen (Strg+,) → Wiedergabe → Lautstärke-Boost: Der Lautstärkeregler reicht dann bis 300 %. Ab der Marke bei 100 % wird er rot, beim Ziehen steht der Wert in %, und glüht der rote Teil auf, ist es gerade zu laut und LiDio begrenzt die Spitzen. Darunter schaltest du die Pegelanzeige ein und wählst die Bassverstärkung (Aus · 1 · 2 · 3).")),
-    (_("Playlists"), _("Neue Playlist (Strg+N): unten in der Seitenleiste „Neue Playlist …“ oder per Rechtsklick → Zur Playlist hinzufügen. Auf einer Playlist führt ••• zu Umbenennen, Freigeben (für alle auf dem Server oder einzelne Personen, zum Hören oder Ändern) und Löschen.\n\nImportieren (Strg+Umschalt+O): eine Datei (M3U, PLS, XSPF, CSV, Text) oder eine öffentliche Playlist von Deezer oder Spotify („Playlists im Netz“). LiDio gleicht sie mit deinem Server ab: grün gefunden, orange unsicher (klicken zum Wählen), rot fehlt. Was fehlt, steht in der Beschreibung der Playlist und grau unter „Fehlt auf dem Server“.")),
+    (_("Playlists"), _("Neue Playlist (Strg+N): unten in der Seitenleiste „Neue Playlist …“ oder per Rechtsklick → Zur Playlist hinzufügen. Auf einer Playlist führt ••• zu Umbenennen, Freigeben (für alle auf dem Server oder einzelne Personen, zum Hören oder Ändern) und „Aus Mediathek entfernen“: Haben andere die Playlist, verschwindet sie nur bei dir – zurück holst du sie über „Entfernte Playlists …“ unten in der Seitenleiste; gelöscht wird sie nur, wenn sonst niemand sie hat. Unter dem Namen steht, mit wem sie geteilt ist.\n\nImportieren (Strg+Umschalt+O): eine Datei (M3U, PLS, XSPF, CSV, Text) oder eine öffentliche Playlist von Deezer oder Spotify („Playlists im Netz“). LiDio gleicht sie mit deinem Server ab: grün gefunden, orange unsicher (klicken zum Wählen), rot fehlt. Was fehlt, steht in der Beschreibung der Playlist und grau unter „Fehlt auf dem Server“.")),
     (_("Auf diesem Computer"), _("Das Server-Symbol am Ende eines Titels lädt ihn auf diesen Computer, der Pfeil bei Alben und Playlists alles – immer ein Titel nach dem anderen, mit Fortschrittsring. Ein Computer-Symbol zeigt: liegt hier. So spielt die Musik auch ohne Server.\n\nAlles Geladene steht unter „Geladen“.")),
     (_("Mini-Player und Winamp"), _("Menü ☰ → Mini-Player (Strg+Umschalt+M): ein kleines Fenster wie der MiniPlayer von Musik – oder, mit eingeschaltetem Winamp-Modus (Einstellungen, ab Werk aus) und Einstellungen → Mini-Player „Winamp“, die Winamp-2-Fenster mit echten Skins, Equalizer und Playlist. Skins wählst du mit dem Knopf oben links im Winamp-Fenster, auch aus dem Winamp Skin Museum.\n\nSchließt du das große Fenster, während Musik läuft, spielt LiDio weiter – steuerbar über die Medienanzeige oben und die Medientasten. Fenster schließen: Strg+W, ganz beenden: Strg+Q.")),
     (_("Datenschutz"), _("LiDio sammelt nichts über dich, hat keine Werbung, keine Statistik und keine Tracker. Es gibt keine Käufe und keine Abos.\n\nVerbindungen gehen nur dorthin, wo du sie auslöst: zu deinem eigenen Server (Musik, Cover, Playlists, Favoriten); zu Deezer, wenn du „Playlists im Netz“ öffnest; zu Spotify nur mit deiner eigenen Spotify-App (Client-ID); zum Skin-Museum (skins.webamp.org) nur, solange die Skin-Auswahl offen ist; Liedtexte: nur wenn „Liedtexte aus dem Netz“ an ist, gehen Titel und Interpret an lrclib.net.\n\nDein Server-Zugang liegt im GNOME-Schlüsselbund, nicht in einer Datei.")),
@@ -27,19 +27,76 @@ TOUR = [
 ]
 
 
+PRIVAT_CHAPTER = (_("Aus dem Netz (LiDio privat)"), _("Suchen → „Im Netz“ sucht bei YouTube Music, YouTube und SoundCloud. Doppelklick spielt sofort; das graue Computer-Symbol lädt den Titel auf diesen Computer und – mit dem LiDio-Lader – auf deinen Server, der Ring am Server-Symbol zeigt, wann er dort ist.\n\n„Neu“ zeigt auch neue Alben, Top-Titel, Charts und Kategorien aus dem Netz; die Interpretenseite weitere Titel und Alben im Netz. Antwortet dein Server einmal nicht, spielt LiDio aus dem Netz weiter und sagt, wenn er wieder da ist.\n\nNur für den privaten Gebrauch."))
+
+
+def chapters():
+    from .window import PRIVAT
+    return CHAPTERS[:-1] + ([PRIVAT_CHAPTER] if PRIVAT else []) + CHAPTERS[-1:]
+
+
+def save_pdf(path):
+    """Michelle 12.11. (gap 7, like Android's „Anleitung als PDF sichern“): the whole guide as a PDF – A4, chapter after chapter."""
+    import cairo
+    gi.require_version("PangoCairo", "1.0")
+    from gi.repository import Pango, PangoCairo
+    w, h, margin = 595, 842, 56
+    surface = cairo.PDFSurface(path, w, h)
+    cr = cairo.Context(surface)
+    y = margin
+
+    def block(text, size, bold=False, space=8):
+        nonlocal y
+        layout = PangoCairo.create_layout(cr)
+        layout.set_width((w - 2 * margin) * Pango.SCALE); layout.set_wrap(Pango.WrapMode.WORD_CHAR)
+        layout.set_font_description(Pango.FontDescription(f"Sans {'Bold ' if bold else ''}{size}"))
+        layout.set_text(text, -1)
+        height = layout.get_pixel_size()[1]
+        if y + height > h - margin:
+            cr.show_page(); y = margin
+        cr.move_to(margin, y); PangoCairo.show_layout(cr, layout)
+        y += height + space
+    block(_("LiDio – Anleitung"), 20, True, 16)
+    for i, (title, text) in enumerate(chapters()):
+        block(f"{i + 1}  {title}", 14, True, 6)
+        for para in text.split("\n\n"):
+            block(para, 10, False, 8)
+        y += 8
+    surface.finish()
+
+
 def guide(parent):
     d = Adw.Dialog(title=_("LiDio – Anleitung"), content_width=640, content_height=640)
     nav = Adw.NavigationView()
     page = Adw.PreferencesPage()
     g = Adw.PreferencesGroup(description=_("Ohne Abo, ohne Werbung, ohne Datensammlung."))
-    for i, (title, text) in enumerate(CHAPTERS):
+    for i, (title, text) in enumerate(chapters()):
         row = Adw.ActionRow(title=f"{i + 1}  {title}", activatable=True)
         row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
         row.connect("activated", lambda r, i=i: nav.push(_chapter(nav, i)))
         g.add(row)
     tour_row = Adw.ActionRow(title=_("Rundgang"), subtitle=_("Zeigt dir die wichtigsten Stellen – eine Minute."), activatable=True)
     tour_row.connect("activated", lambda *_: (d.close(), tour(parent)))
-    g2 = Adw.PreferencesGroup(); g2.add(tour_row)
+    pdf_row = Adw.ActionRow(title=_("Anleitung als PDF sichern"), subtitle=_("Zum Lesen ohne LiDio oder zum Ausdrucken"), activatable=True)
+
+    def pick(*_a):
+        dlg = Gtk.FileDialog(initial_name=_("LiDio-Anleitung.pdf"))
+
+        def chosen(dl, res):
+            try:
+                f = dl.save_finish(res)
+            except GLib.Error:
+                return
+            try:
+                save_pdf(f.get_path())
+                if hasattr(parent, "toast"):
+                    parent.toast(_("Anleitung gesichert"))
+            except Exception as e:      # noqa: BLE001
+                if hasattr(parent, "toast"):
+                    parent.toast(str(e))
+        dlg.save(parent, None, chosen)
+    pdf_row.connect("activated", pick)
+    g2 = Adw.PreferencesGroup(); g2.add(tour_row); g2.add(pdf_row)
     page.add(g); page.add(g2)
     tv = Adw.ToolbarView(); tv.add_top_bar(Adw.HeaderBar()); tv.set_content(page)
     nav.add(Adw.NavigationPage(title=_("Anleitung"), child=tv))
@@ -48,13 +105,14 @@ def guide(parent):
 
 
 def _chapter(nav, i):
-    title, text = CHAPTERS[i]
+    all_ = chapters()
+    title, text = all_[i]
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin_start=28, margin_end=28, margin_top=10, margin_bottom=28)
     box.append(Gtk.Label(label=title, xalign=0, css_classes=["title-1"], wrap=True))
     for para in text.split("\n\n"):
         box.append(Gtk.Label(label=para, xalign=0, wrap=True, selectable=True))
-    if i + 1 < len(CHAPTERS):
-        nxt = Gtk.Button(label=_("Weiter: {value} ›", value=CHAPTERS[i + 1][0]), css_classes=["flat", "red-text"], halign=Gtk.Align.START, margin_top=10)
+    if i + 1 < len(all_):
+        nxt = Gtk.Button(label=_("Weiter: {value} ›", value=all_[i + 1][0]), css_classes=["flat", "red-text"], halign=Gtk.Align.START, margin_top=10)
         nxt.connect("clicked", lambda *_: nav.push(_chapter(nav, i + 1)))
         box.append(nxt)
     s = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True); s.set_child(box)

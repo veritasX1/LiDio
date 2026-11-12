@@ -443,7 +443,6 @@ class Application(Adw.Application):
         q = self._setting("bitrate", 0)
         quality.set_selected(servers.BITRATES.index(q) if q in servers.BITRATES else 0)
         quality.connect("notify::selected", lambda r, _a: (self._set("bitrate", servers.BITRATES[r.get_selected()]), self._apply_offline()))
-        look.add(quality)
         # Michelle 12.11.: the offline rows as a group of their own, like Android's OFFLINE.
         offline_group = Adw.PreferencesGroup(title=_("Offline"))
         offline_group.add(keep)
@@ -519,6 +518,7 @@ class Application(Adw.Application):
         page.add(look); page.add(offline_group)
         # Card 437eb092 (Olaf 14.10.): volume past 100 % – off from the start, a word of caution when it is switched on.
         play = Adw.PreferencesGroup(title=_("WIEDERGABE").capitalize())     # "Wiedergabe" alone is the play button (en: "Play")
+        play.add(quality)      # Michelle 12.11.: the quality belongs to the playback, not to the look
         boost = Adw.SwitchRow(title=_("Lautstärke-Boost"), subtitle=_("Lautstärke bis 300 %"),
                               active=self.player.boost)
 
