@@ -293,6 +293,37 @@ class MoreMixin:
                         self.sidebar.select_row(row); break
         run(self.server.playlists, done, self.toast)
 
+    def _heard_page(self, box):
+        from . import history
+        from .window import PRIVAT, PRIVAT_UI
+        acc = (self.account or {}).get("id", "")
+        items = history.tracks(acc)
+        own = [t for t in items if not history.from_net(t)]
+        net = [t for t in items if history.from_net(t)]
+        if not items:
+            box.append(Adw.StatusPage(icon_name="document-open-recent-symbolic", title=_("Noch nichts gehört"),
+                                      description=_("Hier steht, was du zuletzt gehört hast – das Neueste oben.")))
+            return self._page(_("Geladen"), self._scroll(box))
+        clear = Gtk.Button(label=_("Verlauf löschen"), css_classes=["flat", "destructive-text"], halign=Gtk.Align.START, margin_start=22)
+
+        def ask(*_a):
+            d = Adw.AlertDialog(heading=_("Verlauf löschen?"), body=_("„Zuletzt gehört“ wird leer. Geladene Titel bleiben auf diesem Computer."))
+            d.add_response("cancel", _("Abbrechen")); d.add_response("del", _("Verlauf löschen"))
+            d.set_response_appearance("del", Adw.ResponseAppearance.DESTRUCTIVE); d.set_close_response("cancel")
+            d.connect("response", lambda d, r: (history.clear(acc), self.nav.replace([self.downloaded_page(True)])) if r == "del" else None)
+            d.present(self)
+        clear.connect("clicked", ask)
+        if own:
+            box.append(self._wrap(self._play_buttons(own, dedup=False)))
+            box.append(self.track_list(own, show_art=True))
+        if net and PRIVAT:
+            box.append(Gtk.Label(label=_("Aus dem Netz"), xalign=0, css_classes=["section-title"], margin_start=28, margin_top=16, margin_bottom=8))
+            holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); box.append(holder)
+            PRIVAT_UI.track_list(self, net, holder, ahead=False)
+        box.append(clear)
+        box.append(Gtk.Box(height_request=30))
+        return self._page(_("Geladen"), self._scroll(box))
+
     def hidden_playlists_dialog(self):
         """Olaf 12.11.: the playlists taken out of this user's library – still there for the others; a click brings one back."""
         from .window import run
@@ -557,7 +588,15 @@ class MoreMixin:
             """Olaf 12.11.: only out of one's own library when others have it (or it is not one's own, or that cannot be told);
             really deleted only when nobody else has it – like Android's removePlan."""
             def plan():
-                if getattr(self.server, "kind", "") not in ("emby", "jellyfin") or not hasattr(self.server, "hide_playlist"):
+                kind = getattr(self.server, "kind", "")
+                if kind == "navidrome":
+                    # Michelle 12.11.: Navidrome cannot hide per user – a public playlist is not deleted for everyone.
+                    try:
+                        sh = self.server.sharing(p.id)
+                    except Exception:      # noqa: BLE001
+                        return None
+                    return None if (sh is None or sh.everyone or getattr(sh, "foreign", False)) else (False, "")
+                if kind not in ("emby", "jellyfin") or not hasattr(self.server, "hide_playlist"):
                     return False, ""
                 try:
                     sh = self.server.sharing(p.id)
@@ -571,6 +610,9 @@ class MoreMixin:
                 return bool(names), ", ".join(names)
 
             def ask(answer):
+                if answer is None:
+                    d = Adw.AlertDialog(heading=_("Nicht entfernen"), body=_("„{name}“ ist für alle auf diesem Server freigegeben – entfernen würde sie für alle löschen. Hebe erst die Freigabe auf.", name=p.name))
+                    d.add_response("ok", _("OK")); d.present(self); return
                 keep, others = answer
                 if keep:
                     d = Adw.AlertDialog(heading=_("Aus deiner Mediathek entfernen?"),
@@ -876,12 +918,21 @@ class MoreMixin:
         return self._page(title, self._scroll(box))
 
     # ---------- music on this computer ----------
-    def downloaded_page(self):
+    def downloaded_page(self, heard=False):
         off = self.app.offline
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         top = Gtk.Box(margin_start=28, margin_end=28, margin_top=20, margin_bottom=4)
         top.append(_label(_("Geladen"), "large-title")); top.append(Gtk.Box(hexpand=True))
         box.append(top)
+        # Olaf 12.11. (like Android): „Geladen · Zuletzt gehört“ – what is here, and what was heard last, from every source.
+        tabs = Gtk.Box(css_classes=["linked"], margin_start=28, margin_bottom=10, halign=Gtk.Align.START)
+        loaded_tab = Gtk.ToggleButton(label=_("Geladen"), active=not heard)
+        heard_tab = Gtk.ToggleButton(label=_("Zuletzt gehört"), active=heard, group=loaded_tab)
+        tabs.append(loaded_tab); tabs.append(heard_tab); box.append(tabs)
+        loaded_tab.connect("toggled", lambda b: b.get_active() and self.nav.replace([self.downloaded_page(False)]))
+        heard_tab.connect("toggled", lambda b: b.get_active() and self.nav.replace([self.downloaded_page(True)]))
+        if heard:
+            return self._heard_page(box)
         tracks = off.tracks()
         size = off.size()
         box.append(Gtk.Label(label=(_("{count} Titel auf diesem Computer · {value:.1f} GB", count=len(tracks), value=size / 1e9) if size > 1e9 else

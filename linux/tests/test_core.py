@@ -895,5 +895,24 @@ class EveryPageOpensTest(unittest.TestCase):
     def test_public(self):
         self._run(False)
 
+
+class HeardHistoryTest(unittest.TestCase):
+    """Olaf 12.11. („Zuletzt gehört“ stimmt nicht – on Ubuntu there was none): every title as it starts, last on top, once, per account."""
+
+    def test_order_once_and_per_account(self):
+        import tempfile
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"XDG_DATA_HOME": d}):
+            from lidio import history
+            for i in ("a", "b", "c", "a"):
+                history.note("otto", Track(i, "Titel " + i, "X"))
+            web = Track("https://music.youtube.com/watch?v=1", "Netz", "Y"); web.source = "music"
+            history.note("otto", web); history.note("erika", Track("z", "Z", "Z"))
+            got = history.tracks("otto")
+            self.assertEqual([t.id for t in got], ["https://music.youtube.com/watch?v=1", "a", "c", "b"])
+            self.assertTrue(history.from_net(got[0])); self.assertEqual(got[0].source, "music")
+            self.assertEqual([t.id for t in history.tracks("erika")], ["z"])
+            history.clear("otto"); self.assertEqual(history.tracks("otto"), [])
+
 if __name__ == "__main__":   # at the end – in the middle it ran only the classes above it (6 of 16)
     unittest.main()

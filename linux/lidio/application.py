@@ -279,6 +279,11 @@ class Application(Adw.Application):
         self.send_notification("hintergrund", n)
 
     def _playing_changed(self, what):
+        # Olaf 12.11. („Zuletzt gehört“, like Android): every title as it starts, from every source.
+        if what == "track" and self.player.current is not None:
+            from . import history
+            acc = (self.window.account or {}).get("id", "") if self.window else ""
+            threading.Thread(target=history.note, args=(acc, self.player.current), daemon=True).start()
         # "Gehörtes behalten" (card 39768ef4): a title from the server that started playing is kept on this computer too.
         if what == "track" and self._setting("behalten", False):
             t, server = self.player.current, self.player.server

@@ -132,6 +132,8 @@ def step(i=0):
             g = P.genres()[0]; print("Kategorie:", g[1], flush=True); w.push(U.genre_page(w, g))
         else:
             w.push(U.web_list_page(w, P.WebItem(P.TOP_DE, "Top-Titel Deutschland", "YouTube Music")))
+    elif s == "heard":
+        w.nav.replace([w.downloaded_page(True)])
     elif s == "sections":
         # Which section headings the visible page has (for „Neu“ from the net).
         page = w.nav.get_visible_page()

@@ -1266,5 +1266,8 @@
  "Aus Mediathek entfernen …": "Remove from Library…",
  "Du hast keine Playlist aus deiner Mediathek entfernt.": "You haven’t removed any playlist from your library.",
  "Zurückholen": "Bring Back",
- "Der Server hat es nicht behalten.": "The server didn’t keep it."
+ "Der Server hat es nicht behalten.": "The server didn’t keep it.",
+ "Nicht entfernen": "Not Removed",
+ "„{name}“ ist für alle auf diesem Server freigegeben – entfernen würde sie für alle löschen. Hebe erst die Freigabe auf.": "“{name}” is shared with everyone on this server – removing it would delete it for everyone. Stop sharing it first.",
+ "„Zuletzt gehört“ wird leer. Geladene Titel bleiben auf diesem Computer.": "“Recently heard” will be empty. Downloaded songs stay on this computer."
 }

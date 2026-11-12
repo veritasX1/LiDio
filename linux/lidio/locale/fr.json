@@ -1266,5 +1266,8 @@
  "Aus Mediathek entfernen …": "Retirer de la bibliothèque…",
  "Du hast keine Playlist aus deiner Mediathek entfernt.": "Vous n’avez retiré aucune playlist de votre bibliothèque.",
  "Zurückholen": "Récupérer",
- "Der Server hat es nicht behalten.": "Le serveur ne l’a pas conservé."
+ "Der Server hat es nicht behalten.": "Le serveur ne l’a pas conservé.",
+ "Nicht entfernen": "Non retirée",
+ "„{name}“ ist für alle auf diesem Server freigegeben – entfernen würde sie für alle löschen. Hebe erst die Freigabe auf.": "« {name} » est partagée avec tout le serveur – la retirer la supprimerait pour tous. Arrêtez d’abord le partage.",
+ "„Zuletzt gehört“ wird leer. Geladene Titel bleiben auf diesem Computer.": "« Écoutés récemment » sera vide. Les titres téléchargés restent sur cet ordinateur."
 }

@@ -141,7 +141,10 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
     var plan by remember { mutableStateOf<RemovePlan?>(null) }
     @Composable fun removeAsk(p: RemovePlan) {
         val word = if (mixtape == true) tr("Mixtape") else tr("Playlist")
-        if (p.keep) Ask(tr("Aus deiner Mediathek entfernen?"),
+        if (p.blocked) Ask(tr("Nicht entfernen"),
+            tr("„{name}“ ist für alle auf diesem Server freigegeben – entfernen würde sie für alle löschen. Hebe erst die Freigabe auf.", "name" to pin.name),
+            tr("OK"), onYes = onClose, onNo = onClose, no = null, destructive = false)
+        else if (p.keep) Ask(tr("Aus deiner Mediathek entfernen?"),
             if (p.others.isNotEmpty()) tr("„{name}“ verschwindet nur bei dir. Für {others} bleibt die {kind} erhalten.", "name" to pin.name, "others" to p.others, "kind" to word)
             else tr("„{name}“ verschwindet nur bei dir – andere behalten die {kind}.", "name" to pin.name, "kind" to word),
             tr("Entfernen"),
@@ -530,11 +533,17 @@ fun sharedLine(s: Sharing?): String? = when {
 
 /** What „Aus Mediathek entfernen“ does with a playlist (Olaf 12.11.): [keep] – only out of this user's library, because [others]
  *  have it (or it is not theirs, or that cannot be told); else it is deleted, nobody else had it. */
-class RemovePlan(val keep: Boolean, val others: String = "")
+class RemovePlan(val keep: Boolean, val others: String = "",
+                 /** Michelle 12.11.: Navidrome cannot hide per user – a public playlist is not deleted for everyone, it says why. */
+                 val blocked: Boolean = false)
 
 /** Blocking. Where the server can hide per user (Emby/Jellyfin) the safe way wins whenever anything is unsure. */
 fun removePlan(server: MusicServer, playlistId: String): RemovePlan {
     val canHide = server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin
+    if (server.kind == ServerKind.Navidrome) {
+        val s = runCatching { server.sharing(playlistId) }.getOrNull() ?: return RemovePlan(false, blocked = true)
+        return if (s.everyone || s.foreign || !s.canManage) RemovePlan(false, blocked = true) else RemovePlan(false)
+    }
     if (!canHide) return RemovePlan(false)
     val s = runCatching { server.sharing(playlistId) }.getOrNull() ?: return RemovePlan(true)
     val names = s.users.filter { it.level != "none" }.map { it.name }
