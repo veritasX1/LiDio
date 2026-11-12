@@ -2,6 +2,7 @@
 everything, title, position and controls below; the lyrics beside it when there are some. Esc or the round button closes."""
 import gi
 gi.require_version("Gtk", "4.0")
+import time
 from gi.repository import GLib, Gtk, Gdk, Pango
 
 from .covers import Cover, load
@@ -152,13 +153,18 @@ class NowPlaying(Gtk.Overlay):
             # Michelle 11.11. (b1768b44): the theme drew the transport small (~12–16 px) beside the 24 px bass knob – sizes now set:
             # transport 28, play 44, the knobs 24 (Music: the transport is the strongest, play the biggest).
             b = Gtk.Button(child=Gtk.Image(icon_name=icon, pixel_size=44 if css == "np-play" else 28), tooltip_text=tip,
-                           css_classes=["flat", "circular", css]); b.connect("clicked", lambda *_: cb())
+                           css_classes=["flat", "circular", css])
+            # After holding to scrub (gap 38) the release is no skip.
+            b.connect("clicked", lambda *_: None if getattr(b, "held", False) or time.monotonic() < getattr(b, "held_until", 0) else cb())
             b.update_property([Gtk.AccessibleProperty.LABEL], [tip])
             controls.append(b); return b
         self.shuffle = button("media-playlist-shuffle-symbolic", _("Zufall"), self.player.toggle_shuffle)
-        button("media-skip-backward-symbolic", _("Zurück"), self.player.previous)
+        back = button("media-skip-backward-symbolic", _("Zurück"), self.player.previous)
         self.play = button("media-playback-start-symbolic", _("Wiedergabe"), self.player.toggle, "np-play")
-        button("media-skip-forward-symbolic", _("Weiter"), self.player.next)
+        ahead = button("media-skip-forward-symbolic", _("Weiter"), self.player.next)
+        # Michelle 12.11. (gap 38, like Android and Music): held down, ⏮ / ⏭ scrub through the title instead of skipping.
+        for b, step in ((back, -1), (ahead, 1)):
+            self._scrub_on(b, step)
         self.repeat = button("media-playlist-repeat-symbolic", _("Wiederholen"), self.player.cycle_repeat)
         self.bass = BassButton(self.player, lambda level: window.app._set("bass", level), self._flash)
         controls.append(self.bass)
@@ -294,6 +300,34 @@ class NowPlaying(Gtk.Overlay):
             return
         self.lyrics_on = btn.get_active()
         self.lyrics_scroll.set_visible(getattr(self, "_lines", False) and self.lyrics_on)
+
+    def _scrub_on(self, b, step):
+        hold = Gtk.GestureLongPress(delay_factor=1.0)
+        state = {"timer": 0}
+
+        def tick():
+            p = self.player
+            if not p.current:
+                return False
+            state["n"] = state.get("n", 0) + 1
+            # Faster the longer it is held: 3 s, later 8 s of music every 0.2 s.
+            jump = 3 if state["n"] < 10 else 8
+            p.seek(max(0, min(p.length() - 1, p.position() + step * jump)))
+            return True
+
+        def pressed(*_a):
+            state.update(n=0); b.held = True
+            b.add_css_class("np-on")
+            state["timer"] = GLib.timeout_add(200, tick); tick()
+
+        def stop(*_a):
+            if state["timer"]:
+                GLib.source_remove(state["timer"]); state["timer"] = 0
+            b.remove_css_class("np-on")
+            # The release that ends a hold is no skip – whether GTK reports it before or after this.
+            b.held = False; b.held_until = time.monotonic() + 0.4
+        hold.connect("pressed", pressed); hold.connect("end", stop); hold.connect("cancelled", stop)
+        b.add_controller(hold)
 
     def _toggle_big(self, b):
         on = b.get_active()
