@@ -351,17 +351,25 @@ class Playback(private val context: Context) {
     val favoriteItems = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
     var favoriteItemsFor by mutableStateOf<MusicServer?>(null)
         private set
+    /** ★ tapped while the server's list was on its way – the tap wins over that (older) answer (test aFavouriteAlbumIsFilteredInAlben). */
+    private val touchedItems = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     fun loadFavoriteItems(server: MusicServer) {
         if (favoriteItemsFor === server) return
         favoriteItemsFor = server
+        touchedItems.clear(); favoriteItems.clear()
         Thread {
             val ids = runCatching { server.favoriteItems() }.getOrNull() ?: return@Thread
-            context.mainExecutor.execute { if (favoriteItemsFor === server) { favoriteItems.clear(); ids.forEach { favoriteItems[it] = true } } }
+            context.mainExecutor.execute {
+                if (favoriteItemsFor !== server) return@execute
+                favoriteItems.keys.filter { it !in touchedItems && it !in ids }.forEach { favoriteItems.remove(it) }
+                ids.filter { it !in touchedItems }.forEach { favoriteItems[it] = true }
+            }
         }.start()
     }
     fun isFavoriteItem(id: String) = favoriteItems[id] == true
     fun toggleFavoriteItem(server: MusicServer, kind: ItemKind, id: String) {
         val on = !isFavoriteItem(id)
+        touchedItems += id
         favoriteItems[id] = on
         Thread { if (!runCatching { server.setFavoriteItem(kind, id, on) }.getOrDefault(false)) context.mainExecutor.execute { favoriteItems[id] = !on } }.start()
     }
