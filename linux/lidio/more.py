@@ -1203,7 +1203,7 @@ class MoreMixin:
             top.append(stop)
         if not tracks:
             box.append(Adw.StatusPage(icon_name="folder-download-symbolic", title=_("Noch nichts geladen"),
-                                      description=_("Klicke bei einem Titel auf das Server-Symbol oder bei Alben und Playlists auf den Pfeil – dann spielt die Musik auch ohne Verbindung zum Server.")))
+                                      description=_("Klicke bei einem Titel oder oben bei Alben und Playlists auf ↓ – das lädt auf diesen Computer, dann spielt die Musik auch ohne Verbindung zum Server.")))
         else:
             # Michelle 12.11. (gap 12, like Android): albums in the order they came in, their titles by CD and number; an album
             # with more than one title gets a head with „Entfernen“ (a single title under its own album head looked doubled).

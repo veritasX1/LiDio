@@ -1650,9 +1650,10 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
 
     def _keep_search(self, q):
         """Like Android: what was searched for and then played (or sent with Enter) – last on top, ten at most."""
-        if len(q or "") < 2:
+        if len(q or "") < 3:
             return
-        recent = [x for x in self.app._setting("zuletzt-gesucht", []) if x.casefold() != q.casefold()]
+        # Michelle 12.11. (059d9e4a, like Android): the beginnings of the new term go too („solarpu“ before „solarpunk“).
+        recent = [x for x in self.app._setting("zuletzt-gesucht", []) if x.casefold() != q.casefold() and not q.casefold().startswith(x.casefold())]
         self.app._set("zuletzt-gesucht", ([q] + recent)[:10])
 
     def _recent_searches(self):

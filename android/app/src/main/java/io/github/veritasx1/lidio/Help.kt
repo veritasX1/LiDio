@@ -70,7 +70,7 @@ object Guide {
         add(Chapter(tr("Server verbinden"), listOf(
             tr("Beim ersten Start trägst du die Adresse deines Servers ein, dazu Benutzername und Passwort – dieselben wie in der Weboberfläche des Servers."),
             tr("„Unterwegs“ ist eine zweite Adresse für außer Haus (zum Beispiel deine lisoftware.de-Adresse). Im WLAN nimmt LiDio die schnelle Adresse, sonst die zweite – von selbst."),
-            tr("Weitere Server oder Ordner auf dem Handy fügst du unter Mediathek → Server-Symbol oben rechts hinzu."))))
+            tr("Weitere Server oder Ordner auf dem Handy fügst du unter Mediathek → Einstellungen (⚙︎ oben rechts) hinzu."))))
         add(Chapter(tr("Start, Mediathek, Suchen"), listOf(
             tr("Unten schwebt die Leiste: Start (Zuletzt gespielt, Neu hinzugefügt, Mixe für dich), Mediathek (Playlists, Interpreten, Alben, Titel, Lieblingstitel) ") +
                 tr("und rechts die Lupe für die Suche. Beim Herunterscrollen wird die Leiste klein; hochscrollen holt sie zurück."),
@@ -257,12 +257,12 @@ object Tour {
     fun steps(): List<TourStep> = listOfNotNull(
         TourStep(null, tr("Willkommen bei {if}", "if" to (if (Variant.PRIVATE) "LiDio privat" else "LiDio")), tr("Deine Musik wie auf dem iPhone – ohne Abo. Ein kurzer Rundgang zeigt dir die wichtigsten Stellen.")),
         TourStep("start", tr("Start"), tr("Zuletzt gespielt, Neues und Mixe für dich.")),
-        TourStep("mediathek", tr("Mediathek"), tr("Playlists, Interpreten, Alben, Titel und Lieblingstitel. Oben rechts das Server-Symbol: Server und Einstellungen.")),
+        TourStep("mediathek", tr("Mediathek"), tr("Playlists, Interpreten, Alben, Titel und Lieblingstitel. Oben rechts ⚙︎ Einstellungen: Server und Einstellungen.")),
         TourStep("suchen", tr("Suchen"), Variant.text("rundgang-suchen").ifEmpty { tr("Interpreten, Alben, Titel und Playlists – vor dem Tippen Genres zum Stöbern.") }),
         TourStep("miniplayer", tr("Was gerade läuft"), tr("Antippen öffnet „Jetzt läuft“ mit Liedtext und Warteschlange.")),
         TourStep(null, tr("Gesten"), tr("Album oder Playlist gedrückt halten öffnet ein Menü. Titel nach rechts wischen: als Nächstes, nach links: ans Ende. ") +
             tr("„Jetzt läuft“ nach unten wischen schließt es.")),
-        TourStep(null, tr("Hilfe"), tr("Die ganze Anleitung findest du unter Mediathek → Server-Symbol → Anleitung – auch als PDF.")),
+        TourStep(null, tr("Hilfe"), tr("Die ganze Anleitung findest du unter Mediathek → Einstellungen (⚙︎ oben rechts) → Anleitung – auch als PDF.")),
     )
 }
 
