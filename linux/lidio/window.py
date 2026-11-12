@@ -880,7 +880,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         # Michelle 12.11. (gap 26, like Android): the albums' order chosen last stays.
         if sortable:
             order = self.app._setting("alben-sortierung", order)
-        state = {"order": order, "offset": 0, "busy": False, "done": False}
+        state = {"order": order, "offset": 0, "busy": False, "done": False, "start": 0}
 
         def more():
             if state["busy"] or state["done"]:
@@ -888,12 +888,47 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             state["busy"] = True
             run(lambda: self.server.albums(state["order"], 120, state["offset"]), added, failed)
 
+        def less():
+            """After a jump (A–Z): scrolled back to the top, the albums before go in above."""
+            if state["busy"] or state["start"] <= 0:
+                return
+            state["busy"] = True
+            begin = max(0, state["start"] - 120); size = state["start"] - begin
+
+            def put(albums):
+                state["busy"] = False; state["start"] = begin if albums else 0
+                adj = scroll.get_vadjustment(); before = adj.get_upper()
+                for i, a in enumerate(albums):
+                    grid.insert(self.album_tile(a), i)
+                GLib.idle_add(lambda: (adj.set_value(adj.get_value() + adj.get_upper() - before), False)[1])
+            run(lambda: self.server.albums(state["order"], size, begin), put, failed)
+
         def failed(text):
             state["busy"] = False
             if state["offset"] == 0 and not getattr(outer, "problem", None):
                 outer.problem = self.problem_status(text, lambda: (outer.remove(outer.problem), setattr(outer, "problem", None), more()))
                 outer.insert_child_after(outer.problem, top)
             self.toast(text)
+
+        index = None
+        if sortable and hasattr(self.server, "place_of"):
+            # Michelle 12.11. (gap 24/20, like Android): in the order by title an A–Z index – one counting question, loaded from there.
+            index = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, margin_end=6, css_classes=["az-index"],
+                            visible=state["order"] == "title")
+            server = self.server
+
+            def jump(letter):
+                def landed(n):
+                    while (c := grid.get_first_child()) is not None:
+                        grid.remove(c)
+                    state.update(offset=n, start=n, done=False, busy=False)
+                    scroll.get_vadjustment().set_value(0)
+                    more()
+                run(lambda: server.place_of("MusicAlbum", letter), landed, self.toast)
+            for letter in ["#"] + [chr(c) for c in range(ord("A"), ord("Z") + 1)]:
+                b = Gtk.Button(label=letter, css_classes=["flat", "az-letter"]); b.connect("clicked", lambda *_a, l=letter: jump(l))
+                b.update_property([Gtk.AccessibleProperty.LABEL], [_("Zu {letter}", letter=letter)])
+                index.append(b)
 
         def added(albums):
             if getattr(outer, "problem", None):
@@ -913,7 +948,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 drop.set_selected(keys.index(order))
 
             def resort(d, _):
-                state.update(order=choices[d.get_selected()][0], offset=0, done=False)
+                state.update(order=choices[d.get_selected()][0], offset=0, done=False, start=0)
+                if index is not None:
+                    index.set_visible(state["order"] == "title")
                 self.app._set("alben-sortierung", state["order"])
                 while (c := grid.get_first_child()) is not None:
                     grid.remove(c)
@@ -922,9 +959,13 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             top.append(drop)
         outer.append(top); outer.append(grid)
         scroll = self._scroll(outer)
-        scroll.get_vadjustment().connect("value-changed", lambda adj: more() if adj.get_value() + adj.get_page_size() > adj.get_upper() - 600 else None)
+        scroll.get_vadjustment().connect("value-changed", lambda adj: more() if adj.get_value() + adj.get_page_size() > adj.get_upper() - 600 else
+                                         (less() if adj.get_value() < 300 and state["start"] > 0 else None))
         more()
-        return self._page(title, scroll)
+        if index is None:
+            return self._page(title, scroll)
+        body = Gtk.Box(); scroll.set_hexpand(True); body.append(scroll); body.append(index)
+        return self._page(title, body)
 
     def album_tile(self, album):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, width_request=180)
