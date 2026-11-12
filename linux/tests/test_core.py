@@ -666,6 +666,33 @@ class ShadowedTranslationTest(unittest.TestCase):
                             bad.append(f"{os.path.basename(f)}:{fn.lineno}")
         self.assertEqual([], bad)
 
+    def test_no_loop_or_assignment_hides_the_translation(self):
+        """Michelle 12.11. („Musik hochladen“ broke: for _ in range(400) made „_“ local – UnboundLocalError at the _() above it).
+        No function may bind „_“ anywhere in its own body (for, =, with … as, except … as) and call _() as well."""
+        import ast, glob
+        here = os.path.join(os.path.dirname(__file__), "..", "lidio")
+        bad = []
+
+        def own(node):
+            """The nodes of this function's own body – not of functions, lambdas or comprehensions inside it."""
+            for child in ast.iter_child_nodes(node):
+                if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef, ast.ListComp, ast.SetComp,
+                                      ast.DictComp, ast.GeneratorExp)):
+                    continue
+                yield child
+                yield from own(child)
+        for f in glob.glob(os.path.join(here, "**", "*.py"), recursive=True):
+            for fn in ast.walk(ast.parse(open(f, encoding="utf-8").read())):
+                if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    continue
+                nodes = list(own(fn))
+                binds = any(isinstance(n, ast.Name) and n.id == "_" and isinstance(n.ctx, ast.Store) for n in nodes) or \
+                    any(isinstance(n, ast.ExceptHandler) and n.name == "_" for n in nodes)
+                calls = any(isinstance(n, ast.Call) and getattr(n.func, "id", None) == "_" for n in nodes)
+                if binds and calls:
+                    bad.append(f"{os.path.relpath(f, here)}:{fn.lineno} {fn.name}")
+        self.assertEqual([], bad)
+
 
 class LaderFollowTest(unittest.TestCase):
     """Card 2cdb3715 (Olaf 12.11.: the hint must match the button): a title handed to the LiDio-Lader is followed until it is on

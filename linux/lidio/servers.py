@@ -276,7 +276,8 @@ class MediaBrowser:
         wanted = ids[offset:offset + size]
         if not wanted:
             return []
-        by_id = {a.id: a for a in (self._album(j) for j in self._items(Ids=",".join(wanted), Fields=self.ALBUM_FIELDS))}
+        # Michelle 12.11.: Emby 4.9 answers „Ids=…“ only with the type given (else 0 for a single id).
+        by_id = {a.id: a for a in (self._album(j) for j in self._items(Ids=",".join(wanted), IncludeItemTypes="MusicAlbum", Fields=self.ALBUM_FIELDS))}
         return [by_id[i] for i in wanted if i in by_id]
 
     def album(self, album_id):

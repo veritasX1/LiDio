@@ -151,7 +151,8 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         }
         val wanted = ids.drop(offset).take(size)
         if (wanted.isEmpty()) return emptyList()
-        val byId = items("Ids" to wanted.joinToString(","), "Fields" to ALBUM_FIELDS).let(::albums).associateBy { it.id }
+        // Michelle 12.11.: Emby 4.9 answers „Ids=…“ only with the type given (else 0 for a single id).
+        val byId = items("Ids" to wanted.joinToString(","), "IncludeItemTypes" to "MusicAlbum", "Fields" to ALBUM_FIELDS).let(::albums).associateBy { it.id }
         return wanted.mapNotNull { byId[it] }
     }
 
