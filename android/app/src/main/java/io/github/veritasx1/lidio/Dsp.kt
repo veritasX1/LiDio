@@ -76,8 +76,46 @@ object Dsp {
         // Winamp-Modus off (card f9a9581e): its equalizer and balance must not colour the sound unseen.
         val mode = WinampSettings.modeAtStart(p)
         set(mode && p.getBoolean("eqAn", false), p.getFloat("pre", 0f), (0 until 10).map { p.getFloat("b$it", 0f) }, if (mode) p.getFloat("balance", 0f) else 0f)
-        Settings(context).let { boost(it.boostNow(), it.boost); bass(it.bass); bassTame(it.bassTame); treble(it.treble) }
+        Settings(context).let { boost(it.boostNow(), it.boost); bass(it.bass); bassTame(it.bassTame); treble(it.treble); soundCheck(it.soundCheck) }
+        Loudness.load(context)
     }
+
+    // --- Card cfbba4ad, point 14 (Apple Music „Lautstärke anpassen“ / Sound Check): every title at the same loudness ---
+    /** Off from the start, as in Music on the iPhone. */
+    @Volatile var soundCheck = false
+        private set
+    fun soundCheck(on: Boolean) { soundCheck = on; version++ }
+    /** What the titles are brought to (LUFS, as YouTube and most streaming services) and how far LiDio goes for it. */
+    const val TARGET_LUFS = -14f
+    const val MAX_UP_DB = 6f
+    const val MAX_DOWN_DB = -12f
+    /** The gain in dB for a title of this loudness. */
+    fun soundCheckDb(lufs: Float): Float = if (lufs.isNaN()) 0f else (TARGET_LUFS - lufs).coerceIn(MAX_DOWN_DB, MAX_UP_DB)
+
+    /** Measured loudness per title (key → LUFS and seconds measured), kept by [Loudness]. Read by the audio thread. */
+    val loudness = java.util.concurrent.ConcurrentHashMap<String, FloatArray>()
+    @Volatile var loudnessChanged = false
+    internal fun measured(key: String, lufs: Float, seconds: Float) {
+        val old = loudness[key]
+        if (old != null && old[1] > seconds + 1f) return            // a longer hearing already knows better (a seek heard only a part)
+        loudness[key] = floatArrayOf(lufs, seconds); loudnessChanged = true
+    }
+
+    /** Which title plays now and which comes next – told by the player (main thread), read by the processor. */
+    @Volatile var nowKey: String? = null
+        private set
+    @Volatile var nextKey: String? = null
+        private set
+    @Volatile var keysVersion = 0
+        private set
+    fun keys(now: String?, next: String?) {
+        if (now == nowKey && next == nextKey) return
+        nowKey = now; nextKey = next; keysVersion++
+    }
+    /** Set by [BoundarySink] on the player's thread: the next buffer is the first of the next title (gapless) – or, after a
+     *  flush (a seek, a jump to another title), whatever the player says is playing now. */
+    internal var boundary = false
+    internal var sinkFlushed = false
 
     // --- what was heard: a mono ring, written by the audio thread, read by the screen ---
     private const val RING = 1 shl 15
@@ -133,6 +171,14 @@ class WinampProcessor : BaseAudioProcessor() {
     private var active = 0
     private var samples = FloatArray(2)   // one frame, before the limiter
     private var limit = 1f                 // the limiter's gain now (1 = not catching)
+    // „Lautstärke anpassen“ (card cfbba4ad, point 14): the title being processed, its loudness so far, the gain for it.
+    private val meter = LoudnessMeter()
+    private var segKey: String? = null
+    private var seenKeys = -1
+    private var mayRelabel = true          // since a flush the player's word on what plays counts (a seek to another title)
+    private var known = false               // the loudness came from an earlier hearing – no creeping, the gain stands
+    private var scDb = 0f; private var scTarget = 0f; private var scLin = 1f
+    private var fastStep = 0f; private var slowStep = 0f
     private var release = 0f              // how much of the way back to 1 it goes per frame
     // Coefficients per band: b0 b1 b2 a1 a2 (normalised); state per band and channel: x1 x2 y1 y2. Band 10 is the bass shelf, 11 the rumble cut of the bass taming.
     private val coef = Array(BANDS) { FloatArray(5) }
@@ -143,6 +189,8 @@ class WinampProcessor : BaseAudioProcessor() {
         channels = format.channelCount; rate = format.sampleRate; version = -1
         samples = FloatArray(max(2, channels)); release = (1 - kotlin.math.exp(-1.0 / (RELEASE_S * rate))).toFloat()
         Dsp.rate(rate)
+        meter.configure(rate, channels)
+        fastStep = (40.0 / rate).toFloat(); slowStep = (1.0 / rate).toFloat()   // dB per frame: 40 dB/s after a seek, 1 dB/s while measuring
         return format
     }
 
@@ -198,8 +246,45 @@ class WinampProcessor : BaseAudioProcessor() {
         active++
     }
 
+    /** Where a title begins in what is processed: what was heard of the last one is kept for next time. */
+    private fun startSegment(key: String?) {
+        val old = segKey
+        if (old != null && meter.seconds >= 20f) Dsp.measured(old, meter.integrated(), meter.seconds)
+        meter.reset(); segKey = key; lookUp(snap = true)
+    }
+
+    private fun lookUp(snap: Boolean) {
+        val l = segKey?.let { Dsp.loudness[it] }
+        known = l != null
+        scTarget = if (Dsp.soundCheck && l != null) Dsp.soundCheckDb(l[0]) else 0f
+        if (snap) { scDb = if (known) scTarget else 0f; scLin = 10f.pow(scDb / 20f) }   // the gapless change: at its first sample
+    }
+
+    private fun followTitles() {
+        if (Dsp.sinkFlushed) { Dsp.sinkFlushed = false; Dsp.boundary = false; startSegment(segKey); mayRelabel = true; seenKeys = -1 }
+        else if (Dsp.boundary) { Dsp.boundary = false; startSegment(Dsp.nextKey); mayRelabel = false }
+        if (Dsp.keysVersion != seenKeys) {
+            seenKeys = Dsp.keysVersion
+            val k = Dsp.nowKey
+            // A segment that began at a flush is whatever the player now plays; one that began at a gapless change keeps its title
+            // (the player tells of the change only when it is heard, a buffer later).
+            if (k != null && k != segKey && (segKey == null || mayRelabel)) { segKey = k; mayRelabel = false; lookUp(snap = false) }
+        }
+    }
+
+    /** The gain for the title (1 = none): towards its target – at once at a change of title, slowly while its loudness is measured. */
+    private fun soundCheckStep() {
+        if (!known && Dsp.soundCheck && meter.seconds >= 3f) scTarget = Dsp.soundCheckDb(meter.integrated())
+        if (!Dsp.soundCheck) scTarget = 0f
+        if (scDb == scTarget) return
+        val step = if (known || !Dsp.soundCheck) fastStep else slowStep
+        scDb = if (scDb < scTarget) min(scTarget, scDb + step) else max(scTarget, scDb - step)
+        scLin = 10f.pow(scDb / 20f)
+    }
+
     override fun queueInput(input: ByteBuffer) {
-        if (version != Dsp.version) prepare()
+        if (version != Dsp.version) { prepare(); if (segKey != null) lookUp(snap = false) }
+        followTitles()
         val size = input.remaining()
         if (size == 0) return
         val out = replaceOutputBuffer(size)
@@ -209,8 +294,11 @@ class WinampProcessor : BaseAudioProcessor() {
         for (frame in 0 until frames) {
             var mono = 0f
             var peak = 0f
+            soundCheckStep()
             for (ch in 0 until channels) {
                 var x = src.getShort().toFloat() / 32768f
+                meter.add(ch, x)
+                if (scDb != 0f) x *= scLin
                 if (touch) {
                     if (ch < 2) for (i in 0 until BANDS) {
                         val c = coef[i]; if (c[0].isNaN()) continue
@@ -223,6 +311,7 @@ class WinampProcessor : BaseAudioProcessor() {
                 samples[ch] = x
                 peak = max(peak, kotlin.math.abs(x))
             }
+            meter.endFrame()
             // The limiter: down at once to what fits, back up slowly.
             val fits = if (peak > CEILING) CEILING / peak else 1f
             limit = if (fits < limit) fits else min(fits, limit + (1f - limit) * release)
@@ -234,6 +323,124 @@ class WinampProcessor : BaseAudioProcessor() {
             Dsp.hear(mono / channels, peak)
         }
         out.flip()
+    }
+}
+
+/** EBU R 128 / ITU-R BS.1770 integrated loudness of one title, measured as libebur128 does: K-weighting (a high shelf near
+ *  1.7 kHz and a high pass at 38 Hz), 400 ms blocks every 100 ms, a gate at −70 LUFS and one 10 LU below their mean. A histogram
+ *  of the blocks keeps it small for a title of any length. (Card cfbba4ad, point 14 – the same on Ubuntu, linux/lidio/loudness.py.) */
+class LoudnessMeter {
+    private companion object { const val BINS = 800; const val FLOOR = -70.0 }   // 0.1 LU per bin, −70…+10 LUFS
+    private var channels = 2
+    private val f = DoubleArray(10)                          // b0 b1 b2 a1 a2 of the shelf, then of the high pass
+    private var z = Array(6) { DoubleArray(8) }               // per channel: x1 x2 y1 y2 of both stages
+    private var frameEnergy = 0.0
+    private var subFrames = 0; private var subLength = 4410; private var subEnergy = 0.0
+    private val subs = DoubleArray(4); private var subCount = 0
+    private val energy = DoubleArray(BINS); private val count = IntArray(BINS)
+    private var blocks = 0
+
+    /** Seconds of the title that counted (blocks above −70 LUFS, 0.1 s each). */
+    val seconds get() = blocks / 10f
+
+    fun configure(rate: Int, channels: Int) {
+        this.channels = channels; subLength = max(1, rate / 10)
+        var k = kotlin.math.tan(PI * 1681.974450955533 / rate); val q = 0.7071752369554196
+        val vh = 10.0.pow(3.999843853973347 / 20); val vb = vh.pow(0.4996667741545416)
+        var a0 = 1 + k / q + k * k
+        f[0] = (vh + vb * k / q + k * k) / a0; f[1] = 2 * (k * k - vh) / a0; f[2] = (vh - vb * k / q + k * k) / a0
+        f[3] = 2 * (k * k - 1) / a0; f[4] = (1 - k / q + k * k) / a0
+        k = kotlin.math.tan(PI * 38.13547087602444 / rate); val q2 = 0.5003270373238773
+        a0 = 1 + k / q2 + k * k
+        f[5] = 1.0; f[6] = -2.0; f[7] = 1.0; f[8] = 2 * (k * k - 1) / a0; f[9] = (1 - k / q2 + k * k) / a0
+        z = Array(max(2, channels)) { DoubleArray(8) }
+        reset()
+    }
+
+    fun reset() {
+        for (s in z) s.fill(0.0)
+        frameEnergy = 0.0; subFrames = 0; subEnergy = 0.0; subCount = 0; subs.fill(0.0)
+        energy.fill(0.0); count.fill(0); blocks = 0
+    }
+
+    /** One sample of channel `ch` (−1…1). The LFE (4th of 6) does not count, the surrounds count 1.41 times. */
+    fun add(ch: Int, x: Float) {
+        if (ch >= z.size || (channels == 6 && ch == 3)) return
+        val s = z[ch]
+        val y1 = f[0] * x + f[1] * s[0] + f[2] * s[1] - f[3] * s[2] - f[4] * s[3]
+        s[1] = s[0]; s[0] = x.toDouble(); s[3] = s[2]; s[2] = y1
+        val y2 = f[5] * y1 + f[6] * s[4] + f[7] * s[5] - f[8] * s[6] - f[9] * s[7]
+        s[5] = s[4]; s[4] = y1; s[7] = s[6]; s[6] = y2
+        frameEnergy += y2 * y2 * (if (channels == 6 && ch >= 4) 1.41 else 1.0)
+    }
+
+    fun endFrame() {
+        subEnergy += frameEnergy; frameEnergy = 0.0
+        if (++subFrames < subLength) return
+        subs[subCount and 3] = subEnergy / subLength; subCount++; subEnergy = 0.0; subFrames = 0
+        if (subCount < 4) return
+        val e = (subs[0] + subs[1] + subs[2] + subs[3]) / 4
+        val l = -0.691 + 10 * kotlin.math.log10(max(e, 1e-12))
+        if (l < FLOOR) return
+        val bin = ((l - FLOOR) * 10).toInt().coerceIn(0, BINS - 1)
+        energy[bin] += e; count[bin]++; blocks++
+    }
+
+    /** The title's loudness so far in LUFS (NaN while nothing counted). */
+    fun integrated(): Float {
+        if (blocks == 0) return Float.NaN
+        var sum = 0.0
+        for (i in 0 until BINS) sum += energy[i]
+        val relative = -0.691 + 10 * kotlin.math.log10(sum / blocks) - 10
+        val from = ((relative - FLOOR) * 10).toInt().coerceIn(0, BINS - 1)
+        var e = 0.0; var n = 0
+        for (i in from until BINS) { e += energy[i]; n += count[i] }
+        return if (n == 0) Float.NaN else (-0.691 + 10 * kotlin.math.log10(e / n)).toFloat()
+    }
+}
+
+/** Between the player and its audio output: tells the processor where one title ends and the next begins. The renderer moves its
+ *  output offset when the first sample of the next title comes (gapless); a flush is a seek or a jump to another title. All of it
+ *  runs on the player's own thread, as the processor does. */
+class BoundarySink(sink: androidx.media3.exoplayer.audio.AudioSink) : androidx.media3.exoplayer.audio.ForwardingAudioSink(sink) {
+    private var offset = Long.MIN_VALUE
+    override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) {
+        if (offset != Long.MIN_VALUE && outputStreamOffsetUs != offset && !Dsp.sinkFlushed) Dsp.boundary = true
+        offset = outputStreamOffsetUs
+        super.setOutputStreamOffsetUs(outputStreamOffsetUs)
+    }
+    override fun flush() { Dsp.sinkFlushed = true; Dsp.boundary = false; super.flush() }
+    override fun reset() { Dsp.sinkFlushed = true; Dsp.boundary = false; offset = Long.MIN_VALUE; super.reset() }
+}
+
+/** The measured loudness per title, kept on the phone (a few bytes each; card cfbba4ad, point 14). */
+object Loudness {
+    private const val MAX = 20_000
+    fun load(context: Context) {
+        if (Dsp.loudness.isNotEmpty()) return
+        val p = context.getSharedPreferences("lautheit", Context.MODE_PRIVATE)
+        for ((k, v) in p.all) (v as? String)?.split(';')?.let { s ->
+            val l = s.getOrNull(0)?.toFloatOrNull(); val sec = s.getOrNull(1)?.toFloatOrNull()
+            if (l != null && sec != null) Dsp.loudness[k] = floatArrayOf(l, sec)
+        }
+    }
+    fun save(context: Context) {
+        if (!Dsp.loudnessChanged) return
+        Dsp.loudnessChanged = false
+        val p = context.getSharedPreferences("lautheit", Context.MODE_PRIVATE)
+        val e = p.edit()
+        if (Dsp.loudness.size > MAX) { e.clear(); Dsp.loudness.keys.take(Dsp.loudness.size - MAX).forEach { Dsp.loudness.remove(it) } }
+        for ((k, v) in Dsp.loudness) e.putString(k, "${v[0]};${v[1]}")
+        e.apply()
+    }
+    /** The title's key: account and id from its cache key („s:<account>:<id>:<kbit>“ while streamed, „d:<account>:<id>“ as a
+     *  download), so every quality of it and its download share one value. */
+    fun key(item: androidx.media3.common.MediaItem?): String? =
+        item?.let { key(it.localConfiguration?.customCacheKey, it.mediaId) }
+    fun key(cacheKey: String?, mediaId: String): String? {
+        val c = cacheKey ?: return mediaId.ifEmpty { null }
+        val parts = c.split(':')
+        return if (parts.size >= 3 && parts[0] in setOf("s", "d")) parts[1] + ":" + parts[2] else c
     }
 }
 

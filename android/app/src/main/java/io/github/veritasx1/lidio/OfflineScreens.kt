@@ -187,6 +187,9 @@ fun OfflineSettings(state: AppState) {
         var history by remember { mutableStateOf(settings.useHistory) }
         ListRow(tr("Hörverlauf verwenden"), tr("„Zuletzt gehört“ und was dein Server als gespielt zählt"), height = 60.dp,
             trailing = { IosSwitch(history, tr("Hörverlauf verwenden")) { history = it; settings.useHistory = it } })
+        // Card cfbba4ad, point 14 (Apple Music „Lautstärke anpassen“): LiDio measures each title as it plays and remembers it.
+        ListRow(tr("Lautstärke anpassen"), tr("Alle Titel gleich laut – LiDio misst jeden Titel beim ersten Hören"), height = 60.dp,
+            trailing = { IosSwitch(state.playback.soundCheck, tr("Lautstärke anpassen")) { state.playback.changeSoundCheck(it) } })
         ListRow(tr("Autoplay"), tr("Am Ende der Warteschlange geht es mit ähnlicher Musik weiter"), height = 60.dp,
             trailing = { IosSwitch(autoplay, tr("Autoplay")) { autoplay = it; if (it != state.playback.autoplay) state.playback.toggleAutoplay() } })
         // Card 437eb092 (Olaf 14.10.): the volume past 100 % – off from the start, a word of caution before it goes on.

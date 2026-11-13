@@ -38,10 +38,11 @@ class PlaybackService : MediaSessionService() {
         Dsp.load(this)
         val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
             override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean) =
-                androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                // BoundarySink: where one title ends and the next begins, for „Lautstärke anpassen“ (card cfbba4ad).
+                BoundarySink(androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
                     .setAudioProcessors(arrayOf(WinampProcessor()))
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                    .build()
+                    .build())
         }
             .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         val player = ExoPlayer.Builder(this, renderers)
@@ -74,13 +75,19 @@ class PlaybackService : MediaSessionService() {
         // Card 483109af: Music Haptics follows the playing when it is switched on (it stops itself when switched off).
         MusicHaptics.follow(this) { player.isPlaying }
         player.addListener(object : Player.Listener {
+            // „Lautstärke anpassen“: the processor learns what plays now and what comes next (the next one gapless, at its first sample).
+            override fun onEvents(p: Player, events: Player.Events) {
+                val next = p.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET }?.let { p.getMediaItemAt(it) }
+                Dsp.keys(Loudness.key(p.currentMediaItem), Loudness.key(next))
+            }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) MusicHaptics.follow(this@PlaybackService) { player.isPlaying }
-                else Resume.save(this@PlaybackService, player)          // paused: the place to come back to
+                else { Resume.save(this@PlaybackService, player); Loudness.save(this@PlaybackService) }   // paused: the place to come back to
             }
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                 item?.let { Played.note(this@PlaybackService, it); Offline.keep(this@PlaybackService, it) }
                 Resume.save(this@PlaybackService, player)
+                Loudness.save(this@PlaybackService)
             }
         })
     }
@@ -96,6 +103,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         session?.player?.let { Resume.save(this, it) }
+        Loudness.save(this)
         lockReceiver?.let { runCatching { unregisterReceiver(it) } }
         session?.run { player.release(); release() }
         session = null
@@ -506,6 +514,10 @@ class Playback(private val context: Context) {
     fun changeTreble(level: Int) { treble = level; settings.treble = level; Dsp.treble(level) }
     var bassTame by mutableStateOf(settings.bassTame)
     fun changeBassTame(on: Boolean) { bassTame = on; settings.bassTame = on; Dsp.bassTame(on) }
+    /** Card cfbba4ad, point 14: Apple Music's „Lautstärke anpassen“. */
+    var soundCheck by mutableStateOf(settings.soundCheck)
+        private set
+    fun changeSoundCheck(on: Boolean) { soundCheck = on; settings.soundCheck = on; Dsp.soundCheck(on) }
     fun playNext(server: MusicServer, track: Track) { tracks[track.id] = track; controller?.run { addMediaItem((currentMediaItemIndex + 1).coerceAtMost(mediaItemCount), item(server, track, settings.bitrate())) }; refresh() }
     fun playNextAll(server: MusicServer, list: List<Track>) {
         list.forEach { tracks[it.id] = it }

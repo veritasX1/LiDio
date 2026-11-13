@@ -164,6 +164,7 @@ class Application(Adw.Application):
         self.player.listeners.append(self._playing_changed)
         self.player.set_boost(self._setting("boost", False)); self.player.set_meter(self._setting("pegel", False))
         self.player.set_bass(self._setting("bass", 0)); self.player.set_bass_tame(self._setting("bassAnpassen", False))
+        self.player.set_sound_check(self._setting("lautstaerkeAnpassen", False))
         self.player.set_treble(self._setting("hoehen", 0))
 
     def do_activate(self):
@@ -597,6 +598,11 @@ class Application(Adw.Application):
             ask.connect("response", answered); ask.present(d)
         boost.connect("notify::active", boost_changed)
         play.add(boost)
+        # Card cfbba4ad, point 14 (Apple Music „Lautstärke anpassen“): LiDio measures each title as it plays and remembers it.
+        check = Adw.SwitchRow(title=_("Lautstärke anpassen"), subtitle=_("Alle Titel gleich laut – LiDio misst jeden Titel beim ersten Hören"),
+                              active=self.player.sound_check)
+        check.connect("notify::active", lambda r, _p: (self.player.set_sound_check(r.get_active()), self._set("lautstaerkeAnpassen", r.get_active())))
+        play.add(check)
         meter = Adw.SwitchRow(title=_("Pegelanzeige"), subtitle=_("Balken unter dem Lautstärkeregler"), active=self.player.meter)
         meter.connect("notify::active", lambda r, _p: (self.player.set_meter(r.get_active()), self._set("pegel", r.get_active())))
         play.add(meter)

@@ -101,6 +101,10 @@ class Settings(private val context: Context) {
     var bassTame: Boolean
         get() = prefs.getBoolean("bassAnpassen", false)
         set(value) { prefs.edit().putBoolean("bassAnpassen", value).apply() }
+    /** Card cfbba4ad, point 14 (Apple Music „Lautstärke anpassen“): every title at the same loudness. Off from the start, as on the iPhone. */
+    var soundCheck: Boolean
+        get() = prefs.getBoolean("lautstaerkeAnpassen", false)
+        set(value) { prefs.edit().putBoolean("lautstaerkeAnpassen", value).apply() }
     /** Card 109573d2: treble cut Aus · 1 · 2 · 3 (0–3), off from the start. */
     var treble: Int
         get() = prefs.getInt("hoehen", 0).coerceIn(0, 3)

@@ -1441,5 +1441,7 @@
  "Audioqualität über getaktete Verbindung": "Qualité audio sur connexion limitée",
  "Z. B. über den Hotspot des Handys – weniger kbit/s spart dein Datenvolumen": "Par ex. via le partage de connexion du téléphone – moins de kbit/s économise tes données",
  "Nur über ungetaktete Verbindung laden": "Télécharger seulement sans connexion limitée",
- "Über den Hotspot des Handys wartet das Laden, bis wieder WLAN oder Kabel da ist": "Sur le partage de connexion du téléphone, le téléchargement attend le Wi-Fi ou le câble"
+ "Über den Hotspot des Handys wartet das Laden, bis wieder WLAN oder Kabel da ist": "Sur le partage de connexion du téléphone, le téléchargement attend le Wi-Fi ou le câble",
+ "Lautstärke anpassen": "Égaliseur de volume",
+ "Alle Titel gleich laut – LiDio misst jeden Titel beim ersten Hören": "Tous les titres au même volume – LiDio mesure chaque titre à la première écoute"
 }

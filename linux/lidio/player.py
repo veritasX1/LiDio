@@ -6,7 +6,8 @@ import gi
 gi.require_version("Gst", "1.0")
 from gi.repository import GLib, Gst
 from .i18n import _
-from . import netlog
+from . import netlog, loudness
+from collections import deque
 
 Gst.init(None)
 
@@ -46,6 +47,7 @@ class Player:
         self.treble = 0                               # 0 = Aus, 1–3 (card 109573d2), the treble cut
         self.meter = False                            # the level under the volume slider – a setting, off from the start
         self.bass_tame = False                        # past 200 % the bass goes down by itself (card 437eb092) – off from the start
+        self.sound_check = False                      # card cfbba4ad, point 14: „Lautstärke anpassen“ – off from the start, like the iPhone
         self.peak, self.clipped_at = 0.0, 0.0        # what is heard (after the volume, 1.0 = full scale); when it last went over
         self.listeners = []
         self.spectrum = [0.0] * 75
@@ -101,7 +103,8 @@ class Player:
         self.spectrum_el = spec
         for e in (self.eq, conv, caps, self.bass_eq, self.bass_room, self.pan, self.boost_gain, meter, self.limiter, spec):
             bin_.add(e)
-        self.eq.link(conv); conv.link(caps); caps.link(self.bass_eq); self.bass_eq.link(self.bass_room)
+        self._sound_check_branch(bin_)
+        self.eq.link(conv); conv.link(caps); caps.link(self.sc_tee); self.sc_gain.link(self.bass_eq); self.bass_eq.link(self.bass_room)
         self.bass_room.link(self.pan); self.pan.link(self.boost_gain); self.boost_gain.link(meter); meter.link(self.limiter); self.limiter.link(spec)
         self.pcm_listeners = []          # f(bytes of interleaved float32, channels) – only while Milkdrop is open
         self.wave = [0.0] * 76           # the last samples (mono), for Winamp's oscilloscope – filled while wanted
@@ -231,6 +234,7 @@ class Player:
                 self.load_failed = netlog.reason(err)
                 self._changed("loading")
             return False
+        self._sc_queue(self.current, fresh=True)
         self.playbin.set_property("uri", uri)
         self.playbin.set_state(Gst.State.PLAYING if play else Gst.State.PAUSED)
         return False
@@ -529,14 +533,114 @@ class Player:
                     f(data, ch)
         return Gst.PadProbeReturn.OK
 
+    # --- „Lautstärke anpassen“ (card cfbba4ad, point 14) ---
+    def _sound_check_branch(self, bin_):
+        """caps → tee → [gain for the title → the rest] and → [queue → K-weighting → level every 100 ms → fakesink]. Each title's
+        STREAM_START passes both ways in order with its samples: the gain changes exactly at its first one, the measuring knows
+        where one title ends."""
+        self.loud = loudness.Store()
+        self.sc_tee = Gst.ElementFactory.make("tee", "angleich-teiler")
+        self.sc_gain = Gst.ElementFactory.make("volume", "angleich")
+        q = Gst.ElementFactory.make("queue", "angleich-puffer")
+        self.sc_shelf = Gst.ElementFactory.make("audioiirfilter", "k-kurve")
+        self.sc_high = Gst.ElementFactory.make("audioiirfilter", "k-hochpass")
+        self.sc_level = Gst.ElementFactory.make("level", "lautheit")
+        self.sc_level.set_property("interval", 100_000_000); self.sc_level.set_property("post-messages", True)
+        sink = Gst.ElementFactory.make("fakesink", "angleich-ende")
+        sink.set_property("sync", False); sink.set_property("async", False)
+        for e in (self.sc_tee, self.sc_gain, q, self.sc_shelf, self.sc_high, self.sc_level, sink):
+            bin_.add(e)
+        self.sc_tee.link(self.sc_gain)
+        self.sc_tee.link(q); q.link(self.sc_shelf); self.sc_shelf.link(self.sc_high); self.sc_high.link(self.sc_level); self.sc_level.link(sink)
+        self._sc_gain_keys, self._sc_meter_keys = deque(), deque()   # the titles in the order their addresses went in
+        self._sc_now = None              # the title the gain is for (set on the stream's thread)
+        self._sc_known = False
+        self._sc_db = 0.0
+        self._sc_seg = None              # the title being measured (main thread)
+        self.sc_meter = loudness.Meter()
+        self.sc_gain.get_static_pad("sink").add_probe(Gst.PadProbeType.EVENT_DOWNSTREAM, self._sc_gain_event)
+        self.sc_shelf.get_static_pad("sink").add_probe(Gst.PadProbeType.EVENT_DOWNSTREAM, self._sc_meter_event)
+
+    def _sc_key(self, t):
+        if t is None:
+            return None
+        who = getattr(self.server, "user_id", None) or getattr(self.server, "address", None) or getattr(self.server, "kind", "")
+        return f"{who}:{t.id}"
+
+    def _sc_queue(self, t, fresh=False):
+        if fresh:
+            self._sc_gain_keys.clear(); self._sc_meter_keys.clear()
+        k = self._sc_key(t)
+        self._sc_gain_keys.append(k); self._sc_meter_keys.append(k)
+
+    def _sc_target(self, key):
+        lufs = self.loud.get(key)
+        return lufs is not None, (loudness.sound_check_db(lufs) if self.sound_check else 0.0)
+
+    def _sc_apply(self, db):
+        self._sc_db = db
+        self.sc_gain.set_property("volume", 10 ** (db / 20))
+
+    def _sc_gain_event(self, _pad, info):
+        ev = info.get_event()
+        if ev.type == Gst.EventType.STREAM_START:
+            # Without a new address (the output changed, or play again after the end) it is the same title once more.
+            self._sc_now = self._sc_gain_keys.popleft() if self._sc_gain_keys else self._sc_key(self.current)
+            self._sc_known, db = self._sc_target(self._sc_now)
+            self._sc_apply(db if self._sc_known else 0.0)
+        return Gst.PadProbeReturn.OK
+
+    def _sc_meter_event(self, pad, info):
+        ev = info.get_event()
+        if ev.type == Gst.EventType.STREAM_START:
+            key = self._sc_meter_keys.popleft() if self._sc_meter_keys else self._sc_key(self.current)
+            # Posted from the measuring thread, so it comes on the bus in order with the level element's pieces.
+            st = Gst.Structure.new_empty("lautheit-titel"); st.set_value("key", key or "")
+            self.sc_level.post_message(Gst.Message.new_application(self.sc_level, st))
+        elif ev.type == Gst.EventType.CAPS:
+            rate = ev.parse_caps().get_structure(0).get_int("rate")
+            if rate[0]:
+                (b1, a1), (b2, a2) = loudness.k_weighting(rate[1])
+                self.sc_shelf.set_property("b", b1); self.sc_shelf.set_property("a", a1)
+                self.sc_high.set_property("b", b2); self.sc_high.set_property("a", a2)
+        return Gst.PadProbeReturn.OK
+
+    def _sc_title(self, key):
+        old = self._sc_seg
+        if old and self.sc_meter.seconds >= 20:
+            self.loud.measured(old, self.sc_meter.integrated(), self.sc_meter.seconds)
+            try:
+                self.loud.save()
+            except OSError:
+                pass
+        self.sc_meter.reset(); self._sc_seg = key or None
+
+    def _sc_piece(self, rms):
+        self.sc_meter.add(loudness.energy_of(rms))
+        # A title heard for the first time: towards its loudness so far, 0.1 dB per piece (1 dB a second), from 3 s on.
+        if self._sc_known or self._sc_seg != self._sc_now:
+            return
+        target = loudness.sound_check_db(self.sc_meter.integrated()) if self.sound_check and self.sc_meter.seconds >= 3 else 0.0
+        if abs(target - self._sc_db) > 0.01:
+            self._sc_apply(self._sc_db + max(-0.1, min(0.1, target - self._sc_db)))
+
+    def set_sound_check(self, on):
+        self.sound_check = bool(on)
+        known, db = self._sc_target(self._sc_now)
+        if known or not self.sound_check:
+            self._sc_apply(db)
+        self._changed("volume")
+
     def _about_to_finish(self, playbin):
         # Gapless: the next title's address goes in before this one ends.
         if self.repeat == REPEAT_ONE:
+            self._sc_queue(self.current)
             playbin.set_property("uri", self.uri(self.current)); return
         nxt = self.index + 1 if self.index + 1 < len(self.order) else (0 if self.repeat == REPEAT_ALL else None)
         if nxt is None:
             return
         self.index = nxt
+        self._sc_queue(self.current)
         playbin.set_property("uri", self.uri(self.current))
         GLib.idle_add(self._gapless_done)
 
@@ -548,6 +652,7 @@ class Player:
 
     def _message(self, bus, msg):
         if msg.type == Gst.MessageType.EOS:
+            self._sc_title(None)            # the last title's loudness is kept too
             self.playing = False; self.playbin.set_state(Gst.State.NULL); self._changed()
         elif msg.type == Gst.MessageType.STREAM_START and self.rate != 1.0:
             # A new title (also gapless) starts at 1× – the chosen speed goes on.
@@ -572,6 +677,13 @@ class Player:
                 self.load_failed = "offline" if "Could not" in err.message or "resolve" in err.message else "unavailable"
             self.error = _("Wiedergabe nicht möglich – ") + (_("keine Verbindung zum Server") if "Could not" in err.message or "resolve" in err.message else err.message)
             self.playing = False; self._changed("error")
+        elif msg.type == Gst.MessageType.APPLICATION and msg.get_structure() and msg.get_structure().get_name() == "lautheit-titel":
+            self._sc_title(msg.get_structure().get_string("key"))
+        elif msg.type == Gst.MessageType.ELEMENT and msg.src == self.sc_level:
+            # rms=(GValueArray)< a, b > (or { a, b } in older GStreamer)
+            m = re.search(r"rms=\([^)]*\)\s*[<{]([^>}]*)[>}]", msg.get_structure().to_string())
+            if m:
+                self._sc_piece([float(x) for x in re.findall(r"-?\d+(?:\.\d+)?(?:e[-+]?\d+)?|-?inf", m.group(1)) if "inf" not in x] or [-300.0])
         elif msg.type == Gst.MessageType.ELEMENT and msg.get_structure() and msg.get_structure().get_name() == "level":
             text = msg.get_structure().to_string()
             part = text[text.find("peak"):]
