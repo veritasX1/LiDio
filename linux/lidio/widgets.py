@@ -226,6 +226,17 @@ class DownloadButton(Gtk.Button):
 _LAST_SCROLL = [0]
 
 
+_DIAG = [0, None]      # how many glass lines were written; what moved last (for them)
+
+
+def glass_note(text):
+    """Olaf 13.11. („es wird noch immer umgeschaltet“, after the scrollbar fix): one line on stderr (the journal) when the glass
+    switches or its tint jumps – what caused it, so the next fix is not a guess. At most 200 lines per start."""
+    if _DIAG[0] < 200:
+        _DIAG[0] += 1
+        print("LiDioGlas", text, flush=True)
+
+
 def note_scroll(adj=None, *_a):
     """A scroller moved (its adjustment's value) – the glass's only sign of real movement (Michelle 12.11., fb4f362e: the overlay
     scrollbar fading out redrew the page ≥ 6 times in 0.25 s and switched the glass off for 1.4 s, though nothing moved).
@@ -240,12 +251,14 @@ def note_scroll(adj=None, *_a):
     if old is None or abs(now[0] - old[0]) < 0.5 or now[1] != old[1] or now[2] != old[2]:
         return
     _LAST_SCROLL[0] = GLib.get_monotonic_time()
+    _DIAG[1] = (getattr(adj, "_lidio_name", "?"), round(now[0] - old[0], 1), round(now[1]), round(now[2]))
 
 
 def follow_scroll(scrolled):
     """Lets the glass know when this scroller moves."""
-    for adj in (scrolled.get_vadjustment(), scrolled.get_hadjustment()):
+    for which, adj in (("v", scrolled.get_vadjustment()), ("h", scrolled.get_hadjustment())):
         adj._lidio_seen = (adj.get_value(), adj.get_upper(), adj.get_page_size())
+        adj._lidio_name = f"{which}:{scrolled.get_name() or type(scrolled.get_child()).__name__ if scrolled.get_child() else '-'}"
         adj.connect("value-changed", note_scroll)
         # a new size alone is no scrolling – but what is seen afterwards starts from it
         for sig in ("notify::upper", "notify::page-size"):
@@ -515,6 +528,19 @@ class GlassBox(Gtk.Box):
             return False
         return True
 
+    def _tint_step(self, _w, clock):
+        now = clock.get_frame_time() / 1e6
+        dt = 1 / 60 if self._tint_last is None else min(0.1, now - self._tint_last)
+        self._tint_last = now
+        target, a = self._tint_target, self.tint_alpha
+        step = dt / 0.35
+        self.tint_alpha = min(target, a + step) if target > a else max(target, a - step)
+        self.queue_draw()
+        if self.tint_alpha == target:
+            self._tint_id = None
+            return False
+        return True
+
     def set_source(self, source):
         """What the glass shows – may come later than the glass (the sidebar is made before the content, card a9a752f0)."""
         self.source = source
@@ -537,6 +563,8 @@ class GlassBox(Gtk.Box):
         # Only while something really scrolls (an adjustment moved in the last 0.25 s) – a redraw alone (a scrollbar fading,
         # a cover arriving) is no movement.
         if len(recent) >= 6 and now - _LAST_SCROLL[0] < 250_000:
+            if not self.busy:
+                glass_note(f"einfach glas={self.get_name() or type(self).__name__}/{self.get_css_classes()} scroll={_DIAG[1]}")
             self.busy = True
             if getattr(self, "_calm_timer", None):
                 GLib.source_remove(self._calm_timer)
@@ -579,8 +607,18 @@ class GlassBox(Gtk.Box):
                 mean = tuple(sum(c[k] for c in worst) / len(worst) for k in range(3))
                 # Michelle 11.11.: measured 4.5:1 left 4.27:1 on screen – the sheen and the bent edge brighten what the mean
                 # does not see; 5:1 as the aim leaves that room.
-                self.tint_alpha = max(glass_tint_alpha(mean, self.dark, need=5.0), self.least_tint or 0)
-                self.queue_draw()
+                new = max(glass_tint_alpha(mean, self.dark, need=5.0), self.least_tint or 0)
+                old = self.tint_alpha
+                # Olaf 13.11.: the pointer over rows behind the glass changes their highlight – measured anew, the tint jumped, which
+                # looks like the glass switching. Small changes are let be; bigger ones glide over 0.35 s (see _tint_step).
+                if old is None:
+                    self.tint_alpha = new; self.queue_draw()
+                elif abs(new - old) >= 0.04:
+                    glass_note(f"toenung glas={self.get_css_classes()} {round(old, 2)}→{round(new, 2)}")
+                    self._tint_target = new
+                    if getattr(self, "_tint_id", None) is None:
+                        self._tint_last = None
+                        self._tint_id = self.add_tick_callback(self._tint_step)
         except Exception as e:  # noqa: BLE001 – measuring is a nicety; the fixed tint stays
             print("LiDio: Glas-Messung –", e, flush=True)
         return False
