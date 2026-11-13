@@ -76,33 +76,61 @@ class LoudnessTest {
         val p = processor()
         val loud = tone(-8.0, 25.0)
         val out = through(p, loud)
-        // 3 s measured (the first 400 ms block ends at 0.4 s, so from 3.4 s), then 1 dB a second towards −6 dB: at 8 s −4.7 dB.
+        // 3 s measured (the first 400 ms block ends at 0.4 s, so from 3.4 s), then down fast (10 dB/s) to −6 dB.
         fun gainAt(s: Double): Double { val i = (s * rate).toInt() * 2; var top = 0; var src = 0
             for (k in i until i + 200) { top = maxOf(top, abs(out[k].toInt())); src = maxOf(src, abs(loud[k].toInt())) }
             return 20 * kotlin.math.log10(top.toDouble() / src) }
         assertEquals(0.0, gainAt(2.0), 0.1)
-        assertEquals(-4.7, gainAt(8.0), 0.2)
+        assertEquals(-6.0, gainAt(5.0), 0.1)
         assertEquals(-6.0, gainAt(24.0), 0.1)
         Dsp.boundary = true
         through(p, tone(-20.0, 0.2))
         assertEquals(-8f, Dsp.loudness["k:loud"]!![0], 0.05f)
     }
 
+    /** Michelle 13.11. (PUR „Bleib mir“): a quiet beginning raised the gain, the loud part then came boosted. Up slowly now
+     *  (0.5 dB/s), down fast, and never so far up that the last 3 s come out more than 3 dB over the target. */
     @Test
-    fun afterASeekToAnotherTitleThePlayersWordCounts() {
-        Dsp.loudness["k:c"] = floatArrayOf(-20f, 200f)         // −20 LUFS → +6 dB
+    fun aLoudPartAfterAQuietBeginningIsNotBoosted() {
+        Dsp.soundCheck(true)
+        Dsp.keys("k:pur", null)
+        val p = processor()
+        val quiet = tone(-30.0, 12.0)
+        val outQ = through(p, quiet)
+        fun gain(out: ShortArray, src: ShortArray, s: Double): Double { val i = (s * rate).toInt() * 2; var top = 0; var t = 0
+            for (k in i until i + 200) { top = maxOf(top, abs(out[k].toInt())); t = maxOf(t, abs(src[k].toInt())) }
+            return 20 * kotlin.math.log10(top.toDouble() / t) }
+        assertEquals("slowly up: 0.5 dB a second from 3.4 s", 0.5 * (11.0 - 3.4), gain(outQ, quiet, 11.0), 0.3)
+        val loud = tone(-10.0, 3.0, from = quiet.size / 2)
+        val outL = through(p, loud)
+        // −10 LUFS loud: at most −14 + 3 − (−10) = −1 dB as soon as the last 3 s know it – down 10 dB a second.
+        assertTrue("loud part after 1.5 s: ${gain(outL, loud, 1.5)}", gain(outL, loud, 1.5) <= 0.0)
+        assertTrue("loud part after 2.9 s: ${gain(outL, loud, 2.9)}", gain(outL, loud, 2.9) <= -0.5)
+    }
+
+    @Test
+    fun aKnownTitleAfterAJumpHasItsValueAtTheFirstSound() {
+        Dsp.loudness["k:c"] = floatArrayOf(-10f, 200f)         // −10 LUFS → −4 dB
         Dsp.soundCheck(true)
         Dsp.keys("k:a", "k:b")
         val p = processor()
         through(p, tone(-20.0, 0.5))
-        Dsp.sinkFlushed = true; p.flush()                      // a jump to another title
+        Dsp.sinkFlushed = true; p.flush()                      // „Zurück“ to a known title: the player says it before its first sound
         Dsp.keys("k:c", null)
-        val c = tone(-20.0, 0.5)
+        val c = tone(-10.0, 0.3)
         val out = through(p, c)
-        // Towards +6 dB within 150 ms (40 dB a second), not a click.
-        val end = c.size - 4
-        assertEquals(c[end] * 10f.pow(6f / 20f), out[end].toFloat(), 2f)
-        assertTrue("no jump at the first sample", abs(out[1].toFloat()) <= abs(c[1].toFloat()) * 1.05f + 1f)
+        val f = 10f.pow(-4f / 20f)
+        for (i in listOf(2, 3, 40, 401)) assertEquals("sample $i", c[i] * f, out[i].toFloat(), 1.5f)
+    }
+
+    @Test
+    fun aJumpAfterTheMeasurementKeepsIt() {
+        // Michelle 13.11. (0.4.115): „Weiter“ after 35 s – the output is set up anew, the measurement was lost before it was kept.
+        Dsp.keys("k:weiter", "k:next")
+        val p = processor()
+        through(p, tone(-12.0, 22.0))
+        p.configure(AudioProcessor.AudioFormat(rate, 2, C.ENCODING_PCM_16BIT)); p.flush()
+        assertEquals(-12f, Dsp.loudness["k:weiter"]!![0], 0.05f)
     }
 
     @Test

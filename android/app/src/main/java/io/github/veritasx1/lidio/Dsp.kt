@@ -193,8 +193,11 @@ class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
     private var mayRelabel = true          // since a flush the player's word on what plays counts (a seek to another title)
     private var known = false               // the loudness came from an earlier hearing – no creeping, the gain stands
     private var scDb = 0f; private var scTarget = 0f; private var scLin = 1f
-    private var fastStep = 0f; private var slowStep = 0f
+    private var fastStep = 0f
     private var segFrames = 0L; private var nextNote = 0L
+    private var ended = true                 // the segment's measurement is kept already (before a reconfiguration)
+    private var seenBlocks = -1L
+    private var upStep = 0f; private var downStep = 0f
     private var release = 0f              // how much of the way back to 1 it goes per frame
     // Coefficients per band: b0 b1 b2 a1 a2 (normalised); state per band and channel: x1 x2 y1 y2. Band 10 is the bass shelf, 11 the rumble cut of the bass taming.
     private val coef = Array(BANDS) { FloatArray(5) }
@@ -205,8 +208,12 @@ class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
         channels = format.channelCount; rate = format.sampleRate; version = -1
         samples = FloatArray(max(2, channels)); release = (1 - kotlin.math.exp(-1.0 / (RELEASE_S * rate))).toFloat()
         if (main) Dsp.rate(rate)
+        // Michelle 13.11. (0.4.115): „Weiter“ after 35 s gave „ende … sekunden=0.0“ – the jump reconfigures the output, and the meter
+        // was emptied here before the title's measurement was kept. Kept first now.
+        if (main) endSegment()
         meter.configure(rate, channels)
-        fastStep = (40.0 / rate).toFloat(); slowStep = (1.0 / rate).toFloat()   // dB per frame: 40 dB/s after a seek, 1 dB/s while measuring
+        // dB per frame: 40 dB/s to a known value after a seek; measuring for the first time up slowly (0.5 dB/s), down fast (10 dB/s).
+        fastStep = (40.0 / rate).toFloat(); upStep = (0.5 / rate).toFloat(); downStep = (10.0 / rate).toFloat()
         return format
     }
 
@@ -263,13 +270,21 @@ class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
     }
 
     /** Where a title begins in what is processed: what was heard of the last one is kept for next time. */
-    private fun startSegment(key: String?, snap: Boolean = true) {
+    /** The title's measurement is kept (from 20 s) – once per segment. */
+    private fun endSegment() {
         val old = segKey
-        val keep = old != null && meter.seconds >= 20f
-        if (keep) Dsp.measured(old!!, meter.integrated(), meter.seconds)
-        if (old != null) Dsp.note(old, "ende", "lufs" to meter.integrated(), "sekunden" to meter.seconds, "gespeichert" to if (keep) "ja" else "nein",
+        if (ended || old == null) return
+        ended = true
+        val keep = meter.seconds >= 20f
+        if (keep) Dsp.measured(old, meter.integrated(), meter.seconds)
+        Dsp.note(old, "ende", "lufs" to meter.integrated(), "sekunden" to meter.seconds, "gespeichert" to if (keep) "ja" else "nein",
             "t_ms" to segFrames * 1000 / rate)
+    }
+
+    private fun startSegment(key: String?, snap: Boolean = true) {
+        endSegment()
         meter.reset(); segKey = key; lookUp(snap)          // after a seek the gain stays where it is (same title, or the player says)
+        ended = false; seenBlocks = -1
         segFrames = 0; nextNote = 5L * rate
         Dsp.note(key, if (snap) "start" else "start-nach-sprung", "an" to Dsp.soundCheck, "bekannt" to known,
             "lufs" to segKey?.let { Dsp.loudness[it]?.get(0) }, "gain_db" to scDb, "ziel_db" to scTarget)
@@ -293,7 +308,9 @@ class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
             // A segment that began at a flush is whatever the player now plays; one that began at a gapless change keeps its title
             // (the player tells of the change only when it is heard, a buffer later).
             if (k != null && k != segKey && (segKey == null || mayRelabel)) {
-                segKey = k; mayRelabel = false; lookUp(snap = false)
+                // Michelle 13.11.: back to a known title, its first sound came at the last title's gain and glided from there. The
+                // player's word comes before or just after the new title's first sound – its value at once then.
+                segKey = k; mayRelabel = false; ended = false; lookUp(snap = known(k) && segFrames < rate * 3 / 10)
                 Dsp.note(k, "titel", "an" to Dsp.soundCheck, "bekannt" to known, "lufs" to Dsp.loudness[k]?.get(0), "gain_db" to scDb, "ziel_db" to scTarget,
                     "t_ms" to segFrames * 1000 / rate)
             }
@@ -301,11 +318,25 @@ class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
     }
 
     /** The gain for the title (1 = none): towards its target – at once at a change of title, slowly while its loudness is measured. */
+    private fun known(k: String) = Dsp.loudness.containsKey(k)
+
+    /** Once per buffer: a title heard for the first time goes towards its loudness so far – but never so far up that the last 3 s
+     *  would come out more than 3 dB over the target (Michelle 13.11., PUR „Bleib mir“: a quiet beginning, then the loud part came
+     *  boosted by 6 dB). Apple measures ahead and never adjusts while playing; LiDio does that only the first time. */
+    private fun soundCheckTarget() {
+        if (known || !Dsp.soundCheck || meter.allBlocks == seenBlocks) return
+        seenBlocks = meter.allBlocks
+        if (meter.seconds < 3f) return
+        val short = meter.shortTerm()
+        var t = Dsp.soundCheckDb(meter.integrated())
+        if (!short.isNaN()) t = min(t, Dsp.TARGET_LUFS + 3f - short)
+        scTarget = t.coerceIn(Dsp.MAX_DOWN_DB, Dsp.MAX_UP_DB)
+    }
+
     private fun soundCheckStep() {
-        if (!known && Dsp.soundCheck && meter.seconds >= 3f) scTarget = Dsp.soundCheckDb(meter.integrated())
         if (!Dsp.soundCheck) scTarget = 0f
         if (scDb == scTarget) return
-        val step = if (known || !Dsp.soundCheck) fastStep else slowStep
+        val step = if (known || !Dsp.soundCheck) fastStep else if (scDb < scTarget) upStep else downStep
         scDb = if (scDb < scTarget) min(scTarget, scDb + step) else max(scTarget, scDb - step)
         scLin = 10f.pow(scDb / 20f)
     }
@@ -339,7 +370,7 @@ class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
                 samples[ch] = x
                 peak = max(peak, kotlin.math.abs(x))
             }
-            if (main) { meter.endFrame(); segFrames++ }
+            if (main) { meter.endFrame(); segFrames++; if (meter.allBlocks != seenBlocks) soundCheckTarget() }
             // The limiter: down at once to what fits, back up slowly.
             val fits = if (peak > CEILING) CEILING / peak else 1f
             limit = if (fits < limit) fits else min(fits, limit + (1f - limit) * release)
@@ -372,6 +403,10 @@ class LoudnessMeter {
     private val subs = DoubleArray(4); private var subCount = 0
     private val energy = DoubleArray(BINS); private val count = IntArray(BINS)
     private var blocks = 0
+    private val recent = DoubleArray(30); private var recentCount = 0     // the last 3 s of blocks, gated or not
+    /** Every finished block (also below the gate) – to know when something new was measured. */
+    var allBlocks = 0L
+        private set
 
     /** Seconds of the title that counted (blocks above −70 LUFS, 0.1 s each). */
     val seconds get() = blocks / 10f
@@ -393,7 +428,16 @@ class LoudnessMeter {
     fun reset() {
         for (s in z) s.fill(0.0)
         frameEnergy = 0.0; subFrames = 0; subEnergy = 0.0; subCount = 0; subs.fill(0.0)
-        energy.fill(0.0); count.fill(0); blocks = 0
+        energy.fill(0.0); count.fill(0); blocks = 0; recent.fill(0.0); recentCount = 0
+    }
+
+    /** Loudness of the last 3 s (EBU short-term), NaN before the first block. */
+    fun shortTerm(): Float {
+        val n = min(recentCount, recent.size)
+        if (n == 0) return Float.NaN
+        var e = 0.0
+        for (i in 0 until n) e += recent[i]
+        return (-0.691 + 10 * kotlin.math.log10(max(e / n, 1e-12))).toFloat()
     }
 
     /** One sample of channel `ch` (−1…1). The LFE (4th of 6) does not count, the surrounds count 1.41 times. */
@@ -413,6 +457,7 @@ class LoudnessMeter {
         subs[subCount and 3] = subEnergy / subLength; subCount++; subEnergy = 0.0; subFrames = 0
         if (subCount < 4) return
         val e = (subs[0] + subs[1] + subs[2] + subs[3]) / 4
+        recent[recentCount % recent.size] = e; recentCount++; allBlocks++
         val l = -0.691 + 10 * kotlin.math.log10(max(e, 1e-12))
         if (l < FLOOR) return
         val bin = ((l - FLOOR) * 10).toInt().coerceIn(0, BINS - 1)

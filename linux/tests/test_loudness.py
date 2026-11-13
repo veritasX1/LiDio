@@ -42,6 +42,16 @@ class MeterTest(unittest.TestCase):
         self.assertAlmostEqual(m.integrated(), -20.0, places=1)
         self.assertTrue(29.6 <= m.seconds <= 30.1, m.seconds)   # the blocks reaching into the silence still count
 
+    def test_a_loud_part_after_a_quiet_beginning_is_not_boosted(self):
+        m = loudness.Meter()
+        quiet, loud = 10 ** ((-30 + 0.691) / 10), 10 ** ((-10 + 0.691) / 10)
+        for _ in range(120):
+            m.add(quiet)
+        self.assertEqual(loudness.first_hearing_db(m), loudness.MAX_UP_DB)
+        for _ in range(15):
+            m.add(loud)
+        self.assertLessEqual(loudness.first_hearing_db(m), 0.0)   # 1.5 s of the loud part: no boost any more
+
     def test_target(self):
         self.assertEqual(loudness.sound_check_db(-8), -6)
         self.assertEqual(loudness.sound_check_db(-30), loudness.MAX_UP_DB)
@@ -107,6 +117,8 @@ class PlayerTest(unittest.TestCase):
         # The first time: from 0 dB slowly towards the target. The second: the target at once, exactly at the title's first sample.
         laut = [db for k, db in first if k == "local:laut"]
         self.assertEqual((laut[0], laut[-1]), (0.0, -6.0))
+        leise = [db for k, db in first if k == "local:leise"]
+        self.assertTrue(all(b - a <= 0.051 for a, b in zip(leise, leise[1:])), "up at most 0.5 dB a second")
         self.assertEqual([g for g in second if g[0] is not None][-2:], [("local:laut", -6.0), ("local:leise", 6.0)])
 
 

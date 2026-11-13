@@ -26,6 +26,18 @@ def note(key, step, **fields):
         pass
 
 
+def first_hearing_db(meter):
+    """The gain for a title heard for the first time: towards its loudness so far, but never so far up that the last 3 s would
+    come out more than 3 dB over the target (Michelle 13.11., PUR „Bleib mir“: a quiet beginning, then the loud part boosted)."""
+    if meter.seconds < 3:
+        return 0.0
+    t = sound_check_db(meter.integrated())
+    short = meter.short_term()
+    if not math.isnan(short):
+        t = min(t, TARGET_LUFS + 3 - short)
+    return max(MAX_DOWN_DB, min(MAX_UP_DB, t))
+
+
 def sound_check_db(lufs):
     """The gain in dB for a title of this loudness (0 while unknown)."""
     if lufs is None or math.isnan(lufs):
@@ -69,6 +81,7 @@ class Meter:
         self.energy = [0.0] * BINS
         self.count = [0] * BINS
         self.blocks = 0
+        self.recent = []             # the last 3 s of blocks, gated or not
 
     @property
     def seconds(self):
@@ -82,11 +95,20 @@ class Meter:
         if len(self.subs) < 4:
             return
         e = sum(self.subs) / 4
+        self.recent.append(e)
+        if len(self.recent) > 30:
+            self.recent.pop(0)
         l = -0.691 + 10 * math.log10(max(e, 1e-12))
         if l < FLOOR:
             return
         b = max(0, min(BINS - 1, int((l - FLOOR) * 10)))
         self.energy[b] += e; self.count[b] += 1; self.blocks += 1
+
+    def short_term(self):
+        """Loudness of the last 3 s (EBU short-term), NaN before the first block."""
+        if not self.recent:
+            return float("nan")
+        return -0.691 + 10 * math.log10(max(sum(self.recent) / len(self.recent), 1e-12))
 
     def integrated(self):
         """LUFS so far (NaN while nothing counted)."""

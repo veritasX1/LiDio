@@ -643,12 +643,13 @@ class Player:
         if self._sc_pieces % 50 == 0:            # every 5 s
             loudness.note(self._sc_seg, "messen", lufs=self.sc_meter.integrated(), sekunden=self.sc_meter.seconds,
                           gain_db=self._sc_db, bekannt=self._sc_known)
-        # A title heard for the first time: towards its loudness so far, 0.1 dB per piece (1 dB a second), from 3 s on.
+        # A title heard for the first time: from 3 s on towards its loudness, up slowly (0.05 dB per piece = 0.5 dB a second),
+        # down fast (1 dB per piece = 10 dB a second) – as in the Android app.
         if self._sc_known or self._sc_seg != self._sc_now:
             return
-        target = loudness.sound_check_db(self.sc_meter.integrated()) if self.sound_check and self.sc_meter.seconds >= 3 else 0.0
+        target = loudness.first_hearing_db(self.sc_meter) if self.sound_check else 0.0
         if abs(target - self._sc_db) > 0.01:
-            self._sc_apply(self._sc_db + max(-0.1, min(0.1, target - self._sc_db)))
+            self._sc_apply(self._sc_db + max(-1.0, min(0.05, target - self._sc_db)))
 
     def set_sound_check(self, on):
         self.sound_check = bool(on)
