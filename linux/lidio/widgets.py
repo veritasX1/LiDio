@@ -226,16 +226,30 @@ class DownloadButton(Gtk.Button):
 _LAST_SCROLL = [0]
 
 
-def note_scroll(*_a):
+def note_scroll(adj=None, *_a):
     """A scroller moved (its adjustment's value) – the glass's only sign of real movement (Michelle 12.11., fb4f362e: the overlay
-    scrollbar fading out redrew the page ≥ 6 times in 0.25 s and switched the glass off for 1.4 s, though nothing moved)."""
+    scrollbar fading out redrew the page ≥ 6 times in 0.25 s and switched the glass off for 1.4 s, though nothing moved).
+    Olaf 13.11. („ständig der glas effekt aus und ein …, wenn man die maus bewegt“): with the pointer over a page the overlay
+    scrollbars come and the layout changes, and an adjustment reports a „change“ of value that is only the old one kept within the
+    new size. It counts only when the value moved while the size stayed (Michelle's guess, made stricter)."""
+    if adj is None:
+        _LAST_SCROLL[0] = GLib.get_monotonic_time(); return
+    now = (adj.get_value(), adj.get_upper(), adj.get_page_size())
+    old = getattr(adj, "_lidio_seen", None)
+    adj._lidio_seen = now
+    if old is None or abs(now[0] - old[0]) < 0.5 or now[1] != old[1] or now[2] != old[2]:
+        return
     _LAST_SCROLL[0] = GLib.get_monotonic_time()
 
 
 def follow_scroll(scrolled):
     """Lets the glass know when this scroller moves."""
     for adj in (scrolled.get_vadjustment(), scrolled.get_hadjustment()):
+        adj._lidio_seen = (adj.get_value(), adj.get_upper(), adj.get_page_size())
         adj.connect("value-changed", note_scroll)
+        # a new size alone is no scrolling – but what is seen afterwards starts from it
+        for sig in ("notify::upper", "notify::page-size"):
+            adj.connect(sig, lambda a, _p: setattr(a, "_lidio_seen", (a.get_value(), a.get_upper(), a.get_page_size())))
     return scrolled
 
 
