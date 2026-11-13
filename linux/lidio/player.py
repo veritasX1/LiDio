@@ -605,6 +605,8 @@ class Player:
             self._sc_now = self._sc_gain_keys.popleft() if self._sc_gain_keys else self._sc_key(self.current)
             self._sc_known, db = self._sc_target(self._sc_now)
             self._sc_apply(db if self._sc_known else 0.0)
+            loudness.note(self._sc_now, "start", an=self.sound_check, bekannt=self._sc_known, lufs=self.loud.get(self._sc_now),
+                          gain_db=self._sc_db)
         return Gst.PadProbeReturn.OK
 
     def _sc_meter_event(self, pad, info):
@@ -624,6 +626,9 @@ class Player:
 
     def _sc_title(self, key):
         old = self._sc_seg
+        if old:
+            loudness.note(old, "ende", lufs=self.sc_meter.integrated(), sekunden=self.sc_meter.seconds,
+                          gespeichert="ja" if self.sc_meter.seconds >= 20 else "nein")
         if old and self.sc_meter.seconds >= 20:
             self.loud.measured(old, self.sc_meter.integrated(), self.sc_meter.seconds)
             try:
@@ -634,6 +639,10 @@ class Player:
 
     def _sc_piece(self, rms):
         self.sc_meter.add(loudness.energy_of(rms))
+        self._sc_pieces = getattr(self, "_sc_pieces", 0) + 1
+        if self._sc_pieces % 50 == 0:            # every 5 s
+            loudness.note(self._sc_seg, "messen", lufs=self.sc_meter.integrated(), sekunden=self.sc_meter.seconds,
+                          gain_db=self._sc_db, bekannt=self._sc_known)
         # A title heard for the first time: towards its loudness so far, 0.1 dB per piece (1 dB a second), from 3 s on.
         if self._sc_known or self._sc_seg != self._sc_now:
             return

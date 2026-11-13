@@ -117,6 +117,18 @@ object Dsp {
     internal var boundary = false
     internal var sinkFlushed = false
 
+    /** Michelle 13.11. (the gain sits in the PCM, audio_flinger cannot see it): one line per step under „LiDioLautheit“ –
+     *  start, messen (every 5 s while a title is measured), titel (after a seek), ende. Like „LiDioNetz“ only the running number n
+     *  (the same as there), never the title. */
+    internal fun note(key: String?, step: String, vararg fields: Pair<String, Any?>) {
+        runCatching {
+            android.util.Log.i("LiDioLautheit", buildString {
+                append(step).append(" n=").append(key?.let { NetLog.number(it.substringAfterLast(':')) } ?: 0)   // n as in „LiDioNetz“ (by the title's id)
+                fields.forEach { (k, v) -> append(' ').append(k).append('=').append(if (v is Float) String.format(java.util.Locale.ROOT, "%.1f", v) else v ?: "-") }
+            })
+        }
+    }
+
     // --- what was heard: a mono ring, written by the audio thread, read by the screen ---
     private const val RING = 1 shl 15
     private val ring = FloatArray(RING)
@@ -182,6 +194,7 @@ class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
     private var known = false               // the loudness came from an earlier hearing – no creeping, the gain stands
     private var scDb = 0f; private var scTarget = 0f; private var scLin = 1f
     private var fastStep = 0f; private var slowStep = 0f
+    private var segFrames = 0L; private var nextNote = 0L
     private var release = 0f              // how much of the way back to 1 it goes per frame
     // Coefficients per band: b0 b1 b2 a1 a2 (normalised); state per band and channel: x1 x2 y1 y2. Band 10 is the bass shelf, 11 the rumble cut of the bass taming.
     private val coef = Array(BANDS) { FloatArray(5) }
@@ -252,8 +265,14 @@ class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
     /** Where a title begins in what is processed: what was heard of the last one is kept for next time. */
     private fun startSegment(key: String?, snap: Boolean = true) {
         val old = segKey
-        if (old != null && meter.seconds >= 20f) Dsp.measured(old, meter.integrated(), meter.seconds)
+        val keep = old != null && meter.seconds >= 20f
+        if (keep) Dsp.measured(old!!, meter.integrated(), meter.seconds)
+        if (old != null) Dsp.note(old, "ende", "lufs" to meter.integrated(), "sekunden" to meter.seconds, "gespeichert" to if (keep) "ja" else "nein",
+            "t_ms" to segFrames * 1000 / rate)
         meter.reset(); segKey = key; lookUp(snap)          // after a seek the gain stays where it is (same title, or the player says)
+        segFrames = 0; nextNote = 5L * rate
+        Dsp.note(key, if (snap) "start" else "start-nach-sprung", "an" to Dsp.soundCheck, "bekannt" to known,
+            "lufs" to segKey?.let { Dsp.loudness[it]?.get(0) }, "gain_db" to scDb, "ziel_db" to scTarget)
     }
 
     private fun lookUp(snap: Boolean) {
@@ -273,7 +292,11 @@ class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
             val k = Dsp.nowKey
             // A segment that began at a flush is whatever the player now plays; one that began at a gapless change keeps its title
             // (the player tells of the change only when it is heard, a buffer later).
-            if (k != null && k != segKey && (segKey == null || mayRelabel)) { segKey = k; mayRelabel = false; lookUp(snap = false) }
+            if (k != null && k != segKey && (segKey == null || mayRelabel)) {
+                segKey = k; mayRelabel = false; lookUp(snap = false)
+                Dsp.note(k, "titel", "an" to Dsp.soundCheck, "bekannt" to known, "lufs" to Dsp.loudness[k]?.get(0), "gain_db" to scDb, "ziel_db" to scTarget,
+                    "t_ms" to segFrames * 1000 / rate)
+            }
         }
     }
 
@@ -316,7 +339,7 @@ class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
                 samples[ch] = x
                 peak = max(peak, kotlin.math.abs(x))
             }
-            if (main) meter.endFrame()
+            if (main) { meter.endFrame(); segFrames++ }
             // The limiter: down at once to what fits, back up slowly.
             val fits = if (peak > CEILING) CEILING / peak else 1f
             limit = if (fits < limit) fits else min(fits, limit + (1f - limit) * release)
@@ -326,6 +349,11 @@ class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
                 out.putShort((x.coerceIn(-1f, 0.99997f) * 32768f).toInt().toShort())
             }
             if (main) Dsp.hear(mono / channels, peak)
+        }
+        if (main && segFrames >= nextNote) {
+            nextNote = segFrames + 5L * rate
+            Dsp.note(segKey, "messen", "t_ms" to segFrames * 1000 / rate, "lufs" to meter.integrated(), "sekunden" to meter.seconds,
+                "gain_db" to scDb, "ziel_db" to scTarget, "bekannt" to known)
         }
         out.flip()
     }

@@ -4,7 +4,7 @@ EBU R 128 / ITU-R BS.1770 integrated loudness, measured as libebur128 does – t
 LoudnessMeter): K-weighting (a high shelf near 1.7 kHz, a high pass at 38 Hz; GStreamer's audioiirfilter does it in the player),
 400 ms blocks every 100 ms (the level element hands the 100 ms pieces), a gate at −70 LUFS and one 10 LU below their mean.
 What was heard of a title is remembered, so the next time it is right from its first second."""
-import json, math, os, threading
+import json, math, os, sys, threading, time
 
 TARGET_LUFS = -14.0          # as YouTube and most streaming services
 MAX_UP_DB = 6.0
@@ -12,6 +12,18 @@ MAX_DOWN_DB = -12.0
 FLOOR = -70.0
 BINS = 800                   # 0.1 LU per bin, −70…+10 LUFS
 MAX_TITLES = 20_000
+
+
+def note(key, step, **fields):
+    """Michelle 13.11.: one line per step under „LiDioLautheit“ on stderr – start, messen (every 5 s), ende – with the running
+    number n of „LiDioNetz“ (by the title's id), never the title."""
+    from . import netlog
+    try:
+        n = netlog.number(key.rsplit(":", 1)[-1]) if key else 0
+        text = "".join(f" {k}={round(v, 1) if isinstance(v, float) else ('-' if v is None else v)}" for k, v in fields.items())
+        print(f"LiDioLautheit {step} n={n}{text} t={int(time.monotonic() * 1000)}", file=sys.stderr, flush=True)
+    except OSError:
+        pass
 
 
 def sound_check_db(lufs):
