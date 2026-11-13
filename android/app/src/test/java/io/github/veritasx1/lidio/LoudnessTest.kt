@@ -109,6 +109,23 @@ class LoudnessTest {
     }
 
     @Test
+    fun afterTheLimitTheGainHoldsBeforeGoingUp() {
+        // Michelle 13.11. (GEIGIX): the limit came and went every second, the gain swayed. Now 3 s without it before going up again.
+        Dsp.soundCheck(true)
+        Dsp.keys("k:wechsel", null)
+        val p = processor()
+        through(p, tone(-30.0, 12.0))                          // quiet: slowly up
+        through(p, tone(-10.0, 1.0))                           // a loud moment: down
+        val after = tone(-30.0, 4.0)
+        val out = through(p, after)
+        fun gain(s: Double): Double { val i = (s * rate).toInt() * 2; var top = 0; var t = 0
+            for (k in i until i + 200) { top = maxOf(top, abs(out[k].toInt())); t = maxOf(t, abs(after[k].toInt())) }
+            return 20 * kotlin.math.log10(top.toDouble() / t) }
+        assertEquals("held for 3 s", gain(0.8), gain(2.8), 0.05)
+        assertTrue("then up again (0.5 dB a second): ${gain(2.8)} → ${gain(3.9)}", gain(3.9) > gain(2.8) + 0.1)
+    }
+
+    @Test
     fun aKnownTitleAfterAJumpHasItsValueAtTheFirstSound() {
         Dsp.loudness["k:c"] = floatArrayOf(-10f, 200f)         // −10 LUFS → −4 dB
         Dsp.soundCheck(true)

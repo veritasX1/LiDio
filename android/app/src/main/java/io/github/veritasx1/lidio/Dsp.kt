@@ -199,6 +199,7 @@ class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
     private var seenBlocks = -1L
     private var upStep = 0f; private var downStep = 0f
     private var capped = false               // the moment's limit holds the gain down (for the log)
+    private var heldUntil = 0L               // no going up before this frame (the limit held the gain down until 3 s ago)
     private var release = 0f              // how much of the way back to 1 it goes per frame
     // Coefficients per band: b0 b1 b2 a1 a2 (normalised); state per band and channel: x1 x2 y1 y2. Band 10 is the bass shelf, 11 the rumble cut of the bass taming.
     private val coef = Array(BANDS) { FloatArray(5) }
@@ -286,7 +287,7 @@ class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
         endSegment()
         meter.reset(); segKey = key; lookUp(snap)          // after a seek the gain stays where it is (same title, or the player says)
         ended = false; seenBlocks = -1
-        segFrames = 0; nextNote = 5L * rate; capped = false
+        segFrames = 0; nextNote = 5L * rate; capped = false; heldUntil = 0L
         Dsp.note(key, if (snap) "start" else "start-nach-sprung", "an" to Dsp.soundCheck, "bekannt" to known,
             "lufs" to segKey?.let { Dsp.loudness[it]?.get(0) }, "gain_db" to scDb, "ziel_db" to scTarget)
     }
@@ -334,7 +335,10 @@ class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
         val short = meter.momentary()
         val free = Dsp.soundCheckDb(meter.integrated())
         val t = if (short.isNaN()) free else min(free, Dsp.TARGET_LUFS + 3f - short)
-        scTarget = t.coerceIn(Dsp.MAX_DOWN_DB, Dsp.MAX_UP_DB)
+        // Michelle 13.11. (GEIGIX, quietly mastered): the limit came and went every 0.5–1.5 s, the gain swayed by up to 0.9 dB. Like a
+        // limiter's hold: after it held the gain down, up again only when it has not for 3 s.
+        if (t < free - 0.05f) heldUntil = segFrames + 3L * rate
+        scTarget = if (t > scDb && segFrames < heldUntil) scDb.coerceAtMost(free) else t.coerceIn(Dsp.MAX_DOWN_DB, Dsp.MAX_UP_DB)
         // Michelle 13.11.: a line when the limit begins and ends to hold the gain down, so it can be checked on a fresh title.
         val now = t < free - 0.05f
         if (now != capped) {

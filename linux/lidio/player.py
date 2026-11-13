@@ -635,7 +635,7 @@ class Player:
                 self.loud.save()
             except OSError:
                 pass
-        self.sc_meter.reset(); self._sc_seg = key or None; self._sc_capped = False
+        self.sc_meter.reset(); self._sc_seg = key or None; self._sc_capped = False; self._sc_hold = 0
 
     def _sc_piece(self, rms):
         self.sc_meter.add(loudness.energy_of(rms))
@@ -651,6 +651,13 @@ class Player:
         if self.sound_check and self.sc_meter.seconds >= 3:
             free = max(loudness.MAX_DOWN_DB, min(loudness.MAX_UP_DB, loudness.sound_check_db(self.sc_meter.integrated())))
             now = target < free - 0.05
+            # Michelle 13.11. (GEIGIX): like a limiter's hold – after the limit held the gain down, up again only after 3 s without it.
+            if now:
+                self._sc_hold = 30
+            elif getattr(self, "_sc_hold", 0) > 0:
+                self._sc_hold -= 1
+                if target > self._sc_db:
+                    target = self._sc_db
             if now != getattr(self, "_sc_capped", False):
                 self._sc_capped = now           # Michelle 13.11.: when the moment's limit begins and ends to hold the gain down
                 loudness.note(self._sc_seg, "grenze" if now else "grenze-ende", moment=self.sc_meter.momentary(),
