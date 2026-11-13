@@ -190,6 +190,16 @@ fun OfflineSettings(state: AppState) {
         // Card cfbba4ad, point 14 (Apple Music „Lautstärke anpassen“): LiDio measures each title as it plays and remembers it.
         ListRow(tr("Lautstärke anpassen"), tr("Alle Titel gleich laut – LiDio misst jeden Titel beim ersten Hören"), height = 60.dp,
             trailing = { IosSwitch(state.playback.soundCheck, tr("Lautstärke anpassen")) { state.playback.changeSoundCheck(it) } })
+        // Card cfbba4ad, point 8 (Apple Music „Überblenden“): a switch, and under it how long (1–12 s).
+        ListRow(tr("Überblenden"), tr("Das Ende eines Titels geht in den Anfang des nächsten über"), height = 60.dp,
+            trailing = { IosSwitch(state.playback.crossfade, tr("Überblenden")) { state.playback.changeCrossfade(it) } })
+        if (state.playback.crossfade) Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Label(tr("1 s"), 13f, color = ink.secondary)
+            IosSlider((state.playback.crossfadeSeconds - 1) / 11f, { state.playback.changeCrossfadeSeconds(1 + kotlin.math.round(it * 11).toInt()) },
+                tr("Dauer der Überblendung"), Modifier.weight(1f).padding(horizontal = 10.dp))
+            Label(tr("12 s"), 13f, color = ink.secondary)
+            Label("${state.playback.crossfadeSeconds} s", 15f, modifier = Modifier.padding(start = 10.dp).widthIn(min = 34.dp))
+        }
         ListRow(tr("Autoplay"), tr("Am Ende der Warteschlange geht es mit ähnlicher Musik weiter"), height = 60.dp,
             trailing = { IosSwitch(autoplay, tr("Autoplay")) { autoplay = it; if (it != state.playback.autoplay) state.playback.toggleAutoplay() } })
         // Card 437eb092 (Olaf 14.10.): the volume past 100 % – off from the start, a word of caution before it goes on.

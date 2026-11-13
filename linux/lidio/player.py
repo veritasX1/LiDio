@@ -6,7 +6,7 @@ import gi
 gi.require_version("Gst", "1.0")
 from gi.repository import GLib, Gst
 from .i18n import _
-from . import netlog, loudness
+from . import netlog, loudness, crossfade
 from collections import deque
 
 Gst.init(None)
@@ -37,8 +37,11 @@ EQ_FREQS = (60, 170, 310, 600, 1000, 3000, 6000, 12000, 14000, 16000)
 EQ_WIDTHS = tuple(max(40, ((EQ_FREQS[min(i + 1, 9)] - EQ_FREQS[max(i - 1, 0)]) / (2 if 0 < i < 9 else 1))) for i in range(10))
 
 class Player:
-    def __init__(self):
+    def __init__(self, blend=False):
+        """`blend`: the hidden second player of a blend (card cfbba4ad, point 8) – no blender of its own."""
         self.server = None
+        self.gapless_pending = False     # the next title's address is in, its sound not yet (until STREAM_START)
+        self.output_device = None
         self.queue, self.order, self.index = [], [], -1
         self.shuffle, self.repeat, self.autoplay = False, REPEAT_OFF, True
         self.autoplayed = set()
@@ -104,7 +107,7 @@ class Player:
         for e in (self.eq, conv, caps, self.bass_eq, self.bass_room, self.pan, self.boost_gain, meter, self.limiter, spec):
             bin_.add(e)
         self._sound_check_branch(bin_)
-        self.eq.link(conv); conv.link(caps); caps.link(self.sc_tee); self.sc_gain.link(self.bass_eq); self.bass_eq.link(self.bass_room)
+        self.eq.link(conv); conv.link(caps); caps.link(self.sc_tee); self.sc_gain.link(self.fade_gain); self.fade_gain.link(self.bass_eq); self.bass_eq.link(self.bass_room)
         self.bass_room.link(self.pan); self.pan.link(self.boost_gain); self.boost_gain.link(meter); meter.link(self.limiter); self.limiter.link(spec)
         self.pcm_listeners = []          # f(bytes of interleaved float32, channels) – only while Milkdrop is open
         self.wave = [0.0] * 76           # the last samples (mono), for Winamp's oscilloscope – filled while wanted
@@ -124,6 +127,8 @@ class Player:
         bin_.add_pad(Gst.GhostPad.new("src", spec.get_static_pad("src")))
         self.playbin.set_property("audio-filter", bin_)
         self.playbin.connect("about-to-finish", self._about_to_finish)
+        self.blend_sink = None           # tests: a function giving the second player's sink
+        self.blender = None if blend else crossfade.Blender(self, self._blend_player)
         bus = self.playbin.get_bus()
         bus.add_signal_watch()
         bus.connect("message", self._message)
@@ -235,8 +240,11 @@ class Player:
                 self._changed("loading")
             return False
         self._sc_queue(self.current, fresh=True)
+        self.gapless_pending = False
         self.playbin.set_property("uri", uri)
         self.playbin.set_state(Gst.State.PLAYING if play else Gst.State.PAUSED)
+        if self.blender:
+            self.blender.wake()
         return False
 
     def _too_long(self, token):
@@ -260,6 +268,8 @@ class Player:
             return self.retry()
         self.playing = not self.playing
         self.playbin.set_state(Gst.State.PLAYING if self.playing else Gst.State.PAUSED)
+        if self.blender:
+            self.blender.wake()
         self._changed()
 
     def pause(self):
@@ -322,6 +332,7 @@ class Player:
         pos, was = self.position(), self.playing
         sink = device.create_element(None) if device is not None else None
         self.output_name = device.get_display_name() if device is not None else None
+        self.output_device = device
         self.playbin.set_state(Gst.State.NULL)
         self.playbin.set_property("audio-sink", sink)
         if self.current is None:
@@ -547,9 +558,15 @@ class Player:
         self.sc_level = Gst.ElementFactory.make("level", "lautheit")
         self.sc_level.set_property("interval", 100_000_000); self.sc_level.set_property("post-messages", True)
         sink = Gst.ElementFactory.make("fakesink", "angleich-ende")
-        sink.set_property("sync", False); sink.set_property("async", False)
+        # At the clock's pace like the sound card: playbin asks every sink for the position and takes the furthest – an unclocked one
+        # ran a second ahead of what is heard (the slider, seeking and the blend's handover were off by as much).
+        sink.set_property("sync", True); sink.set_property("async", False); sink.set_property("qos", False)
+        self.sc_sink = sink
         for e in (self.sc_tee, self.sc_gain, q, self.sc_shelf, self.sc_high, self.sc_level, sink):
             bin_.add(e)
+        # „Überblenden“ (card cfbba4ad, point 8): the blend turns this down and up, apart from the volume slider.
+        self.fade_gain = Gst.ElementFactory.make("volume", "blende")
+        bin_.add(self.fade_gain)
         self.sc_tee.link(self.sc_gain)
         self.sc_tee.link(q); q.link(self.sc_shelf); self.sc_shelf.link(self.sc_high); self.sc_high.link(self.sc_level); self.sc_level.link(sink)
         self._sc_gain_keys, self._sc_meter_keys = deque(), deque()   # the titles in the order their addresses went in
@@ -631,8 +648,34 @@ class Player:
             self._sc_apply(db)
         self._changed("volume")
 
+    # --- „Überblenden“ (card cfbba4ad, point 8) ---
+    def _blend_player(self):
+        p = Player(blend=True)
+        if self.blend_sink:
+            p.playbin.set_property("audio-sink", self.blend_sink())
+        p.loud = self.loud
+        return p
+
+    def mirror(self, other):
+        """The second player of a blend sounds like this one: equalizer, bass, treble, balance, boost, volume, „Lautstärke
+        anpassen“, the same output."""
+        for src, dst in ((self.eq, other.eq), (self.bass_eq, other.bass_eq)):
+            for i in range(src.get_children_count()):
+                dst.get_child_by_index(i).set_property("gain", src.get_child_by_index(i).get_property("gain"))
+        for name in ("bass_room", "boost_gain"):
+            getattr(other, name).set_property("volume", getattr(self, name).get_property("volume"))
+        other.limiter.set_property("enabled", self.limiter.get_property("enabled"))
+        other.pan.set_property("panorama", self.pan.get_property("panorama"))
+        other.playbin.set_property("volume", self.playbin.get_property("volume"))
+        other.sound_check = self.sound_check
+        if not self.blend_sink and other.output_device is not self.output_device:
+            other.playbin.set_state(Gst.State.NULL)
+            other.playbin.set_property("audio-sink", self.output_device.create_element(None) if self.output_device else None)
+            other.output_device = self.output_device
+
     def _about_to_finish(self, playbin):
         # Gapless: the next title's address goes in before this one ends.
+        self.gapless_pending = True
         if self.repeat == REPEAT_ONE:
             self._sc_queue(self.current)
             playbin.set_property("uri", self.uri(self.current)); return
@@ -654,9 +697,13 @@ class Player:
         if msg.type == Gst.MessageType.EOS:
             self._sc_title(None)            # the last title's loudness is kept too
             self.playing = False; self.playbin.set_state(Gst.State.NULL); self._changed()
-        elif msg.type == Gst.MessageType.STREAM_START and self.rate != 1.0:
-            # A new title (also gapless) starts at 1× – the chosen speed goes on.
-            GLib.timeout_add(60, self._apply_rate)
+        elif msg.type == Gst.MessageType.STREAM_START:
+            self.gapless_pending = False
+            if self.blender:
+                self.blender.next_started()
+            if self.rate != 1.0:
+                # A new title (also gapless) starts at 1× – the chosen speed goes on.
+                GLib.timeout_add(60, self._apply_rate)
         elif msg.type == Gst.MessageType.STATE_CHANGED and msg.src == self.playbin:
             _old, new, _pending = msg.parse_state_changed()
             if new == Gst.State.PLAYING:

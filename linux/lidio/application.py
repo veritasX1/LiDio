@@ -165,6 +165,7 @@ class Application(Adw.Application):
         self.player.set_boost(self._setting("boost", False)); self.player.set_meter(self._setting("pegel", False))
         self.player.set_bass(self._setting("bass", 0)); self.player.set_bass_tame(self._setting("bassAnpassen", False))
         self.player.set_sound_check(self._setting("lautstaerkeAnpassen", False))
+        self.player.blender.set(self._setting("ueberblenden", False), self._setting("ueberblendenSekunden", 6))
         self.player.set_treble(self._setting("hoehen", 0))
 
     def do_activate(self):
@@ -603,6 +604,27 @@ class Application(Adw.Application):
                               active=self.player.sound_check)
         check.connect("notify::active", lambda r, _p: (self.player.set_sound_check(r.get_active()), self._set("lautstaerkeAnpassen", r.get_active())))
         play.add(check)
+        # Card cfbba4ad, point 8 (Apple Music „Überblenden“): a switch, and under it how long (1–12 s).
+        blend = self.player.blender
+        fade = Adw.SwitchRow(title=_("Überblenden"), subtitle=_("Das Ende eines Titels geht in den Anfang des nächsten über"), active=blend.on)
+        length = Adw.ActionRow(title=_("Dauer der Überblendung"), visible=blend.on)
+        scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 1, 12, 1)
+        scale.set_value(blend.seconds); scale.set_hexpand(True); scale.set_size_request(220, -1); scale.set_valign(Gtk.Align.CENTER)
+        scale.set_draw_value(True); scale.set_value_pos(Gtk.PositionType.RIGHT); scale.set_digits(0)
+        scale.set_format_value_func(lambda _s, v: f"{int(round(v))} s")
+        scale.update_property([Gtk.AccessibleProperty.LABEL], [_("Dauer der Überblendung")])
+        length.add_suffix(scale)
+
+        def fade_changed(r, _p):
+            blend.set(r.get_active(), blend.seconds); self._set("ueberblenden", r.get_active()); length.set_visible(r.get_active())
+
+        def length_changed(sc):
+            v = int(round(sc.get_value()))
+            if v != blend.seconds:
+                blend.set(blend.on, v); self._set("ueberblendenSekunden", v)
+        fade.connect("notify::active", fade_changed)
+        scale.connect("value-changed", length_changed)
+        play.add(fade); play.add(length)
         meter = Adw.SwitchRow(title=_("Pegelanzeige"), subtitle=_("Balken unter dem Lautstärkeregler"), active=self.player.meter)
         meter.connect("notify::active", lambda r, _p: (self.player.set_meter(r.get_active()), self._set("pegel", r.get_active())))
         play.add(meter)

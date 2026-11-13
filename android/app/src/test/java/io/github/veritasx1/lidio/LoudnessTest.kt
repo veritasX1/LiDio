@@ -102,7 +102,7 @@ class LoudnessTest {
         // Towards +6 dB within 150 ms (40 dB a second), not a click.
         val end = c.size - 4
         assertEquals(c[end] * 10f.pow(6f / 20f), out[end].toFloat(), 2f)
-        assertTrue("no jump at the first sample", abs(out[1]) <= abs(c[1]) * 1.05f + 1)
+        assertTrue("no jump at the first sample", abs(out[1].toFloat()) <= abs(c[1].toFloat()) * 1.05f + 1f)
     }
 
     @Test

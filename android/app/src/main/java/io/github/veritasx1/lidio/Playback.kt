@@ -29,6 +29,7 @@ import androidx.media3.session.SessionToken
  *  the notification, headphones and Bluetooth buttons work, other apps' sound pauses LiDio (audio focus). */
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private var crossfade: Crossfade? = null
     private var lockReceiver: android.content.BroadcastReceiver? = null
 
     override fun onCreate() {
@@ -36,20 +37,36 @@ class PlaybackService : MediaSessionService() {
         // The phone's own decoders first, FFmpeg's (AC3, DTS, TrueHD, ALAC …) where the phone has none.
         // Winamp's EQ, balance and analyzer sit in the audio path (card 6e42f66e).
         Dsp.load(this)
+        val player = buildPlayer(null, focus = true)
+        // Card cfbba4ad, point 8: „Überblenden“ with a second, quiet player for the next title's beginning.
+        crossfade = Crossfade(this, player) {
+            val processor = WinampProcessor(main = false)
+            buildPlayer(processor, focus = false) to processor
+        }.also { it.start() }
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        sessionFor(player, open)
+    }
+
+    /** The player – the main one (`second` null: its processor follows the titles, the audio focus is its own), or the second one
+     *  of a blend. */
+    private fun buildPlayer(second: WinampProcessor?, focus: Boolean): ExoPlayer {
         val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
-            override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean) =
-                // BoundarySink: where one title ends and the next begins, for „Lautstärke anpassen“ (card cfbba4ad).
-                BoundarySink(androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
-                    .setAudioProcessors(arrayOf(WinampProcessor()))
+            override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink {
+                val sink = androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                    .setAudioProcessors(arrayOf(second ?: WinampProcessor()))
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                    .build())
+                    .build()
+                // BoundarySink: where one title ends and the next begins, for „Lautstärke anpassen“ (card cfbba4ad).
+                return if (second == null) BoundarySink(sink) else sink
+            }
         }
             .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
-        val player = ExoPlayer.Builder(this, renderers)
+        return ExoPlayer.Builder(this, renderers)
             // Downloads and heard titles first, the server only for what isn't stored (card 3).
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(Offline.playerSource(this)))
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
-            .setHandleAudioBecomingNoisy(true)   // headphones out → pause, like the iPhone
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), focus)
+            .setHandleAudioBecomingNoisy(focus)   // headphones out → pause, like the iPhone
             .setWakeMode(C.WAKE_MODE_NETWORK)
             // Olaf 05.10.2026 "blitzschnell": start after half a second of sound instead of ExoPlayer's 2.5 s – the rest
             // keeps coming while it plays; after a stall 1.5 s, so it does not stutter on.
@@ -58,9 +75,10 @@ class PlaybackService : MediaSessionService() {
                 .setBufferDurationsMs(15_000, 60_000, 250, 1_500).build())
             .build()
             // The next title's first seconds are fetched ahead, so "Weiter" and the change of title sound at once.
-            .apply { preloadConfiguration = ExoPlayer.PreloadConfiguration(10_000_000L) }
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            .apply { if (focus) preloadConfiguration = ExoPlayer.PreloadConfiguration(10_000_000L) }
+    }
+
+    private fun sessionFor(player: ExoPlayer, open: PendingIntent) {
         // Olaf 12.11.2026: „man soll die app von bluetooth kopfhörern aus steuern können“ – also after a pause, after the service
         // ended or the phone started anew: Play on the headphones brings back the last queue at its place (Apple Music does so),
         // instead of handing the button to another player.
@@ -102,6 +120,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        crossfade?.release(); crossfade = null
         session?.player?.let { Resume.save(this, it) }
         Loudness.save(this)
         lockReceiver?.let { runCatching { unregisterReceiver(it) } }
@@ -518,6 +537,13 @@ class Playback(private val context: Context) {
     var soundCheck by mutableStateOf(settings.soundCheck)
         private set
     fun changeSoundCheck(on: Boolean) { soundCheck = on; settings.soundCheck = on; Dsp.soundCheck(on) }
+    /** Card cfbba4ad, point 8: Apple Music's „Überblenden“ – the service reads it at every change of title. */
+    var crossfade by mutableStateOf(settings.crossfade)
+        private set
+    var crossfadeSeconds by mutableIntStateOf(settings.crossfadeSeconds)
+        private set
+    fun changeCrossfade(on: Boolean) { crossfade = on; settings.crossfade = on }
+    fun changeCrossfadeSeconds(s: Int) { crossfadeSeconds = s.coerceIn(1, 12); settings.crossfadeSeconds = crossfadeSeconds }
     fun playNext(server: MusicServer, track: Track) { tracks[track.id] = track; controller?.run { addMediaItem((currentMediaItemIndex + 1).coerceAtMost(mediaItemCount), item(server, track, settings.bitrate())) }; refresh() }
     fun playNextAll(server: MusicServer, list: List<Track>) {
         list.forEach { tracks[it.id] = it }

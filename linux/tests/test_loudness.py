@@ -79,6 +79,7 @@ class PlayerTest(unittest.TestCase):
             p.server = Server()
             fake = Gst.ElementFactory.make("fakesink"); fake.set_property("sync", False)
             p.playbin.set_property("audio-sink", fake)
+            p.sc_sink.set_property("sync", False)                  # as fast as it goes – both sinks unclocked
             a, b = T("laut"), T("leise")
             p.uri = lambda t: GLib.filename_to_uri(os.path.join(d, t.id + ".wav"))
             p.queue, p.order, p.index = [a, b], [0, 1], 0

@@ -161,7 +161,10 @@ object Dsp {
  *  What would go past full scale is caught by a soft limiter (card 437eb092, Olaf 14.10.: „gefühlt ist der boost nicht 200%“):
  *  the hard clip only cut the peaks, so loud masters grew rougher, not louder. The limiter turns the whole frame down at once
  *  and comes back up over [RELEASE_S] – louder instead of scratchier. The level still counts what it caught, so the glow shows it. */
-class WinampProcessor : BaseAudioProcessor() {
+class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
+    /** For the second player of a blend (card cfbba4ad, point 8): its one title, given by [Crossfade]. It neither measures nor
+     *  feeds the analyzer – the main player does. */
+    @Volatile var fixedKey: String? = null
     private companion object { const val BANDS = 13; const val CEILING = 0.98f; const val RELEASE_S = 0.2 }
     private var channels = 2
     private var rate = 44100
@@ -188,7 +191,7 @@ class WinampProcessor : BaseAudioProcessor() {
         if (format.encoding != C.ENCODING_PCM_16BIT) throw AudioProcessor.UnhandledAudioFormatException(format)
         channels = format.channelCount; rate = format.sampleRate; version = -1
         samples = FloatArray(max(2, channels)); release = (1 - kotlin.math.exp(-1.0 / (RELEASE_S * rate))).toFloat()
-        Dsp.rate(rate)
+        if (main) Dsp.rate(rate)
         meter.configure(rate, channels)
         fastStep = (40.0 / rate).toFloat(); slowStep = (1.0 / rate).toFloat()   // dB per frame: 40 dB/s after a seek, 1 dB/s while measuring
         return format
@@ -247,21 +250,23 @@ class WinampProcessor : BaseAudioProcessor() {
     }
 
     /** Where a title begins in what is processed: what was heard of the last one is kept for next time. */
-    private fun startSegment(key: String?) {
+    private fun startSegment(key: String?, snap: Boolean = true) {
         val old = segKey
         if (old != null && meter.seconds >= 20f) Dsp.measured(old, meter.integrated(), meter.seconds)
-        meter.reset(); segKey = key; lookUp(snap = true)
+        meter.reset(); segKey = key; lookUp(snap)          // after a seek the gain stays where it is (same title, or the player says)
     }
 
     private fun lookUp(snap: Boolean) {
         val l = segKey?.let { Dsp.loudness[it] }
         known = l != null
-        scTarget = if (Dsp.soundCheck && l != null) Dsp.soundCheckDb(l[0]) else 0f
+        if (known || !Dsp.soundCheck) scTarget = if (Dsp.soundCheck && l != null) Dsp.soundCheckDb(l[0]) else 0f
+        else if (snap) scTarget = 0f
         if (snap) { scDb = if (known) scTarget else 0f; scLin = 10f.pow(scDb / 20f) }   // the gapless change: at its first sample
     }
 
     private fun followTitles() {
-        if (Dsp.sinkFlushed) { Dsp.sinkFlushed = false; Dsp.boundary = false; startSegment(segKey); mayRelabel = true; seenKeys = -1 }
+        if (!main) { if (fixedKey != segKey) { segKey = fixedKey; lookUp(snap = true) }; return }
+        if (Dsp.sinkFlushed) { Dsp.sinkFlushed = false; Dsp.boundary = false; startSegment(segKey, snap = false); mayRelabel = true; seenKeys = -1 }
         else if (Dsp.boundary) { Dsp.boundary = false; startSegment(Dsp.nextKey); mayRelabel = false }
         if (Dsp.keysVersion != seenKeys) {
             seenKeys = Dsp.keysVersion
@@ -297,7 +302,7 @@ class WinampProcessor : BaseAudioProcessor() {
             soundCheckStep()
             for (ch in 0 until channels) {
                 var x = src.getShort().toFloat() / 32768f
-                meter.add(ch, x)
+                if (main) meter.add(ch, x)
                 if (scDb != 0f) x *= scLin
                 if (touch) {
                     if (ch < 2) for (i in 0 until BANDS) {
@@ -311,7 +316,7 @@ class WinampProcessor : BaseAudioProcessor() {
                 samples[ch] = x
                 peak = max(peak, kotlin.math.abs(x))
             }
-            meter.endFrame()
+            if (main) meter.endFrame()
             // The limiter: down at once to what fits, back up slowly.
             val fits = if (peak > CEILING) CEILING / peak else 1f
             limit = if (fits < limit) fits else min(fits, limit + (1f - limit) * release)
@@ -320,7 +325,7 @@ class WinampProcessor : BaseAudioProcessor() {
                 mono += x
                 out.putShort((x.coerceIn(-1f, 0.99997f) * 32768f).toInt().toShort())
             }
-            Dsp.hear(mono / channels, peak)
+            if (main) Dsp.hear(mono / channels, peak)
         }
         out.flip()
     }

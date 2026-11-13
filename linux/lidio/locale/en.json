@@ -1443,5 +1443,10 @@
  "Nur über ungetaktete Verbindung laden": "Download Only on Unmetered Connections",
  "Über den Hotspot des Handys wartet das Laden, bis wieder WLAN oder Kabel da ist": "On the phone’s hotspot, downloading waits until Wi-Fi or cable is back",
  "Lautstärke anpassen": "Sound Check",
- "Alle Titel gleich laut – LiDio misst jeden Titel beim ersten Hören": "All titles at the same loudness – LiDio measures each title the first time it plays"
+ "Alle Titel gleich laut – LiDio misst jeden Titel beim ersten Hören": "All titles at the same loudness – LiDio measures each title the first time it plays",
+ "Überblenden": "Crossfade",
+ "Das Ende eines Titels geht in den Anfang des nächsten über": "The end of a title flows into the beginning of the next",
+ "Dauer der Überblendung": "Crossfade Duration",
+ "1 s": "1 s",
+ "12 s": "12 s"
 }

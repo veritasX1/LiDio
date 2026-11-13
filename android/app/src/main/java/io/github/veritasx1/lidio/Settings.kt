@@ -105,6 +105,13 @@ class Settings(private val context: Context) {
     var soundCheck: Boolean
         get() = prefs.getBoolean("lautstaerkeAnpassen", false)
         set(value) { prefs.edit().putBoolean("lautstaerkeAnpassen", value).apply() }
+    /** Card cfbba4ad, point 8 (Apple Music „Überblenden“): off from the start; 1–12 s, 6 s at first. */
+    var crossfade: Boolean
+        get() = prefs.getBoolean("ueberblenden", false)
+        set(value) { prefs.edit().putBoolean("ueberblenden", value).apply() }
+    var crossfadeSeconds: Int
+        get() = prefs.getInt("ueberblendenSekunden", 6).coerceIn(1, 12)
+        set(value) { prefs.edit().putInt("ueberblendenSekunden", value.coerceIn(1, 12)).apply() }
     /** Card 109573d2: treble cut Aus · 1 · 2 · 3 (0–3), off from the start. */
     var treble: Int
         get() = prefs.getInt("hoehen", 0).coerceIn(0, 3)
