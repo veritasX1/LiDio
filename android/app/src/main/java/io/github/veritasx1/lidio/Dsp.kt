@@ -198,6 +198,7 @@ class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
     private var ended = true                 // the segment's measurement is kept already (before a reconfiguration)
     private var seenBlocks = -1L
     private var upStep = 0f; private var downStep = 0f
+    private var capped = false               // the moment's limit holds the gain down (for the log)
     private var release = 0f              // how much of the way back to 1 it goes per frame
     // Coefficients per band: b0 b1 b2 a1 a2 (normalised); state per band and channel: x1 x2 y1 y2. Band 10 is the bass shelf, 11 the rumble cut of the bass taming.
     private val coef = Array(BANDS) { FloatArray(5) }
@@ -285,7 +286,7 @@ class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
         endSegment()
         meter.reset(); segKey = key; lookUp(snap)          // after a seek the gain stays where it is (same title, or the player says)
         ended = false; seenBlocks = -1
-        segFrames = 0; nextNote = 5L * rate
+        segFrames = 0; nextNote = 5L * rate; capped = false
         Dsp.note(key, if (snap) "start" else "start-nach-sprung", "an" to Dsp.soundCheck, "bekannt" to known,
             "lufs" to segKey?.let { Dsp.loudness[it]?.get(0) }, "gain_db" to scDb, "ziel_db" to scTarget)
     }
@@ -310,7 +311,10 @@ class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
             if (k != null && k != segKey && (segKey == null || mayRelabel)) {
                 // Michelle 13.11.: back to a known title, its first sound came at the last title's gain and glided from there. The
                 // player's word comes before or just after the new title's first sound – its value at once then.
-                segKey = k; mayRelabel = false; ended = false; lookUp(snap = known(k) && segFrames < rate * 3 / 10)
+                // Michelle 13.11. (0.4.116): „Weiter“ onto an unknown title kept the last one's gain (+3.6 dB) and went on up. An unknown
+                // one starts at 0 dB, as at a natural change of title.
+                segKey = k; mayRelabel = false; ended = false; lookUp(snap = segFrames < rate * 3 / 10)
+                if (!known) scTarget = 0f
                 Dsp.note(k, "titel", "an" to Dsp.soundCheck, "bekannt" to known, "lufs" to Dsp.loudness[k]?.get(0), "gain_db" to scDb, "ziel_db" to scTarget,
                     "t_ms" to segFrames * 1000 / rate)
             }
@@ -328,9 +332,16 @@ class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
         seenBlocks = meter.allBlocks
         if (meter.seconds < 3f) return
         val short = meter.momentary()
-        var t = Dsp.soundCheckDb(meter.integrated())
-        if (!short.isNaN()) t = min(t, Dsp.TARGET_LUFS + 3f - short)
+        val free = Dsp.soundCheckDb(meter.integrated())
+        val t = if (short.isNaN()) free else min(free, Dsp.TARGET_LUFS + 3f - short)
         scTarget = t.coerceIn(Dsp.MAX_DOWN_DB, Dsp.MAX_UP_DB)
+        // Michelle 13.11.: a line when the limit begins and ends to hold the gain down, so it can be checked on a fresh title.
+        val now = t < free - 0.05f
+        if (now != capped) {
+            capped = now
+            Dsp.note(segKey, if (now) "grenze" else "grenze-ende", "t_ms" to segFrames * 1000 / rate, "moment" to short,
+                "lufs" to meter.integrated(), "gain_db" to scDb, "ziel_db" to scTarget, "ohne_grenze_db" to free)
+        }
     }
 
     private fun soundCheckStep() {
@@ -383,7 +394,7 @@ class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
         }
         if (main && segFrames >= nextNote) {
             nextNote = segFrames + 5L * rate
-            Dsp.note(segKey, "messen", "t_ms" to segFrames * 1000 / rate, "lufs" to meter.integrated(), "sekunden" to meter.seconds,
+            Dsp.note(segKey, "messen", "t_ms" to segFrames * 1000 / rate, "lufs" to meter.integrated(), "moment" to meter.momentary(), "sekunden" to meter.seconds,
                 "gain_db" to scDb, "ziel_db" to scTarget, "bekannt" to known)
         }
         out.flip()

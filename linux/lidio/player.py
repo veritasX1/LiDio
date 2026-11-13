@@ -635,7 +635,7 @@ class Player:
                 self.loud.save()
             except OSError:
                 pass
-        self.sc_meter.reset(); self._sc_seg = key or None
+        self.sc_meter.reset(); self._sc_seg = key or None; self._sc_capped = False
 
     def _sc_piece(self, rms):
         self.sc_meter.add(loudness.energy_of(rms))
@@ -648,6 +648,13 @@ class Player:
         if self._sc_known or self._sc_seg != self._sc_now:
             return
         target = loudness.first_hearing_db(self.sc_meter) if self.sound_check else 0.0
+        if self.sound_check and self.sc_meter.seconds >= 3:
+            free = max(loudness.MAX_DOWN_DB, min(loudness.MAX_UP_DB, loudness.sound_check_db(self.sc_meter.integrated())))
+            now = target < free - 0.05
+            if now != getattr(self, "_sc_capped", False):
+                self._sc_capped = now           # Michelle 13.11.: when the moment's limit begins and ends to hold the gain down
+                loudness.note(self._sc_seg, "grenze" if now else "grenze-ende", moment=self.sc_meter.momentary(),
+                              lufs=self.sc_meter.integrated(), gain_db=self._sc_db, ziel_db=target, ohne_grenze_db=free)
         if abs(target - self._sc_db) > 0.01:
             self._sc_apply(self._sc_db + max(-1.0, min(0.05, target - self._sc_db)))
 

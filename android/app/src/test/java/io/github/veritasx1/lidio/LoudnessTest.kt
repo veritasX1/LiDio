@@ -124,6 +124,21 @@ class LoudnessTest {
     }
 
     @Test
+    fun aJumpOntoAnUnknownTitleStartsAtZero() {
+        // Michelle 13.11. (0.4.116): „Weiter“ onto an unknown title kept the last one's +3.6 dB.
+        Dsp.loudness["k:a"] = floatArrayOf(-20f, 200f)         // +6 dB
+        Dsp.soundCheck(true)
+        Dsp.keys("k:a", "k:b")
+        val p = processor()
+        through(p, tone(-20.0, 0.5))
+        Dsp.sinkFlushed = true; p.flush()
+        Dsp.keys("k:neu", null)
+        val c = tone(-20.0, 2.0)
+        val out = through(p, c)
+        for (i in listOf(2, 3, 401, 90001)) assertEquals("sample $i", c[i].toFloat(), out[i].toFloat(), 1.5f)
+    }
+
+    @Test
     fun aJumpAfterTheMeasurementKeepsIt() {
         // Michelle 13.11. (0.4.115): „Weiter“ after 35 s – the output is set up anew, the measurement was lost before it was kept.
         Dsp.keys("k:weiter", "k:next")
