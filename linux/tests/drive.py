@@ -363,7 +363,7 @@ def step(i=0):
         # Michelle 11.11.: does the sidebar's glass take a source that contains the glass itself? And did its real drawing fail?
         side, src = w.side, w.side.source
         print("Glasquelle", type(src).__name__, "enthält Leiste:", side.is_ancestor(src), "Leiste enthält Quelle:", src.is_ancestor(side),
-              "failed:", side.failed, "busy:", side.busy, "tint:", side.tint_alpha, flush=True)
+              "failed:", side.failed, "tint:", side.tint_alpha, flush=True)
     elif s == "parts":
         # Which part gives no picture? (Michelle 11.11.: empty shots right after scrolling a shelf)
         for name, wd in (("Fenster", w), ("Inhalt", w.faded), ("Leiste", w.side), ("Kapsel", w.capsule), ("Seite", w.nav)):

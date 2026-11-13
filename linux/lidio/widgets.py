@@ -475,8 +475,6 @@ class GlassBox(Gtk.Box):
     e10b7a49): the middle stays where it is, only a band along the edge is bent (the lens); the tint follows what is behind, so the
     capsule's text keeps 4.5:1; no second rim from the stylesheet. Any trouble: the old solid colour."""
 
-    LENS = 1.12        # how strongly the edge band bends
-    BAND = 0.32        # the band's depth, as a share of the half height
     # Michelle 11.11. (headless, hell/dunkel): σ 2.5 let cover edges run through like a clear window – Kit 27: large 16, small 6.
     BLUR = 10.0
 
@@ -498,35 +496,6 @@ class GlassBox(Gtk.Box):
             self.set_source(source)
         self.tint_alpha = None         # measured from what is behind (None: not yet – the fixed value)
         self._measure_pending = False
-
-    busy = False
-
-    def _calm(self):
-        self._calm_timer = None
-        self.busy = False
-        self._start_fade()
-        self.queue_draw()
-        return False
-
-    level = 0.0        # 0 = full glass, 1 = the plain tint while scrolling – moved there softly
-
-    def _start_fade(self):
-        if getattr(self, "_fade_id", None) is None:
-            self._fade_last = None
-            self._fade_id = self.add_tick_callback(self._fade)
-
-    def _fade(self, _w, clock):
-        now = clock.get_frame_time() / 1e6
-        dt = 1 / 60 if self._fade_last is None else min(0.1, now - self._fade_last)
-        self._fade_last = now
-        target = 1.0 if self.busy else 0.0
-        step = dt / (0.15 if target > self.level else 0.35)       # in quickly, back slowly
-        self.level = min(target, self.level + step) if target > self.level else max(target, self.level - step)
-        self.queue_draw()
-        if self.level == target:
-            self._fade_id = None
-            return False
-        return True
 
     def _tint_step(self, _w, clock):
         now = clock.get_frame_time() / 1e6
@@ -624,18 +593,6 @@ class GlassBox(Gtk.Box):
         r = h / 2 if self.radius is None else self.radius
         rr = Gsk.RoundedRect(); rr.init_from_rect(rect, r)
         s.push_rounded_clip(rr)
-        if self.level >= 0.999:
-            # Scrolling: no content behind, the tint alone (dense enough to read), sheen and edge below as usual.
-            a = max(0.82, self.tint_alpha or 0)
-            tint = Gdk.RGBA(); tint.parse(f"rgba(44,44,46,{a:.3f})" if self.dark else f"rgba(250,250,252,{a:.3f})")
-            s.append_color(tint, rect)
-            self._sheen_and_edge(s, rect, rr, h)
-            return
-        if self.level > 0.001:
-            # On the way: the glass as usual, the scrolling tint laid over it in part (drawn after the content, see _glass_end).
-            self._fading = self.level
-        else:
-            self._fading = 0.0
         # More colour, like Kyant's glass (saturation 1.5): standard luminance weights.
         sat, lr, lg, lb = 1.5, 0.2126, 0.7152, 0.0722
         m = [lr * (1 - sat) + sat, lr * (1 - sat), lr * (1 - sat), 0,
@@ -644,36 +601,17 @@ class GlassBox(Gtk.Box):
              0, 0, 0, 1]
         s.push_color_matrix(Graphene.Matrix().init_from_float(m), Graphene.Vec4().init(0, 0, 0, 0))
         s.push_blur(self.BLUR)
-        # The middle unshifted …
+        # Olaf 13.11. („Glas nie umschalten, notfalls schneller machen“): only what the blur can reach is drawn behind – the glass
+        # plus 3 σ around it –, not the whole page under every glass in every frame.
+        reach = 3 * self.BLUR
+        s.push_clip(Graphene.Rect().init(-reach, -reach, w + 2 * reach, h + 2 * reach))
         self._behind(s, w, h, at, 1.0)
-        # … and only the band along the edge bent: the same content, magnified, shown through a mask that is opaque at the
-        # edge and clear inside (vertical for top and bottom, horizontal for the round ends).
-        band = max(4.0, (h / 2) * self.BAND * 2)
-        # Michelle 11.11.: the bent band stretched black/white edges into hard stripes and cost a second drawing of the content – the
-        # lens is now a fine glossy edge inside (below, _sheen_and_edge), the content is drawn once.
-        for vertical in ():
-            length = h if vertical else w
-            edge = min(0.49, band / length)
-            stops = [Gsk.ColorStop() for _ in range(4)]
-            white, none = Gdk.RGBA(), Gdk.RGBA(); white.parse("white"); none.parse("rgba(255,255,255,0)")
-            for st, (off, col) in zip(stops, ((0.0, white), (edge, none), (1 - edge, none), (1.0, white))):
-                st.offset, st.color = off, col
-            s.push_mask(Gsk.MaskMode.ALPHA)
-            end = Graphene.Point().init(0, h) if vertical else Graphene.Point().init(w, 0)
-            s.append_linear_gradient(rect, Graphene.Point().init(0, 0), end, stops)
-            s.pop()
-            self._behind(s, w, h, at, self.LENS)
-            s.pop()
+        s.pop()
         s.pop(); s.pop()
         # The tint: as light/dark as needed for 4.5:1 over what is behind (measured), else the old fixed value.
         a = max(self.tint_alpha if self.tint_alpha is not None else (0.55 if self.dark else 0.6), self.least_tint or 0)   # until the first measurement
         tint = Gdk.RGBA(); tint.parse(f"rgba(44,44,46,{a:.3f})" if self.dark else f"rgba(255,255,255,{a:.3f})")
         s.append_color(tint, rect)
-        if getattr(self, "_fading", 0.0) > 0:
-            # Fading towards the scrolling tint: it covers the content in part, by how far the fade has come.
-            b = max(0.82, self.tint_alpha or 0) * self._fading
-            over = Gdk.RGBA(); over.parse(f"rgba(44,44,46,{b:.3f})" if self.dark else f"rgba(250,250,252,{b:.3f})")
-            s.append_color(over, rect)
         self._sheen_and_edge(s, rect, rr, h)
 
     def _sheen_and_edge(self, s, rect, rr, h):
