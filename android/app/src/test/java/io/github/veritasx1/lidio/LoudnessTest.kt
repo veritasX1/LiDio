@@ -89,7 +89,7 @@ class LoudnessTest {
     }
 
     /** Michelle 13.11. (PUR „Bleib mir“): a quiet beginning raised the gain, the loud part then came boosted. Up slowly now
-     *  (0.5 dB/s), down fast, and never so far up that the last 3 s come out more than 3 dB over the target. */
+     *  (0.5 dB/s), down fast, and never so far up that the moment (400 ms) comes out more than 3 dB over the target. */
     @Test
     fun aLoudPartAfterAQuietBeginningIsNotBoosted() {
         Dsp.soundCheck(true)
@@ -103,8 +103,8 @@ class LoudnessTest {
         assertEquals("slowly up: 0.5 dB a second from 3.4 s", 0.5 * (11.0 - 3.4), gain(outQ, quiet, 11.0), 0.3)
         val loud = tone(-10.0, 3.0, from = quiet.size / 2)
         val outL = through(p, loud)
-        // −10 LUFS loud: at most −14 + 3 − (−10) = −1 dB as soon as the last 3 s know it – down 10 dB a second.
-        assertTrue("loud part after 1.5 s: ${gain(outL, loud, 1.5)}", gain(outL, loud, 1.5) <= 0.0)
+        // −10 LUFS loud: at most −14 + 3 − (−10) = −1 dB as soon as its first 400 ms block is measured – down 10 dB a second.
+        assertTrue("loud part after 1.2 s: ${gain(outL, loud, 1.2)}", gain(outL, loud, 1.2) <= 0.0)
         assertTrue("loud part after 2.9 s: ${gain(outL, loud, 2.9)}", gain(outL, loud, 2.9) <= -0.5)
     }
 

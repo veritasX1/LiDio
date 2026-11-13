@@ -27,12 +27,12 @@ def note(key, step, **fields):
 
 
 def first_hearing_db(meter):
-    """The gain for a title heard for the first time: towards its loudness so far, but never so far up that the last 3 s would
-    come out more than 3 dB over the target (Michelle 13.11., PUR „Bleib mir“: a quiet beginning, then the loud part boosted)."""
+    """The gain for a title heard for the first time: towards its loudness so far, but never so far up that the moment now
+    (400 ms) would come out more than 3 dB over the target (Michelle 13.11., PUR „Bleib mir“: a quiet beginning, then the loud part boosted)."""
     if meter.seconds < 3:
         return 0.0
     t = sound_check_db(meter.integrated())
-    short = meter.short_term()
+    short = meter.momentary()
     if not math.isnan(short):
         t = min(t, TARGET_LUFS + 3 - short)
     return max(MAX_DOWN_DB, min(MAX_UP_DB, t))
@@ -104,11 +104,12 @@ class Meter:
         b = max(0, min(BINS - 1, int((l - FLOOR) * 10)))
         self.energy[b] += e; self.count[b] += 1; self.blocks += 1
 
-    def short_term(self):
-        """Loudness of the last 3 s (EBU short-term), NaN before the first block."""
+    def momentary(self):
+        """Loudness of the last 400 ms block (EBU momentary), NaN before the first one. (The 3 s short-term was too slow: a loud
+        part came boosted for 2 s before it showed.)"""
         if not self.recent:
             return float("nan")
-        return -0.691 + 10 * math.log10(max(sum(self.recent) / len(self.recent), 1e-12))
+        return -0.691 + 10 * math.log10(max(self.recent[-1], 1e-12))
 
     def integrated(self):
         """LUFS so far (NaN while nothing counted)."""

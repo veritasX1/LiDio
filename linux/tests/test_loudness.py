@@ -48,9 +48,9 @@ class MeterTest(unittest.TestCase):
         for _ in range(120):
             m.add(quiet)
         self.assertEqual(loudness.first_hearing_db(m), loudness.MAX_UP_DB)
-        for _ in range(15):
+        for _ in range(4):
             m.add(loud)
-        self.assertLessEqual(loudness.first_hearing_db(m), 0.0)   # 1.5 s of the loud part: no boost any more
+        self.assertLessEqual(loudness.first_hearing_db(m), -1.0)  # its first 400 ms block: −14 + 3 − (−10), no boost any more
 
     def test_target(self):
         self.assertEqual(loudness.sound_check_db(-8), -6)

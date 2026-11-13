@@ -320,14 +320,14 @@ class WinampProcessor(private val main: Boolean = true) : BaseAudioProcessor() {
     /** The gain for the title (1 = none): towards its target – at once at a change of title, slowly while its loudness is measured. */
     private fun known(k: String) = Dsp.loudness.containsKey(k)
 
-    /** Once per buffer: a title heard for the first time goes towards its loudness so far – but never so far up that the last 3 s
-     *  would come out more than 3 dB over the target (Michelle 13.11., PUR „Bleib mir“: a quiet beginning, then the loud part came
+    /** After every block: a title heard for the first time goes towards its loudness so far – but never so far up that the moment
+     *  now would come out more than 3 dB over the target (Michelle 13.11., PUR „Bleib mir“: a quiet beginning, then the loud part came
      *  boosted by 6 dB). Apple measures ahead and never adjusts while playing; LiDio does that only the first time. */
     private fun soundCheckTarget() {
         if (known || !Dsp.soundCheck || meter.allBlocks == seenBlocks) return
         seenBlocks = meter.allBlocks
         if (meter.seconds < 3f) return
-        val short = meter.shortTerm()
+        val short = meter.momentary()
         var t = Dsp.soundCheckDb(meter.integrated())
         if (!short.isNaN()) t = min(t, Dsp.TARGET_LUFS + 3f - short)
         scTarget = t.coerceIn(Dsp.MAX_DOWN_DB, Dsp.MAX_UP_DB)
@@ -431,13 +431,11 @@ class LoudnessMeter {
         energy.fill(0.0); count.fill(0); blocks = 0; recent.fill(0.0); recentCount = 0
     }
 
-    /** Loudness of the last 3 s (EBU short-term), NaN before the first block. */
-    fun shortTerm(): Float {
-        val n = min(recentCount, recent.size)
-        if (n == 0) return Float.NaN
-        var e = 0.0
-        for (i in 0 until n) e += recent[i]
-        return (-0.691 + 10 * kotlin.math.log10(max(e / n, 1e-12))).toFloat()
+    /** Loudness of the last 400 ms block (EBU momentary), NaN before the first one. (The 3 s short-term was too slow: a loud part
+     *  came boosted for 2 s before it showed.) */
+    fun momentary(): Float {
+        if (recentCount == 0) return Float.NaN
+        return (-0.691 + 10 * kotlin.math.log10(max(recent[(recentCount - 1) % recent.size], 1e-12))).toFloat()
     }
 
     /** One sample of channel `ch` (−1…1). The LFE (4th of 6) does not count, the surrounds count 1.41 times. */
