@@ -861,10 +861,29 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         modern = self.app._setting("modern", True)
         narrow = getattr(self, "_narrow", False)
         beside = modern and not narrow and not getattr(self, "_side_aside", False)
-        self.capsule.set_margin_start(self.SIDE_ROOM if beside else (16 if modern else 0))
+        self.capsule.set_margin_start(self._side_edge() if beside else (16 if modern else 0))
         side = getattr(self, "side", None)
         if side is not None:
             (side.add_css_class if modern and narrow else side.remove_css_class)("above-capsule")
+
+    def _side_edge(self):
+        """Where the capsule may begin beside the floating sidebar. Olaf 13.11. (card 40e347d5): its left edge lay on the sidebar –
+        the sidebar takes its natural width (long playlist names, big text), which can be more than SIDE_ROOM. So its real right
+        edge counts, measured once it is laid out, plus the same 12 px gap."""
+        side = getattr(self, "side", None)
+        if side is not None and side.get_visible() and side.get_parent() is self.content_over:
+            ok, b = side.compute_bounds(self.content_over)
+            if ok and b.get_width() > 0:
+                return max(self.SIDE_ROOM, int(b.get_x() + b.get_width() + 0.5) + 12)
+        return self.SIDE_ROOM
+
+    def _follow_side_edge(self):
+        """The sidebar's width can change after it is laid out (playlists loaded, text size) – the capsule follows."""
+        if not self.app._setting("modern", True) or getattr(self, "_narrow", False) or getattr(self, "_side_aside", False):
+            return
+        edge = self._side_edge()
+        if edge != self.capsule.get_margin_start():
+            self.capsule.set_margin_start(edge)
 
     def _side_for_panel(self, *_a):
         """Like Music on the Mac: in a narrow window the sidebar steps aside while the queue or the lyrics are open (Michelle 11.11.:
@@ -2529,6 +2548,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                                              f"window.modern .side-panel.glass.above-capsule {{ margin-bottom: {h}px; }}")
 
     def _tick(self):
+        self._follow_side_edge()
         self._keep_clear_of_capsule()
         p = self.player
         if self.now and self.top.get_visible_child_name() == "now":
