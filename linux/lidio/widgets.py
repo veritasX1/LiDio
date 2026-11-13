@@ -226,16 +226,7 @@ class DownloadButton(Gtk.Button):
 _LAST_SCROLL = [0]
 
 
-_DIAG = [0, None]
-_SCROLLS = []          # (time, |delta| px) of real scrolling, the last half second
-
-
-def scrolling_on(now):
-    """Lasting scrolling only: at least 120 px within 0.5 s. Olaf 13.11. (journal): the MacBook's touchpad, brushed while moving
-    the pointer, scrolled the page by single ~25 px steps every few seconds – each switched the glass off for a second."""
-    while _SCROLLS and now - _SCROLLS[0][0] > 500_000:
-        _SCROLLS.pop(0)
-    return sum(d for _t, d in _SCROLLS) >= 120      # how many glass lines were written; what moved last (for them)
+_DIAG = [0, None]      # how many glass lines were written; what moved last (for them)
 
 
 def glass_note(text):
@@ -260,7 +251,6 @@ def note_scroll(adj=None, *_a):
     if old is None or abs(now[0] - old[0]) < 0.5 or now[1] != old[1] or now[2] != old[2]:
         return
     _LAST_SCROLL[0] = GLib.get_monotonic_time()
-    _SCROLLS.append((_LAST_SCROLL[0], abs(now[0] - old[0])))
     _DIAG[1] = (getattr(adj, "_lidio_name", "?"), round(now[0] - old[0], 1), round(now[1]), round(now[2]))
 
 
@@ -561,34 +551,18 @@ class GlassBox(Gtk.Box):
 
     # ---- what is behind: its mean colour, a few times a second at most, only when it changed ----
     def _behind_changed(self, *_a):
-        # Michelle 11.11. (Olaf: „der inhalt hängt beim scrollen hinterher“): with glass 48–55 frames/s while scrolling, without 60.
-        # While the content behind changes frame by frame, the glass draws no content – only its denser tint, sheen and edge – and
-        # comes back in full 0.18 s after the last change.
-        # Olaf 12.11.: „unter ubuntu springt der glas effekt von aus zu an immer hin und her. das nervt tierisch“ – any small
-        # change behind (a ring, a cover coming in) flipped it for 0.18 s. Now only lasting movement counts (scrolling: at least
-        # 6 changes within 0.25 s), it stays calm for 0.6 s after, and the change is a soft fade (see _fade), never a jump.
-        now = GLib.get_monotonic_time()
-        recent = [t for t in getattr(self, "_changes", []) if now - t < 250_000] + [now]
-        self._changes = recent[-12:]
-        # Only while something really scrolls (an adjustment moved in the last 0.25 s) – a redraw alone (a scrollbar fading,
-        # a cover arriving) is no movement.
-        if len(recent) >= 6 and now - _LAST_SCROLL[0] < 250_000 and scrolling_on(now):
-            if not self.busy:
-                glass_note(f"einfach glas={self.get_name() or type(self).__name__}/{self.get_css_classes()} scroll={_DIAG[1]}")
-            self.busy = True
-            if getattr(self, "_calm_timer", None):
-                GLib.source_remove(self._calm_timer)
-            self._calm_timer = GLib.timeout_add(600, self._calm)
-            self._start_fade()
-        self._last_change = now
+        # Olaf 13.11.: „Ja, Glas nie umschalten, notfalls schneller machen“ – the glass stays glass while scrolling, as at Apple; the
+        # plain tint during scrolling (11.11.–13.11.) is gone. What it was for (48–55 frames/s while scrolling) is to be met by
+        # making the glass itself cheaper, not by switching it off.
         self.queue_draw()
-        if self.busy:
-            return
         if not self._measure_pending:
             self._measure_pending = True
             GLib.timeout_add(400, self._measure)
 
     def _measure(self):
+        # Measuring renders and downloads what is behind – not while it scrolls (it would cost frames); once it is calm.
+        if GLib.get_monotonic_time() - _LAST_SCROLL[0] < 300_000:
+            return True          # the timeout comes again in 400 ms
         self._measure_pending = False
         try:
             x, y, w, h = self._box()
