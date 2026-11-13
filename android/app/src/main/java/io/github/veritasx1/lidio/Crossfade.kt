@@ -125,7 +125,9 @@ class Crossfade(private val context: Context, private val main: ExoPlayer, priva
     private fun giveUp() { skipIndex = forIndex; cancel() }
 
     private fun cancel() {
-        other?.let { runCatching { it.stop(); it.release() } }
+        // Michelle 13.11. (0.4.113): paused during the blend, the next title still sounded 0.2–0.5 s while stop/release took – silent
+        // and paused at once first.
+        other?.let { runCatching { it.volume = 0f; it.pause(); it.stop(); it.release() } }
         other = null; main.volume = 1f; phase = Phase.Idle
     }
 
