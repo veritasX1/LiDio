@@ -226,7 +226,16 @@ class DownloadButton(Gtk.Button):
 _LAST_SCROLL = [0]
 
 
-_DIAG = [0, None]      # how many glass lines were written; what moved last (for them)
+_DIAG = [0, None]
+_SCROLLS = []          # (time, |delta| px) of real scrolling, the last half second
+
+
+def scrolling_on(now):
+    """Lasting scrolling only: at least 120 px within 0.5 s. Olaf 13.11. (journal): the MacBook's touchpad, brushed while moving
+    the pointer, scrolled the page by single ~25 px steps every few seconds – each switched the glass off for a second."""
+    while _SCROLLS and now - _SCROLLS[0][0] > 500_000:
+        _SCROLLS.pop(0)
+    return sum(d for _t, d in _SCROLLS) >= 120      # how many glass lines were written; what moved last (for them)
 
 
 def glass_note(text):
@@ -251,6 +260,7 @@ def note_scroll(adj=None, *_a):
     if old is None or abs(now[0] - old[0]) < 0.5 or now[1] != old[1] or now[2] != old[2]:
         return
     _LAST_SCROLL[0] = GLib.get_monotonic_time()
+    _SCROLLS.append((_LAST_SCROLL[0], abs(now[0] - old[0])))
     _DIAG[1] = (getattr(adj, "_lidio_name", "?"), round(now[0] - old[0], 1), round(now[1]), round(now[2]))
 
 
@@ -562,7 +572,7 @@ class GlassBox(Gtk.Box):
         self._changes = recent[-12:]
         # Only while something really scrolls (an adjustment moved in the last 0.25 s) – a redraw alone (a scrollbar fading,
         # a cover arriving) is no movement.
-        if len(recent) >= 6 and now - _LAST_SCROLL[0] < 250_000:
+        if len(recent) >= 6 and now - _LAST_SCROLL[0] < 250_000 and scrolling_on(now):
             if not self.busy:
                 glass_note(f"einfach glas={self.get_name() or type(self).__name__}/{self.get_css_classes()} scroll={_DIAG[1]}")
             self.busy = True
