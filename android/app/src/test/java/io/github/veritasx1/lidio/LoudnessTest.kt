@@ -76,12 +76,12 @@ class LoudnessTest {
         val p = processor()
         val loud = tone(-8.0, 25.0)
         val out = through(p, loud)
-        // Up to 3 s nothing, then 1 dB a second towards −6 dB: at 8 s −5 dB, at the end −6 dB.
+        // 3 s measured (the first 400 ms block ends at 0.4 s, so from 3.4 s), then 1 dB a second towards −6 dB: at 8 s −4.7 dB.
         fun gainAt(s: Double): Double { val i = (s * rate).toInt() * 2; var top = 0; var src = 0
             for (k in i until i + 200) { top = maxOf(top, abs(out[k].toInt())); src = maxOf(src, abs(loud[k].toInt())) }
             return 20 * kotlin.math.log10(top.toDouble() / src) }
         assertEquals(0.0, gainAt(2.0), 0.1)
-        assertEquals(-5.0, gainAt(8.0), 0.3)
+        assertEquals(-4.7, gainAt(8.0), 0.2)
         assertEquals(-6.0, gainAt(24.0), 0.1)
         Dsp.boundary = true
         through(p, tone(-20.0, 0.2))
