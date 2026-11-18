@@ -66,6 +66,26 @@ class CdTest(unittest.TestCase):
         self.assertEqual([s for s, _z in zeichnen.titelzeilen(p)], ["A"])
 
 
+class DiscTest(unittest.TestCase):
+    def test_disc_druck_und_probe(self):
+        p = beispiel(); p["teile"][0]["format"] = {"id": "cd-disc", "masse": {"aussen": 117.0, "innen": 22.0}}
+        fmt = formate.format_von(p["teile"][0]["format"])
+        self.assertEqual(fmt.rund, (117.0, 22.0))
+        with tempfile.TemporaryDirectory() as d:
+            info = lambda f: subprocess.run(["pdfinfo", f], capture_output=True, text=True).stdout
+            self.assertIn("340.157 x 340.157", info(drucken.disc_pdf(p, f"{d}/disc.pdf")))       # 120 × 120 mm
+            self.assertIn("595.276 x 841.89", info(drucken.disc_pdf(p, f"{d}/probe.pdf", papier=True)))
+        self.assertFalse(zeichnen.hat_innen(p))
+
+    def test_einseitig_ohne_innenseite(self):
+        p = beispiel(); p["teile"][0]["format"] = {"id": "cd-inlay"}
+        self.assertFalse(zeichnen.hat_innen(p))
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIn("Pages:           1", subprocess.run(["pdfinfo", drucken.pdf(p, f"{d}/i.pdf")], capture_output=True, text=True).stdout)
+        p["teile"][0]["gestaltung"]["felder"].append({"art": "text", "text": "innen", "seite": "innen", "x": 10, "y": 10})
+        self.assertTrue(zeichnen.hat_innen(p))
+
+
 class HuellenTest(unittest.TestCase):
     def test_ab_werk_keine_loecher(self):
         fmt = formate.FORMATE["jcard-lang-0"]

@@ -42,6 +42,7 @@ class Format:
     felder: list = field(default_factory=list)
     falzlinien: list = field(default_factory=list)      # [("h", y) | ("v", x)]
     quelle: str = ""
+    rund: tuple | None = None                           # disc print: (outer Ø, inner Ø) in mm, centred on the card
 
     @property
     def gedreht(self):
@@ -139,6 +140,18 @@ def cd_slim():
                   [Feld("cover", 0, 0, 120, 120, "cover", "liste")], [], QUELLE_SLIM)
 
 
+# Printable discs (card point 14): the printable ring of the usual blanks – outer 116–118 mm, inner 22 mm („hub printable“)
+# or 41 mm (stacking ring left free). Printed on the XP-7100's disc tray (CUPS: InputSlot Disc, MediaType Disc, 120×120 mm).
+QUELLE_DISC = "Angaben der üblichen bedruckbaren Rohlinge (bedruckbar Ø 116–118 mm außen, 22 bzw. 41 mm innen); am eigenen Rohling mit dem Probedruck auf Papier prüfen"
+DISC_AUSSEN = [118.0, 117.0, 116.0]
+DISC_INNEN = [41.0, 22.0]
+
+
+def cd_aufdruck(aussen=118.0, innen=41.0):
+    return Format(f"cd-disc-{aussen:g}-{innen:g}", f"CD-Aufdruck Ø {aussen:g}/{innen:g} mm", "cd", 120.0, 120.0,
+                  [Feld("disc", 0, 0, 120, 120, "disc", "leer")], [], QUELLE_DISC, (float(aussen), float(innen)))
+
+
 # Cases and their holding pins. Olaf 18.11.: „keines meiner tapes hat die stifte so, dass das cover durchlöchert wird“ – the
 # pins go through the FLAP: measured from the fold spine/flap into the flap, symmetric around the card's middle. With the
 # long flap they cut half-round notches at its edge; the short flap ends before them (no notches needed).
@@ -175,13 +188,16 @@ def loecher(fmt, huelle):
 
 
 FORMATE = {f.id: f for f in (jcard(1.0, 0), jcard(0.5, 0), jcard(1.0, 1), jcard(1.0, 2), jcard(0.5, 1), jcard(0.5, 2),
-                             cd_booklet_einzeln(), cd_booklet_gefaltet(), cd_inlay(), cd_slim())}
+                             cd_booklet_einzeln(), cd_booklet_gefaltet(), cd_inlay(), cd_slim(), cd_aufdruck())}
 REIHENFOLGE = ["jcard-lang-0", "jcard-kurz-0", "jcard-lang-1", "jcard-lang-2", "jcard-kurz-1", "jcard-kurz-2", "jcard-eigen",
-               "cd-booklet-1", "cd-booklet-2", "cd-inlay", "cd-slim"]
+               "cd-booklet-1", "cd-booklet-2", "cd-inlay", "cd-slim", "cd-disc"]
 
 
 def format_von(d):
     """From the project's JSON: {"id": …} or {"id": "jcard-eigen", "masse": {…}}."""
+    if d.get("id") in ("cd-disc",) or str(d.get("id", "")).startswith("cd-disc-"):
+        m = d.get("masse") or {}
+        return cd_aufdruck(m.get("aussen", 118.0), m.get("innen", 41.0))
     if d.get("id") == "jcard-eigen":
         m = d.get("masse") or {}
         return eigene(m.get("breite", 101.6), m.get("cover", 64.92), m.get("ruecken", 12.7), m.get("klappe", 25.4), m.get("einlagen", 0))

@@ -1702,5 +1702,16 @@
  "Dieses Teil entfernen": "Remove this part",
  "Anordnung": "Layout",
  "Die Titelliste passt nicht ganz": "The track list does not quite fit",
- "Fließtext, ohne Zeiten oder eine größere Vorlage wählen": "Choose running text, no times or a larger template"
+ "Fließtext, ohne Zeiten oder eine größere Vorlage wählen": "Choose running text, no times or a larger template",
+ "CD-Aufdruck (Disc-Fach)": "CD print (disc tray)",
+ "Außen-Ø (mm)": "Outer Ø (mm)",
+ "Innen-Ø (mm)": "Inner Ø (mm)",
+ "Zuerst auf Papier probedrucken und einen Rohling auflegen; passt der Umriss nicht, den Versatz des Disc-Fachs eintragen.": "Print a test on paper first and lay a blank on it; if the outline does not match, enter the disc tray’s offset.",
+ "Versatz Disc-Fach x (mm)": "Disc tray offset x (mm)",
+ "Versatz Disc-Fach y (mm)": "Disc tray offset y (mm)",
+ "Probedruck auf Papier": "Test print on paper",
+ "Auf die CD drucken …": "Print on the CD …",
+ "Auf die CD drucken?": "Print on the CD?",
+ "Bedruckbaren Rohling in den Disc-Halter legen und das Fach einschieben, wenn der Epson darum bittet. Vorher ein Probedruck auf Papier spart Rohlinge.": "Put a printable blank into the disc holder and insert the tray when the Epson asks for it. A test print on paper first saves blanks.",
+ "Dieses Teil hat keine Innenseite – es wird einseitig gedruckt.": "This part has no inside – it is printed on one side."
 }

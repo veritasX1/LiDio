@@ -1702,5 +1702,16 @@
  "Dieses Teil entfernen": "Supprimer cet élément",
  "Anordnung": "Disposition",
  "Die Titelliste passt nicht ganz": "La liste ne tient pas entièrement",
- "Fließtext, ohne Zeiten oder eine größere Vorlage wählen": "Choisissez le texte continu, sans durées ou un modèle plus grand"
+ "Fließtext, ohne Zeiten oder eine größere Vorlage wählen": "Choisissez le texte continu, sans durées ou un modèle plus grand",
+ "CD-Aufdruck (Disc-Fach)": "Impression CD (tiroir disque)",
+ "Außen-Ø (mm)": "Ø extérieur (mm)",
+ "Innen-Ø (mm)": "Ø intérieur (mm)",
+ "Zuerst auf Papier probedrucken und einen Rohling auflegen; passt der Umriss nicht, den Versatz des Disc-Fachs eintragen.": "Imprimez d’abord un essai sur papier et posez-y un disque ; si le contour ne correspond pas, saisissez le décalage du tiroir.",
+ "Versatz Disc-Fach x (mm)": "Décalage tiroir x (mm)",
+ "Versatz Disc-Fach y (mm)": "Décalage tiroir y (mm)",
+ "Probedruck auf Papier": "Essai sur papier",
+ "Auf die CD drucken …": "Imprimer sur le CD …",
+ "Auf die CD drucken?": "Imprimer sur le CD ?",
+ "Bedruckbaren Rohling in den Disc-Halter legen und das Fach einschieben, wenn der Epson darum bittet. Vorher ein Probedruck auf Papier spart Rohlinge.": "Placez un disque imprimable dans le support et insérez le tiroir quand l’Epson le demande. Un essai sur papier d’abord épargne des disques.",
+ "Dieses Teil hat keine Innenseite – es wird einseitig gedruckt.": "Cet élément n’a pas d’intérieur – il est imprimé en recto seul."
 }

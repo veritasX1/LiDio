@@ -25,7 +25,7 @@ def format_name(i):
             "jcard-lang-2": _("J-Card + 2 Einlagen"), "jcard-kurz-1": _("J-Card, kurze Klappe + 1 Einlage"),
             "jcard-kurz-2": _("J-Card, kurze Klappe + 2 Einlagen"), "jcard-eigen": _("J-Card, eigene Maße"),
             "cd-booklet-1": _("CD-Booklet, ein Blatt"), "cd-booklet-2": _("CD-Booklet, gefaltet (4 Seiten)"),
-            "cd-inlay": _("CD-Inlay (Rückseite)"), "cd-slim": _("CD-Slimcase (Vorderseite)")}.get(i, i)
+            "cd-inlay": _("CD-Inlay (Rückseite)"), "cd-slim": _("CD-Slimcase (Vorderseite)"), "cd-disc": _("CD-Aufdruck (Disc-Fach)")}.get(i, i)
 EINRASTEN_MM = 1.5
 
 
@@ -253,7 +253,8 @@ class Editor(Adw.Window):
         gr.add(bildwahl)
         self._wahl(gr, _("Titel"), [("oben", _("Oben")), ("mitte", _("Mitte")), ("unten", _("Unten")), ("aus", _("Aus"))], c, "titel")
         self._wahl(gr, _("Überlagerung"), [("keine", _("Keine")), ("verlauf", _("Verlauf")), ("vignette", _("Vignette"))], c, "ueberlagerung")
-        self._schalter(gr, _("„Stereo“-Hinweis"), c, "stereo")
+        if fmt.medium == "kassette":
+            self._schalter(gr, _("„Stereo“-Hinweis"), c, "stereo")
         zoom = Adw.SpinRow.new_with_range(0.5, 4, 0.05); zoom.set_digits(2); zoom.set_title(_("Zoom")); zoom.set_value(c.get("zoom", 1.0))
         zoom.set_subtitle(_("Bild in der Vorschau ziehen zum Verschieben – es rastet in der Mitte ein"))
         zoom.connect("notify::value", lambda r, *_a: self.aendern(lambda: c.__setitem__("zoom", round(r.get_value(), 2))))
@@ -303,11 +304,17 @@ class Editor(Adw.Window):
         self.feld_gruppe = self._gruppe(_("Gewähltes Feld"))
         self._feld_inspektor()
 
+        if fmt.rund:
+            self._disc_gruppe(fmt)
+            return
         gr = self._gruppe(_("Drucken"))
         self.je_blatt = Adw.ComboRow(title=_("Karten je A4-Blatt"), model=Gtk.StringList.new(["1", "2"]))
         self.je_blatt.set_selected(1 if len(drucken.plaetze(fmt, 2)) == 2 else 0)
         gr.add(self.je_blatt)
-        self.beidseitig = Adw.SwitchRow(title=_("Beidseitig (Wenden an der kurzen Kante)"), active=True)
+        innen = zeichnen.hat_innen(self.p, self.teil)
+        self.beidseitig = Adw.SwitchRow(title=_("Beidseitig (Wenden an der kurzen Kante)"), active=innen, sensitive=innen)
+        if not innen:
+            self.beidseitig.set_subtitle(_("Dieses Teil hat keine Innenseite – es wird einseitig gedruckt."))
         gr.add(self.beidseitig)
         # Michelle 18.11.: the back lands a little off – per printer, read off the calibration sheet
         name = drucken.drucker()
@@ -321,6 +328,48 @@ class Editor(Adw.Window):
         kal.connect("activated", lambda *_a: self._kalibrieren())
         gr.add(kal)
         self._ueberlauf()
+
+    def _disc_gruppe(self, fmt):
+        """Card point 14: the blank (outer/inner Ø), test print on paper, print on the disc tray, the tray's offset."""
+        teil = self.p["teile"][self.teil]
+        m = teil["format"].setdefault("masse", {"aussen": fmt.rund[0], "innen": fmt.rund[1]})
+        gr = self._gruppe(_("Rohling"), formate.QUELLE_DISC)
+        for schluessel, titel, werte in (("aussen", _("Außen-Ø (mm)"), formate.DISC_AUSSEN), ("innen", _("Innen-Ø (mm)"), formate.DISC_INNEN)):
+            r = Adw.ComboRow(title=titel, model=Gtk.StringList.new([f"{x:g}" for x in werte]))
+            r.set_selected(werte.index(m.get(schluessel)) if m.get(schluessel) in werte else 0)
+            r.connect("notify::selected", lambda r, *_a, s=schluessel, w=werte: self.aendern(lambda: m.__setitem__(s, w[r.get_selected()])))
+            gr.add(r)
+        gr = self._gruppe(_("Drucken"), _("Zuerst auf Papier probedrucken und einen Rohling auflegen; passt der Umriss nicht, den Versatz des Disc-Fachs eintragen."))
+        name = drucken.drucker()
+        vx, vy = drucken.versatz((name or "") + "#disc")
+        self.disc_versatz = []
+        for titel, wert in ((_("Versatz Disc-Fach x (mm)"), vx), (_("Versatz Disc-Fach y (mm)"), vy)):
+            r = Adw.SpinRow.new_with_range(-10, 10, 0.1); r.set_digits(1); r.set_title(titel); r.set_value(wert)
+            r.connect("notify::value", lambda *_a: drucken.versatz_merken((name or "") + "#disc", self.disc_versatz[0].get_value(),
+                                                                        self.disc_versatz[1].get_value()))
+            gr.add(r); self.disc_versatz.append(r)
+        for titel, papier in ((_("Probedruck auf Papier"), True), (_("Auf die CD drucken …"), False)):
+            b = Adw.ButtonRow(title=titel); b.connect("activated", lambda *_a, pa=papier: self._disc_drucken(pa)); gr.add(b)
+
+    def _disc_drucken(self, papier):
+        ziel = os.path.join(tempfile.gettempdir(), f"lidio-disc-{self.p['id']}.pdf")
+        v = (self.disc_versatz[0].get_value(), self.disc_versatz[1].get_value())
+
+        def los():
+            try:
+                drucken.disc_pdf(self.p, ziel, self.teil, papier, v)
+                (drucken.drucken(ziel, drucken.drucker(), False) if papier else drucken.drucken_disc(ziel))
+                self._toast(_("An den Drucker geschickt."))
+            except RuntimeError as e:
+                self._toast(str(e))
+        if papier:
+            los(); return
+        d = Adw.AlertDialog(heading=_("Auf die CD drucken?"),
+                            body=_("Bedruckbaren Rohling in den Disc-Halter legen und das Fach einschieben, wenn der Epson darum bittet. Vorher ein Probedruck auf Papier spart Rohlinge."))
+        d.add_response("nein", _("Abbrechen")); d.add_response("ja", _("Drucken"))
+        d.set_response_appearance("ja", Adw.ResponseAppearance.SUGGESTED)
+        d.connect("response", lambda _d, r: los() if r == "ja" else None)
+        d.present(self)
 
     def _teil_wechseln(self, i):
         if i != self.teil and 0 <= i < len(self.p["teile"]):
@@ -507,7 +556,11 @@ class Editor(Adw.Window):
         fmt, s, x0, y0 = self._massstab(w, h)
         ctx.save()
         ctx.translate(x0, y0)
-        ctx.set_source_rgba(0, 0, 0, 0.18); ctx.rectangle(2, 3, fmt.breite * s, fmt.hoehe * s); ctx.fill()
+        if fmt.rund:
+            import math
+            ctx.set_source_rgba(0, 0, 0, 0.18); ctx.arc(fmt.breite * s / 2 + 2, fmt.hoehe * s / 2 + 3, fmt.rund[0] * s / 2, 0, 2 * math.pi); ctx.fill()
+        else:
+            ctx.set_source_rgba(0, 0, 0, 0.18); ctx.rectangle(2, 3, fmt.breite * s, fmt.hoehe * s); ctx.fill()
         ctx.scale(s, s)
         zeichnen.zeichne(ctx, self.p, self.teil, self.seite)
         if self.auswahl is not None and self.auswahl < len(self.g["felder"]):
@@ -676,6 +729,9 @@ class Editor(Adw.Window):
             self._toast(str(e))
 
     def _drucken(self):
+        fmt = formate.format_von(self.p["teile"][self.teil]["format"])
+        if fmt.rund:
+            self._disc_drucken(False); return
         name = drucken.drucker()
         d = Adw.AlertDialog(heading=_("Einleger drucken?"),
                             body=_("Auf „{drucker}“ in echter Größe (100 %, ohne Anpassen), A4. Beim Beidseitig-Druck wendet der Drucker an der kurzen Kante. "

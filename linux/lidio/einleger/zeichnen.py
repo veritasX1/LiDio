@@ -103,7 +103,7 @@ def _gedreht(ctx, x, y, w, h, grad, malen):
 
 # ---------- the panels ----------
 
-def _cover(ctx, p, g, w, h):
+def _cover(ctx, p, g, w, h, kassette=True):
     inhalt = p["inhalt"]
     c = g["cover"]
     pb = bild(inhalt.get("cover"))
@@ -142,7 +142,7 @@ def _cover(ctx, p, g, w, h):
         y = {"oben": rand, "mitte": (h - th - ih) / 2}.get(pos, h - rand - th - ih)
         ctx.set_source_rgba(*rgba); ctx.move_to(rand, y); PangoCairo.show_layout(ctx, titel)
         ctx.move_to(rand, y + th); PangoCairo.show_layout(ctx, wer)
-    if c.get("stereo", True):
+    if kassette and c.get("stereo", True):       # Michelle 18.11.: „STEREO“ belongs on a cassette, not on a CD booklet
         lay = _layout(ctx, "STEREO" + (f"  ·  {inhalt['band']}" if inhalt.get("band") else ""), g["schrift"], 6, fett=True)
         lw, lh = _groesse(lay)
         ctx.set_source_rgba(*rgba[:3], 0.85)
@@ -347,9 +347,81 @@ def sperren(fmt, t, feld):
     return aus
 
 
-def _rolle(ctx, p, g, rolle, w, h, gesperrt=(), innen=False):
+def text_am_bogen(ctx, text, schrift, pt, rgba, mx, my, radius, mitte_grad, oben=True, fett=False):
+    """Text along a circle, centred at the angle [mitte_grad] (−90 = top). On top it reads clockwise along the outside, at
+    the bottom counter-clockwise – so both read upright, like on a pressed CD."""
+    zeichen = [_layout(ctx, z, schrift, pt, fett=fett) for z in text]
+    breiten = [_groesse(l)[0] for l in zeichen]
+    hoehe = max((_groesse(l)[1] for l in zeichen), default=0)
+    gesamt = sum(breiten) / radius                                  # angle the text takes (radians)
+    winkel = math.radians(mitte_grad) + (-gesamt / 2 if oben else gesamt / 2)
+    ctx.save()
+    ctx.set_source_rgba(*rgba)
+    for lay, b in zip(zeichen, breiten):
+        schritt = b / radius
+        mitte = winkel + (schritt / 2 if oben else -schritt / 2)
+        ctx.save()
+        ctx.translate(mx + radius * math.cos(mitte), my + radius * math.sin(mitte))
+        ctx.rotate(mitte + (math.pi / 2 if oben else -math.pi / 2))
+        ctx.move_to(-b / 2, -hoehe if oben else 0)
+        PangoCairo.show_layout(ctx, lay)
+        ctx.restore()
+        winkel += schritt if oben else -schritt
+    ctx.restore()
+
+
+def _disc(ctx, p, g, w, h, rund):
+    """Card point 14: the printable ring of a disc – the cover cut round, title on the upper arc, artist on the lower,
+    the track list in the middle band if wanted."""
+    aussen, innen = rund
+    mx, my = w / 2, h / 2
+    ctx.save()
+    ctx.arc(mx, my, aussen / 2, 0, 2 * math.pi); ctx.new_sub_path(); ctx.arc_negative(mx, my, innen / 2, 2 * math.pi, 0)
+    ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+    ctx.clip()
+    ctx.set_source_rgba(*farbe(g["papier"])); ctx.paint()
+    inhalt, c = p["inhalt"], g["cover"]
+    pb = bild(inhalt.get("cover"))
+    if pb:
+        s = max(aussen / pb.get_width(), aussen / pb.get_height()) * max(0.2, c.get("zoom", 1.0))
+        ctx.save()
+        ctx.translate(mx - pb.get_width() * s / 2 + c.get("x", 0), my - pb.get_height() * s / 2 + c.get("y", 0))
+        ctx.scale(s, s)
+        from gi.repository import Gdk
+        Gdk.cairo_set_source_pixbuf(ctx, pb, 0, 0); ctx.paint()
+        ctx.restore()
+        if c.get("ueberlagerung", "verlauf") != "keine":
+            # a darker outer band so the arc text reads on any picture
+            grad = cairo.RadialGradient(mx, my, aussen / 2 - 14, mx, my, aussen / 2)
+            grad.add_color_stop_rgba(0, 0, 0, 0, 0); grad.add_color_stop_rgba(1, 0, 0, 0, 0.55)
+            ctx.set_source(grad); ctx.paint()
+    hell = bool(pb) and c.get("ueberlagerung", "verlauf") != "keine"
+    rgba = (1, 1, 1, 1) if hell else farbe(g["schriftfarbe"])
+    r_text = aussen / 2 - 7
+    if c.get("titel", "unten") != "aus":
+        text_am_bogen(ctx, inhalt.get("titel") or "", g["schrift"], 13, rgba, mx, my, r_text, -90, oben=True, fett=True)
+        text_am_bogen(ctx, inhalt.get("interpret") or "", g["schrift"], 10, rgba, mx, my, r_text - 1.5, 90, oben=False)
+    ctx.restore()
+
+
+def disc_umriss(ctx, fmt, deutlich=False):
+    """The blank's outer and inner edge as thin circles – in the preview, and on the paper test print to put a disc on."""
+    if not fmt.rund:
+        return
+    aussen, innen = fmt.rund
+    ctx.save()
+    ctx.set_source_rgba(0, 0, 0, 0.8 if deutlich else 0.35); ctx.set_line_width(0.2); ctx.set_dash([1.0, 0.8])
+    for d in (aussen, innen, 120.0):
+        ctx.arc(fmt.breite / 2, fmt.hoehe / 2, d / 2, 0, 2 * math.pi); ctx.stroke()
+    ctx.set_dash([])
+    ctx.move_to(fmt.breite / 2 - 3, fmt.hoehe / 2); ctx.line_to(fmt.breite / 2 + 3, fmt.hoehe / 2)
+    ctx.move_to(fmt.breite / 2, fmt.hoehe / 2 - 3); ctx.line_to(fmt.breite / 2, fmt.hoehe / 2 + 3); ctx.stroke()
+    ctx.restore()
+
+
+def _rolle(ctx, p, g, rolle, w, h, gesperrt=(), innen=False, kassette=True):
     if rolle == "cover":
-        _cover(ctx, p, g, w, h)
+        _cover(ctx, p, g, w, h, kassette)
     elif rolle == "ruecken":
         _ruecken(ctx, p, g, w, h)
     elif rolle == "liste":
@@ -367,7 +439,8 @@ def zeichne(ctx, p, teil=0, seite="aussen", falzlinien=True):
     g = t["gestaltung"]
     w, hoehe = fmt.breite, fmt.hoehe
     ctx.save()
-    ctx.set_source_rgba(*farbe(g["papier"])); ctx.rectangle(0, 0, w, hoehe); ctx.fill()
+    if not fmt.rund:
+        ctx.set_source_rgba(*farbe(g["papier"])); ctx.rectangle(0, 0, w, hoehe); ctx.fill()
     for f in fmt.felder:
         if seite == "innen":
             # The back of the paper after turning the sheet over (top↔bottom, or left↔right for a card lying turned)
@@ -378,8 +451,12 @@ def zeichne(ctx, p, teil=0, seite="aussen", falzlinien=True):
             rolle, grad = f.rolle, f.drehen
         if rolle == "leer":
             continue
+        if rolle == "disc":
+            _disc(ctx, p, g, fmt.breite, fmt.hoehe, fmt.rund)
+            continue
         gesperrt = sperren(fmt, t, f.name)
-        _gedreht(ctx, x, y, fw, fh, grad, lambda w_, h_, r=rolle, s=gesperrt: _rolle(ctx, p, g, r, w_, h_, s, seite == "innen"))
+        _gedreht(ctx, x, y, fw, fh, grad, lambda w_, h_, r=rolle, s=gesperrt: _rolle(ctx, p, g, r, w_, h_, s, seite == "innen",
+                                                                                     fmt.medium == "kassette"))
     for feld in g.get("felder", []):
         if feld.get("seite", "aussen") == seite:
             _feld(ctx, feld, g)
@@ -392,6 +469,8 @@ def zeichne(ctx, p, teil=0, seite="aussen", falzlinien=True):
         ctx.set_source_rgba(0, 0, 0, 0.8); ctx.set_line_width(0.2); ctx.set_dash([0.8, 0.6])
         ctx.arc(x, y, d / 2, 0, 2 * math.pi); ctx.stroke()
         ctx.restore()
+    if falzlinien and fmt.rund:
+        disc_umriss(ctx, fmt)
     if falzlinien:
         ctx.set_source_rgba(0.5, 0.5, 0.5, 0.6); ctx.set_line_width(0.2); ctx.set_dash([1.0, 1.0])
         for art, pos in fmt.falzlinien:
@@ -405,6 +484,13 @@ def zeichne(ctx, p, teil=0, seite="aussen", falzlinien=True):
         ctx.set_dash([])
     ctx.restore()
     return fmt
+
+
+def hat_innen(p, teil=0):
+    """Does the part print anything on the back? (Michelle 18.11.: the inlay's back is empty – then one side only.)"""
+    t = p["teile"][teil]
+    fmt = formate.format_von(t["format"])
+    return any(f.innen != "leer" for f in fmt.felder) or any(x.get("seite") == "innen" for x in t["gestaltung"].get("felder", []))
 
 
 def marken(ctx, fmt, abstand=2.0, laenge=5.0, seite="aussen"):

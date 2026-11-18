@@ -90,6 +90,7 @@ def kalibrierblatt(ziel):
 def pdf(p, ziel, teil=0, je_blatt=1, beidseitig=True, marken=True, rueck_versatz=(0.0, 0.0)):
     """Writes the PDF; page 2 is the inside, placed so that it lands behind the outside when turned over the short edge."""
     fmt = formate.format_von(p["teile"][teil]["format"])
+    beidseitig = beidseitig and zeichnen.hat_innen(p, teil)
     s = cairo.PDFSurface(ziel, A4[0] * PT_JE_MM, A4[1] * PT_JE_MM)
     s.set_metadata(cairo.PDFMetadata.TITLE, p["inhalt"].get("titel") or "Einleger")
     s.set_metadata(cairo.PDFMetadata.CREATOR, "LiDio")
@@ -115,6 +116,36 @@ def pdf(p, ziel, teil=0, je_blatt=1, beidseitig=True, marken=True, rueck_versatz
         ctx.show_page()
     s.finish()
     return ziel
+
+
+def disc_pdf(p, ziel, teil=0, papier=False, versatz=(0.0, 0.0)):
+    """Card point 14: the disc print. On the tray: one 120 × 120 mm page, the disc's centre in the middle (moved by the
+    tray's own offset). On paper (test print): the same in the middle of A4 with the blank's outline and a cross – put a
+    blank on it, or hold the print against the light."""
+    fmt = formate.format_von(p["teile"][teil]["format"])
+    breite, hoehe = (A4 if papier else (fmt.breite, fmt.hoehe))
+    s = cairo.PDFSurface(ziel, breite * PT_JE_MM, hoehe * PT_JE_MM)
+    s.set_metadata(cairo.PDFMetadata.TITLE, p["inhalt"].get("titel") or "CD")
+    ctx = cairo.Context(s); ctx.scale(PT_JE_MM, PT_JE_MM)
+    ctx.translate((breite - fmt.breite) / 2 + versatz[0], (hoehe - fmt.hoehe) / 2 + versatz[1])
+    zeichnen.zeichne(ctx, p, teil, "aussen", falzlinien=False)
+    if papier:
+        zeichnen.disc_umriss(ctx, fmt, deutlich=True)
+    ctx.show_page(); s.finish()
+    return ziel
+
+
+def drucken_disc(pdf_pfad, name=None):
+    """On the disc tray of the XP-7100 (IPP: media-source disc, media-type disc), 120 × 120 mm, nothing fitted."""
+    name = name or drucker()
+    if not name or not shutil.which("lp"):
+        raise RuntimeError("Kein Drucker gefunden.")
+    args = ["lp", "-d", name, "-o", "PageSize=120x120mm.Borderless", "-o", "InputSlot=Disc", "-o", "MediaType=Disc",
+            "-o", "print-scaling=none", "-o", "fit-to-page=false", "-o", "cupsPrintQuality=High", "-o", "sides=one-sided", pdf_pfad]
+    r = subprocess.run(args, capture_output=True, text=True, timeout=60)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip() or "Drucken ging nicht.")
+    return r.stdout.strip()
 
 
 def drucker():
