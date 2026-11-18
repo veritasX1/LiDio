@@ -77,6 +77,28 @@ class DiscTest(unittest.TestCase):
             self.assertIn("595.276 x 841.89", info(drucken.disc_pdf(p, f"{d}/probe.pdf", papier=True)))
         self.assertFalse(zeichnen.hat_innen(p))
 
+    def test_papierprobe_ohne_streulinie(self):
+        """Michelle 18.11.: a dashed stray line ran from the inner mark to the outer circle – no stroke outside the circles."""
+        import cairo, math
+        p = beispiel(); p["teile"][0]["format"] = {"id": "cd-disc"}
+        fmt = formate.format_von(p["teile"][0]["format"])
+        s = 8
+        img = cairo.ImageSurface(cairo.FORMAT_RGB24, int(120 * s), int(120 * s))
+        ctx = cairo.Context(img); ctx.set_source_rgb(1, 1, 1); ctx.paint(); ctx.scale(s, s)
+        # only the outline (as on the test print) after some text, which leaves a current point behind
+        zeichnen._text(ctx, 70, 80, "Probe", "Sans", 10, (0, 0, 0, 1))
+        zeichnen.disc_umriss(ctx, fmt, deutlich=True)
+        img.flush(); d, st = img.get_data(), img.get_stride()
+        streu = 0
+        for py in range(0, 120 * s, 2):
+            for px in range(0, 120 * s, 2):
+                r = math.hypot(px / s - 60, py / s - 60)
+                nahe = any(abs(r - x / 2) < 0.6 for x in (118, 41, 120)) or (abs(px / s - 60) < 3.5 and abs(py / s - 60) < 3.5)
+                text = 69 < px / s < 90 and 79 < py / s < 86
+                if not nahe and not text and d[py * st + px * 4] < 200:
+                    streu += 1
+        self.assertEqual(streu, 0)
+
     def test_einseitig_ohne_innenseite(self):
         p = beispiel(); p["teile"][0]["format"] = {"id": "cd-inlay"}
         self.assertFalse(zeichnen.hat_innen(p))

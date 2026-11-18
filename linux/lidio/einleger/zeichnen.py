@@ -376,6 +376,7 @@ def _disc(ctx, p, g, w, h, rund):
     aussen, innen = rund
     mx, my = w / 2, h / 2
     ctx.save()
+    ctx.new_path()
     ctx.arc(mx, my, aussen / 2, 0, 2 * math.pi); ctx.new_sub_path(); ctx.arc_negative(mx, my, innen / 2, 2 * math.pi, 0)
     ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
     ctx.clip()
@@ -412,8 +413,10 @@ def disc_umriss(ctx, fmt, deutlich=False):
     ctx.save()
     ctx.set_source_rgba(0, 0, 0, 0.8 if deutlich else 0.35); ctx.set_line_width(0.2); ctx.set_dash([1.0, 0.8])
     for d in (aussen, innen, 120.0):
-        ctx.arc(fmt.breite / 2, fmt.hoehe / 2, d / 2, 0, 2 * math.pi); ctx.stroke()
+        # a fresh path each time – else Cairo joins the last point (e.g. after text) to the arc's start (Michelle 18.11.)
+        ctx.new_path(); ctx.arc(fmt.breite / 2, fmt.hoehe / 2, d / 2, 0, 2 * math.pi); ctx.stroke()
     ctx.set_dash([])
+    ctx.new_path()
     ctx.move_to(fmt.breite / 2 - 3, fmt.hoehe / 2); ctx.line_to(fmt.breite / 2 + 3, fmt.hoehe / 2)
     ctx.move_to(fmt.breite / 2, fmt.hoehe / 2 - 3); ctx.line_to(fmt.breite / 2, fmt.hoehe / 2 + 3); ctx.stroke()
     ctx.restore()
@@ -465,9 +468,9 @@ def zeichne(ctx, p, teil=0, seite="aussen", falzlinien=True):
         y = hoehe - y if seite == "innen" else y
         ctx.save()
         ctx.rectangle(0, 0, w, hoehe); ctx.clip()
-        ctx.set_source_rgba(1, 1, 1, 0.55 if falzlinien else 0); ctx.arc(x, y, d / 2, 0, 2 * math.pi); ctx.fill()
+        ctx.new_path(); ctx.set_source_rgba(1, 1, 1, 0.55 if falzlinien else 0); ctx.arc(x, y, d / 2, 0, 2 * math.pi); ctx.fill()
         ctx.set_source_rgba(0, 0, 0, 0.8); ctx.set_line_width(0.2); ctx.set_dash([0.8, 0.6])
-        ctx.arc(x, y, d / 2, 0, 2 * math.pi); ctx.stroke()
+        ctx.new_path(); ctx.arc(x, y, d / 2, 0, 2 * math.pi); ctx.stroke()
         ctx.restore()
     if falzlinien and fmt.rund:
         disc_umriss(ctx, fmt)
