@@ -99,6 +99,25 @@ class DiscTest(unittest.TestCase):
                     streu += 1
         self.assertEqual(streu, 0)
 
+    def test_rohling_vorlagen_und_eigene(self):
+        """Olaf 18.11.: full area, with stacking ring, vinyl style with an inner label only – and own blanks."""
+        v = formate.ROHLINGE
+        self.assertEqual({(x["aussen"], x["innen"]) for k, x in v.items() if k.startswith("voll")}, {(118.0, 15.0), (118.0, 17.0), (118.0, 22.0)})
+        self.assertEqual((v["stapel-41"]["innen"], v["vinyl"]["platte"]), (41.0, True))
+        f = formate.format_von({"id": "cd-disc", "masse": {"aussen": 78.5, "innen": 22.0, "platte": True}})
+        self.assertEqual((f.rund, f.plattenrand), ((78.5, 22.0), 120.0))
+        with tempfile.TemporaryDirectory() as d:
+            alt = projekt.ORDNER
+            projekt.ORDNER = d
+            try:
+                i = drucken.rohling_merken("Intenso Printable", 117.5, 21.0, False, "nachgemessen 18.11.")
+                self.assertEqual(drucken.eigene_rohlinge()[i]["quelle"], "nachgemessen 18.11.")
+            finally:
+                projekt.ORDNER = alt
+        with tempfile.TemporaryDirectory() as d:
+            p = beispiel(); p["teile"][0]["format"] = {"id": "cd-disc", "masse": {"aussen": 76.0, "innen": 22.0, "platte": True}}
+            drucken.disc_pdf(p, f"{d}/v.pdf", papier=True)
+
     def test_einseitig_ohne_innenseite(self):
         p = beispiel(); p["teile"][0]["format"] = {"id": "cd-inlay"}
         self.assertFalse(zeichnen.hat_innen(p))

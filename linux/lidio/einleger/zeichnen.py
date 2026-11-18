@@ -398,10 +398,12 @@ def _disc(ctx, p, g, w, h, rund):
             ctx.set_source(grad); ctx.paint()
     hell = bool(pb) and c.get("ueberlagerung", "verlauf") != "keine"
     rgba = (1, 1, 1, 1) if hell else farbe(g["schriftfarbe"])
-    r_text = aussen / 2 - 7
+    # the arc text follows the printable area's outer edge, and shrinks with a small label (vinyl style)
+    gross = min(1.0, aussen / 118.0) ** 0.7
+    r_text = aussen / 2 - 7 * gross
     if c.get("titel", "unten") != "aus":
-        text_am_bogen(ctx, inhalt.get("titel") or "", g["schrift"], 13, rgba, mx, my, r_text, -90, oben=True, fett=True)
-        text_am_bogen(ctx, inhalt.get("interpret") or "", g["schrift"], 10, rgba, mx, my, r_text - 1.5, 90, oben=False)
+        text_am_bogen(ctx, inhalt.get("titel") or "", g["schrift"], 13 * gross, rgba, mx, my, r_text, -90, oben=True, fett=True)
+        text_am_bogen(ctx, inhalt.get("interpret") or "", g["schrift"], 10 * gross, rgba, mx, my, r_text - 1.5 * gross, 90, oben=False)
     ctx.restore()
 
 
@@ -412,7 +414,12 @@ def disc_umriss(ctx, fmt, deutlich=False):
     aussen, innen = fmt.rund
     ctx.save()
     ctx.set_source_rgba(0, 0, 0, 0.8 if deutlich else 0.35); ctx.set_line_width(0.2); ctx.set_dash([1.0, 0.8])
-    for d in (aussen, innen, 120.0):
+    if fmt.plattenrand:
+        # vinyl style: the disc's own edge, thin
+        ctx.save(); ctx.set_line_width(0.1); ctx.set_dash([0.4, 0.8])
+        ctx.new_path(); ctx.arc(fmt.breite / 2, fmt.hoehe / 2, fmt.plattenrand / 2, 0, 2 * math.pi); ctx.stroke()
+        ctx.restore()
+    for d in (aussen, innen) + (() if fmt.plattenrand else (120.0,)):
         # a fresh path each time – else Cairo joins the last point (e.g. after text) to the arc's start (Michelle 18.11.)
         ctx.new_path(); ctx.arc(fmt.breite / 2, fmt.hoehe / 2, d / 2, 0, 2 * math.pi); ctx.stroke()
     ctx.set_dash([])

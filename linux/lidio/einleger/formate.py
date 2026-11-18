@@ -43,6 +43,7 @@ class Format:
     falzlinien: list = field(default_factory=list)      # [("h", y) | ("v", x)]
     quelle: str = ""
     rund: tuple | None = None                           # disc print: (outer Ø, inner Ø) in mm, centred on the card
+    plattenrand: float = 0.0                            # vinyl-style blank: the disc's own edge, drawn thin on the test print
 
     @property
     def gedreht(self):
@@ -142,14 +143,25 @@ def cd_slim():
 
 # Printable discs (card point 14): the printable ring of the usual blanks – outer 116–118 mm, inner 22 mm („hub printable“)
 # or 41 mm (stacking ring left free). Printed on the XP-7100's disc tray (CUPS: InputSlot Disc, MediaType Disc, 120×120 mm).
-QUELLE_DISC = "Angaben der üblichen bedruckbaren Rohlinge (bedruckbar Ø 116–118 mm außen, 22 bzw. 41 mm innen); am eigenen Rohling mit dem Probedruck auf Papier prüfen"
+QUELLE_DISC = "Angaben der üblichen bedruckbaren Rohlinge (bedruckbar Ø 116–118 mm außen, 15–22 bzw. 41 mm innen); am eigenen Rohling mit dem Probedruck auf Papier prüfen"
 DISC_AUSSEN = [118.0, 117.0, 116.0]
 DISC_INNEN = [41.0, 22.0]
+# Olaf 18.11.: „mal habe ich den vollen bereich, mal so wie jetzt, mal habe ich eine cd im schallplattenstil und nur ein
+# innerer bereich ist bedruckbar“ – blank templates; own ones are saved next to the drafts (rohlinge.json), with a source.
+ROHLINGE = {
+    "voll-15": {"name": "Vollflächig, Innen-Ø 15", "aussen": 118.0, "innen": 15.0, "platte": False, "quelle": QUELLE_DISC},
+    "voll-17": {"name": "Vollflächig, Innen-Ø 17", "aussen": 118.0, "innen": 17.0, "platte": False, "quelle": QUELLE_DISC},
+    "voll-22": {"name": "Vollflächig, Innen-Ø 22", "aussen": 118.0, "innen": 22.0, "platte": False, "quelle": QUELLE_DISC},
+    "stapel-41": {"name": "Mit Stapelring (Innen-Ø 41)", "aussen": 118.0, "innen": 41.0, "platte": False, "quelle": QUELLE_DISC},
+    "vinyl": {"name": "Schallplatten-Stil (inneres Etikett)", "aussen": 76.0, "innen": 22.0, "platte": True,
+              "quelle": "vorläufig: übliches Etikettenfeld 70–80 mm; Olafs Rohlinge werden nachgemessen"},
+}
 
 
-def cd_aufdruck(aussen=118.0, innen=41.0):
+def cd_aufdruck(aussen=118.0, innen=41.0, platte=False):
     return Format(f"cd-disc-{aussen:g}-{innen:g}", f"CD-Aufdruck Ø {aussen:g}/{innen:g} mm", "cd", 120.0, 120.0,
-                  [Feld("disc", 0, 0, 120, 120, "disc", "leer")], [], QUELLE_DISC, (float(aussen), float(innen)))
+                  [Feld("disc", 0, 0, 120, 120, "disc", "leer")], [], QUELLE_DISC, (float(aussen), float(innen)),
+                  120.0 if platte else 0.0)
 
 
 # Cases and their holding pins. Olaf 18.11.: „keines meiner tapes hat die stifte so, dass das cover durchlöchert wird“ – the
@@ -197,7 +209,7 @@ def format_von(d):
     """From the project's JSON: {"id": …} or {"id": "jcard-eigen", "masse": {…}}."""
     if d.get("id") in ("cd-disc",) or str(d.get("id", "")).startswith("cd-disc-"):
         m = d.get("masse") or {}
-        return cd_aufdruck(m.get("aussen", 118.0), m.get("innen", 41.0))
+        return cd_aufdruck(m.get("aussen", 118.0), m.get("innen", 41.0), bool(m.get("platte")))
     if d.get("id") == "jcard-eigen":
         m = d.get("masse") or {}
         return eigene(m.get("breite", 101.6), m.get("cover", 64.92), m.get("ruecken", 12.7), m.get("klappe", 25.4), m.get("einlagen", 0))

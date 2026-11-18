@@ -333,12 +333,32 @@ class Editor(Adw.Window):
         """Card point 14: the blank (outer/inner Ø), test print on paper, print on the disc tray, the tray's offset."""
         teil = self.p["teile"][self.teil]
         m = teil["format"].setdefault("masse", {"aussen": fmt.rund[0], "innen": fmt.rund[1]})
-        gr = self._gruppe(_("Rohling"), formate.QUELLE_DISC)
-        for schluessel, titel, werte in (("aussen", _("Außen-Ø (mm)"), formate.DISC_AUSSEN), ("innen", _("Innen-Ø (mm)"), formate.DISC_INNEN)):
-            r = Adw.ComboRow(title=titel, model=Gtk.StringList.new([f"{x:g}" for x in werte]))
-            r.set_selected(werte.index(m.get(schluessel)) if m.get(schluessel) in werte else 0)
-            r.connect("notify::selected", lambda r, *_a, s=schluessel, w=werte: self.aendern(lambda: m.__setitem__(s, w[r.get_selected()])))
+        vorlagen = {**formate.ROHLINGE, **drucken.eigene_rohlinge()}
+        namen = {"voll-15": _("Vollflächig, Innen-Ø 15"), "voll-17": _("Vollflächig, Innen-Ø 17"), "voll-22": _("Vollflächig, Innen-Ø 22"),
+                 "stapel-41": _("Mit Stapelring (Innen-Ø 41)"), "vinyl": _("Schallplatten-Stil (inneres Etikett)")}
+        ids = list(vorlagen) + ["frei"]
+        jetzt = m.get("rohling", "stapel-41" if m.get("innen") == 41 else "frei")
+        gr = self._gruppe(_("Rohling"), vorlagen.get(jetzt, {}).get("quelle") or _("eigene Maße"))
+        wahl = Adw.ComboRow(title=_("Vorlage"), model=Gtk.StringList.new([namen.get(i, vorlagen.get(i, {}).get("name", "")) for i in ids[:-1]] + [_("Eigene Maße")]))
+        wahl.set_selected(ids.index(jetzt) if jetzt in ids else len(ids) - 1)
+
+        def vorlage(r, *_a):
+            i = ids[r.get_selected()]
+            v = vorlagen.get(i)
+            self.aendern(lambda: m.update({"rohling": i, **({"aussen": v["aussen"], "innen": v["innen"], "platte": v.get("platte", False)} if v else {})}), True)
+        wahl.connect("notify::selected", vorlage)
+        gr.add(wahl)
+        # Olaf: freely in steps of 0.5 mm
+        for schluessel, titel, lo, hi in (("aussen", _("Bedruckbar außen, Ø (mm)"), 30, 120), ("innen", _("Bedruckbar innen, Ø (mm)"), 10, 80)):
+            r = Adw.SpinRow.new_with_range(lo, hi, 0.5); r.set_digits(1); r.set_title(titel); r.set_value(float(m.get(schluessel, 0)))
+            r.connect("notify::value", lambda r, *_a, s=schluessel: self.aendern(lambda: m.update({s: round(r.get_value() * 2) / 2, "rohling": "frei"})))
             gr.add(r)
+        platte = Adw.SwitchRow(title=_("Schallplatten-Stil (nur ein inneres Feld bedruckbar)"), active=bool(m.get("platte")))
+        platte.connect("notify::active", lambda r, *_a: self.aendern(lambda: m.update({"platte": r.get_active(), "rohling": "frei"})))
+        gr.add(platte)
+        sichern = Adw.ButtonRow(title=_("Als eigene Rohling-Vorlage sichern …"))
+        sichern.connect("activated", lambda *_a: self._rohling_sichern(m))
+        gr.add(sichern)
         gr = self._gruppe(_("Drucken"), _("Zuerst auf Papier probedrucken und einen Rohling auflegen; passt der Umriss nicht, den Versatz des Disc-Fachs eintragen."))
         name = drucken.drucker()
         vx, vy = drucken.versatz((name or "") + "#disc")
@@ -350,6 +370,23 @@ class Editor(Adw.Window):
             gr.add(r); self.disc_versatz.append(r)
         for titel, papier in ((_("Probedruck auf Papier"), True), (_("Auf die CD drucken …"), False)):
             b = Adw.ButtonRow(title=titel); b.connect("activated", lambda *_a, pa=papier: self._disc_drucken(pa)); gr.add(b)
+
+    def _rohling_sichern(self, m):
+        d = Adw.AlertDialog(heading=_("Eigene Rohling-Vorlage"), body=_("Name und woher die Maße stammen (z. B. „nachgemessen am Rohling, 18.11.“)."))
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        name = Gtk.Entry(placeholder_text=_("Name, z. B. Intenso Printable")); quelle = Gtk.Entry(placeholder_text=_("Quelle der Maße"))
+        box.append(name); box.append(quelle); d.set_extra_child(box)
+        d.add_response("nein", _("Abbrechen")); d.add_response("ja", _("Sichern"))
+        d.set_response_appearance("ja", Adw.ResponseAppearance.SUGGESTED)
+
+        def antwort(_d, r):
+            if r != "ja" or not name.get_text().strip():
+                return
+            i = drucken.rohling_merken(name.get_text().strip(), m.get("aussen"), m.get("innen"), bool(m.get("platte")), quelle.get_text().strip())
+            self.aendern(lambda: m.__setitem__("rohling", i), True)
+            self._toast(_("Rohling-Vorlage gesichert."))
+        d.connect("response", antwort)
+        d.present(self)
 
     def _disc_drucken(self, papier):
         ziel = os.path.join(tempfile.gettempdir(), f"lidio-disc-{self.p['id']}.pdf")

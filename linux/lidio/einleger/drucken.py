@@ -148,6 +148,30 @@ def drucken_disc(pdf_pfad, name=None):
     return r.stdout.strip()
 
 
+def _rohling_datei():
+    from . import projekt
+    return os.path.join(projekt.ORDNER, "rohlinge.json")
+
+
+def eigene_rohlinge():
+    try:
+        with open(_rohling_datei()) as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def rohling_merken(name, aussen, innen, platte, quelle):
+    d = eigene_rohlinge()
+    schluessel = "eigen-" + "".join(c for c in name.lower() if c.isalnum())[:24]
+    d[schluessel] = {"name": name, "aussen": aussen, "innen": innen, "platte": platte, "quelle": quelle or "eigene Maße"}
+    os.makedirs(os.path.dirname(_rohling_datei()), exist_ok=True)
+    with open(_rohling_datei(), "w") as f:
+        json.dump(d, f, ensure_ascii=False)
+    return schluessel
+
+
 def drucker():
     """The Epson's CUPS name (or the first printer), or None."""
     try:
