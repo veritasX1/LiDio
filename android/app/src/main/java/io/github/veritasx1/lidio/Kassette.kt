@@ -82,10 +82,7 @@ object KassettenPlan {
         if (cap <= 0) return Triple(emptyList(), emptyList(), tracks.indices.toList())
         val groesse = tracks.map { it.duration + pauseS }
         val maske = BigInteger.ONE.shiftLeft(cap + 1).subtract(BigInteger.ONE)
-        var reach = Array(cap + 1) { BigInteger.ZERO }.also { it[0] = BigInteger.ONE }
-        val verlauf = ArrayList<Array<BigInteger>>()
-        for (g in groesse) {
-            verlauf.add(reach)
+        fun schritt(reach: Array<BigInteger>, g: Int): Array<BigInteger> {
             val neu = reach.copyOf()
             for (a in 0..cap) {
                 val r = reach[a]
@@ -93,25 +90,41 @@ object KassettenPlan {
                 neu[a] = neu[a].or(r.shiftLeft(g).and(maske))        // onto B
                 if (a + g <= cap) neu[a + g] = neu[a + g].or(r)        // onto A
             }
-            reach = neu
+            return neu
+        }
+        // Michelle 18.11.: one table per title is 1.6 MB at C-120 – only every √n-th is kept, the way back recomputes a stretch.
+        val n = tracks.size
+        val k = maxOf(1, kotlin.math.sqrt(n.toDouble()).toInt())
+        val start = Array(cap + 1) { BigInteger.ZERO }.also { it[0] = BigInteger.ONE }
+        val marken = hashMapOf(0 to start)
+        var reach = start
+        groesse.forEachIndexed { i, g ->
+            reach = schritt(reach, g)
+            if ((i + 1) % k == 0 && i + 1 < n) marken[i + 1] = reach
         }
         var best = Triple(-1, 0, 0)
         for (a in 0..cap) {
             val r = reach[a]
             if (r.signum() == 0) continue
             val b = r.bitLength() - 1
-            val k2 = Triple(a + b, a, b)
-            if (k2.first > best.first || (k2.first == best.first && k2.second > best.second)) best = k2
+            if (a + b > best.first || (a + b == best.first && a > best.second)) best = Triple(a + b, a, b)
         }
         var a = best.second; var b = best.third
         val seiteA = ArrayList<Int>(); val seiteB = ArrayList<Int>(); val rest = ArrayList<Int>()
-        for (i in tracks.indices.reversed()) {
-            val g = groesse[i]; val vorher = verlauf[i]
-            when {
-                vorher[a].testBit(b) -> rest.add(i)
-                a - g >= 0 && vorher[a - g].testBit(b) -> { seiteA.add(i); a -= g }
-                else -> { seiteB.add(i); b -= g }
+        var ende = n
+        while (ende > 0) {
+            val anfang = (ende - 1) / k * k
+            val tabellen = arrayListOf(marken.getValue(anfang))
+            for (i in anfang until ende - 1) tabellen.add(schritt(tabellen.last(), groesse[i]))
+            for (i in ende - 1 downTo anfang) {
+                val g = groesse[i]; val vorher = tabellen[i - anfang]
+                when {
+                    vorher[a].testBit(b) -> rest.add(i)
+                    a - g >= 0 && vorher[a - g].testBit(b) -> { seiteA.add(i); a -= g }
+                    else -> { seiteB.add(i); b -= g }
+                }
             }
+            ende = anfang
         }
         return Triple(seiteA.sorted(), seiteB.sorted(), rest.sorted())
     }

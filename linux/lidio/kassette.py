@@ -116,12 +116,8 @@ def optimal(tracks, k, pause_s=PAUSE_S):
         return [], [], list(range(len(tracks)))
     groesse = [(t.duration or 0) + pause_s for t in tracks]
     maske = (1 << (cap + 1)) - 1
-    # reach[a] = bitset of the B sums reachable together with A sum a; one table per title for the way back
-    reach = [0] * (cap + 1)
-    reach[0] = 1
-    verlauf = []
-    for g in groesse:
-        verlauf.append(reach)
+
+    def schritt(reach, g):
         neu = list(reach)
         for a in range(cap + 1):
             r = reach[a]
@@ -130,7 +126,20 @@ def optimal(tracks, k, pause_s=PAUSE_S):
             neu[a] |= (r << g) & maske                 # onto B
             if a + g <= cap:
                 neu[a + g] |= r                         # onto A
-        reach = neu
+        return neu
+
+    # reach[a] = bitset of the B sums reachable together with A sum a. Michelle 18.11.: one table per title is 1.6 MB at C-120
+    # (330 MB for 200 titles) – only every √n-th table is kept; the way back recomputes one stretch at a time.
+    n = len(tracks)
+    k = max(1, int(n ** 0.5))
+    start = [0] * (cap + 1)
+    start[0] = 1
+    marken = {0: start}
+    reach = start
+    for i, g in enumerate(groesse):
+        reach = schritt(reach, g)
+        if (i + 1) % k == 0 and i + 1 < n:
+            marken[i + 1] = reach
     beste = None
     for a in range(cap + 1):
         r = reach[a]
@@ -141,14 +150,21 @@ def optimal(tracks, k, pause_s=PAUSE_S):
                 beste = kandidat
     _gesamt, a, b = beste
     seite_a, seite_b, rest = [], [], []
-    for i in range(len(tracks) - 1, -1, -1):
-        g, vorher = groesse[i], verlauf[i]
-        if vorher[a] >> b & 1:
-            rest.append(i)
-        elif a - g >= 0 and vorher[a - g] >> b & 1:
-            seite_a.append(i); a -= g
-        else:
-            seite_b.append(i); b -= g
+    ende = n
+    while ende > 0:
+        anfang = (ende - 1) // k * k
+        tabellen = [marken[anfang]]                     # the tables before each title of this stretch
+        for i in range(anfang, ende - 1):
+            tabellen.append(schritt(tabellen[-1], groesse[i]))
+        for i in range(ende - 1, anfang - 1, -1):
+            g, vorher = groesse[i], tabellen[i - anfang]
+            if vorher[a] >> b & 1:
+                rest.append(i)
+            elif a - g >= 0 and vorher[a - g] >> b & 1:
+                seite_a.append(i); a -= g
+            else:
+                seite_b.append(i); b -= g
+        ende = anfang
     return sorted(seite_a), sorted(seite_b), sorted(rest)
 
 
