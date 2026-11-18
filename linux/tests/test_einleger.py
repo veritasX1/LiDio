@@ -93,7 +93,7 @@ class DiscTest(unittest.TestCase):
         for py in range(0, 120 * s, 2):
             for px in range(0, 120 * s, 2):
                 r = math.hypot(px / s - 60, py / s - 60)
-                nahe = any(abs(r - x / 2) < 0.6 for x in (118, 41, 120)) or (abs(px / s - 60) < 3.5 and abs(py / s - 60) < 3.5)
+                nahe = any(abs(r - x / 2) < 0.6 for x in (*fmt.rund, 120)) or (abs(px / s - 60) < 3.5 and abs(py / s - 60) < 3.5)
                 text = 69 < px / s < 90 and 79 < py / s < 86
                 if not nahe and not text and d[py * st + px * 4] < 200:
                     streu += 1
