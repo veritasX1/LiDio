@@ -192,6 +192,12 @@ def cd_text_lesen(dev):
     tracks = sorted(set(texts[0x80]) | set(texts[0x81]))
     if not tracks:
         return []
+    # A lone TAB (0x09) means „the same as the track before“ – drives write it for repeated titles (Michelle 18.11.: all
+    # „Seite umdrehen“ silence tracks of a cassette CD read back as different)
+    for typ in texts:
+        for t in range(1, max(tracks) + 1):
+            if texts[typ].get(t) == b"\t":
+                texts[typ][t] = texts[typ].get(t - 1, b"")
     dec = lambda b: b.decode("latin-1")
     return [(dec(texts[0x80].get(t, b"")), dec(texts[0x81].get(t, b""))) for t in range(0, max(tracks) + 1)]
 

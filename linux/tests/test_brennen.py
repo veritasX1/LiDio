@@ -82,6 +82,20 @@ class CdTextLesenTest(unittest.TestCase):
             b.scsi = alt
 
 
+class TabTest(unittest.TestCase):
+    def test_tab_heisst_wie_vorher(self):
+        def pack(typ, track, seq, text):
+            return bytes([typ, track, seq, 0]) + text.ljust(12, b"\0")[:12] + b"\0\0"
+        packs = [pack(0x80, 0, 0, b"Kass\0Stille\0"), pack(0x80, 2, 1, b"\t\0\t\0"), pack(0x81, 0, 2, b"B\0B\0\t\0\t\0")]
+        daten = (len(packs) * 18 + 2).to_bytes(2, "big") + b"\0\0" + b"".join(packs)
+        alt = b.scsi
+        b.scsi = lambda *a, **k: daten
+        try:
+            self.assertEqual(b.cd_text_lesen("/dev/x"), [("Kass", "B"), ("Stille", "B"), ("Stille", "B"), ("Stille", "B")])
+        finally:
+            b.scsi = alt
+
+
 class ErfahrungTest(unittest.TestCase):
     def test_bits_sind_nur_ein_hinweis(self):
         f = b.Faehigkeit(cd_text=False)
