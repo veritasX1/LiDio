@@ -557,6 +557,8 @@ class Playback(private val context: Context) {
 
     /** A title for the player: from the store when it's there (no network needed), else streamed under its own key. */
     fun item(given: MusicServer, track: Track, kbit: Int = 0): MediaItem {
+        // card 3ea010a2: a title of the audio CD plays from the drive, never through a cache
+        if (track.path?.startsWith(CdLaufwerk.SCHEMA + ":") == true) return item(given, track, kbit, "cd:" + track.id, track.path)
         // One list, many places (Olaf 05.10.2026): a title from the internet inside a server playlist streams from
         // the internet source – or plays its file when it was loaded onto the phone.
         val server = if (given.kind != ServerKind.Web && track.path?.startsWith("https://") == true) Variant.webServer(context) ?: given else given

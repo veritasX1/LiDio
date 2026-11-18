@@ -62,6 +62,8 @@ sealed interface Route {
     data object Downloaded : Route
     data object Import : Route
     data object Upload : Route
+    /** Card 3ea010a2: the audio CD in a USB drive. */
+    data object Cd : Route
     data object Mixtapes : Route
     data class AddMusic(val playlistId: String, val name: String, val mixtape: Boolean = false) : Route
     data class CoverCrop(val playlistId: String, val name: String) : Route
@@ -565,6 +567,7 @@ private fun Screen(state: AppState, server: MusicServer, route: Route?) {
         Route.Downloaded -> DownloadedScreen(state, server)
         Route.Import -> ImportScreen(state, server)
         Route.Upload -> UploadScreen(state, server)
+        Route.Cd -> CdScreen(state, server)
         Route.Mixtapes -> PlaylistsScreen(state, server, mixtapes = true)
         is Route.AddMusic -> AddMusicScreen(state, server, route)
         is Route.CoverCrop -> CoverCropScreen(state, server, route)

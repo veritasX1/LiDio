@@ -16,3 +16,6 @@ dependencyResolutionManagement {
 }
 rootProject.name = "LiDio"
 include(":app")
+// Card 3ea010a2: LiBurn's core (USB Bulk-Only + SCSI-MMC) for playing and ripping audio CDs from a USB drive
+include(":liburn-kern")
+project(":liburn-kern").projectDir = file("../../LiBurn/kern")

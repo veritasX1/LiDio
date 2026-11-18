@@ -34,7 +34,21 @@ class MainActivity : ComponentActivity() {
                 askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         setContent { LiDioTheme { LiDioApp(state) } }
+        // card 3ea010a2: a USB CD drive coming and going, Android's answer to „may LiDio use it“
+        androidx.core.content.ContextCompat.registerReceiver(this, cdUsb,
+            android.content.IntentFilter().apply { CdLaufwerk.aktionen.forEach(::addAction) }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        CdLaufwerk.pruefen(this)
     }
+
+    private val cdUsb = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: android.content.Intent) = CdLaufwerk.usb(c.applicationContext, i)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        CdLaufwerk.pruefen(this)
+    }
+
 
     /** A shared link (https://exampleserver.lisoftware.de/lidio/t#… from Signal & Co.) while LiDio is open. */
     override fun onNewIntent(intent: android.content.Intent) {
@@ -76,6 +90,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(cdUsb) }
         playback.release()
         super.onDestroy()
     }

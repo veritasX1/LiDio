@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Card 3ea010a2: a USB CD drive is welcome, but LiDio runs without USB host too (LiBurn's core asks for it) -->
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" tools:replace="android:required" />
 
     <!-- Only to reach the user's own music server (and, when asked, the skin museum / playlist search). -->
     <uses-permission android:name="android.permission.INTERNET" />

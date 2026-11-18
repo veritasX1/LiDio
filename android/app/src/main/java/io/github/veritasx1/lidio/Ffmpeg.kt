@@ -173,6 +173,7 @@ class RoutingDataSource(private val context: Context, private val cached: DataSo
             Ffmpeg.scheme -> NativeDataSource(context, Ffmpeg)
             Midi.scheme -> NativeDataSource(context, Midi)
             NetStream.scheme -> NetDataSource(context)
+            CdLaufwerk.SCHEMA -> CdDataSource()
             "content", "file" -> direct
             else -> cached
         }

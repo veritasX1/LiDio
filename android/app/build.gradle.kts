@@ -22,8 +22,8 @@ android {
         applicationId = "io.github.veritasx1.lidio"
         minSdk = 29
         targetSdk = 35
-        versionCode = 177
-        versionName = "0.4.122"
+        versionCode = 178
+        versionName = "0.4.123"
     }
 
     // "oeffentlich" is LiDio as published. A further variant exists only where its own build file is present (privat.gradle.kts).
@@ -115,6 +115,8 @@ dependencies {
     // AndroidX and Media3 only – no analytics, ads or tracking. The network goes to the user's own server.
     val composeBom = platform("androidx.compose:compose-bom:2024.09.03")
     implementation("androidx.core:core-ktx:1.13.1")
+    // Card 3ea010a2: audio CDs over USB – the core shared with LiBurn
+    implementation(project(":liburn-kern"))
     implementation("androidx.activity:activity-compose:1.9.2")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
     implementation(composeBom)

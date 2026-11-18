@@ -207,6 +207,13 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
         plan?.let { removeAsk(it) }
         return
     }
+    // Card 0c2021e9: a cassette playlist longer than a CD burns as two – „Seite B auf CD brennen …“ only then
+    var zweiCds by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(pin.id) {
+        if (pin.kind == "playlist") zweiCds = withContext(Dispatchers.IO) {
+            runCatching { server.playlist(pin.id).let { (p, tr_) -> Kassette.ausTag(p.kassette)?.let { LiBurnUebergabe.kassettenPosten(tr_, it).size > 1 } ?: false } }.getOrDefault(false)
+        }
+    }
     MenuSheet(pin.name, subtitle, onClose) {
         MenuRow(tr("Wiedergabe"), Symbol.Play) { withTracks { state.playback.play(server, it) }; onClose() }
         MenuRow(tr("Zufall"), Symbol.Shuffle) { withTracks { state.playback.play(server, it, shuffled = true) }; onClose() }
@@ -218,6 +225,32 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
         // Card 0aaed7d3: albums (and playlists from the internet) can be shared like in iOS – as a list link.
         if (pin.kind == "album" || pin.web) MenuRow(tr("Teilen …"), Symbol.Share) {
             withTracks { tracks -> scope.launch { shareList(context, state, server, pin.name, subtitle?.takeIf { pin.kind == "album" }, tracks) } }
+            onClose()
+        }
+        // Card 0c2021e9 (B5): burn the album or playlist as an audio CD with LiBurn (a cassette playlist with its plan)
+        MenuRow(tr("Auf CD brennen …"), Symbol.Share) {
+            scope.launch {
+                val geladen = withContext(Dispatchers.IO) {
+                    runCatching { if (pin.kind == "album") null to server.album(pin.id).second else server.playlist(pin.id).let { it.first.kassette to it.second } }.getOrNull()
+                }
+                val tracks = geladen?.second
+                if (tracks.isNullOrEmpty()) { state.notice = tr("„{name}“ ließ sich nicht laden.", "name" to pin.name); return@launch }
+                val k = Kassette.ausTag(geladen.first)
+                val cds = if (k != null) LiBurnUebergabe.kassettenPosten(tracks, k) else listOf(tracks.map { LiBurnUebergabe.Titel(it, it.title) })
+                LiBurnUebergabe.uebergeben(context, state, server, pin.name, cds[0])
+                if (cds.size > 1) state.notice = tr("Die Kassette passt nicht auf eine CD – jetzt Seite A, Seite B danach mit „Seite B auf CD brennen …“.")
+            }
+            onClose()
+        }
+        // Michelle 18.11.: only for a cassette playlist that needs two CDs (loaded when the menu opens)
+        if (zweiCds) MenuRow(tr("Seite B auf CD brennen …"), Symbol.Share) {
+            scope.launch {
+                val geladen = withContext(Dispatchers.IO) { runCatching { server.playlist(pin.id).let { it.first.kassette to it.second } }.getOrNull() }
+                val k = Kassette.ausTag(geladen?.first)
+                val cds = if (k != null && geladen != null) LiBurnUebergabe.kassettenPosten(geladen.second, k) else emptyList()
+                if (cds.size < 2) state.notice = tr("Diese Kassette passt auf eine CD – „Auf CD brennen …“ nimmt beide Seiten.")
+                else LiBurnUebergabe.uebergeben(context, state, server, pin.name + " – " + tr("Seite B"), cds[1])
+            }
             onClose()
         }
         if (pin.kind == "playlist" && !pin.web) {
@@ -233,31 +266,6 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
                         state.notice = if (mixtape) tr("„{name}“ ist kein Mixtape mehr.", "name" to pin.name) else tr("„{name}“ steht jetzt bei den Mixtapes.", "name" to pin.name) }
                     onClose()
                 }
-            // Card 0c2021e9 (B5): burn the album or playlist as an audio CD with LiBurn (a cassette playlist with its plan)
-            MenuRow(tr("Auf CD brennen …"), Symbol.Share) {
-                scope.launch {
-                    val geladen = withContext(Dispatchers.IO) {
-                        runCatching { if (pin.kind == "album") null to server.album(pin.id).second else server.playlist(pin.id).let { it.first.kassette to it.second } }.getOrNull()
-                    }
-                    val tracks = geladen?.second
-                    if (tracks.isNullOrEmpty()) { state.notice = tr("„{name}“ ließ sich nicht laden.", "name" to pin.name); return@launch }
-                    val k = Kassette.ausTag(geladen.first)
-                    val cds = if (k != null) LiBurnUebergabe.kassettenPosten(tracks, k) else listOf(tracks.map { LiBurnUebergabe.Titel(it, it.title) })
-                    LiBurnUebergabe.uebergeben(context, state, server, pin.name, cds[0])
-                    if (cds.size > 1) state.notice = tr("Die Kassette passt nicht auf eine CD – jetzt Seite A, Seite B danach mit „Seite B auf CD brennen …“.")
-                }
-                onClose()
-            }
-            if (pin.kind == "playlist") MenuRow(tr("Seite B auf CD brennen …"), Symbol.Share) {
-                scope.launch {
-                    val geladen = withContext(Dispatchers.IO) { runCatching { server.playlist(pin.id).let { it.first.kassette to it.second } }.getOrNull() }
-                    val k = Kassette.ausTag(geladen?.first)
-                    val cds = if (k != null && geladen != null) LiBurnUebergabe.kassettenPosten(geladen.second, k) else emptyList()
-                    if (cds.size < 2) state.notice = tr("Diese Kassette passt auf eine CD – „Auf CD brennen …“ nimmt beide Seiten.")
-                    else LiBurnUebergabe.uebergeben(context, state, server, pin.name + " – " + tr("Seite B"), cds[1])
-                }
-                onClose()
-            }
             // Card dd6a3d1c (Olaf 18.11.): plan the playlist for a cassette – side A and B with the time left
             if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin)
                 MenuRow(tr("Kassette …"), Symbol.Cassette) { kassette = true }

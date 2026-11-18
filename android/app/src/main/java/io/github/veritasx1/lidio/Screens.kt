@@ -130,7 +130,7 @@ fun NavBar(state: AppState, title: String = "", clear: Boolean = false, trailing
 
 fun titleOf(route: Route): String = when (route) {
     Route.Library -> tr("Mediathek"); Route.Artists -> tr("Interpreten"); Route.Albums -> tr("Alben"); Route.Tracks -> tr("Titel")
-    Route.Playlists -> tr("Playlists"); Route.Servers -> tr("Einstellungen"); Route.Downloaded -> tr("Geladen"); Route.Import -> tr("Importieren"); Route.Upload -> tr("Hochladen"); Route.Mixtapes -> tr("Mixtapes"); is Route.AddMusic -> route.name; is Route.CoverCrop -> tr("Cover"); Route.Skins -> tr("Skins"); Route.Web -> tr("Aus dem Netz"); Route.Favorites -> tr("Lieblingstitel"); is Route.GenrePage -> GenreNames.local(route.genre.name); is Route.MixPage -> if (route.kind == "favoriten") tr("Lieblings-Mix") else tr("Neu entdecken"); Route.Guide -> tr("Anleitung"); Route.Licenses -> tr("Lizenzen")
+    Route.Playlists -> tr("Playlists"); Route.Servers -> tr("Einstellungen"); Route.Downloaded -> tr("Geladen"); Route.Import -> tr("Importieren"); Route.Upload -> tr("Hochladen"); Route.Cd -> tr("Audio-CD"); Route.Mixtapes -> tr("Mixtapes"); is Route.AddMusic -> route.name; is Route.CoverCrop -> tr("Cover"); Route.Skins -> tr("Skins"); Route.Web -> tr("Aus dem Netz"); Route.Favorites -> tr("Lieblingstitel"); is Route.GenrePage -> GenreNames.local(route.genre.name); is Route.MixPage -> if (route.kind == "favoriten") tr("Lieblings-Mix") else tr("Neu entdecken"); Route.Guide -> tr("Anleitung"); Route.Licenses -> tr("Lizenzen")
     is Route.RemotePage -> route.list.name; is Route.ImportWith -> tr("Importieren")
     is Route.ArtistPage -> route.name; is Route.AlbumPage -> tr("Album"); is Route.PlaylistPage -> route.name
 }
@@ -413,6 +413,8 @@ fun LibraryScreen(state: AppState, server: MusicServer) {
         val entries = listOf(Triple(Symbol.Playlists, tr("Playlists"), Route.Playlists), Triple(Symbol.Cassette, tr("Mixtapes"), Route.Mixtapes), Triple(Symbol.Artists, tr("Interpreten"), Route.Artists),
             Triple(Symbol.Albums, tr("Alben"), Route.Albums), Triple(Symbol.Note, tr("Titel"), Route.Tracks), Triple(Symbol.Star, tr("Lieblingstitel"), Route.Favorites), Triple(Symbol.Downloaded, tr("Geladen"), Route.Downloaded)) +
             (if (Variant.PRIVATE) listOf(Triple(Symbol.Globe, tr("Aus dem Netz"), Route.Web)) else emptyList()) +
+            // card 3ea010a2: a USB CD drive is plugged in
+            (if (CdLaufwerk.angeschlossen) listOf(Triple(Symbol.Albums, tr("Audio-CD"), Route.Cd)) else emptyList()) +
             // Card e1f44cfb: own music (ripped CDs) onto the server – where the LiDio-Lader is there (Emby/Jellyfin).
             (if (Variant.PRIVATE && server.kind != ServerKind.Local && server.kind != ServerKind.Web) listOf(Triple(Symbol.PhoneUpload, tr("Musik hochladen"), Route.Upload)) else emptyList())
         items(if (editing) entries else entries.filter { it.second !in hidden }) { (symbol, label, route) ->
@@ -993,10 +995,19 @@ fun AlbumScreen(state: AppState, server: MusicServer, route: Route.AlbumPage) {
                         Label(summary(tracks.size, tracks.sumOf { it.duration }), 13f, color = ink.secondary)
                     }
                 }
+                // Michelle 18.11. (card 0c2021e9): from the album's page too – burn it as an audio CD with LiBurn
+                item {
+                    ListRow(tr("Auf CD brennen …"), titleColor = ink.tint, separator = false, onClick = {
+                        albumBurnScope.launch { LiBurnUebergabe.uebergeben(context, state, server, album.title, tracks.map { LiBurnUebergabe.Titel(it, it.title) }) }
+                    })
+                }
             }
         }
     }
 }
+
+/** Handing an album to LiBurn outlives the page (fetching the files takes a while). */
+private val albumBurnScope = kotlinx.coroutines.MainScope()
 
 /** Sharing outlives the page it starts from. */
 private val artistShareScope = kotlinx.coroutines.MainScope()
