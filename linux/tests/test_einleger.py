@@ -31,6 +31,17 @@ class FormatTest(unittest.TestCase):
         self.assertEqual((f.breite, round(f.hoehe, 1)), (100.0, 98.0))
 
 
+class HuellenTest(unittest.TestCase):
+    def test_gallun_loecher(self):
+        """Michelle 18.11., scan of Olaf's Gallun case: pins 42.6 mm apart, 24.0 mm under the fold cover/spine, Ø 10."""
+        fmt = formate.FORMATE["jcard-lang-0"]
+        l = formate.loecher(fmt, formate.huelle_von({"huelle": {"id": "gallun"}}))
+        self.assertEqual([(round(x, 2), round(y, 2), d) for x, y, d in l], [(29.5, 40.92, 10.0), (72.1, 40.92, 10.0)])
+        self.assertEqual(formate.loecher(fmt, formate.huelle_von({})), [])
+        eigen = formate.huelle_von({"huelle": {"id": "eigen", "abstand": 40, "falz": 20, "d": 8}})
+        self.assertAlmostEqual(formate.loecher(fmt, eigen)[1][0], 70.8)
+
+
 class PdfTest(unittest.TestCase):
     def test_echte_groesse_und_wenden(self):
         with tempfile.TemporaryDirectory() as d:

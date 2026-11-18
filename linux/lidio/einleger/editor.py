@@ -181,6 +181,24 @@ class Editor(Adw.Window):
                 r.connect("notify::value", lambda r, *_a, s=schluessel: self.aendern(lambda: m.__setitem__(s, round(r.get_value(), 1))))
                 gr.add(r)
         gr.add(Adw.ActionRow(title=_("Größe"), subtitle=f"{fmt.breite:.1f} × {fmt.hoehe:.1f} mm"))
+        # The case: holes for its pins (Gallun measured from Olaf's case, or own values)
+        teil = self.p["teile"][self.teil]
+        h_ids = ["keine", "gallun", "eigen"]
+        h_namen = [_("Ohne Löcher"), _("Gallun-Hülle"), _("Eigene Hülle")]
+        h_jetzt = (teil.get("huelle") or {}).get("id", "keine")
+        huelle = Adw.ComboRow(title=_("Hülle"), model=Gtk.StringList.new(h_namen), selected=h_ids.index(h_jetzt) if h_jetzt in h_ids else 0)
+        info = formate.huelle_von(teil)
+        huelle.connect("notify::selected", lambda r, *_a: self.aendern(
+            lambda: teil.__setitem__("huelle", {**formate.huelle_von(teil), "id": h_ids[r.get_selected()]}), True))
+        gr.add(huelle)
+        if info.get("quelle") and h_jetzt != "eigen":
+            gr.add(Adw.ActionRow(title=_("Quelle der Lochmaße"), subtitle=info["quelle"], subtitle_lines=0, css_classes=["property"]))
+        if h_jetzt == "eigen":
+            h = teil["huelle"]
+            for schluessel, titel in (("abstand", _("Stifte Mitte–Mitte (mm)")), ("falz", _("Stifte unter dem Falz (mm)")), ("d", _("Loch-Ø (mm)"))):
+                r = Adw.SpinRow.new_with_range(0, 120, 0.1); r.set_digits(1); r.set_title(titel); r.set_value(float(h.get(schluessel, 0)))
+                r.connect("notify::value", lambda r, *_a, s=schluessel: self.aendern(lambda: h.__setitem__(s, round(r.get_value(), 1))))
+                gr.add(r)
 
         gr = self._gruppe(_("Inhalt"))
         for schluessel, titel in (("titel", _("Titel")), ("interpret", _("Interpret")), ("band", _("Band (z. B. C-60)")), ("notiz", _("Notiz"))):

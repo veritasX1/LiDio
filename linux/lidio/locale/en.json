@@ -1672,5 +1672,13 @@
  "Versatz Rückseite x (mm)": "Back offset x (mm)",
  "Versatz Rückseite y (mm)": "Back offset y (mm)",
  "Kalibrierblatt drucken": "Print calibration sheet",
- "Kalibrierblatt gedruckt – gegen das Licht halten und die Werte unter „Versatz Rückseite“ eintragen.": "Calibration sheet printed – hold it against the light and enter the values under “Back offset”."
+ "Kalibrierblatt gedruckt – gegen das Licht halten und die Werte unter „Versatz Rückseite“ eintragen.": "Calibration sheet printed – hold it against the light and enter the values under “Back offset”.",
+ "Ohne Löcher": "No holes",
+ "Gallun-Hülle": "Gallun case",
+ "Eigene Hülle": "Custom case",
+ "Hülle": "Case",
+ "Stifte Mitte–Mitte (mm)": "Pins centre to centre (mm)",
+ "Stifte unter dem Falz (mm)": "Pins below the fold (mm)",
+ "Loch-Ø (mm)": "Hole Ø (mm)",
+ "Quelle der Lochmaße": "Source of the hole sizes"
 }

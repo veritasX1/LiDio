@@ -1672,5 +1672,13 @@
  "Versatz Rückseite x (mm)": "Décalage verso x (mm)",
  "Versatz Rückseite y (mm)": "Décalage verso y (mm)",
  "Kalibrierblatt drucken": "Imprimer la feuille de calibrage",
- "Kalibrierblatt gedruckt – gegen das Licht halten und die Werte unter „Versatz Rückseite“ eintragen.": "Feuille de calibrage imprimée – regardez-la à contre-jour et saisissez les valeurs sous « Décalage verso »."
+ "Kalibrierblatt gedruckt – gegen das Licht halten und die Werte unter „Versatz Rückseite“ eintragen.": "Feuille de calibrage imprimée – regardez-la à contre-jour et saisissez les valeurs sous « Décalage verso ».",
+ "Ohne Löcher": "Sans trous",
+ "Gallun-Hülle": "Boîtier Gallun",
+ "Eigene Hülle": "Boîtier personnalisé",
+ "Hülle": "Boîtier",
+ "Stifte Mitte–Mitte (mm)": "Ergots entraxe (mm)",
+ "Stifte unter dem Falz (mm)": "Ergots sous le pli (mm)",
+ "Loch-Ø (mm)": "Ø du trou (mm)",
+ "Quelle der Lochmaße": "Source des cotes des trous"
 }

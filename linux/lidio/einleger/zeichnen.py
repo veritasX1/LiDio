@@ -299,6 +299,14 @@ def zeichne(ctx, p, teil=0, seite="aussen", falzlinien=True):
     for feld in g.get("felder", []):
         if feld.get("seite", "aussen") == seite:
             _feld(ctx, feld, g)
+    # Holes for the case's pins: a dashed cutting circle (outside; inside at the mirrored place)
+    for x, y, d in formate.loecher(fmt, formate.huelle_von(t)):
+        y = fmt.hoehe - y if seite == "innen" else y
+        ctx.save()
+        ctx.set_source_rgba(1, 1, 1, 0.55 if falzlinien else 0); ctx.arc(x, y, d / 2, 0, 2 * math.pi); ctx.fill()
+        ctx.set_source_rgba(0, 0, 0, 0.8); ctx.set_line_width(0.2); ctx.set_dash([0.8, 0.6])
+        ctx.arc(x, y, d / 2, 0, 2 * math.pi); ctx.stroke()
+        ctx.restore()
     if falzlinien:
         ctx.set_source_rgba(0.5, 0.5, 0.5, 0.6); ctx.set_line_width(0.2); ctx.set_dash([1.0, 1.0])
         for y in fmt.falze():

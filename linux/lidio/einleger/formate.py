@@ -72,6 +72,34 @@ def eigene(breite, cover, ruecken, klappe, einlagen=0):
     return f
 
 
+# Cases and their holding pins (Michelle 18.11.: Olaf had to cut notches for the two pins of his Gallun case – they sit
+# under the cover panel). Holes measured from the fold cover/spine into the cover, symmetric around the card's middle.
+HUELLEN = {
+    "keine": {"name": "Ohne Löcher", "abstand": 0.0, "falz": 0.0, "d": 0.0, "quelle": ""},
+    "gallun": {"name": "Gallun-Hülle", "abstand": 42.6, "falz": 24.0, "d": 10.0,
+               "quelle": "Scan Olafs Gallun-Hülle 18.11., 600 dpi (Mitte–Mitte 42,6 mm, 24,0 ± 1 mm unter dem Falz Cover/Rücken, Dreizack Ø ≈ 9,7 mm)"},
+}
+
+
+def huelle_von(t):
+    """The part's case: {"id": "gallun"} or {"id": "eigen", "abstand", "falz", "d"}."""
+    h = t.get("huelle") or {"id": "keine"}
+    if h.get("id") == "eigen":
+        return {"name": "Eigene Hülle", "abstand": float(h.get("abstand", 42.6)), "falz": float(h.get("falz", 24.0)),
+                "d": float(h.get("d", 10.0)), "quelle": "eigene Maße"}
+    return HUELLEN.get(h.get("id"), HUELLEN["keine"])
+
+
+def loecher(fmt, huelle):
+    """[(x, y, d)] of the holes on the flat card (outside), mm."""
+    if not huelle["d"] or "cover" not in [f.name for f in fmt.felder]:
+        return []
+    y_falz = fmt.lage("cover")[0] + fmt.lage("cover")[1]          # fold cover/spine
+    y = y_falz - huelle["falz"]
+    m = fmt.breite / 2
+    return [(m - huelle["abstand"] / 2, y, huelle["d"]), (m + huelle["abstand"] / 2, y, huelle["d"])]
+
+
 FORMATE = {f.id: f for f in (jcard(1.0, 0), jcard(0.5, 0), jcard(1.0, 1), jcard(1.0, 2), jcard(0.5, 1), jcard(0.5, 2))}
 
 
