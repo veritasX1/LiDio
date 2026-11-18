@@ -279,7 +279,9 @@ def brenn_posten(tracks, k, pause_s):
     if k.minuten * 60 > K.CD_MAX_S:
         return [seite_a, seite_b] if seite_b else [seite_a]
     if k.stille and seite_b:
-        stille = k.seite_s - a.belegt_s - pause_s
+        # Michelle 18.11.: up to the side's real length (the reserve is for planning only) and 5 s more – so B1 starts at the
+        # tape's beginning when one turns over at the end or the deck reverses by itself
+        stille = int(k.minuten * 30) - a.belegt_s - pause_s + 5
         if stille >= 4:                                  # a CD track lasts at least 4 s
             seite_a.append((Stille(stille), _("Seite umdrehen")))
     return [seite_a + seite_b]

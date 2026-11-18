@@ -80,7 +80,7 @@ class BrennPostenTest(unittest.TestCase):
         self.assertEqual(titel, ["A1 Lied 0", "A2 Lied 1", "Seite umdrehen", "B1 Lied 2", "B2 Lied 3"])
         stille = cds[0][2][0]
         self.assertIsInstance(stille, Stille)
-        self.assertEqual(stille.duration, 870 - 602 - 2)
+        self.assertEqual(stille.duration, 900 - 602 - 2 + 5)          # bis zur echten Seitenlänge, nicht nur bis zur Reserve
 
     def test_c90_zwei_cds_ueberhang_bleibt_weg(self):
         from lidio.kassetteui import brenn_posten

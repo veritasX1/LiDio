@@ -57,6 +57,12 @@ class TocTest(unittest.TestCase):
             self.assertNotIn("ERROR", r.stdout + r.stderr)
             self.assertIn("TRACK  2", r.stdout + r.stderr)
 
+    def test_nie_leere_felder(self):
+        toc = b.toc("", "", [("/x/01.wav", "Lied", ""), ("/x/02.wav", "", "Band")], 2)
+        self.assertNotIn('""', toc)
+        self.assertIn('PERFORMER "LiDio"', toc)
+        self.assertIn('TITLE "Titel 2"', toc)
+
     def test_dateinamen(self):
         self.assertEqual(b.dateiname(3, t(1, titel="A/B: C?"), ".mp3"), "03 Testband – A_B_ C_.mp3")
 

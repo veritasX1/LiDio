@@ -1583,5 +1583,7 @@
  "Weniger Reserve": "Less reserve",
  "Mehr Reserve": "More reserve",
  "Stille bis zum Ende von Seite A": "Silence up to the end of side A",
- "Beim Brennen unter Ubuntu – die Überspielung läuft in einem Rutsch": "When burning on Ubuntu – the dubbing runs in one go"
+ "Beim Brennen unter Ubuntu – die Überspielung läuft in einem Rutsch": "When burning on Ubuntu – the dubbing runs in one go",
+ "Der Brenner hat den CD-Text abgelehnt. Bitte ohne CD-Text noch einmal brennen.": "The burner refused the CD Text. Please burn again without CD Text.",
+ "Das Brennen ist gescheitert: {grund}": "Burning failed: {grund}"
 }

@@ -1583,5 +1583,7 @@
  "Weniger Reserve": "Moins de réserve",
  "Mehr Reserve": "Plus de réserve",
  "Stille bis zum Ende von Seite A": "Silence jusqu’à la fin de la face A",
- "Beim Brennen unter Ubuntu – die Überspielung läuft in einem Rutsch": "À la gravure sous Ubuntu – la copie se fait d’une traite"
+ "Beim Brennen unter Ubuntu – die Überspielung läuft in einem Rutsch": "À la gravure sous Ubuntu – la copie se fait d’une traite",
+ "Der Brenner hat den CD-Text abgelehnt. Bitte ohne CD-Text noch einmal brennen.": "Le graveur a refusé le CD-Text. Veuillez graver à nouveau sans CD-Text.",
+ "Das Brennen ist gescheitert: {grund}": "La gravure a échoué : {grund}"
 }

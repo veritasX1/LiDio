@@ -252,7 +252,12 @@ def _latin1(text, laenge=160):
 
 
 def toc(titel, interpret, eintraege, pause_s, cd_text=True):
-    """cdrdao TOC: eintraege = [(wav path, title, performer)]."""
+    """cdrdao TOC: eintraege = [(wav path, title, performer)]. cdrdao refuses CD-Text with an empty field (Michelle 18.11.:
+    „PERFORMER field not defined for all tracks“ – the silence track had none): empty becomes the disc's performer, a title
+    „Titel n“, the disc's name „LiDio“."""
+    interpret = (interpret or "").strip() or "LiDio"
+    titel = (titel or "").strip() or "LiDio"
+    eintraege = [(w, (t or "").strip() or f"Titel {i + 1}", (p or "").strip() or interpret) for i, (w, t, p) in enumerate(eintraege)]
     zeilen = ["CD_DA", ""]
     if cd_text:
         zeilen += ["CD_TEXT {", "  LANGUAGE_MAP { 0 : EN }", "  LANGUAGE 0 {",
@@ -485,7 +490,10 @@ class Brenner:
         if code != 0 and "cd-text" in alles and ("not supported" in alles or "cannot" in alles) and "lead-in" not in alles:
             raise CdTextAbgelehnt()
         if code != 0:
-            raise RuntimeError(fehlertext("\n".join(letzte)) or _("Das Brennen ist gescheitert."))
+            # Michelle 18.11.: not just „gescheitert“ – unknown cases say what the tool said
+            fehler = next((z.split("ERROR:", 1)[1].strip() for z in reversed(letzte) if "ERROR:" in z), "")
+            raise RuntimeError(fehlertext("\n".join(letzte)) or (_("Das Brennen ist gescheitert: {grund}", grund=fehler) if fehler
+                                                               else _("Das Brennen ist gescheitert.")))
 
 
 @dataclass
@@ -536,6 +544,8 @@ def fehlertext(ausgabe):
         return _("Das passt nicht auf diese CD.")
     if "seems to be written" in a or "reload" in a or "cannot load tray" in a:
         return _("Der Brenner möchte den Rohling neu einlesen. Bitte die Lade einmal öffnen und wieder schließen, dann erneut brennen.")
+    if "cd-text" in a:
+        return _("Der Brenner hat den CD-Text abgelehnt. Bitte ohne CD-Text noch einmal brennen.")
     if "permission denied" in a or "cannot open" in a:
         return _("Kein Zugriff auf den Brenner.")
     return ""
