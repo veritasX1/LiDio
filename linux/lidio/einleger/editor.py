@@ -26,6 +26,7 @@ def format_name(i):
             "jcard-kurz-2": _("J-Card, kurze Klappe + 2 Einlagen"), "jcard-eigen": _("J-Card, eigene Maße"),
             "cd-booklet-1": _("CD-Booklet, ein Blatt"), "cd-booklet-2": _("CD-Booklet, gefaltet (4 Seiten)"),
             "cd-inlay": _("CD-Inlay (Rückseite)"), "cd-slim": _("CD-Slimcase (Vorderseite)"), "cd-disc": _("CD-Aufdruck (Disc-Fach)"),
+            "ucard-0": _("U-Card (volle Rückseite)"), "ucard-1": _("U-Card + 1 Einlage"), "ucard-2": _("U-Card + 2 Einlagen"),
             "etikett-streifen": _("Etikett, schmaler Streifen"), "etikett-voll": _("Etikett, vollflächig"),
             "etikett-fenster": _("Etikett mit Fenster"), "etikett-spulen": _("Etikett mit Spulenlöchern"),
             "etikett-eigen": _("Etikett, eigene Form"), "md-jcard": _("MiniDisc-Einleger"),
@@ -226,9 +227,10 @@ class Editor(Adw.Window):
         self._rest(p, g, inh, fmt, rollen)
 
     def _huelle(self, gr, teil):
-        h_ids = ["keine", "eigen"]
-        h_namen = [_("Ohne Löcher"), _("Eigene Hülle")]
-        h_jetzt = (teil.get("huelle") or {}).get("id", "keine")
+        u = str(teil["format"].get("id", "")).startswith("ucard")
+        h_ids = ["gallun", "eigen", "keine"] if u else ["keine", "eigen"]
+        h_namen = [_("Gallun-Hülle"), _("Eigene Hülle"), _("Ohne Löcher")] if u else [_("Ohne Löcher"), _("Eigene Hülle")]
+        h_jetzt = (teil.get("huelle") or {}).get("id", "gallun" if u else "keine")
         huelle = Adw.ComboRow(title=_("Hülle"), model=Gtk.StringList.new(h_namen), selected=h_ids.index(h_jetzt) if h_jetzt in h_ids else 0)
         info = formate.huelle_von(teil)
         huelle.connect("notify::selected", lambda r, *_a: self.aendern(
@@ -236,7 +238,9 @@ class Editor(Adw.Window):
         gr.add(huelle)
         if info.get("quelle") and h_jetzt != "eigen":
             gr.add(Adw.ActionRow(title=_("Quelle der Lochmaße"), subtitle=info["quelle"], subtitle_lines=0, css_classes=["property"]))
-        if h_jetzt != "keine":
+        if u and h_jetzt != "keine":
+            gr.add(Adw.ActionRow(title=_("Die lange Klappe reicht über die Stifte der Hülle – dort sind Löcher zum Ausschneiden."), subtitle_lines=0))
+        elif h_jetzt != "keine":
             gr.add(Adw.ActionRow(title=_("Die Stifte gehen durch die Klappe."), subtitle=_("Mit kurzer Klappe sind keine Aussparungen nötig."),
                                  subtitle_lines=0))
         else:

@@ -108,6 +108,19 @@ def jcard(klappe_zoll=1.0, einlagen=0):
     return Format(f"jcard-{'kurz' if kurz else 'lang'}-{einlagen}", name, "kassette", 4.00 * ZOLL, hoehe, felder, falze, QUELLE_JCARD)
 
 
+def ucard(einlagen=0):
+    """Card point 18 (Olaf's Bocelli cassette): the flap as long as the whole back of the case – a full cover in front, the
+    full track list behind, with holes for the case's pins (they stand in the half of the flap)."""
+    c = 2.556 * ZOLL
+    teile = _jcard_teile(c, 0.50 * ZOLL, c, einlagen)
+    # the list stands outside on the long back; inside behind the cover the note (no list twice)
+    teile = [(n, h, r, "notiz" if n == "cover" else "leer" if n == "klappe" else i, d) for n, h, r, i, d in teile]
+    felder, falze, hoehe = _stapeln(teile, 4.00 * ZOLL)
+    return Format(f"ucard-{einlagen}", "U-Card (volle Rückseite)" + (f" + {einlagen} Einlage{'n' if einlagen > 1 else ''}" if einlagen else ""),
+                  "kassette", 4.00 * ZOLL, hoehe, felder, falze,
+                  "J-Card-Maße wie oben, Klappe so lang wie das Cover (2,556″, wie Olafs Bocelli-Kassette); Löcher nach Olafs Gallun-Hülle")
+
+
 def eigene(breite, cover, ruecken, klappe, einlagen=0):
     felder, falze, hoehe = _stapeln(_jcard_teile(cover, ruecken, klappe, einlagen), float(breite))
     return Format("jcard-eigen", "J-Card, eigene Maße", "kassette", float(breite), hoehe, felder, falze, "eigene Maße")
@@ -267,12 +280,19 @@ def md_etiketten():
 GALLUN_STIFTE = {"abstand": 42.6, "d": 10.0, "quelle": "Scan Olafs Gallun-Hülle 18.11., 600 dpi (Mitte–Mitte 42,6 mm, Dreizack Ø ≈ 9,7 mm)"}
 HUELLEN = {
     "keine": {"name": "Ohne Löcher", "abstand": 0.0, "falz": 0.0, "d": 0.0, "quelle": ""},
+    # U-card: its long flap reaches the pins (Michelle's scan 18.11.: 24.0 mm from the fold spine/flap, ±1 mm)
+    "gallun": {"name": "Gallun-Hülle", "abstand": GALLUN_STIFTE["abstand"], "falz": 24.0, "d": GALLUN_STIFTE["d"],
+               "quelle": GALLUN_STIFTE["quelle"] + "; 24,0 mm ab Falz Rücken/Klappe (±1 mm)"},
 }
 
 
 def huelle_von(t):
     """The part's case: {"id": "gallun"} or {"id": "eigen", "abstand", "falz", "d"}."""
-    h = t.get("huelle") or {"id": "keine"}
+    # a U-card's flap always reaches the pins: Olaf's Gallun case unless chosen otherwise
+    u = str((t.get("format") or {}).get("id", "")).startswith("ucard")
+    h = t.get("huelle") or {"id": "gallun" if u else "keine"}
+    if h.get("id") == "gallun" and not u:
+        h = {"id": "keine"}           # old J-card drafts: Gallun meant holes then – a J-card folded right needs none
     if h.get("id") == "eigen":
         return {"name": "Eigene Hülle", "abstand": float(h.get("abstand", 42.6)), "falz": float(h.get("falz", 24.0)),
                 "d": float(h.get("d", 10.0)), "quelle": "eigene Maße"}
@@ -294,10 +314,12 @@ def loecher(fmt, huelle):
 
 FORMATE = {f.id: f for f in (jcard(1.0, 0), jcard(0.5, 0), jcard(1.0, 1), jcard(1.0, 2), jcard(0.5, 1), jcard(0.5, 2),
                              cd_booklet_einzeln(), cd_booklet_gefaltet(), cd_inlay(), cd_slim(), cd_aufdruck())}
+FORMATE.update({f.id: f for f in (ucard(0), ucard(1), ucard(2))})
 FORMATE.update(etikett_vorlagen())
 FORMATE.update(md_etiketten())
 FORMATE.update({f.id: f for f in (md_jcard(), md_jcard_ausklapp())})
 REIHENFOLGE = ["jcard-lang-0", "jcard-kurz-0", "jcard-lang-1", "jcard-lang-2", "jcard-kurz-1", "jcard-kurz-2", "jcard-eigen",
+               "ucard-0", "ucard-1", "ucard-2",
                "cd-booklet-1", "cd-booklet-2", "cd-inlay", "cd-slim", "cd-disc",
                "etikett-streifen", "etikett-voll", "etikett-fenster", "etikett-spulen", "etikett-eigen",
                "md-jcard", "md-jcard-2", "md-etikett", "md-ruecken"]

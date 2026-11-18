@@ -216,6 +216,35 @@ class EtikettTest(unittest.TestCase):
                 projekt.ORDNER = alt
 
 
+class UCardTest(unittest.TestCase):
+    """Card point 18: the flap as long as the case's back, holes for the pins (Olaf's Gallun case ab Werk)."""
+
+    def test_masse_und_loecher(self):
+        p = beispiel(10, 9); p["teile"][0]["format"] = {"id": "ucard-0"}
+        f = formate.format_von(p["teile"][0]["format"])
+        self.assertAlmostEqual(f.hoehe, 2 * 64.9224 + 12.7, places=2)
+        l = formate.loecher(f, formate.huelle_von(p["teile"][0]))
+        self.assertEqual(len(l), 2)
+        self.assertAlmostEqual(l[1][0] - l[0][0], 42.6)
+        self.assertAlmostEqual(l[0][1], 64.9224 + 12.7 + 24.0, places=2)
+        p["teile"][0]["huelle"] = {"id": "keine"}
+        self.assertEqual(formate.loecher(f, formate.huelle_von(p["teile"][0])), [])
+        self.assertEqual(formate.loecher(formate.FORMATE["jcard-lang-0"], formate.huelle_von({"format": {"id": "jcard-lang-0"}})), [])
+
+    def test_liste_nicht_in_den_loechern(self):
+        import cairo, math
+        p = beispiel(10, 9); p["teile"][0]["format"] = {"id": "ucard-0"}
+        f = formate.format_von(p["teile"][0]["format"]); s = 8
+        img = cairo.ImageSurface(cairo.FORMAT_RGB24, int(f.breite * s), int(f.hoehe * s))
+        ctx = cairo.Context(img); ctx.scale(s, s); zeichnen.zeichne(ctx, p, 0, "aussen", falzlinien=False)
+        img.flush(); d, st = img.get_data(), img.get_stride()
+        for x, y, dm in formate.loecher(f, formate.huelle_von(p["teile"][0])):
+            for py in range(int((y - dm / 2) * s), int((y + dm / 2) * s)):
+                for px in range(int((x - dm / 2) * s), int((x + dm / 2) * s)):
+                    if math.hypot(px / s - x, py / s - y) < dm / 2 - 0.3:
+                        self.assertGreater(d[py * st + px * 4], 200, "Text im Loch")
+
+
 class MiniDiscTest(unittest.TestCase):
     def test_masse_mit_quelle(self):
         j = formate.FORMATE["md-jcard"]
