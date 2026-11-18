@@ -26,6 +26,7 @@ class BrennBlatt:
         self.w = window
         # Card dd6a3d1c: a cassette brings its own plan – pause → [[(track or Stille, CD-Text title)]] per CD
         self.kassette_plan = kassette_plan
+        self.kassette_synchron = getattr(kassette_plan, "synchron", False)
         self.cd_titel = []
         self.tracks = [t for t in tracks if t is not None]
         self.titel, self.interpret = titel, interpret
@@ -184,9 +185,10 @@ class BrennBlatt:
                                                                       mb=int(sum((x.duration or 240) * 40_000 for x in self.tracks) / 1048576))
         self.plan.set_title(t)
         if self.kassette_plan:
-            self.plan.set_subtitle(_("Seite A und B auf einer CD, mit Stille bis zum Ende von Seite A, wenn eingestellt. CD-Text: A1 …, B1 …")
+            self.plan.set_subtitle(_("Seite A und B auf einer CD, mit Stille bis zum Ende von Seite A, wenn eingestellt. CD-Text: A1 …, B1 …") +
+                                   ("\n" + _("Am Deck DIRECTION auf beide Seiten stellen.") if getattr(self, "kassette_synchron", False) else "")
                                    if len(self.discs) == 1 else
-                                   _("Das Band ist länger als eine CD – eine CD je Seite. Nach Seite A fragt LiDio nach dem nächsten Rohling."))
+                                   _("Seite A und B passen zusammen nicht auf eine CD – eine CD je Seite. Nach Seite A fragt LiDio nach dem nächsten Rohling."))
         else:
             self.plan.set_subtitle(ngettext("Passt nicht auf eine CD – wird auf {n} CDs verteilt. Nach jeder CD fragt LiDio nach dem nächsten Rohling.",
                                             "Passt nicht auf eine CD – wird auf {n} CDs verteilt. Nach jeder CD fragt LiDio nach dem nächsten Rohling.",

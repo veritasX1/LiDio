@@ -70,22 +70,56 @@ class OptimalTest(unittest.TestCase):
 
 
 class BrennPostenTest(unittest.TestCase):
-    def test_eine_cd_mit_stille_und_cd_text(self):
+    def titel(self, cds):
+        return [[ti for _x, ti in c] for c in cds]
+
+    def test_synchron_stille_in_kurzen_spuren(self):
         from lidio.kassetteui import brenn_posten
         from lidio.brennen import Stille
-        k = K.Kassette(30, 30, 2, True)                          # 870 s je Seite
+        k = K.Kassette(30, 30, 2, K.SYNCHRON)                    # Seite 15:00
         cds = brenn_posten(tr(300, 300, 400, 400), k, 2)
         self.assertEqual(len(cds), 1)
-        titel = [ti for _x, ti in cds[0]]
-        self.assertEqual(titel, ["A1 Lied 0", "A2 Lied 1", "Seite umdrehen", "B1 Lied 2", "B2 Lied 3"])
-        stille = cds[0][2][0]
-        self.assertIsInstance(stille, Stille)
-        self.assertEqual(stille.duration, 900 - 602 - 2 + 5)          # bis zur echten Seitenlänge, nicht nur bis zur Reserve
+        t = self.titel(cds)[0]
+        self.assertEqual((t[:2], t[-2:]), (["A1 Lied 0", "A2 Lied 1"], ["B1 Lied 2", "B2 Lied 3"]))
+        stille = [x for x, _ti in cds[0] if isinstance(x, Stille)]
+        self.assertTrue(all(s.duration == 4 for s in stille))
+        # Seite A belegt 602 s; Stille (je 4 s + 2 s Pause) bis zur echten Seitenlänge 900 s + 10 s
+        self.assertAlmostEqual(602 + len(stille) * 6, 910, delta=6)
+        self.assertLessEqual(len(cds[0]), 99)
 
-    def test_c90_zwei_cds_ueberhang_bleibt_weg(self):
+    def test_von_hand_eine_spur_und_keine(self):
         from lidio.kassetteui import brenn_posten
-        k = K.Kassette(90, 0, 2, True)                           # 45 min je Seite
-        cds = brenn_posten(tr(1300, 1300, 1300, 1300), k, 0)    # A 2600 s passt, B: 2600 passt
-        self.assertEqual([len(c) for c in cds], [2, 2])
-        cds = brenn_posten(tr(1300, 1300, 2000, 1300), k, 0)    # B: 2000+1300 > 2700 → das letzte bleibt weg
-        self.assertEqual([[ti for _x, ti in c] for c in cds], [["A1 Lied 0", "A2 Lied 1"], ["B1 Lied 2"]])
+        cds = brenn_posten(tr(300, 300, 400, 400), K.Kassette(30, 30, 2, K.VON_HAND), 2)
+        self.assertEqual(self.titel(cds)[0], ["A1 Lied 0", "A2 Lied 1", "Seite umdrehen", "B1 Lied 2", "B2 Lied 3"])
+        self.assertEqual(cds[0][2][0].duration, 900 - 602 + 10)
+        cds = brenn_posten(tr(300, 300, 400, 400), K.Kassette(30, 30, 2, K.KEINE), 2)
+        self.assertEqual(self.titel(cds)[0], ["A1 Lied 0", "A2 Lied 1", "B1 Lied 2", "B2 Lied 3"])
+
+    def test_99_spuren_werden_nie_ueberschritten(self):
+        from lidio.kassetteui import brenn_posten
+        cds = brenn_posten(tr(*([30] * 40), *([30] * 40)), K.Kassette(46, 0, 40, K.SYNCHRON), 0)
+        self.assertLessEqual(len(cds[0]), 99)
+
+    def test_c90_eine_cd_wenn_b_kurz_genug(self):
+        """Olaf 18.11.: „bei 45 Minuten pro Seite kann bei einer 80 minuten CD doch wieder stille am ende sein“."""
+        from lidio.kassetteui import brenn_posten
+        from lidio.brennen import Stille
+        k = K.Kassette(90, 0, 2, K.SYNCHRON)
+        cds = brenn_posten(tr(1300, 1300, 900, 900), k, 0)      # A 43:20 + Stille bis 45:10 + B 30:00
+        self.assertEqual(len(cds), 1)
+        stille = sum(x.duration for x, _t in cds[0] if isinstance(x, Stille))
+        self.assertAlmostEqual(2600 + stille, 2710, delta=4)
+        cds = brenn_posten(tr(1300, 1300, 1100, 1000), k, 0)    # B 35:00: Stille gekürzt, damit es passt
+        self.assertEqual(len(cds), 1)
+        gesamt = sum(x.duration for x, _t in cds[0]) + 2
+        self.assertLessEqual(gesamt, K.CD_MAX_S)
+
+    def test_c90_zwei_cds_nur_wenn_es_nicht_passt(self):
+        from lidio.kassetteui import brenn_posten
+        k = K.Kassette(90, 0, 2, K.SYNCHRON)
+        cds = brenn_posten(tr(1300, 1300, 1300, 1300), k, 0)    # A 43:20 + B 43:20 > 80 min
+        self.assertEqual(self.titel(cds), [["A1 Lied 0", "A2 Lied 1"], ["B1 Lied 2", "B2 Lied 3"]])
+
+
+if __name__ == "__main__":
+    unittest.main()

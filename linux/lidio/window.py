@@ -1207,7 +1207,9 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             from .kassetteui import kassette_von, brenn_posten
             k = kassette_von(self, playlist)
         if k:
-            oeffnen(self, list(tracks), f"{titel} ({k.name})", interpret, lambda pause_s: brenn_posten(list(tracks), k, pause_s))
+            plan = lambda pause_s: brenn_posten(list(tracks), k, pause_s)
+            plan.synchron = k.stille == 1          # the sheet reminds of DIRECTION on the deck
+            oeffnen(self, list(tracks), f"{titel} ({k.name})", interpret, plan)
         else:
             oeffnen(self, list(tracks), titel, interpret)
 

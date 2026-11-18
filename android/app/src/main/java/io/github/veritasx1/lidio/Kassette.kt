@@ -9,25 +9,29 @@ import java.math.BigInteger
  * A side holds half the tape minus the reserve; between titles counts the gap chosen for burning (Ubuntu's setting, 2 s by
  * default – the phone does not burn, it plans). „Seiten optimal füllen“: exact two-sided knapsack over whole seconds.
  */
-data class Kassette(val minuten: Double = 60.0, val reserveS: Int = RESERVE_S, val bAb: Int = 0, val stille: Boolean = true) {
+/** [stille]: how the tape is recorded on Ubuntu – 1 synchronous with auto-reverse (default), 2 turned by hand, 0 no silence. */
+data class Kassette(val minuten: Double = 60.0, val reserveS: Int = RESERVE_S, val bAb: Int = 0, val stille: Int = SYNCHRON) {
     val seiteS: Int get() = (minuten * 30).toInt() - reserveS
 
     val name: String get() =
         if (minuten % 1.0 == 0.0 && minuten.toInt() in BAENDER) "C-${minuten.toInt()}"
         else "${if (minuten % 1.0 == 0.0) minuten.toInt().toString() else minuten.toString()} min"
 
-    fun tag(): String = "$PREFIX${if (minuten % 1.0 == 0.0) minuten.toInt().toString() else minuten.toString()} $reserveS $bAb ${if (stille) 1 else 0}"
+    fun tag(): String = "$PREFIX${if (minuten % 1.0 == 0.0) minuten.toInt().toString() else minuten.toString()} $reserveS $bAb $stille"
 
     companion object {
         const val PREFIX = "LiDio: Kassette "
         val BAENDER = listOf(15, 30, 46, 60, 74, 90, 100, 120)
         const val RESERVE_S = 30
         const val PAUSE_S = 2
+        const val SYNCHRON = 1
+        const val VON_HAND = 2
+        const val KEINE = 0
 
         fun ausTag(tag: String?): Kassette? {
             if (tag == null || !tag.startsWith(PREFIX)) return null
             val t = tag.removePrefix(PREFIX).trim().split(Regex("\\s+"))
-            return runCatching { Kassette(t[0].toDouble(), t[1].toInt(), t[2].toInt(), t[3] == "1") }.getOrNull()
+            return runCatching { Kassette(t[0].toDouble(), t[1].toInt(), t[2].toInt(), t[3].toInt().coerceIn(0, 2)) }.getOrNull()
         }
     }
 }

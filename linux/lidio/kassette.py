@@ -17,6 +17,10 @@ BAENDER = [15, 30, 46, 60, 74, 90, 100, 120]
 RESERVE_S = 30
 PAUSE_S = 2
 CD_MAX_S = 79 * 60 + 57
+SYNCHRON, VON_HAND, KEINE = 1, 2, 0
+STILLE_STUECK_S = 4                # Michelle 18.11. (Sony CMT-CP33MD): a title cut by the side's end is recorded anew on side B
+NACHLAUF_S = 10                    # silence over the nominal side length (real tapes run a little longer)
+MAX_SPUREN = 99
 
 
 @dataclass
@@ -24,7 +28,8 @@ class Kassette:
     minuten: float = 60
     reserve_s: int = RESERVE_S
     b_ab: int = 0                  # index of the first title on side B (0 = all on B? no: 0 means „not yet split“)
-    stille: bool = True            # when burning: silence up to the end of side A
+    stille: int = 1                # how the tape is recorded (burning): 1 synchronous with auto-reverse, 2 turned by hand, 0 no silence
+
 
     @property
     def seite_s(self):
@@ -45,7 +50,7 @@ class Kassette:
             return None
         try:
             teile = tag[len(PREFIX):].split()
-            return cls(float(teile[0]), int(teile[1]), int(teile[2]), teile[3] == "1")
+            return cls(float(teile[0]), int(teile[1]), int(teile[2]), min(2, max(0, int(teile[3]))))
         except (IndexError, ValueError):
             return None
 

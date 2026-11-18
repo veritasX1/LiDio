@@ -1531,8 +1531,6 @@
  "LiDio zeigt Seite A und B mit Restzeit und schlägt vor, wie die Titel am besten aufs Band passen.": "LiDio shows side A and B with the time left and suggests how the songs fit the tape best.",
  "Eigene Länge": "Custom length",
  "Bandlänge": "Tape length",
- "Beim Brennen Stille bis zum Ende von Seite A": "When burning, silence up to the end of side A",
- "Dann läuft die Überspielung in einem Rutsch, und Seite B beginnt am Bandanfang.": "Then the dubbing runs in one go, and side B starts at the beginning of the tape.",
  "Musik {dauer}": "Music {dauer}",
  "Seiten optimal füllen …": "Fill Sides Optimally …",
  "Kassette …": "Cassette …",
@@ -1561,7 +1559,6 @@
  "{belegt} von {max} · noch {frei}": "{belegt} of {max} · {frei} left",
  "CD {i}: {dauer}": "CD {i}: {dauer}",
  "Seite A und B auf einer CD, mit Stille bis zum Ende von Seite A, wenn eingestellt. CD-Text: A1 …, B1 …": "Side A and B on one CD, with silence up to the end of side A if set. CD Text: A1 …, B1 …",
- "Das Band ist länger als eine CD – eine CD je Seite. Nach Seite A fragt LiDio nach dem nächsten Rohling.": "The tape is longer than a CD – one CD per side. After side A, LiDio asks for the next blank disc.",
  "Neue Kassette …": "New Cassette …",
  "Neue Kassette": "New Cassette",
  "Diese Quelle kann keine Playlists anlegen.": "This source cannot create playlists.",
@@ -1582,8 +1579,13 @@
  "Reserve je Seite: {zeit}": "Reserve per side: {zeit}",
  "Weniger Reserve": "Less reserve",
  "Mehr Reserve": "More reserve",
- "Stille bis zum Ende von Seite A": "Silence up to the end of side A",
- "Beim Brennen unter Ubuntu – die Überspielung läuft in einem Rutsch": "When burning on Ubuntu – the dubbing runs in one go",
  "Der Brenner hat den CD-Text abgelehnt. Bitte ohne CD-Text noch einmal brennen.": "The burner refused the CD Text. Please burn again without CD Text.",
- "Das Brennen ist gescheitert: {grund}": "Burning failed: {grund}"
+ "Das Brennen ist gescheitert: {grund}": "Burning failed: {grund}",
+ "Seite A und B passen zusammen nicht auf eine CD – eine CD je Seite. Nach Seite A fragt LiDio nach dem nächsten Rohling.": "Side A and B together do not fit on one CD – one CD per side. After side A, LiDio asks for the next blank disc.",
+ "Synchron: Stille in kurzen Spuren bis zum Ende von Seite A – das Deck dreht um und Seite B beginnt am Bandanfang. Von Hand: eine Stille-Spur, damit du Zeit zum Umdrehen hast.": "Synchronous: silence in short tracks up to the end of side A – the deck reverses and side B starts at the beginning of the tape. By hand: one silent track, so you have time to turn over.",
+ "Wie überspielst du?": "How do you dub?",
+ "Synchron mit Auto-Reverse": "Synchronous with auto-reverse",
+ "Von Hand umdrehen": "Turn over by hand",
+ "Keine Stille": "No silence",
+ "Am Deck DIRECTION auf beide Seiten stellen.": "Set DIRECTION on the deck to both sides."
 }

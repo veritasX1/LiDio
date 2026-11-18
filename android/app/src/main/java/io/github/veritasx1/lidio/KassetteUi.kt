@@ -169,8 +169,12 @@ fun KassettenSheet(state: AppState, server: MusicServer, playlistId: String, nam
                     }
                 }
             }
-            ListRow(tr("Stille bis zum Ende von Seite A"), tr("Beim Brennen unter Ubuntu – die Überspielung läuft in einem Rutsch"),
-                trailing = { IosSwitch(jetzt.stille, tr("Stille bis zum Ende von Seite A")) { k = jetzt.copy(stille = it) } })
+            // Michelle 18.11. (Olaf's Sony CMT-CP33MD): how the burnt CD becomes the tape – Ubuntu burns the silence accordingly
+            Label(tr("Wie überspielst du?"), 13f, 600, Ink.secondary, Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp))
+            for ((modus, text) in listOf(Kassette.SYNCHRON to tr("Synchron mit Auto-Reverse"), Kassette.VON_HAND to tr("Von Hand umdrehen"),
+                                        Kassette.KEINE to tr("Keine Stille")))
+                ListRow(text, onClick = { k = jetzt.copy(stille = modus) },
+                    trailing = { if (jetzt.stille == modus) SymbolIcon(Symbol.Check, Ink.tint, 20.dp) })
             if (war != null) MenuRow(tr("Keine Kassette mehr"), Symbol.Trash, last = true, color = Rot) { sichern(null) }
             Spacer(Modifier.height(8.dp))
         }

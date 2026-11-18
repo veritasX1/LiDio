@@ -50,8 +50,12 @@ def einrichten(window, p, tracks, neu_laden):
     reserve = Adw.SpinRow.new_with_range(0, 180, 5)
     reserve.set_title(_("Reserve je Seite (Sekunden)")); reserve.set_subtitle(_("Für Vorlauf und Toleranz – echte Bänder sind oft etwas länger"))
     reserve.set_value(k.reserve_s)
-    stille = Adw.SwitchRow(title=_("Beim Brennen Stille bis zum Ende von Seite A"),
-                           subtitle=_("Dann läuft die Überspielung in einem Rutsch, und Seite B beginnt am Bandanfang."), active=k.stille)
+    # Michelle 18.11. (Olaf's Sony CMT-CP33MD, „CD-TAPE“ synchronous with auto-reverse): how the CD becomes the tape
+    stille = Adw.ComboRow(title=_("Wie überspielst du?"), model=Gtk.StringList.new(
+        [_("Synchron mit Auto-Reverse"), _("Von Hand umdrehen"), _("Keine Stille")]))
+    stille.set_selected({K.SYNCHRON: 0, K.VON_HAND: 1, K.KEINE: 2}[k.stille])
+    stille.set_subtitle(_("Synchron: Stille in kurzen Spuren bis zum Ende von Seite A – das Deck dreht um und Seite B beginnt am Bandanfang. "
+                          "Von Hand: eine Stille-Spur, damit du Zeit zum Umdrehen hast."))
     for r in (band, eigen, reserve, stille):
         g.add(r)
     seite.add(g)
@@ -65,7 +69,7 @@ def einrichten(window, p, tracks, neu_laden):
 
     def sichern(*_a):
         minuten = K.BAENDER[band.get_selected()] if band.get_selected() < len(K.BAENDER) else eigen.get_value()
-        neu = K.Kassette(minuten, int(reserve.get_value()), k.b_ab, stille.get_active())
+        neu = K.Kassette(minuten, int(reserve.get_value()), k.b_ab, (K.SYNCHRON, K.VON_HAND, K.KEINE)[stille.get_selected()])
         d.close()
         speichern(window, p, neu, neu_laden)
     ok.connect("clicked", sichern)
@@ -276,12 +280,31 @@ def brenn_posten(tracks, k, pause_s):
     a, b = K.seiten(tracks, k, pause_s)
     seite_a = [(t, f"A{n + 1} {t.title}") for n, (i, t) in enumerate(a.titel) if i not in a.ueber]
     seite_b = [(t, f"B{n + 1} {t.title}") for n, (i, t) in enumerate(b.titel) if i not in b.ueber]
-    if k.minuten * 60 > K.CD_MAX_S:
-        return [seite_a, seite_b] if seite_b else [seite_a]
-    if k.stille and seite_b:
-        # Michelle 18.11.: up to the side's real length (the reserve is for planning only) and 5 s more – so B1 starts at the
-        # tape's beginning when one turns over at the end or the deck reverses by itself
-        stille = int(k.minuten * 30) - a.belegt_s - pause_s + 5
-        if stille >= 4:                                  # a CD track lasts at least 4 s
+    # Olaf 18.11.: „wieso gibt es bei C-90 pro seite eine CD? … der Rest von Seite B bleibt einfach unbespielt“ – one CD as long
+    # as side A (with its silence) and the music of side B fit on it; the silence is shortened if only that makes it fit;
+    # one CD per side only when A and B together really do not fit.
+    def laenge(posten):
+        return sum(x.duration or 0 for x, _ti in posten) + pause_s * max(0, len(posten) - 1) + 2
+    if not seite_b:
+        return [seite_a]
+    if laenge(seite_a) + pause_s + laenge(seite_b) - 2 > K.CD_MAX_S:
+        return [seite_a, seite_b]
+    if k.stille != K.KEINE:
+        voll = int(k.minuten * 30) - a.belegt_s + K.NACHLAUF_S        # up to the side's real length and a little more
+        platz = K.CD_MAX_S - (laenge(seite_a) + laenge(seite_b))
+        stille = min(voll, platz)
+        if k.stille == K.SYNCHRON:
+            # The deck records a title cut by the side's end once more on side B – so the silence comes in short tracks
+            # (4 s; longer only if the CD's 99 tracks would not do), at most a few seconds of silence at B's beginning
+            frei = K.MAX_SPUREN - len(seite_a) - len(seite_b)
+            if frei > 0 and stille >= 4:
+                # each block is its track plus the gap before it (silence, too); a CD track lasts at least 4 s
+                block = max(K.STILLE_STUECK_S, -(-stille // frei))
+                audio = max(4, block - pause_s)
+                n = min(frei, max(1, stille // (audio + pause_s)))
+                while n > 1 and laenge(seite_a) + n * (audio + pause_s) + laenge(seite_b) > K.CD_MAX_S:
+                    n -= 1
+                seite_a += [(Stille(audio), _("Seite umdrehen")) for _j in range(n)]
+        elif stille >= 4:
             seite_a.append((Stille(stille), _("Seite umdrehen")))
     return [seite_a + seite_b]

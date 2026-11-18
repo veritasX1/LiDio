@@ -11,7 +11,7 @@ class KassetteTest {
     private fun tr(vararg d: Int) = d.mapIndexed { i, x -> Track("t$i", "Lied $i", "Band", "", duration = x) }
 
     @Test fun tagHinUndZurueck() {
-        val k = Kassette(60.0, 30, 7, true)
+        val k = Kassette(60.0, 30, 7, Kassette.SYNCHRON)
         assertEquals("LiDio: Kassette 60 30 7 1", k.tag())
         assertEquals(k, Kassette.ausTag(k.tag()))
         assertEquals("52.5 min", Kassette.ausTag("LiDio: Kassette 52.5 0 3 0")!!.name)

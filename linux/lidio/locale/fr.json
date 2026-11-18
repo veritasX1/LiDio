@@ -1531,8 +1531,6 @@
  "LiDio zeigt Seite A und B mit Restzeit und schlägt vor, wie die Titel am besten aufs Band passen.": "LiDio affiche les faces A et B avec le temps restant et propose la meilleure répartition des morceaux sur la cassette.",
  "Eigene Länge": "Durée personnalisée",
  "Bandlänge": "Durée de la cassette",
- "Beim Brennen Stille bis zum Ende von Seite A": "À la gravure, silence jusqu’à la fin de la face A",
- "Dann läuft die Überspielung in einem Rutsch, und Seite B beginnt am Bandanfang.": "La copie se fait alors d’une traite, et la face B commence au début de la bande.",
  "Musik {dauer}": "Musique {dauer}",
  "Seiten optimal füllen …": "Remplir les faces au mieux …",
  "Kassette …": "Cassette …",
@@ -1561,7 +1559,6 @@
  "{belegt} von {max} · noch {frei}": "{belegt} sur {max} · reste {frei}",
  "CD {i}: {dauer}": "CD {i} : {dauer}",
  "Seite A und B auf einer CD, mit Stille bis zum Ende von Seite A, wenn eingestellt. CD-Text: A1 …, B1 …": "Faces A et B sur un CD, avec silence jusqu’à la fin de la face A si activé. CD-Text : A1 …, B1 …",
- "Das Band ist länger als eine CD – eine CD je Seite. Nach Seite A fragt LiDio nach dem nächsten Rohling.": "La cassette est plus longue qu’un CD – un CD par face. Après la face A, LiDio demande le disque vierge suivant.",
  "Neue Kassette …": "Nouvelle cassette …",
  "Neue Kassette": "Nouvelle cassette",
  "Diese Quelle kann keine Playlists anlegen.": "Cette source ne peut pas créer de playlists.",
@@ -1582,8 +1579,13 @@
  "Reserve je Seite: {zeit}": "Réserve par face : {zeit}",
  "Weniger Reserve": "Moins de réserve",
  "Mehr Reserve": "Plus de réserve",
- "Stille bis zum Ende von Seite A": "Silence jusqu’à la fin de la face A",
- "Beim Brennen unter Ubuntu – die Überspielung läuft in einem Rutsch": "À la gravure sous Ubuntu – la copie se fait d’une traite",
  "Der Brenner hat den CD-Text abgelehnt. Bitte ohne CD-Text noch einmal brennen.": "Le graveur a refusé le CD-Text. Veuillez graver à nouveau sans CD-Text.",
- "Das Brennen ist gescheitert: {grund}": "La gravure a échoué : {grund}"
+ "Das Brennen ist gescheitert: {grund}": "La gravure a échoué : {grund}",
+ "Seite A und B passen zusammen nicht auf eine CD – eine CD je Seite. Nach Seite A fragt LiDio nach dem nächsten Rohling.": "Les faces A et B ne tiennent pas ensemble sur un CD – un CD par face. Après la face A, LiDio demande le disque vierge suivant.",
+ "Synchron: Stille in kurzen Spuren bis zum Ende von Seite A – das Deck dreht um und Seite B beginnt am Bandanfang. Von Hand: eine Stille-Spur, damit du Zeit zum Umdrehen hast.": "Synchrone : du silence en courtes pistes jusqu’à la fin de la face A – la platine se retourne et la face B commence au début de la bande. À la main : une piste de silence pour avoir le temps de retourner.",
+ "Wie überspielst du?": "Comment copiez-vous ?",
+ "Synchron mit Auto-Reverse": "Synchrone avec auto-reverse",
+ "Von Hand umdrehen": "Retourner à la main",
+ "Keine Stille": "Pas de silence",
+ "Am Deck DIRECTION auf beide Seiten stellen.": "Réglez DIRECTION sur les deux faces sur la platine."
 }
