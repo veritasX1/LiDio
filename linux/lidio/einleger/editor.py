@@ -334,10 +334,11 @@ class Editor(Adw.Window):
         teil = self.p["teile"][self.teil]
         m = teil["format"].setdefault("masse", {"aussen": fmt.rund[0], "innen": fmt.rund[1]})
         vorlagen = {**formate.ROHLINGE, **drucken.eigene_rohlinge()}
-        namen = {"voll-15": _("Vollflächig, Innen-Ø 15"), "voll-17": _("Vollflächig, Innen-Ø 17"), "voll-22": _("Vollflächig, Innen-Ø 22"),
-                 "stapel-41": _("Mit Stapelring (Innen-Ø 41)"), "vinyl": _("Schallplatten-Stil (inneres Etikett)")}
+        namen = {"voll-23-118": _("Vollflächig 23/118"), "voll-22-116": _("Vollflächig 22/116"), "ring-45-116": _("Mit Ring 45/116"),
+                 "ring-36-116": _("Mit Ring 36/116"), "ring-38-116": _("Mit Ring 38/116"), "ring-42-116": _("Mit Ring 42/116"),
+                 "ring-44-116": _("Mit Ring 44/116"), "vinyl-23-70": _("Vinyl-Look 23/70"), "vinyl-23-78": _("Vinyl-Look 23/78")}
         ids = list(vorlagen) + ["frei"]
-        jetzt = m.get("rohling", "stapel-41" if m.get("innen") == 41 else "frei")
+        jetzt = m.get("rohling", formate.STANDARD_ROHLING if (m.get("aussen"), m.get("innen")) == (118.0, 23.0) else "frei")
         gr = self._gruppe(_("Rohling"), vorlagen.get(jetzt, {}).get("quelle") or _("eigene Maße"))
         wahl = Adw.ComboRow(title=_("Vorlage"), model=Gtk.StringList.new([namen.get(i, vorlagen.get(i, {}).get("name", "")) for i in ids[:-1]] + [_("Eigene Maße")]))
         wahl.set_selected(ids.index(jetzt) if jetzt in ids else len(ids) - 1)

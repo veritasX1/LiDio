@@ -1714,11 +1714,6 @@
  "Auf die CD drucken?": "Print on the CD?",
  "Bedruckbaren Rohling in den Disc-Halter legen und das Fach einschieben, wenn der Epson darum bittet. Vorher ein Probedruck auf Papier spart Rohlinge.": "Put a printable blank into the disc holder and insert the tray when the Epson asks for it. A test print on paper first saves blanks.",
  "Dieses Teil hat keine Innenseite – es wird einseitig gedruckt.": "This part has no inside – it is printed on one side.",
- "Vollflächig, Innen-Ø 15": "Full area, inner Ø 15",
- "Vollflächig, Innen-Ø 17": "Full area, inner Ø 17",
- "Vollflächig, Innen-Ø 22": "Full area, inner Ø 22",
- "Mit Stapelring (Innen-Ø 41)": "With stacking ring (inner Ø 41)",
- "Schallplatten-Stil (inneres Etikett)": "Vinyl style (inner label)",
  "eigene Maße": "custom size",
  "Bedruckbar außen, Ø (mm)": "Printable outer Ø (mm)",
  "Bedruckbar innen, Ø (mm)": "Printable inner Ø (mm)",
@@ -1728,5 +1723,14 @@
  "Name und woher die Maße stammen (z. B. „nachgemessen am Rohling, 18.11.“).": "Name and where the sizes come from (e.g. “measured on the blank, 18.11.”).",
  "Name, z. B. Intenso Printable": "Name, e.g. Intenso Printable",
  "Quelle der Maße": "Source of the sizes",
- "Rohling-Vorlage gesichert.": "Blank template saved."
+ "Rohling-Vorlage gesichert.": "Blank template saved.",
+ "Vollflächig 23/118": "Full area 23/118",
+ "Vollflächig 22/116": "Full area 22/116",
+ "Mit Ring 45/116": "With ring 45/116",
+ "Mit Ring 36/116": "With ring 36/116",
+ "Mit Ring 38/116": "With ring 38/116",
+ "Mit Ring 42/116": "With ring 42/116",
+ "Mit Ring 44/116": "With ring 44/116",
+ "Vinyl-Look 23/70": "Vinyl look 23/70",
+ "Vinyl-Look 23/78": "Vinyl look 23/78"
 }

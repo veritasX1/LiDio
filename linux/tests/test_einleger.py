@@ -101,9 +101,14 @@ class DiscTest(unittest.TestCase):
 
     def test_rohling_vorlagen_und_eigene(self):
         """Olaf 18.11.: full area, with stacking ring, vinyl style with an inner label only – and own blanks."""
+        # Michelle's research 18.11.: only values with a source; 41 and 15/17 are no templates
         v = formate.ROHLINGE
-        self.assertEqual({(x["aussen"], x["innen"]) for k, x in v.items() if k.startswith("voll")}, {(118.0, 15.0), (118.0, 17.0), (118.0, 22.0)})
-        self.assertEqual((v["stapel-41"]["innen"], v["vinyl"]["platte"]), (41.0, True))
+        self.assertEqual({(x["innen"], x["aussen"]) for k, x in v.items() if k.startswith("voll")}, {(23.0, 118.0), (22.0, 116.0)})
+        self.assertEqual(sorted(x["innen"] for k, x in v.items() if k.startswith("ring")), [36.0, 38.0, 42.0, 44.0, 45.0])
+        self.assertEqual((v["vinyl-23-70"]["aussen"], v["vinyl-23-70"]["platte"]), (70.0, True))
+        self.assertTrue(all(x["quelle"] and "Papierprobe" in x["quelle"] for x in v.values()))
+        self.assertNotIn(41.0, [x["innen"] for x in v.values()])
+        self.assertEqual(formate.format_von({"id": "cd-disc"}).rund, (118.0, 23.0))
         f = formate.format_von({"id": "cd-disc", "masse": {"aussen": 78.5, "innen": 22.0, "platte": True}})
         self.assertEqual((f.rund, f.plattenrand), ((78.5, 22.0), 120.0))
         with tempfile.TemporaryDirectory() as d:

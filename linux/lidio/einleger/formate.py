@@ -143,22 +143,30 @@ def cd_slim():
 
 # Printable discs (card point 14): the printable ring of the usual blanks – outer 116–118 mm, inner 22 mm („hub printable“)
 # or 41 mm (stacking ring left free). Printed on the XP-7100's disc tray (CUPS: InputSlot Disc, MediaType Disc, 120×120 mm).
-QUELLE_DISC = "Angaben der üblichen bedruckbaren Rohlinge (bedruckbar Ø 116–118 mm außen, 15–22 bzw. 41 mm innen); am eigenen Rohling mit dem Probedruck auf Papier prüfen"
-DISC_AUSSEN = [118.0, 117.0, 116.0]
-DISC_INNEN = [41.0, 22.0]
-# Olaf 18.11.: „mal habe ich den vollen bereich, mal so wie jetzt, mal habe ich eine cd im schallplattenstil und nur ein
-# innerer bereich ist bedruckbar“ – blank templates; own ones are saved next to the drafts (rohlinge.json), with a source.
+# Card point 14, Michelle 18.11. (research on printable blanks, sources on the card): the printable ring per blank type.
+# 41 mm had no source and is gone; 15/17 only by hand. Each template carries its source; checked on Olaf's own blanks with
+# the paper test print.
+PRUEFEN = "; mit Papierprobe am eigenen Rohling prüfen"
+QUELLE_DISC = "Herstellerangaben bedruckbarer Rohlinge (Recherche Michelle 18.11., Quellen auf der Karte)" + PRUEFEN
 ROHLINGE = {
-    "voll-15": {"name": "Vollflächig, Innen-Ø 15", "aussen": 118.0, "innen": 15.0, "platte": False, "quelle": QUELLE_DISC},
-    "voll-17": {"name": "Vollflächig, Innen-Ø 17", "aussen": 118.0, "innen": 17.0, "platte": False, "quelle": QUELLE_DISC},
-    "voll-22": {"name": "Vollflächig, Innen-Ø 22", "aussen": 118.0, "innen": 22.0, "platte": False, "quelle": QUELLE_DISC},
-    "stapel-41": {"name": "Mit Stapelring (Innen-Ø 41)", "aussen": 118.0, "innen": 41.0, "platte": False, "quelle": QUELLE_DISC},
-    "vinyl": {"name": "Schallplatten-Stil (inneres Etikett)", "aussen": 76.0, "innen": 22.0, "platte": True,
-              "quelle": "vorläufig: übliches Etikettenfeld 70–80 mm; Olafs Rohlinge werden nachgemessen"},
+    "voll-23-118": {"name": "Vollflächig 23/118", "aussen": 118.0, "innen": 23.0, "platte": False,
+                    "quelle": "Verbatim 95252, Microboards Hub Printable" + PRUEFEN},
+    "voll-22-116": {"name": "Vollflächig 22/116", "aussen": 116.0, "innen": 22.0, "platte": False, "quelle": "Watershield" + PRUEFEN},
+    "ring-45-116": {"name": "Mit Ring 45/116", "aussen": 116.0, "innen": 45.0, "platte": False,
+                    "quelle": "Epson-Empfehlung PP-1002, Sonopress" + PRUEFEN},
+    "ring-36-116": {"name": "Mit Ring 36/116", "aussen": 116.0, "innen": 36.0, "platte": False, "quelle": "Verbatim matt (Innen 36)" + PRUEFEN},
+    "ring-38-116": {"name": "Mit Ring 38/116", "aussen": 116.0, "innen": 38.0, "platte": False, "quelle": "CMC Pro (Innen 38)" + PRUEFEN},
+    "ring-42-116": {"name": "Mit Ring 42/116", "aussen": 116.0, "innen": 42.0, "platte": False, "quelle": "Ritek (Innen 42)" + PRUEFEN},
+    "ring-44-116": {"name": "Mit Ring 44/116", "aussen": 116.0, "innen": 44.0, "platte": False, "quelle": "Taiyo Yuden (Innen 44)" + PRUEFEN},
+    "vinyl-23-70": {"name": "Vinyl-Look 23/70", "aussen": 70.0, "innen": 23.0, "platte": True,
+                    "quelle": "Verbatim „Data Vinyl Printable“ 43710 (Händler: 23–70 bzw. 23–78; 70 ist sicher)" + PRUEFEN},
+    "vinyl-23-78": {"name": "Vinyl-Look 23/78", "aussen": 78.0, "innen": 23.0, "platte": True,
+                    "quelle": "Verbatim „Data Vinyl Printable“ 43710 (Händlerangabe 23–78, nicht gesichert)" + PRUEFEN},
 }
+STANDARD_ROHLING = "voll-23-118"
 
 
-def cd_aufdruck(aussen=118.0, innen=41.0, platte=False):
+def cd_aufdruck(aussen=118.0, innen=23.0, platte=False):
     return Format(f"cd-disc-{aussen:g}-{innen:g}", f"CD-Aufdruck Ø {aussen:g}/{innen:g} mm", "cd", 120.0, 120.0,
                   [Feld("disc", 0, 0, 120, 120, "disc", "leer")], [], QUELLE_DISC, (float(aussen), float(innen)),
                   120.0 if platte else 0.0)
@@ -209,7 +217,7 @@ def format_von(d):
     """From the project's JSON: {"id": …} or {"id": "jcard-eigen", "masse": {…}}."""
     if d.get("id") in ("cd-disc",) or str(d.get("id", "")).startswith("cd-disc-"):
         m = d.get("masse") or {}
-        return cd_aufdruck(m.get("aussen", 118.0), m.get("innen", 41.0), bool(m.get("platte")))
+        return cd_aufdruck(m.get("aussen", 118.0), m.get("innen", 23.0), bool(m.get("platte")))
     if d.get("id") == "jcard-eigen":
         m = d.get("masse") or {}
         return eigene(m.get("breite", 101.6), m.get("cover", 64.92), m.get("ruecken", 12.7), m.get("klappe", 25.4), m.get("einlagen", 0))

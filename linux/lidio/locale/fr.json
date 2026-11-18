@@ -1714,11 +1714,6 @@
  "Auf die CD drucken?": "Imprimer sur le CD ?",
  "Bedruckbaren Rohling in den Disc-Halter legen und das Fach einschieben, wenn der Epson darum bittet. Vorher ein Probedruck auf Papier spart Rohlinge.": "Placez un disque imprimable dans le support et insérez le tiroir quand l’Epson le demande. Un essai sur papier d’abord épargne des disques.",
  "Dieses Teil hat keine Innenseite – es wird einseitig gedruckt.": "Cet élément n’a pas d’intérieur – il est imprimé en recto seul.",
- "Vollflächig, Innen-Ø 15": "Pleine surface, Ø int. 15",
- "Vollflächig, Innen-Ø 17": "Pleine surface, Ø int. 17",
- "Vollflächig, Innen-Ø 22": "Pleine surface, Ø int. 22",
- "Mit Stapelring (Innen-Ø 41)": "Avec anneau d’empilage (Ø int. 41)",
- "Schallplatten-Stil (inneres Etikett)": "Style vinyle (étiquette centrale)",
  "eigene Maße": "dimensions personnalisées",
  "Bedruckbar außen, Ø (mm)": "Ø extérieur imprimable (mm)",
  "Bedruckbar innen, Ø (mm)": "Ø intérieur imprimable (mm)",
@@ -1728,5 +1723,14 @@
  "Name und woher die Maße stammen (z. B. „nachgemessen am Rohling, 18.11.“).": "Nom et origine des dimensions (p. ex. « mesuré sur le disque, 18.11. »).",
  "Name, z. B. Intenso Printable": "Nom, p. ex. Intenso Printable",
  "Quelle der Maße": "Source des dimensions",
- "Rohling-Vorlage gesichert.": "Modèle de disque enregistré."
+ "Rohling-Vorlage gesichert.": "Modèle de disque enregistré.",
+ "Vollflächig 23/118": "Pleine surface 23/118",
+ "Vollflächig 22/116": "Pleine surface 22/116",
+ "Mit Ring 45/116": "Avec anneau 45/116",
+ "Mit Ring 36/116": "Avec anneau 36/116",
+ "Mit Ring 38/116": "Avec anneau 38/116",
+ "Mit Ring 42/116": "Avec anneau 42/116",
+ "Mit Ring 44/116": "Avec anneau 44/116",
+ "Vinyl-Look 23/70": "Look vinyle 23/70",
+ "Vinyl-Look 23/78": "Look vinyle 23/78"
 }
