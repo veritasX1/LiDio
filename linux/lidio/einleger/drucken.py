@@ -172,6 +172,110 @@ def rohling_merken(name, aussen, innen, platte, quelle):
     return schluessel
 
 
+# ---------- cassette labels (card points 15–17) ----------
+
+RAND_PAPIER = 10.0           # normal paper: margin around the labels
+LUECKE_PAPIER = 6.0          # and between them (room for the scissors)
+
+
+def _bibliothek(name):
+    from . import projekt
+    return os.path.join(projekt.ORDNER, name)
+
+
+def bibliothek(name):
+    """An own library ({key: entry}) – formen.json (label shapes), boegen.json (label sheets)."""
+    try:
+        with open(_bibliothek(name)) as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def bibliothek_merken(name, titel, eintrag):
+    d = bibliothek(name)
+    schluessel = "".join(c for c in titel.lower() if c.isalnum())[:32] or "eintrag"
+    d[schluessel] = {**eintrag, "name": titel}
+    os.makedirs(os.path.dirname(_bibliothek(name)), exist_ok=True)
+    with open(_bibliothek(name), "w") as f:
+        json.dump(d, f, ensure_ascii=False, indent=1)
+    return schluessel
+
+
+def bibliothek_weg(name, schluessel):
+    d = bibliothek(name)
+    if d.pop(schluessel, None) is not None:
+        with open(_bibliothek(name), "w") as f:
+            json.dump(d, f, ensure_ascii=False, indent=1)
+
+
+BOGEN_FELDER = ("spalten", "zeilen", "breite", "hoehe", "oben", "links", "abstand_x", "abstand_y")
+
+
+def bogen_gueltig(b):
+    """None when the sheet fits A4, else what is wrong (German, for the inspector)."""
+    try:
+        sp, ze = int(b["spalten"]), int(b["zeilen"])
+        rechts = b["links"] + (sp - 1) * b["abstand_x"] + b["breite"]
+        unten = b["oben"] + (ze - 1) * b["abstand_y"] + b["hoehe"]
+    except (KeyError, TypeError, ValueError):
+        return "Bogen unvollständig"
+    if sp < 1 or ze < 1 or b["breite"] <= 0 or b["hoehe"] <= 0:
+        return "Bogen leer"
+    if b["abstand_x"] < b["breite"] - 0.01 and sp > 1 or b["abstand_y"] < b["hoehe"] - 0.01 and ze > 1:
+        return "Etiketten überlappen"
+    if rechts > A4[0] + 0.01 or unten > A4[1] + 0.01:
+        return "Bogen größer als A4"
+    return None
+
+
+def etikett_plaetze(fmt, bogen=None):
+    """Top left corners (mm) of every place on one A4 sheet: on a label sheet the shape centred in each cell, on normal
+    paper as many as fit with room for cutting."""
+    if bogen:
+        dx, dy = (bogen["breite"] - fmt.breite) / 2, (bogen["hoehe"] - fmt.hoehe) / 2
+        return [(bogen["links"] + s * bogen["abstand_x"] + dx, bogen["oben"] + z * bogen["abstand_y"] + dy)
+                for z in range(int(bogen["zeilen"])) for s in range(int(bogen["spalten"]))]
+    sp = max(1, int((A4[0] - 2 * RAND_PAPIER + LUECKE_PAPIER) // (fmt.breite + LUECKE_PAPIER)))
+    ze = max(1, int((A4[1] - 2 * RAND_PAPIER + LUECKE_PAPIER) // (fmt.hoehe + LUECKE_PAPIER)))
+    x0 = (A4[0] - sp * fmt.breite - (sp - 1) * LUECKE_PAPIER) / 2
+    y0 = (A4[1] - ze * fmt.hoehe - (ze - 1) * LUECKE_PAPIER) / 2
+    return [(x0 + s * (fmt.breite + LUECKE_PAPIER), y0 + z * (fmt.hoehe + LUECKE_PAPIER)) for z in range(ze) for s in range(sp)]
+
+
+def etiketten_pdf(p, ziel, teil=0, bogen=None, start=0, kopien=1, seiten="AB", umriss=None):
+    """The labels A, B (per cassette, [kopien] cassettes) from place [start] on – a used label sheet goes on where it
+    stopped. On normal paper with the cutting line; on a label sheet without it unless asked (the sheet is pre-cut)."""
+    fmt = formate.format_von(p["teile"][teil]["format"])
+    if fmt.medium != "etikett":
+        raise ValueError("kein Etikett")
+    if bogen and bogen_gueltig(bogen):
+        raise RuntimeError(bogen_gueltig(bogen))
+    umriss = (bogen is None) if umriss is None else umriss
+    orte = etikett_plaetze(fmt, bogen)
+    folge = [s for _k in range(max(1, kopien)) for s in seiten]
+    s = cairo.PDFSurface(ziel, A4[0] * PT_JE_MM, A4[1] * PT_JE_MM)
+    s.set_metadata(cairo.PDFMetadata.TITLE, (p["inhalt"].get("titel") or "Etiketten") + " – Etiketten")
+    s.set_metadata(cairo.PDFMetadata.CREATOR, "LiDio")
+    ctx = cairo.Context(s); ctx.scale(PT_JE_MM, PT_JE_MM)
+    platz = max(0, min(int(start), len(orte) - 1))
+    seiten_n = 0
+    for seite in folge:
+        if platz >= len(orte):
+            ctx.show_page(); platz = 0
+        x, y = orte[platz]
+        ctx.save(); ctx.translate(x, y)
+        zeichnen.zeichne(ctx, p, teil, "aussen" if seite == "A" else "innen", falzlinien=False)
+        if umriss:
+            zeichnen.etikett_umriss(ctx, fmt, deutlich=True)
+        ctx.restore()
+        platz += 1
+    ctx.show_page(); seiten_n += 1
+    s.finish()
+    return ziel
+
+
 def drucker():
     """The Epson's CUPS name (or the first printer), or None."""
     try:

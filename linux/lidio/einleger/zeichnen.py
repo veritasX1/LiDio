@@ -429,6 +429,192 @@ def disc_umriss(ctx, fmt, deutlich=False):
     ctx.restore()
 
 
+def _abgerundet(ctx, x, y, w, h, r):
+    r = max(0.0, min(r, w / 2, h / 2))
+    ctx.new_sub_path()
+    ctx.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+    ctx.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+    ctx.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+    ctx.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+    ctx.close_path()
+
+
+def etikett_pfad(ctx, fmt):
+    """The label's outline with its cut-outs as holes (even-odd)."""
+    ctx.new_path()
+    _abgerundet(ctx, 0, 0, fmt.breite, fmt.hoehe, fmt.ecke)
+    for a in fmt.aussparungen:
+        if a["art"] == "loch":
+            ctx.new_sub_path(); ctx.arc(a["x"], a["y"], a["d"] / 2, 0, 2 * math.pi); ctx.close_path()
+        else:
+            _abgerundet(ctx, a["x"], a["y"], a["w"], a["h"], a.get("r", 0))
+    ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+
+
+def etikett_umriss(ctx, fmt, deutlich=False):
+    """Cutting line of the outline and the cut-outs – thin on paper, faint in the preview."""
+    ctx.save()
+    etikett_pfad(ctx, fmt)
+    ctx.set_source_rgba(0, 0, 0, 0.75 if deutlich else 0.35); ctx.set_line_width(0.15 if deutlich else 0.2)
+    if not deutlich:
+        ctx.set_dash([1.0, 0.8])
+    ctx.stroke()
+    ctx.restore()
+
+
+def scan_hintergrund(ctx, fmt):
+    """An own scan of the cassette laid under the shape (preview only) – to bring the measured shape over the real one."""
+    sc = fmt.scan or {}
+    pb = bild(sc.get("pfad"))
+    if not pb:
+        return
+    s = 25.4 / float(sc.get("dpi") or 600)
+    ctx.save()
+    ctx.translate(float(sc.get("x", 0)), float(sc.get("y", 0))); ctx.scale(s, s)
+    from gi.repository import Gdk
+    Gdk.cairo_set_source_pixbuf(ctx, pb, 0, 0); ctx.paint_with_alpha(float(sc.get("deckkraft", 0.5)))
+    ctx.restore()
+
+
+def _einpassen(ctx, text, schrift, pt, w, h, fett=False, min_pt=4.0):
+    """A one-line layout shrunk until it fits (w, h)."""
+    while True:
+        lay = _layout(ctx, text, schrift, pt, fett=fett)
+        lw, lh = _groesse(lay)
+        if (lw <= w and lh <= h) or pt <= min_pt:
+            return lay, lw, lh
+        pt -= 0.25
+
+
+def _etikett(ctx, p, g, fmt, seite):
+    """Card points 15–17: the label of side [seite] (A/B) – side letter, title and artist, the side's track list around
+    the window and the spool holes; a narrow strip gets one line."""
+    inhalt = p["inhalt"]
+    e = {**projekt.GESTALTUNG["etikett"], **(g.get("etikett") or {})}
+    w, h = fmt.breite, fmt.hoehe
+    ctx.save()
+    etikett_pfad(ctx, fmt); ctx.clip()
+    ctx.set_source_rgba(*farbe(g["papier"])); ctx.paint()
+    pb = bild(inhalt.get("cover")) if e.get("cover") else None
+    if pb:
+        s = max(w / pb.get_width(), h / pb.get_height())
+        ctx.save(); ctx.translate((w - pb.get_width() * s) / 2, (h - pb.get_height() * s) / 2); ctx.scale(s, s)
+        from gi.repository import Gdk
+        Gdk.cairo_set_source_pixbuf(ctx, pb, 0, 0); ctx.paint(); ctx.restore()
+        ctx.set_source_rgba(0, 0, 0, 0.4); ctx.paint()
+    rgba = (1, 1, 1, 1) if pb else farbe(g["schriftfarbe"])
+    titel = inhalt.get("titel") or ""
+    wer = inhalt.get("interpret") or ""
+    rand = 2.0 if h < 20 else 3.0
+    if h < 20:
+        # the narrow strip: „A  Title – Artist“ on one line
+        text = " – ".join(x for x in (titel, wer) if x)
+        lay, lw, lh = _einpassen(ctx, (f"{seite}   " if e.get("buchstabe") else "") + text, g["schrift"], 10, w - 2 * rand, h - 1, fett=True)
+        ctx.set_source_rgba(*rgba); ctx.move_to(rand, (h - lh) / 2); PangoCairo.show_layout(ctx, lay)
+        ctx.restore()
+        return
+    x = rand
+    if e.get("buchstabe"):
+        lay, lw, lh = _einpassen(ctx, seite, g["schrift"], 22, 12, 12, fett=True)
+        ctx.set_source_rgba(*rgba); ctx.move_to(x, rand - 1); PangoCairo.show_layout(ctx, lay)
+        x += lw + 2.5
+    band = inhalt.get("band") or ""
+    bl = _layout(ctx, band, g["schrift"], 6, fett=True) if band else None
+    bw = _groesse(bl)[0] + 2 if bl else 0
+    t_lay, _tw, th = _einpassen(ctx, titel, g["schrift"], 11, w - x - rand - bw, 6, fett=True)
+    i_lay, _iw, ih = _einpassen(ctx, wer, g["schrift"], 8, w - x - rand - bw, 4.5)
+    ctx.set_source_rgba(*rgba)
+    ctx.move_to(x, rand); PangoCairo.show_layout(ctx, t_lay)
+    ctx.move_to(x, rand + th); PangoCairo.show_layout(ctx, i_lay)
+    if bl:
+        ctx.move_to(w - rand - _groesse(bl)[0], rand); PangoCairo.show_layout(ctx, bl)
+    oben = rand + th + ih + 1.5
+    titel_der_seite = inhalt["seiten"].get(seite) or []
+    if e.get("liste") and titel_der_seite and h - oben > 6:
+        zeiten = (g.get("klappe") or {}).get("zeiten", True)
+        zeilen = []
+        for n, x in enumerate(titel_der_seite, 1):
+            z = f"{n}. {x.get('titel', '')}"
+            if x.get("interpret") and x.get("interpret") != inhalt.get("interpret"):
+                z += f" – {x['interpret']}"
+            zeilen.append((z, projekt.mmss(x["dauer"]) if zeiten and x.get("dauer") else ""))
+        streifen = [(a + oben, b + oben) for a, b in _streifen(h - oben - 1.5, [(a - oben, b - oben) for a, b in formate.aussparung_baender(fmt)])]
+        _etikett_ergebnis["passt"] = _liste_in_streifen(ctx, zeilen, g["schrift"], rgba, w, streifen, rand)
+    ctx.restore()
+
+
+def _liste_in_streifen(ctx, zeilen, schrift, rgba, w, streifen, rand, start_pt=7.0, min_pt=4.0):
+    """The label's track list in the free strips above and below the window/holes, in 1–3 columns, reading order strip by
+    strip and column by column – the largest size at which every title fits on one line. True when everything fit."""
+    streifen = [s for s in streifen if s[1] - s[0] >= 2]
+    pt = start_pt
+    while pt >= min_pt:
+        zh = _groesse(_layout(ctx, "Ag", schrift, pt))[1]
+        for spalten in (1, 2, 3):
+            sw = (w - 2 * rand - (spalten - 1) * 2.5) / spalten
+            platz = sum(int((b - a) // zh) for a, b in streifen) * spalten
+            if platz < len(zeilen):
+                continue
+            if any(_groesse(_layout(ctx, z + (" " + d if d else ""), schrift, pt))[0] > sw for z, d in zeilen):
+                continue
+            rest = list(zeilen)
+            ctx.set_source_rgba(*rgba)
+            for a, b in streifen:
+                reihen = int((b - a) // zh)
+                for sp in range(spalten):
+                    x = rand + sp * (sw + 2.5)
+                    for r in range(reihen):
+                        if not rest:
+                            return True
+                        z, d = rest.pop(0)
+                        lay = _layout(ctx, z, schrift, pt)
+                        ctx.move_to(x, a + r * zh); PangoCairo.show_layout(ctx, lay)
+                        if d:
+                            dl = _layout(ctx, d, schrift, pt)
+                            ctx.move_to(x + sw - _groesse(dl)[0], a + r * zh); PangoCairo.show_layout(ctx, dl)
+            return True
+        pt -= 0.25
+    # does not fit: as many as fit at the smallest size, the last line „…“ (the editor says so)
+    zh = _groesse(_layout(ctx, "Ag", schrift, min_pt))[1]
+    sw = (w - 2 * rand - 5) / 3
+    rest = list(zeilen)
+    ctx.set_source_rgba(*rgba)
+    for a, b in streifen:
+        reihen = int((b - a) // zh)
+        for sp in range(3):
+            for r in range(reihen):
+                if not rest:
+                    return False
+                z, d = rest.pop(0)
+                lay = _layout(ctx, z if rest else "…", schrift, min_pt, breite=sw)
+                lay.set_ellipsize(Pango.EllipsizeMode.END)
+                ctx.move_to(rand + sp * (sw + 2.5), a + r * zh); PangoCairo.show_layout(ctx, lay)
+    return False
+
+
+def etikett_ueberlauf(p, teil=0):
+    """True when the longer side's list does not fit its label (for a hint in the editor)."""
+    t = p["teile"][teil]
+    fmt = formate.format_von(t["format"])
+    if fmt.medium != "etikett":
+        return False
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, 4, 4)
+    ok = True
+    for seite in ("A", "B"):
+        if not p["inhalt"]["seiten"].get(seite):
+            continue
+        ctx = cairo.Context(s)
+        ctx.push_group()
+        _etikett_ergebnis.clear()
+        _etikett(ctx, p, t["gestaltung"], fmt, seite)
+        ctx.pop_group()
+        ok = ok and _etikett_ergebnis.get("passt", True)
+    return not ok
+
+
+_etikett_ergebnis = {}
+
+
 def _rolle(ctx, p, g, rolle, w, h, gesperrt=(), innen=False, kassette=True):
     if rolle == "cover":
         _cover(ctx, p, g, w, h, kassette)
@@ -449,6 +635,18 @@ def zeichne(ctx, p, teil=0, seite="aussen", falzlinien=True):
     g = t["gestaltung"]
     w, hoehe = fmt.breite, fmt.hoehe
     ctx.save()
+    if fmt.medium == "etikett":
+        # labels: the preview's „Außen/Innen“ is side A/B; a label has no back
+        if falzlinien and fmt.scan:
+            scan_hintergrund(ctx, fmt)
+        _etikett(ctx, p, g, fmt, "A" if seite == "aussen" else "B")
+        for feld in g.get("felder", []):
+            if feld.get("seite", "aussen") == seite:
+                ctx.save(); etikett_pfad(ctx, fmt); ctx.clip(); _feld(ctx, feld, g); ctx.restore()
+        if falzlinien:
+            etikett_umriss(ctx, fmt)
+        ctx.restore()
+        return fmt
     if not fmt.rund:
         ctx.set_source_rgba(*farbe(g["papier"])); ctx.rectangle(0, 0, w, hoehe); ctx.fill()
     for f in fmt.felder:
@@ -500,6 +698,8 @@ def hat_innen(p, teil=0):
     """Does the part print anything on the back? (Michelle 18.11.: the inlay's back is empty – then one side only.)"""
     t = p["teile"][teil]
     fmt = formate.format_von(t["format"])
+    if fmt.medium == "etikett":
+        return False
     return any(f.innen != "leer" for f in fmt.felder) or any(x.get("seite") == "innen" for x in t["gestaltung"].get("felder", []))
 
 

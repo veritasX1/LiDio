@@ -25,7 +25,10 @@ def format_name(i):
             "jcard-lang-2": _("J-Card + 2 Einlagen"), "jcard-kurz-1": _("J-Card, kurze Klappe + 1 Einlage"),
             "jcard-kurz-2": _("J-Card, kurze Klappe + 2 Einlagen"), "jcard-eigen": _("J-Card, eigene Maße"),
             "cd-booklet-1": _("CD-Booklet, ein Blatt"), "cd-booklet-2": _("CD-Booklet, gefaltet (4 Seiten)"),
-            "cd-inlay": _("CD-Inlay (Rückseite)"), "cd-slim": _("CD-Slimcase (Vorderseite)"), "cd-disc": _("CD-Aufdruck (Disc-Fach)")}.get(i, i)
+            "cd-inlay": _("CD-Inlay (Rückseite)"), "cd-slim": _("CD-Slimcase (Vorderseite)"), "cd-disc": _("CD-Aufdruck (Disc-Fach)"),
+            "etikett-streifen": _("Etikett, schmaler Streifen"), "etikett-voll": _("Etikett, vollflächig"),
+            "etikett-fenster": _("Etikett mit Fenster"), "etikett-spulen": _("Etikett mit Spulenlöchern"),
+            "etikett-eigen": _("Etikett, eigene Form")}.get(i, i)
 EINRASTEN_MM = 1.5
 
 
@@ -109,8 +112,10 @@ class Editor(Adw.Window):
         kopf.pack_start(self.k_zurueck); kopf.pack_start(self.k_vor)
         # „Karte drehen“: outside / inside
         seiten = Adw.ToggleGroup()
+        self.seiten_toggles = {}
         for name, text in (("aussen", _("Außen")), ("innen", _("Innen"))):
-            seiten.add(Adw.Toggle(name=name, label=text))
+            self.seiten_toggles[name] = Adw.Toggle(name=name, label=text)
+            seiten.add(self.seiten_toggles[name])
         seiten.set_active_name("aussen")
         seiten.connect("notify::active-name", lambda g, *_a: (setattr(self, "seite", g.get_active_name()), setattr(self, "auswahl", None),
                                                                self.flaeche.queue_draw(), self._feld_inspektor()))
@@ -201,7 +206,14 @@ class Editor(Adw.Window):
                 r = Adw.SpinRow.new_with_range(5, 250, 0.1); r.set_digits(1); r.set_title(titel); r.set_value(m.get(schluessel, wert))
                 r.connect("notify::value", lambda r, *_a, s=schluessel: self.aendern(lambda: m.__setitem__(s, round(r.get_value(), 1))))
                 gr.add(r)
+        if aktuell == "etikett-eigen":
+            self._etikett_form(gr, self.p["teile"][self.teil]["format"].setdefault("masse", {}), fmt)
         gr.add(Adw.ActionRow(title=_("Größe"), subtitle=f"{fmt.breite:.1f} × {fmt.hoehe:.1f} mm"))
+        # labels: the preview's two sides are the cassette's sides A and B
+        etikett = fmt.medium == "etikett"
+        if hasattr(self, "seiten_toggles"):
+            self.seiten_toggles["aussen"].set_label(_("Seite A") if etikett else _("Außen"))
+            self.seiten_toggles["innen"].set_label(_("Seite B") if etikett else _("Innen"))
         # The case: holes for its pins (own values) – only cassettes with a flap
         teil = self.p["teile"][self.teil]
         rollen = {f.rolle for f in fmt.felder} | {f.innen for f in fmt.felder}
@@ -273,9 +285,16 @@ class Editor(Adw.Window):
         self._farbe(gr, _("Textfarbe"), r, "farbe")
         self._farbe(gr, _("Hintergrund"), r, "hintergrund")
 
+        if fmt.medium == "etikett":
+            gr = self._gruppe(_("Etikett"), _("Seite A und B je ein Etikett; die Titelliste läuft um Fenster und Spulenlöcher herum."))
+            e = g.setdefault("etikett", dict(projekt.GESTALTUNG["etikett"]))
+            self._schalter(gr, _("Seitenbuchstabe A/B"), e, "buchstabe")
+            self._schalter(gr, _("Titelliste der Seite"), e, "liste")
+            self._schalter(gr, _("Cover als Hintergrund"), e, "cover")
         gr = self._gruppe(_("Titelliste") if fmt.medium != "kassette" else _("Klappe und Rückseite"))
         k = g["klappe"]
-        self._wahl(gr, _("Anordnung"), [("spalten", _("Spalten A | B")), ("fliesstext", _("Fließtext"))], k, "layout")
+        if fmt.medium != "etikett":
+            self._wahl(gr, _("Anordnung"), [("spalten", _("Spalten A | B")), ("fliesstext", _("Fließtext"))], k, "layout")
         self._schalter(gr, _("Zeiten"), k, "zeiten")
         self.ueberlauf_zeile = Adw.ActionRow(title=_("Die Titelliste passt nicht ganz"), subtitle=_("Fließtext, ohne Zeiten oder eine größere Vorlage wählen"),
                                              css_classes=["error"], visible=False)
@@ -306,6 +325,10 @@ class Editor(Adw.Window):
 
         if fmt.rund:
             self._disc_gruppe(fmt)
+            return
+        if fmt.medium == "etikett":
+            self._etikett_druck(fmt)
+            self._ueberlauf()
             return
         gr = self._gruppe(_("Drucken"))
         self.je_blatt = Adw.ComboRow(title=_("Karten je A4-Blatt"), model=Gtk.StringList.new(["1", "2"]))
@@ -371,6 +394,174 @@ class Editor(Adw.Window):
             gr.add(r); self.disc_versatz.append(r)
         for titel, papier in ((_("Probedruck auf Papier"), True), (_("Auf die CD drucken …"), False)):
             b = Adw.ButtonRow(title=titel); b.connect("activated", lambda *_a, pa=papier: self._disc_drucken(pa)); gr.add(b)
+
+    # ---------- cassette labels (card points 15–17) ----------
+
+    def _etikett_form(self, gr, m, fmt):
+        """An own shape by measurement: size, corners, window, spool holes, an own scan beneath – and the shape library."""
+        formen = drucken.bibliothek("formen.json")
+        if formen:
+            ids = list(formen)
+            r = Adw.ComboRow(title=_("Aus der Formenbibliothek"), model=Gtk.StringList.new(["–"] + [formen[i].get("name", i) for i in ids]))
+            r.set_selected(ids.index(m["bibliothek"]) + 1 if m.get("bibliothek") in ids else 0)
+
+            def nehmen(r, *_a):
+                if r.get_selected() > 0:
+                    i = ids[r.get_selected() - 1]
+                    self.aendern(lambda: (m.clear(), m.update(copy.deepcopy(formen[i])), m.__setitem__("bibliothek", i)), True)
+            r.connect("notify::selected", nehmen)
+            gr.add(r)
+        std = formate.ETIKETT_STANDARD
+
+        def spin(titel, d, schluessel, wert, lo=0.0, hi=200.0):
+            r = Adw.SpinRow.new_with_range(lo, hi, 0.1); r.set_digits(1); r.set_title(titel); r.set_value(float(d.get(schluessel, wert)))
+            r.connect("notify::value", lambda r, *_a: self.aendern(lambda: (d.__setitem__(schluessel, round(r.get_value(), 1)), m.pop("bibliothek", None))))
+            gr.add(r)
+        spin(_("Breite (mm)"), m, "breite", std["breite"], 10, 200)
+        spin(_("Höhe (mm)"), m, "hoehe", std["hoehe"], 5, 200)
+        spin(_("Eckradius (mm)"), m, "ecke", std["ecke"], 0, 20)
+        for schluessel, titel, felder in (("fenster", _("Fenster"), (("w", _("Fenster Breite (mm)")), ("h", _("Fenster Höhe (mm)")),
+                                                                   ("r", _("Fenster Eckradius (mm)")), ("y", _("Fenster ab Oberkante (mm)")))),
+                                          ("loecher", _("Spulenlöcher"), (("abstand", _("Löcher Mitte–Mitte (mm)")), ("d", _("Loch-Ø (mm)")),
+                                                                          ("y", _("Lochmitte ab Oberkante (mm)"))))):
+            an = bool(m.get(schluessel))
+            s = Adw.SwitchRow(title=titel, active=an)
+            s.connect("notify::active", lambda s, *_a, k=schluessel: self.aendern(
+                lambda: (m.__setitem__(k, dict(std[k]) if s.get_active() else None), m.pop("bibliothek", None)), True))
+            gr.add(s)
+            if an:
+                for k2, t2 in felder:
+                    spin(t2, m[schluessel], k2, std[schluessel][k2])
+        # own scan beneath (preview only)
+        sc = m.get("scan") or {}
+        scan = Adw.ActionRow(title=_("Scan als Hintergrund"), subtitle=os.path.basename(sc.get("pfad") or "") or _("Keiner – Kassette auf dem Scannerglas scannen"),
+                             activatable=True, subtitle_lines=0)
+        scan.add_suffix(Gtk.Image.new_from_icon_name("document-open-symbolic"))
+        scan.connect("activated", lambda *_a: self._bild_waehlen(lambda pfad: self.aendern(
+            lambda: m.__setitem__("scan", {"pfad": pfad, "dpi": sc.get("dpi", 600), "x": 0.0, "y": 0.0, "deckkraft": 0.5}), True)))
+        gr.add(scan)
+        if sc.get("pfad"):
+            r = Adw.SpinRow.new_with_range(72, 2400, 1); r.set_title(_("Auflösung des Scans (dpi)")); r.set_value(float(sc.get("dpi", 600)))
+            r.connect("notify::value", lambda r, *_a: self.aendern(lambda: sc.__setitem__("dpi", int(r.get_value()))))
+            gr.add(r)
+            for k2, t2 in (("x", _("Scan verschieben x (mm)")), ("y", _("Scan verschieben y (mm)"))):
+                r = Adw.SpinRow.new_with_range(-150, 150, 0.1); r.set_digits(1); r.set_title(t2); r.set_value(float(sc.get(k2, 0)))
+                r.connect("notify::value", lambda r, *_a, k=k2: self.aendern(lambda: sc.__setitem__(k, round(r.get_value(), 1))))
+                gr.add(r)
+            r = Adw.SpinRow.new_with_range(0.1, 1, 0.05); r.set_digits(2); r.set_title(_("Deckkraft des Scans")); r.set_value(float(sc.get("deckkraft", 0.5)))
+            r.connect("notify::value", lambda r, *_a: self.aendern(lambda: sc.__setitem__("deckkraft", round(r.get_value(), 2))))
+            gr.add(r)
+            weg = Adw.ButtonRow(title=_("Scan entfernen"))
+            weg.connect("activated", lambda *_a: self.aendern(lambda: m.pop("scan", None), True))
+            gr.add(weg)
+        sichern = Adw.ButtonRow(title=_("In die Formenbibliothek sichern …"))
+        sichern.connect("activated", lambda *_a: self._bibliothek_sichern("formen.json", m, _("Form sichern"),
+                                                                         _("Name, z. B. TDK SA-90, und woher die Maße stammen."), True))
+        gr.add(sichern)
+
+    def _bibliothek_sichern(self, datei, eintrag, titel, text, mit_quelle):
+        d = Adw.AlertDialog(heading=titel, body=text)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        name = Gtk.Entry(placeholder_text=_("Name"), text=eintrag.get("name") or "")
+        quelle = Gtk.Entry(placeholder_text=_("Quelle der Maße"), text=eintrag.get("quelle") or "")
+        box.append(name)
+        if mit_quelle:
+            box.append(quelle)
+        d.set_extra_child(box)
+        d.add_response("nein", _("Abbrechen")); d.add_response("ja", _("Sichern"))
+        d.set_response_appearance("ja", Adw.ResponseAppearance.SUGGESTED)
+
+        def antwort(_d, r):
+            if r != "ja" or not name.get_text().strip():
+                return
+            neu = {k: v for k, v in eintrag.items() if k != "bibliothek"}
+            if mit_quelle:
+                neu["quelle"] = quelle.get_text().strip() or _("eigene Maße")
+            i = drucken.bibliothek_merken(datei, name.get_text().strip(), neu)
+            if datei == "formen.json":
+                self.aendern(lambda: eintrag.update({"name": name.get_text().strip(), "quelle": neu.get("quelle"), "bibliothek": i}), True)
+            else:
+                self.etikett_druck_wahl["bogen"] = i
+                GLib.idle_add(lambda: (self._fuellen(), False)[-1])
+            self._toast(_("Gesichert."))
+        d.connect("response", antwort)
+        d.present(self)
+
+    def _etikett_druck(self, fmt):
+        """Normal paper with cutting lines, or an A4 label sheet (own grid, saved) from a free starting place."""
+        w = getattr(self, "etikett_druck_wahl", None)
+        if w is None:
+            w = self.etikett_druck_wahl = {"bogen": "papier", "start": 1, "kopien": 1, "seiten": "AB", "umriss": False,
+                                           "eigen": {"spalten": 2, "zeilen": 5, "breite": 95.0, "hoehe": 57.0, "oben": 6.0, "links": 8.0,
+                                                     "abstand_x": 99.0, "abstand_y": 57.0}}
+        boegen = drucken.bibliothek("boegen.json")
+        ids = ["papier"] + list(boegen) + ["eigen"]
+        namen = [_("Normalpapier (mit Schnittlinien)")] + [boegen[i].get("name", i) for i in boegen] + [_("Eigener Etikettenbogen")]
+        gr = self._gruppe(_("Drucken"), _("Bei einem angebrochenen Bogen den ersten freien Platz wählen – gezählt zeilenweise von links oben."))
+        r = Adw.ComboRow(title=_("Papier"), model=Gtk.StringList.new(namen))
+        r.set_selected(ids.index(w["bogen"]) if w["bogen"] in ids else 0)
+        r.connect("notify::selected", lambda r, *_a: (w.__setitem__("bogen", ids[r.get_selected()]), GLib.idle_add(lambda: (self._fuellen(), False)[-1])))
+        gr.add(r)
+        bogen = self._etikett_bogen()
+        if w["bogen"] == "eigen":
+            b = w["eigen"]
+            for k, titel in (("spalten", _("Spalten")), ("zeilen", _("Zeilen")), ("breite", _("Etikett Breite (mm)")), ("hoehe", _("Etikett Höhe (mm)")),
+                             ("oben", _("Rand oben (mm)")), ("links", _("Rand links (mm)")), ("abstand_x", _("Abstand Mitte–Mitte waagerecht (mm)")),
+                             ("abstand_y", _("Abstand Mitte–Mitte senkrecht (mm)"))):
+                ganz = k in ("spalten", "zeilen")
+                s = Adw.SpinRow.new_with_range(1 if ganz else 0, 20 if ganz else 297, 1 if ganz else 0.1)
+                s.set_digits(0 if ganz else 1); s.set_title(titel); s.set_value(float(b[k]))
+                s.connect("notify::value", lambda s, *_a, k=k, ganz=ganz: (b.__setitem__(k, int(s.get_value()) if ganz else round(s.get_value(), 1)),
+                                                                          self._bogen_pruefen()))
+                gr.add(s)
+            self.bogen_fehler = Adw.ActionRow(title="", css_classes=["error"], visible=False)
+            gr.add(self.bogen_fehler)
+            self._bogen_pruefen()
+            sichern = Adw.ButtonRow(title=_("Bogen sichern …"))
+            sichern.connect("activated", lambda *_a: self._bibliothek_sichern("boegen.json", dict(b), _("Bogen sichern"),
+                                                                             _("Name, z. B. der Hersteller und die Artikelnummer des Bogens."), False))
+            gr.add(sichern)
+        elif w["bogen"] in boegen:
+            weg = Adw.ButtonRow(title=_("Diesen Bogen aus der Liste entfernen"))
+            weg.connect("activated", lambda *_a: (drucken.bibliothek_weg("boegen.json", w["bogen"]), w.__setitem__("bogen", "papier"),
+                                                  GLib.idle_add(lambda: (self._fuellen(), False)[-1])))
+            gr.add(weg)
+        plaetze = len(drucken.etikett_plaetze(fmt, bogen))
+        if bogen and (bogen["breite"] < fmt.breite - 0.05 or bogen["hoehe"] < fmt.hoehe - 0.05):
+            gr.add(Adw.ActionRow(title=_("Die Form ist größer als ein Etikett des Bogens."), css_classes=["error"]))
+        start = Adw.SpinRow.new_with_range(1, max(1, plaetze), 1); start.set_title(_("Erster freier Platz"))
+        start.set_subtitle(_("{n} Plätze je Blatt", n=plaetze)); start.set_value(min(w["start"], plaetze))
+        start.connect("notify::value", lambda s, *_a: w.__setitem__("start", int(s.get_value())))
+        gr.add(start)
+        kopien = Adw.SpinRow.new_with_range(1, 50, 1); kopien.set_title(_("Kassetten")); kopien.set_value(w["kopien"])
+        kopien.connect("notify::value", lambda s, *_a: w.__setitem__("kopien", int(s.get_value())))
+        gr.add(kopien)
+        self._wahl(gr, _("Seiten"), [("AB", _("A und B")), ("A", _("Nur A")), ("B", _("Nur B"))], w, "seiten")
+        if w["bogen"] != "papier":
+            self._schalter(gr, _("Umriss mitdrucken (zum Nachschneiden)"), w, "umriss")
+
+    def _bogen_pruefen(self):
+        if hasattr(self, "bogen_fehler"):
+            f = drucken.bogen_gueltig(self.etikett_druck_wahl["eigen"])
+            self.bogen_fehler.set_visible(bool(f))
+            # the four texts of drucken.bogen_gueltig, so the catalogue knows them
+            texte = {"Bogen unvollständig": _("Bogen unvollständig"), "Bogen leer": _("Bogen leer"),
+                     "Etiketten überlappen": _("Etiketten überlappen"), "Bogen größer als A4": _("Bogen größer als A4")}
+            self.bogen_fehler.set_title(texte.get(f, f or ""))
+
+    def _etikett_bogen(self):
+        w = getattr(self, "etikett_druck_wahl", None) or {"bogen": "papier"}
+        if w["bogen"] == "papier":
+            return None
+        if w["bogen"] == "eigen":
+            return w["eigen"]
+        return drucken.bibliothek("boegen.json").get(w["bogen"])
+
+    def _etiketten_pdf(self, ziel):
+        w = self.etikett_druck_wahl
+        bogen = self._etikett_bogen()
+        return drucken.etiketten_pdf(self.p, ziel, self.teil, bogen, w["start"] - 1, w["kopien"], w["seiten"],
+                                     None if bogen is None else w["umriss"])
 
     def _rohling_sichern(self, m):
         d = Adw.AlertDialog(heading=_("Eigene Rohling-Vorlage"), body=_("Name und woher die Maße stammen (z. B. „nachgemessen am Rohling, 18.11.“)."))
@@ -448,6 +639,11 @@ class Editor(Adw.Window):
 
     def _ueberlauf(self):
         fmt = formate.format_von(self.p["teile"][self.teil]["format"])
+        if fmt.medium == "etikett":
+            if hasattr(self, "ueberlauf_zeile"):
+                self.ueberlauf_zeile.set_visible(zeichnen.etikett_ueberlauf(self.p, self.teil))
+            self.hinweis.set_label(_("{breite} × {hoehe} mm · gestrichelt: Umriss und Aussparungen", breite=f"{fmt.breite:.1f}", hoehe=f"{fmt.hoehe:.1f}"))
+            return
         liste = next((f for f in fmt.felder if f.rolle == "liste"), None)
         if hasattr(self, "ueberlauf_zeile") and liste is None:
             self.ueberlauf_zeile.set_visible(False)
@@ -597,6 +793,9 @@ class Editor(Adw.Window):
         if fmt.rund:
             import math
             ctx.set_source_rgba(0, 0, 0, 0.18); ctx.arc(fmt.breite * s / 2 + 2, fmt.hoehe * s / 2 + 3, fmt.rund[0] * s / 2, 0, 2 * math.pi); ctx.fill()
+        elif fmt.medium == "etikett":
+            ctx.save(); ctx.translate(2, 3); ctx.scale(s, s); zeichnen.etikett_pfad(ctx, fmt)
+            ctx.set_source_rgba(0, 0, 0, 0.18); ctx.fill(); ctx.restore()
         else:
             ctx.set_source_rgba(0, 0, 0, 0.18); ctx.rectangle(2, 3, fmt.breite * s, fmt.hoehe * s); ctx.fill()
         ctx.scale(s, s)
@@ -729,8 +928,17 @@ class Editor(Adw.Window):
                 ziel = d.save_finish(res).get_path()
             except GLib.Error:
                 return
-            drucken.pdf(self.p, ziel, self.teil, 2 if self.je_blatt.get_selected() else 1, self.beidseitig.get_active(),
-                            rueck_versatz=(self.versatz[0].get_value(), self.versatz[1].get_value()))
+            fmt = formate.format_von(self.p["teile"][self.teil]["format"])
+            try:
+                if fmt.medium == "etikett":
+                    self._etiketten_pdf(ziel)
+                elif fmt.rund:
+                    drucken.disc_pdf(self.p, ziel, self.teil, False, (self.disc_versatz[0].get_value(), self.disc_versatz[1].get_value()))
+                else:
+                    drucken.pdf(self.p, ziel, self.teil, 2 if self.je_blatt.get_selected() else 1, self.beidseitig.get_active(),
+                                rueck_versatz=(self.versatz[0].get_value(), self.versatz[1].get_value()))
+            except RuntimeError as e:
+                self._toast(str(e)); return
             self._toast(_("PDF gesichert: {name}", name=os.path.basename(ziel)))
         Gtk.FileDialog(title=_("Als PDF sichern"), initial_name=name).save(self, None, fertig)
 
@@ -770,6 +978,8 @@ class Editor(Adw.Window):
         fmt = formate.format_von(self.p["teile"][self.teil]["format"])
         if fmt.rund:
             self._disc_drucken(False); return
+        if fmt.medium == "etikett":
+            self._etiketten_drucken(); return
         name = drucken.drucker()
         d = Adw.AlertDialog(heading=_("Einleger drucken?"),
                             body=_("Auf „{drucker}“ in echter Größe (100 %, ohne Anpassen), A4. Beim Beidseitig-Druck wendet der Drucker an der kurzen Kante. "
@@ -792,6 +1002,36 @@ class Editor(Adw.Window):
                 self._toast(str(e))
         d.connect("response", antwort)
         d.present(self)
+
+
+def _etiketten_drucken_impl(self):
+    name = drucken.drucker()
+    bogen = self._etikett_bogen()
+    d = Adw.AlertDialog(heading=_("Etiketten drucken?"),
+                        body=(_("Auf „{drucker}“ in echter Größe auf Normalpapier – danach an den Schnittlinien ausschneiden.", drucker=name or "–")
+                              if bogen is None else
+                              _("Auf „{drucker}“ in echter Größe auf den Etikettenbogen, ab Platz {n}. Tipp: zuerst auf Normalpapier drucken und gegen den Bogen ans Licht halten.",
+                                drucker=name or "–", n=self.etikett_druck_wahl["start"])))
+    d.add_response("nein", _("Abbrechen")); d.add_response("ja", _("Drucken"))
+    d.set_response_appearance("ja", Adw.ResponseAppearance.SUGGESTED)
+    if not name:
+        d.set_body(_("Kein Drucker gefunden.")); d.set_response_enabled("ja", False)
+
+    def antwort(_d, r):
+        if r != "ja":
+            return
+        ziel = os.path.join(tempfile.gettempdir(), f"lidio-etiketten-{self.p['id']}.pdf")
+        try:
+            self._etiketten_pdf(ziel)
+            drucken.drucken(ziel, name, False)
+            self._toast(_("An den Drucker geschickt."))
+        except RuntimeError as e:
+            self._toast(str(e))
+    d.connect("response", antwort)
+    d.present(self)
+
+
+Editor._etiketten_drucken = _etiketten_drucken_impl
 
 
 def oeffnen(eltern, p=None, datei=None):

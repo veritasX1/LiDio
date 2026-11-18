@@ -44,6 +44,9 @@ class Format:
     quelle: str = ""
     rund: tuple | None = None                           # disc print: (outer Ø, inner Ø) in mm, centred on the card
     plattenrand: float = 0.0                            # vinyl-style blank: the disc's own edge, drawn thin on the test print
+    ecke: float = 0.0                                   # label: corner radius of the outline
+    aussparungen: list = field(default_factory=list)    # label: [{"art": "fenster", x, y, w, h, r} | {"art": "loch", x, y, d}]
+    scan: dict | None = None                            # label: own scan as background {"pfad", "dpi", "x", "y"} (preview only)
 
     @property
     def gedreht(self):
@@ -172,6 +175,53 @@ def cd_aufdruck(aussen=118.0, innen=23.0, platte=False):
                   120.0 if platte else 0.0)
 
 
+# Cassette labels (card points 15–17): an outline with round corners and cut-outs (window, spool holes), in mm. The makers'
+# sizes (TDK, Maxell, Sony, BASF) are not measured yet – these generic shapes are marked „vorläufig“ until Michelle's scans
+# of Olaf's cassettes; own shapes by measurement (with an own scan as background) go into the shape library (formen.json).
+QUELLE_ETIKETT = "vorläufig: allgemeine Kassetten-Etiketten (Schale 100 × 63 mm, Spulen 42,6 mm Mitte–Mitte wie an Olafs Gallun-Hülle gemessen); nachmessen an Olafs Kassetten"
+ETIKETT_STANDARD = {"breite": 89.0, "hoehe": 55.0, "ecke": 2.0,
+                    "fenster": {"w": 34.0, "h": 13.0, "r": 2.0, "y": 27.0},
+                    "loecher": {"abstand": 42.6, "d": 14.0, "y": 33.5}}
+
+
+def etikett(id_, name, m, quelle=QUELLE_ETIKETT):
+    """A label from its sizes: breite, hoehe, ecke, optional fenster {w, h, r, y (top)} and loecher {abstand, d, y (centre)}
+    – both centred left↔right."""
+    b, h = float(m.get("breite", 89.0)), float(m.get("hoehe", 55.0))
+    aus = []
+    fe = m.get("fenster")
+    if fe and fe.get("w") and fe.get("h"):
+        aus.append({"art": "fenster", "x": (b - fe["w"]) / 2, "y": float(fe.get("y", 0)), "w": float(fe["w"]), "h": float(fe["h"]),
+                    "r": float(fe.get("r", 0))})
+    lo = m.get("loecher")
+    if lo and lo.get("d"):
+        for dx in (-lo.get("abstand", 42.6) / 2, lo.get("abstand", 42.6) / 2):
+            aus.append({"art": "loch", "x": b / 2 + dx, "y": float(lo.get("y", h / 2)), "d": float(lo["d"])})
+    return Format(id_, name, "etikett", b, h, [Feld("etikett", 0, 0, b, h, "etikett", "leer")], [], quelle,
+                  ecke=float(m.get("ecke", 0)), aussparungen=aus, scan=m.get("scan"))
+
+
+def etikett_vorlagen():
+    s = ETIKETT_STANDARD
+    return {
+        "etikett-streifen": etikett("etikett-streifen", "Etikett, schmaler Streifen", {"breite": 88.0, "hoehe": 11.0, "ecke": 1.0}),
+        "etikett-voll": etikett("etikett-voll", "Etikett, vollflächig", {k: s[k] for k in ("breite", "hoehe", "ecke")}),
+        "etikett-fenster": etikett("etikett-fenster", "Etikett mit Fenster", {**{k: s[k] for k in ("breite", "hoehe", "ecke")}, "fenster": s["fenster"]}),
+        "etikett-spulen": etikett("etikett-spulen", "Etikett mit Spulenlöchern", {**{k: s[k] for k in ("breite", "hoehe", "ecke")}, "loecher": s["loecher"]}),
+    }
+
+
+def aussparung_baender(fmt, rand=1.5):
+    """Bands (y0, y1) the cut-outs block – the track list keeps clear of them."""
+    aus = []
+    for a in fmt.aussparungen:
+        if a["art"] == "loch":
+            aus.append((a["y"] - a["d"] / 2, a["y"] + a["d"] / 2))
+        else:
+            aus.append((a["y"], a["y"] + a["h"]))
+    return aus
+
+
 # Cases and their holding pins. Olaf 18.11.: „keines meiner tapes hat die stifte so, dass das cover durchlöchert wird“ – the
 # pins go through the FLAP: measured from the fold spine/flap into the flap, symmetric around the card's middle. With the
 # long flap they cut half-round notches at its edge; the short flap ends before them (no notches needed).
@@ -209,8 +259,10 @@ def loecher(fmt, huelle):
 
 FORMATE = {f.id: f for f in (jcard(1.0, 0), jcard(0.5, 0), jcard(1.0, 1), jcard(1.0, 2), jcard(0.5, 1), jcard(0.5, 2),
                              cd_booklet_einzeln(), cd_booklet_gefaltet(), cd_inlay(), cd_slim(), cd_aufdruck())}
+FORMATE.update(etikett_vorlagen())
 REIHENFOLGE = ["jcard-lang-0", "jcard-kurz-0", "jcard-lang-1", "jcard-lang-2", "jcard-kurz-1", "jcard-kurz-2", "jcard-eigen",
-               "cd-booklet-1", "cd-booklet-2", "cd-inlay", "cd-slim", "cd-disc"]
+               "cd-booklet-1", "cd-booklet-2", "cd-inlay", "cd-slim", "cd-disc",
+               "etikett-streifen", "etikett-voll", "etikett-fenster", "etikett-spulen", "etikett-eigen"]
 
 
 def format_von(d):
@@ -218,6 +270,10 @@ def format_von(d):
     if d.get("id") in ("cd-disc",) or str(d.get("id", "")).startswith("cd-disc-"):
         m = d.get("masse") or {}
         return cd_aufdruck(m.get("aussen", 118.0), m.get("innen", 23.0), bool(m.get("platte")))
+    if d.get("id") == "etikett-eigen":
+        m = d.get("masse") or {}
+        return etikett("etikett-eigen", m.get("name") or "Etikett, eigene Form", {**ETIKETT_STANDARD, "fenster": None, "loecher": None, **m},
+                       m.get("quelle") or "eigene Maße")
     if d.get("id") == "jcard-eigen":
         m = d.get("masse") or {}
         return eigene(m.get("breite", 101.6), m.get("cover", 64.92), m.get("ruecken", 12.7), m.get("klappe", 25.4), m.get("einlagen", 0))

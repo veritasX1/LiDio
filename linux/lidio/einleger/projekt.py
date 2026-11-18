@@ -16,6 +16,7 @@ GESTALTUNG = {
     "cover": {"titel": "unten", "ueberlagerung": "verlauf", "stereo": True, "x": 0.0, "y": 0.0, "zoom": 1.0},
     "ruecken": {"text": "", "position": "mitte", "farbe": "#1d1d1f", "hintergrund": "#ffffff"},
     "klappe": {"layout": "spalten", "zeiten": True, "inhalt": "titel"},
+    "etikett": {"liste": True, "cover": False, "buchstabe": True},     # cassette labels (card points 15–17)
     "felder": [],          # free text fields and own pictures: {"art": "text"|"bild", "x", "y" (mm), "drehen", …}
 }
 

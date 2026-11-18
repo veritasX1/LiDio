@@ -132,6 +132,90 @@ class DiscTest(unittest.TestCase):
         self.assertTrue(zeichnen.hat_innen(p))
 
 
+class EtikettTest(unittest.TestCase):
+    """Card points 15–17: cassette labels – shapes with cut-outs, the list around them, paper and label sheets."""
+
+    def test_formen_und_aussparungen(self):
+        f = formate.format_von({"id": "etikett-spulen"})
+        self.assertEqual(f.medium, "etikett")
+        loecher = [a for a in f.aussparungen if a["art"] == "loch"]
+        self.assertAlmostEqual(loecher[1]["x"] - loecher[0]["x"], 42.6)
+        self.assertAlmostEqual((loecher[0]["x"] + loecher[1]["x"]) / 2, f.breite / 2)
+        fe = formate.format_von({"id": "etikett-fenster"}).aussparungen[0]
+        self.assertAlmostEqual(fe["x"] + fe["w"] / 2, 44.5)
+        self.assertEqual(formate.format_von({"id": "etikett-voll"}).aussparungen, [])
+        self.assertIn("vorläufig", formate.format_von({"id": "etikett-voll"}).quelle)
+        eigen = formate.format_von({"id": "etikett-eigen", "masse": {"breite": 80, "hoehe": 50, "loecher": {"abstand": 40, "d": 12, "y": 30},
+                                                                    "quelle": "Scan TDK 19.11."}})
+        self.assertEqual((eigen.breite, len(eigen.aussparungen), eigen.quelle), (80.0, 2, "Scan TDK 19.11."))
+        self.assertFalse(zeichnen.hat_innen({"teile": [{"format": {"id": "etikett-voll"}, "gestaltung": projekt.neu()["teile"][0]["gestaltung"]}]}))
+
+    def _dunkel_in(self, p, fmt_id, seite, kreis=None, rechteck=None):
+        import cairo, math
+        p["teile"][0]["format"] = {"id": fmt_id}
+        fmt = formate.format_von(p["teile"][0]["format"])
+        s = 8
+        img = cairo.ImageSurface(cairo.FORMAT_RGB24, int(fmt.breite * s), int(fmt.hoehe * s))
+        ctx = cairo.Context(img); ctx.set_source_rgb(1, 1, 1); ctx.paint(); ctx.scale(s, s)
+        zeichnen.zeichne(ctx, p, 0, seite, falzlinien=False)
+        img.flush(); d, st = img.get_data(), img.get_stride()
+        n = 0
+        for a in fmt.aussparungen:
+            for py in range(int(fmt.hoehe * s)):
+                for px in range(int(fmt.breite * s)):
+                    x, y = px / s, py / s
+                    drin = (math.hypot(x - a["x"], y - a["y"]) < a["d"] / 2 + 0.5) if a["art"] == "loch" else \
+                        (a["x"] - 0.5 <= x <= a["x"] + a["w"] + 0.5 and a["y"] - 0.5 <= y <= a["y"] + a["h"] + 0.5)
+                    if drin and d[py * st + px * 4] < 200:
+                        n += 1
+        return n
+
+    def test_liste_bleibt_aus_fenster_und_loechern(self):
+        p = beispiel(11, 9)
+        for fid in ("etikett-fenster", "etikett-spulen"):
+            for seite in ("aussen", "innen"):
+                self.assertEqual(self._dunkel_in(p, fid, seite), 0, (fid, seite))
+            self.assertFalse(zeichnen.etikett_ueberlauf(p))
+
+    def test_zu_viele_titel_melden(self):
+        p = beispiel(60, 2); p["teile"][0]["format"] = {"id": "etikett-fenster"}
+        self.assertTrue(zeichnen.etikett_ueberlauf(p))
+
+    def test_papier_und_bogen(self):
+        p = beispiel(); p["teile"][0]["format"] = {"id": "etikett-fenster"}
+        fmt = formate.format_von(p["teile"][0]["format"])
+        orte = drucken.etikett_plaetze(fmt)
+        self.assertEqual(len(orte), 8)                                   # 2 × 4 auf A4 mit Schnittrand
+        for x, y in orte:
+            self.assertTrue(x >= drucken.RAND_PAPIER - 0.01 and x + fmt.breite <= 210 - drucken.RAND_PAPIER + 0.01)
+            self.assertTrue(y >= drucken.RAND_PAPIER - 0.01 and y + fmt.hoehe <= 297 - drucken.RAND_PAPIER + 0.01)
+        bogen = {"spalten": 2, "zeilen": 5, "breite": 95, "hoehe": 57, "oben": 6, "links": 8, "abstand_x": 99, "abstand_y": 57}
+        self.assertIsNone(drucken.bogen_gueltig(bogen))
+        self.assertEqual(drucken.etikett_plaetze(fmt, bogen)[3], (8 + 99 + 3, 6 + 57 + 1))   # Form mittig in der Zelle
+        self.assertEqual(drucken.bogen_gueltig({**bogen, "zeilen": 6}), "Bogen größer als A4")
+        self.assertEqual(drucken.bogen_gueltig({**bogen, "abstand_x": 90}), "Etiketten überlappen")
+        with tempfile.TemporaryDirectory() as d:
+            seiten = lambda f: subprocess.run(["pdfinfo", f], capture_output=True, text=True).stdout.split("Pages:")[1].split()[0]
+            self.assertEqual(seiten(drucken.etiketten_pdf(p, f"{d}/a.pdf", kopien=4)), "1")             # 8 Etiketten
+            self.assertEqual(seiten(drucken.etiketten_pdf(p, f"{d}/b.pdf", kopien=5)), "2")
+            self.assertEqual(seiten(drucken.etiketten_pdf(p, f"{d}/c.pdf", bogen=bogen, start=9, kopien=1)), "2")   # Platz 10, dann Blatt 2
+            self.assertEqual(seiten(drucken.etiketten_pdf(p, f"{d}/e.pdf", bogen=bogen, start=9, kopien=1, seiten="A")), "1")
+            with self.assertRaises(RuntimeError):
+                drucken.etiketten_pdf(p, f"{d}/x.pdf", bogen={**bogen, "zeilen": 6})
+
+    def test_bibliothek(self):
+        with tempfile.TemporaryDirectory() as d:
+            alt = projekt.ORDNER
+            projekt.ORDNER = d
+            try:
+                i = drucken.bibliothek_merken("formen.json", "TDK SA-90", {"breite": 88, "hoehe": 54, "quelle": "Scan 19.11."})
+                self.assertEqual(drucken.bibliothek("formen.json")[i]["name"], "TDK SA-90")
+                drucken.bibliothek_weg("formen.json", i)
+                self.assertEqual(drucken.bibliothek("formen.json"), {})
+            finally:
+                projekt.ORDNER = alt
+
+
 class HuellenTest(unittest.TestCase):
     def test_ab_werk_keine_loecher(self):
         fmt = formate.FORMATE["jcard-lang-0"]
