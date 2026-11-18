@@ -849,6 +849,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             seiten = {"A": [zeile(t) for t in tracks], "B": []}
         artists = {t.artist for t in tracks if t.artist}
         pr = EP.neu(p.name, artists.pop() if len(artists) == 1 else _("Verschiedene Interpreten"), seiten, None, k.name if k else "")
+        pr["inhalt"]["datum"] = __import__("time").strftime("%d.%m.%Y")     # card 33f6d44c point 17: the date of the tape
         server = self.server
 
         def cover():

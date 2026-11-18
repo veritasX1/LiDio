@@ -1797,5 +1797,12 @@
  "Bogen unvollständig": "Planche incomplète",
  "Bogen leer": "Planche vide",
  "Etiketten überlappen": "Les étiquettes se chevauchent",
- "Bogen größer als A4": "Planche plus grande que A4"
+ "Bogen größer als A4": "Planche plus grande que A4",
+ "MiniDisc-Einleger": "Jaquette MiniDisc",
+ "MiniDisc-Einleger mit Ausklapp-Feldern": "Jaquette MiniDisc avec volets",
+ "MiniDisc-Etikett (Vorderseite)": "Étiquette MiniDisc (face)",
+ "MiniDisc-Rückenetikett": "Étiquette de tranche MiniDisc",
+ "Datum": "Date",
+ "Ein Etikett mit allen Titeln.": "Une étiquette avec tous les titres.",
+ "Anzahl": "Quantité"
 }

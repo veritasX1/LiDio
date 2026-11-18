@@ -47,6 +47,7 @@ class Format:
     ecke: float = 0.0                                   # label: corner radius of the outline
     aussparungen: list = field(default_factory=list)    # label: [{"art": "fenster", x, y, w, h, r} | {"art": "loch", x, y, d}]
     scan: dict | None = None                            # label: own scan as background {"pfad", "dpi", "x", "y"} (preview only)
+    ab: bool = True                                     # label: one per cassette side A/B (False: a MiniDisc has one side)
 
     @property
     def gedreht(self):
@@ -184,7 +185,7 @@ ETIKETT_STANDARD = {"breite": 89.0, "hoehe": 55.0, "ecke": 2.0,
                     "loecher": {"abstand": 42.6, "d": 14.0, "y": 33.5}}
 
 
-def etikett(id_, name, m, quelle=QUELLE_ETIKETT):
+def etikett(id_, name, m, quelle=QUELLE_ETIKETT, ab=True):
     """A label from its sizes: breite, hoehe, ecke, optional fenster {w, h, r, y (top)} and loecher {abstand, d, y (centre)}
     – both centred left↔right."""
     b, h = float(m.get("breite", 89.0)), float(m.get("hoehe", 55.0))
@@ -198,7 +199,7 @@ def etikett(id_, name, m, quelle=QUELLE_ETIKETT):
         for dx in (-lo.get("abstand", 42.6) / 2, lo.get("abstand", 42.6) / 2):
             aus.append({"art": "loch", "x": b / 2 + dx, "y": float(lo.get("y", h / 2)), "d": float(lo["d"])})
     return Format(id_, name, "etikett", b, h, [Feld("etikett", 0, 0, b, h, "etikett", "leer")], [], quelle,
-                  ecke=float(m.get("ecke", 0)), aussparungen=aus, scan=m.get("scan"))
+                  ecke=float(m.get("ecke", 0)), aussparungen=aus, scan=m.get("scan"), ab=bool(m.get("ab", ab)))
 
 
 def etikett_vorlagen():
@@ -220,6 +221,40 @@ def aussparung_baender(fmt, rand=1.5):
         else:
             aus.append((a["y"], a["y"] + a["h"]))
     return aus
+
+
+# MiniDisc (card point 11): the J-card of the slim blank-disc case and the labels on the disc itself.
+QUELLE_MD_JCARD = ("Wikipedia „J-card“ (MiniDisc-Hülle für Leer-MDs: 73 mm hoch, Vorderseite 68 mm, Rücken 5,5 mm, "
+                   "Lasche 11 mm; Ausklapp-Felder 66 und 64 mm); an Olafs MD-Hülle mit Probedruck prüfen")
+QUELLE_MD_ETIKETT = ("Sony-MiniDisc-Etikettvorlage (minidisc.wiki: Etikett 35,75 × 52,75 mm, Rücken 59 × 3,75 mm) und "
+                     "vhs.texs.org (36 × 53 mm, 3,8 × 59 mm); an einer echten MD prüfen")
+
+
+def md_jcard():
+    """Flat from left: front 68 | spine 5.5 | tab 11 (behind the disc); inside of the front: the track list."""
+    return Format("md-jcard", "MiniDisc-Einleger", "minidisc", 84.5, 73.0,
+                  [Feld("cover", 0, 0, 68, 73, "cover", "liste"), Feld("ruecken", 68, 0, 5.5, 73, "ruecken", "leer", 90),
+                   Feld("lasche", 73.5, 0, 11, 73, "leer", "leer")],
+                  [("v", 68.0), ("v", 73.5)], QUELLE_MD_JCARD)
+
+
+def md_jcard_ausklapp():
+    """With the two fold-out panels behind the front (66 and 64 mm, so that the folded card still fits): from left
+    64 | 66 | front 68 | spine | tab – the list on the 66 panel, the note on the 64 panel, outside; lies turned on A4."""
+    return Format("md-jcard-2", "MiniDisc-Einleger mit Ausklapp-Feldern", "minidisc", 214.5, 73.0,
+                  [Feld("notiz", 0, 0, 64, 73, "notiz", "leer"), Feld("liste", 64, 0, 66, 73, "liste", "leer"),
+                   Feld("cover", 130, 0, 68, 73, "cover", "leer"), Feld("ruecken", 198, 0, 5.5, 73, "ruecken", "leer", 90),
+                   Feld("lasche", 203.5, 0, 11, 73, "leer", "leer")],
+                  [("v", 64.0), ("v", 130.0), ("v", 198.0), ("v", 203.5)], QUELLE_MD_JCARD)
+
+
+def md_etiketten():
+    return {
+        "md-etikett": etikett("md-etikett", "MiniDisc-Etikett (Vorderseite)", {"breite": 35.75, "hoehe": 52.75, "ecke": 1.0},
+                              QUELLE_MD_ETIKETT, ab=False),
+        "md-ruecken": etikett("md-ruecken", "MiniDisc-Rückenetikett", {"breite": 59.0, "hoehe": 3.75, "ecke": 0.5},
+                              QUELLE_MD_ETIKETT, ab=False),
+    }
 
 
 # Cases and their holding pins. Olaf 18.11.: „keines meiner tapes hat die stifte so, dass das cover durchlöchert wird“ – the
@@ -260,9 +295,12 @@ def loecher(fmt, huelle):
 FORMATE = {f.id: f for f in (jcard(1.0, 0), jcard(0.5, 0), jcard(1.0, 1), jcard(1.0, 2), jcard(0.5, 1), jcard(0.5, 2),
                              cd_booklet_einzeln(), cd_booklet_gefaltet(), cd_inlay(), cd_slim(), cd_aufdruck())}
 FORMATE.update(etikett_vorlagen())
+FORMATE.update(md_etiketten())
+FORMATE.update({f.id: f for f in (md_jcard(), md_jcard_ausklapp())})
 REIHENFOLGE = ["jcard-lang-0", "jcard-kurz-0", "jcard-lang-1", "jcard-lang-2", "jcard-kurz-1", "jcard-kurz-2", "jcard-eigen",
                "cd-booklet-1", "cd-booklet-2", "cd-inlay", "cd-slim", "cd-disc",
-               "etikett-streifen", "etikett-voll", "etikett-fenster", "etikett-spulen", "etikett-eigen"]
+               "etikett-streifen", "etikett-voll", "etikett-fenster", "etikett-spulen", "etikett-eigen",
+               "md-jcard", "md-jcard-2", "md-etikett", "md-ruecken"]
 
 
 def format_von(d):

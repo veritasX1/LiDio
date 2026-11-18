@@ -1797,5 +1797,12 @@
  "Bogen unvollständig": "Sheet incomplete",
  "Bogen leer": "Sheet empty",
  "Etiketten überlappen": "Labels overlap",
- "Bogen größer als A4": "Sheet larger than A4"
+ "Bogen größer als A4": "Sheet larger than A4",
+ "MiniDisc-Einleger": "MiniDisc insert",
+ "MiniDisc-Einleger mit Ausklapp-Feldern": "MiniDisc insert with fold-out panels",
+ "MiniDisc-Etikett (Vorderseite)": "MiniDisc label (front)",
+ "MiniDisc-Rückenetikett": "MiniDisc spine label",
+ "Datum": "Date",
+ "Ein Etikett mit allen Titeln.": "One label with every title.",
+ "Anzahl": "Quantity"
 }

@@ -506,6 +506,15 @@ def _etikett(ctx, p, g, fmt, seite):
     titel = inhalt.get("titel") or ""
     wer = inhalt.get("interpret") or ""
     rand = 2.0 if h < 20 else 3.0
+    if h < 6:
+        # the MiniDisc's spine label (3.75 mm): title – artist only, as large as it fits
+        text = " – ".join(x for x in (titel, wer) if x)
+        lay, lw, lh = _einpassen(ctx, text, g["schrift"], 8, w - 2 * rand, h - 0.3, fett=True, min_pt=3.0)
+        ctx.set_source_rgba(*rgba); ctx.move_to(rand, (h - lh) / 2); PangoCairo.show_layout(ctx, lay)
+        ctx.restore()
+        return
+    if not fmt.ab:
+        e["buchstabe"] = False
     if h < 20:
         # the narrow strip: „A  Title – Artist“ on one line
         text = " – ".join(x for x in (titel, wer) if x)
@@ -518,19 +527,30 @@ def _etikett(ctx, p, g, fmt, seite):
         lay, lw, lh = _einpassen(ctx, seite, g["schrift"], 22, 12, 12, fett=True)
         ctx.set_source_rgba(*rgba); ctx.move_to(x, rand - 1); PangoCairo.show_layout(ctx, lay)
         x += lw + 2.5
-    band = inhalt.get("band") or ""
+    # card points 15/17: tape length and date beside the title
+    band = " · ".join(x for x in (inhalt.get("band"), inhalt.get("datum")) if x)
     bl = _layout(ctx, band, g["schrift"], 6, fett=True) if band else None
-    bw = _groesse(bl)[0] + 2 if bl else 0
+    # narrow labels (MiniDisc): tape and date in their own line below the artist, else beside the title
+    unter = bool(bl) and _groesse(bl)[0] > (w - x - rand) * 0.3
+    bw = _groesse(bl)[0] + 2 if bl and not unter else 0
     t_lay, _tw, th = _einpassen(ctx, titel, g["schrift"], 11, w - x - rand - bw, 6, fett=True)
     i_lay, _iw, ih = _einpassen(ctx, wer, g["schrift"], 8, w - x - rand - bw, 4.5)
     ctx.set_source_rgba(*rgba)
     ctx.move_to(x, rand); PangoCairo.show_layout(ctx, t_lay)
     ctx.move_to(x, rand + th); PangoCairo.show_layout(ctx, i_lay)
-    if bl:
+    if bl and unter:
+        bl, _bw, bh = _einpassen(ctx, band, g["schrift"], 6, w - x - rand, 3, fett=True)
+        ctx.move_to(x, rand + th + ih); PangoCairo.show_layout(ctx, bl)
+        ih += bh
+    elif bl:
         ctx.move_to(w - rand - _groesse(bl)[0], rand); PangoCairo.show_layout(ctx, bl)
     oben = rand + th + ih + 1.5
     titel_der_seite = inhalt["seiten"].get(seite) or []
-    if e.get("liste") and titel_der_seite and h - oben > 6:
+    if not fmt.ab:
+        # one side (MiniDisc): every title of the project
+        titel_der_seite = (inhalt["seiten"].get("A") or []) + (inhalt["seiten"].get("B") or [])
+    notiz = (inhalt.get("notiz") or "").strip() if e.get("notiz", True) else ""
+    if (e.get("liste") and titel_der_seite or notiz) and h - oben > 6:
         zeiten = (g.get("klappe") or {}).get("zeiten", True)
         zeilen = []
         for n, x in enumerate(titel_der_seite, 1):
@@ -538,6 +558,10 @@ def _etikett(ctx, p, g, fmt, seite):
             if x.get("interpret") and x.get("interpret") != inhalt.get("interpret"):
                 z += f" – {x['interpret']}"
             zeilen.append((z, projekt.mmss(x["dauer"]) if zeiten and x.get("dauer") else ""))
+        if not e.get("liste"):
+            zeilen = []
+        if notiz:
+            zeilen.append((notiz.replace("\n", " "), ""))
         streifen = [(a + oben, b + oben) for a, b in _streifen(h - oben - 1.5, [(a - oben, b - oben) for a, b in formate.aussparung_baender(fmt)])]
         _etikett_ergebnis["passt"] = _liste_in_streifen(ctx, zeilen, g["schrift"], rgba, w, streifen, rand)
     ctx.restore()

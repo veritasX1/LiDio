@@ -216,6 +216,34 @@ class EtikettTest(unittest.TestCase):
                 projekt.ORDNER = alt
 
 
+class MiniDiscTest(unittest.TestCase):
+    def test_masse_mit_quelle(self):
+        j = formate.FORMATE["md-jcard"]
+        self.assertEqual((j.breite, j.hoehe, j.falzlinien), (84.5, 73.0, [("v", 68.0), ("v", 73.5)]))
+        self.assertIn("Wikipedia", j.quelle)
+        self.assertTrue(formate.FORMATE["md-jcard-2"].gedreht)            # 214,5 mm: quer auf A4
+        e, r = formate.FORMATE["md-etikett"], formate.FORMATE["md-ruecken"]
+        self.assertEqual((e.breite, e.hoehe, r.breite, r.hoehe), (35.75, 52.75, 59.0, 3.75))
+        self.assertFalse(e.ab or r.ab)
+        self.assertIn("Sony", e.quelle)
+
+    def test_md_druck(self):
+        p = beispiel()
+        p["inhalt"]["datum"] = "18.11.2026"
+        with tempfile.TemporaryDirectory() as d:
+            for fid in ("md-jcard", "md-jcard-2"):
+                p["teile"][0]["format"] = {"id": fid}
+                info = subprocess.run(["pdfinfo", drucken.pdf(p, f"{d}/{fid}.pdf")], capture_output=True, text=True).stdout
+                self.assertIn("595.276 x 841.89", info)
+            p["teile"][0]["format"] = {"id": "md-etikett"}
+            self.assertEqual(len(drucken.etikett_plaetze(formate.FORMATE["md-etikett"])), 4 * 4)
+            drucken.etiketten_pdf(p, f"{d}/e.pdf", kopien=3, seiten="A")
+            p["teile"][0]["format"] = {"id": "md-ruecken"}
+            drucken.etiketten_pdf(p, f"{d}/r.pdf", kopien=3, seiten="A")
+        p["teile"][0]["format"] = {"id": "md-etikett"}
+        self.assertFalse(zeichnen.etikett_ueberlauf(p))                  # alle 13 Titel auf dem MD-Etikett
+
+
 class HuellenTest(unittest.TestCase):
     def test_ab_werk_keine_loecher(self):
         fmt = formate.FORMATE["jcard-lang-0"]

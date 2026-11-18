@@ -28,7 +28,9 @@ def format_name(i):
             "cd-inlay": _("CD-Inlay (Rückseite)"), "cd-slim": _("CD-Slimcase (Vorderseite)"), "cd-disc": _("CD-Aufdruck (Disc-Fach)"),
             "etikett-streifen": _("Etikett, schmaler Streifen"), "etikett-voll": _("Etikett, vollflächig"),
             "etikett-fenster": _("Etikett mit Fenster"), "etikett-spulen": _("Etikett mit Spulenlöchern"),
-            "etikett-eigen": _("Etikett, eigene Form")}.get(i, i)
+            "etikett-eigen": _("Etikett, eigene Form"), "md-jcard": _("MiniDisc-Einleger"),
+            "md-jcard-2": _("MiniDisc-Einleger mit Ausklapp-Feldern"), "md-etikett": _("MiniDisc-Etikett (Vorderseite)"),
+            "md-ruecken": _("MiniDisc-Rückenetikett")}.get(i, i)
 EINRASTEN_MM = 1.5
 
 
@@ -212,8 +214,10 @@ class Editor(Adw.Window):
         # labels: the preview's two sides are the cassette's sides A and B
         etikett = fmt.medium == "etikett"
         if hasattr(self, "seiten_toggles"):
-            self.seiten_toggles["aussen"].set_label(_("Seite A") if etikett else _("Außen"))
-            self.seiten_toggles["innen"].set_label(_("Seite B") if etikett else _("Innen"))
+            ab = etikett and fmt.ab
+            self.seiten_toggles["aussen"].set_label(_("Seite A") if ab else _("Etikett") if etikett else _("Außen"))
+            self.seiten_toggles["innen"].set_label(_("Seite B") if ab else _("Innen"))
+            self.seiten_toggles["innen"].set_enabled(not etikett or ab)
         # The case: holes for its pins (own values) – only cassettes with a flap
         teil = self.p["teile"][self.teil]
         rollen = {f.rolle for f in fmt.felder} | {f.innen for f in fmt.felder}
@@ -246,7 +250,8 @@ class Editor(Adw.Window):
 
     def _rest(self, p, g, inh, fmt, rollen):
         gr = self._gruppe(_("Inhalt"))
-        for schluessel, titel in (("titel", _("Titel")), ("interpret", _("Interpret")), ("band", _("Band (z. B. C-60)")), ("notiz", _("Notiz"))):
+        for schluessel, titel in (("titel", _("Titel")), ("interpret", _("Interpret")), ("band", _("Band (z. B. C-60)")), ("datum", _("Datum")),
+                                  ("notiz", _("Notiz"))):
             r = Adw.EntryRow(title=titel, text=inh.get(schluessel) or "")
             r.connect("changed", lambda r, s=schluessel: self.aendern(lambda: inh.__setitem__(s, r.get_text())))
             gr.add(r)
@@ -286,9 +291,13 @@ class Editor(Adw.Window):
         self._farbe(gr, _("Hintergrund"), r, "hintergrund")
 
         if fmt.medium == "etikett":
-            gr = self._gruppe(_("Etikett"), _("Seite A und B je ein Etikett; die Titelliste läuft um Fenster und Spulenlöcher herum."))
+            gr = self._gruppe(_("Etikett"), _("Seite A und B je ein Etikett; die Titelliste läuft um Fenster und Spulenlöcher herum.") if fmt.ab
+                              else _("Ein Etikett mit allen Titeln."))
             e = g.setdefault("etikett", dict(projekt.GESTALTUNG["etikett"]))
-            self._schalter(gr, _("Seitenbuchstabe A/B"), e, "buchstabe")
+            e.setdefault("notiz", True)
+            if fmt.ab:
+                self._schalter(gr, _("Seitenbuchstabe A/B"), e, "buchstabe")
+            self._schalter(gr, _("Notiz"), e, "notiz")
             self._schalter(gr, _("Titelliste der Seite"), e, "liste")
             self._schalter(gr, _("Cover als Hintergrund"), e, "cover")
         gr = self._gruppe(_("Titelliste") if fmt.medium != "kassette" else _("Klappe und Rückseite"))
@@ -533,10 +542,11 @@ class Editor(Adw.Window):
         start.set_subtitle(_("{n} Plätze je Blatt", n=plaetze)); start.set_value(min(w["start"], plaetze))
         start.connect("notify::value", lambda s, *_a: w.__setitem__("start", int(s.get_value())))
         gr.add(start)
-        kopien = Adw.SpinRow.new_with_range(1, 50, 1); kopien.set_title(_("Kassetten")); kopien.set_value(w["kopien"])
+        kopien = Adw.SpinRow.new_with_range(1, 50, 1); kopien.set_title(_("Kassetten") if fmt.ab else _("Anzahl")); kopien.set_value(w["kopien"])
         kopien.connect("notify::value", lambda s, *_a: w.__setitem__("kopien", int(s.get_value())))
         gr.add(kopien)
-        self._wahl(gr, _("Seiten"), [("AB", _("A und B")), ("A", _("Nur A")), ("B", _("Nur B"))], w, "seiten")
+        if fmt.ab:
+            self._wahl(gr, _("Seiten"), [("AB", _("A und B")), ("A", _("Nur A")), ("B", _("Nur B"))], w, "seiten")
         if w["bogen"] != "papier":
             self._schalter(gr, _("Umriss mitdrucken (zum Nachschneiden)"), w, "umriss")
 
@@ -560,7 +570,8 @@ class Editor(Adw.Window):
     def _etiketten_pdf(self, ziel):
         w = self.etikett_druck_wahl
         bogen = self._etikett_bogen()
-        return drucken.etiketten_pdf(self.p, ziel, self.teil, bogen, w["start"] - 1, w["kopien"], w["seiten"],
+        fmt = formate.format_von(self.p["teile"][self.teil]["format"])
+        return drucken.etiketten_pdf(self.p, ziel, self.teil, bogen, w["start"] - 1, w["kopien"], w["seiten"] if fmt.ab else "A",
                                      None if bogen is None else w["umriss"])
 
     def _rohling_sichern(self, m):

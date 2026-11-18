@@ -16,7 +16,7 @@ GESTALTUNG = {
     "cover": {"titel": "unten", "ueberlagerung": "verlauf", "stereo": True, "x": 0.0, "y": 0.0, "zoom": 1.0},
     "ruecken": {"text": "", "position": "mitte", "farbe": "#1d1d1f", "hintergrund": "#ffffff"},
     "klappe": {"layout": "spalten", "zeiten": True, "inhalt": "titel"},
-    "etikett": {"liste": True, "cover": False, "buchstabe": True},     # cassette labels (card points 15–17)
+    "etikett": {"liste": True, "cover": False, "buchstabe": True, "notiz": True},     # cassette labels (card points 15–17)
     "felder": [],          # free text fields and own pictures: {"art": "text"|"bild", "x", "y" (mm), "drehen", …}
 }
 
@@ -27,7 +27,7 @@ def neu(titel="", interpret="", seiten=None, cover=None, band=""):
         "id": uuid.uuid4().hex[:12],
         "geaendert": time.time(),
         "inhalt": {
-            "titel": titel, "interpret": interpret, "band": band, "notiz": "",
+            "titel": titel, "interpret": interpret, "band": band, "notiz": "", "datum": "",
             # {"A": [{"titel", "interpret", "dauer"}], "B": […]} – a CD or a free list uses side "A" only
             "seiten": seiten or {"A": [], "B": []},
             "cover": cover,          # path of a picture on this computer (copied from the server or chosen by the user)
