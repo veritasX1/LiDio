@@ -287,6 +287,7 @@ class Auftrag:
     tempo: int = 0                  # 0 = as fast as possible
     simulieren: bool = False        # test write (laser off) – only for tests, LIDIO_BRENNEN_TEST=1
     seriennummer: str = ""
+    cd_titel: list | None = None    # CD-Text title per track instead of the song's (cassette: „A1 …“, „B1 …“)
     ohne_cd_text: bool = False      # set when cdrdao refused the CD-Text and the disc was written without
     anteil: float = 0.0
     text: str = ""
@@ -360,15 +361,21 @@ class Brenner:
         for i, t in enumerate(self.a.tracks):
             self._pruefen()
             self._stand(0.4 * i / n, _("Titel {n} von {total} wird vorbereitet …", n=i + 1, total=n))
-            src = self.quelle(t, self.ordner)
             wav = os.path.join(self.ordner, f"{i + 1:02d}.wav")
+            name = self.a.cd_titel[i] if self.a.cd_titel else t.title
+            if isinstance(t, Stille):
+                # Card dd6a3d1c: silence up to the end of side A – the dubbing runs in one go
+                stille_wav(wav, t.duration)
+                eintraege.append((wav, name, ""))
+                continue
+            src = self.quelle(t, self.ordner)
             lufs, spitze = dekodieren(src, wav)
             if self.a.lautstaerke:
                 from .loudness import sound_check_db
                 db = min(sound_check_db(lufs), -1.0 - spitze) if spitze is not None else sound_check_db(lufs)
                 if abs(db) >= 0.1:
                     angleichen(wav, db)
-            eintraege.append((wav, t.title, t.artist))
+            eintraege.append((wav, name, t.artist))
         self._pruefen()
         pfad = os.path.join(self.ordner, "cd.toc")
         with open(pfad, "w", encoding="utf-8") as f:   # cdrdao 1.2.5+ reads UTF-8 and writes ISO 8859-1
@@ -390,7 +397,7 @@ class Brenner:
             self._stand(0.98, _("CD-Text wird geprüft …"))
             time.sleep(2)
             gelesen = cd_text_lesen(self.a.dev)
-            soll = [(self.a.titel, self.a.interpret)] + [(t.title, t.artist) for t in self.a.tracks]
+            soll = [(self.a.titel, self.a.interpret)] + [(e[1], e[2]) for e in eintraege]
             norm = lambda s: _latin1(s).replace('\\"', '"').replace("\\\\", "\\")
             self.a.abweichung = [i for i, (st, sp) in enumerate(soll)
                                  if i >= len(gelesen) or (norm(st), norm(sp)) != gelesen[i]]
@@ -476,6 +483,23 @@ class Brenner:
             raise CdTextAbgelehnt()
         if code != 0:
             raise RuntimeError(fehlertext("\n".join(letzte)) or _("Das Brennen ist gescheitert."))
+
+
+@dataclass
+class Stille:
+    """A silent track of [duration] seconds (at least 4 – a CD track's minimum)."""
+    duration: int
+    id: str = "stille"
+    title: str = ""
+    artist: str = ""
+
+
+def stille_wav(wav, sekunden):
+    Gst = _gst()
+    p = Gst.parse_launch(f"audiotestsrc wave=silence num-buffers={int(sekunden * 44100 / 1024)} samplesperbuffer=1024 ! audioconvert "
+                         "! audio/x-raw,format=S16LE,rate=44100,channels=2 ! wavenc ! filesink name=aus")
+    p.get_by_name("aus").set_property("location", wav)
+    _laufen_lassen(Gst, p)
 
 
 def cdrdao_befehl(a, toc_pfad, cd_text):

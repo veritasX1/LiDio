@@ -811,6 +811,32 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
     def push(self, page):
         self.nav.push(page)
 
+    def neue_kassette(self):
+        """Card dd6a3d1c point 1: „Neue Kassette …“ – an empty playlist planned for a C-60 (changeable right away)."""
+        from . import kassette as K
+        from .kassetteui import einrichten
+        if not hasattr(self.server, "create_playlist"):
+            self.toast(_("Diese Quelle kann keine Playlists anlegen.")); return
+
+        def angelegt(p):
+            k = K.Kassette()
+            if hasattr(self.server, "set_kassette"):
+                self.server.set_kassette(p.id, k.tag())
+            p.kassette = k.tag()
+            return p
+
+        def offen(p):
+            if not hasattr(self.server, "set_kassette"):
+                d = dict(self.app._setting("kassetten", {})); d[p.id] = p.kassette; self.app._set("kassetten", d)
+            self.reload_playlists(select=p.id)
+            self.nav.replace([self.playlist_page(p.id, p.name)])
+            einrichten(self, p, [], lambda: self._reload_playlist_page(p))
+        self._ask_name(_("Neue Kassette"), _("Kassette"), _("Anlegen"),
+                       lambda name: run(lambda: angelegt(self.server.create_playlist(name, [])), offen, self.toast))
+
+    def _reload_playlist_page(self, p):
+        self.nav.replace([self.playlist_page(p.id, p.name)])
+
     def _scroll(self, child, bleed=False):
         """bleed: the page's sideways shelves run on under the glass sidebar (Olaf 11.11.: „ja“) – see glass_inset."""
         s = follow_scroll(Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True))
@@ -1173,9 +1199,17 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         pop.set_child(col)
         return pop
 
-    def brennen(self, tracks, titel, interpret=None):
+    def brennen(self, tracks, titel, interpret=None, playlist=None):
         from .brennenui import oeffnen
-        oeffnen(self, list(tracks), titel, interpret)
+        # Card dd6a3d1c: a cassette playlist burns side A and B (CD-Text A1/B1, silence to the end of side A)
+        k = None
+        if playlist is not None:
+            from .kassetteui import kassette_von, brenn_posten
+            k = kassette_von(self, playlist)
+        if k:
+            oeffnen(self, list(tracks), f"{titel} ({k.name})", interpret, lambda pause_s: brenn_posten(list(tracks), k, pause_s))
+        else:
+            oeffnen(self, list(tracks), titel, interpret)
 
     def brennen_aktuell(self):
         """Menu bar „Auf CD brennen …“: the playlist or album opened last."""
@@ -1183,7 +1217,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         if not b or not b[0]:
             self.toast(_("Erst eine Playlist oder ein Album öffnen."))
             return
-        self.brennen(*b)
+        self.brennen(*b[:3], playlist=b[3] if len(b) > 3 else None)
 
     def album_page(self, album_id):
         page_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -1989,7 +2023,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
 
         def show(r):
             p, tracks = r
-            self._brennbar = (tracks, p.name, None)                  # card 7a5f8454: „Ablage → Auf CD brennen …“
+            self._brennbar = (tracks, p.name, None, p)               # card 7a5f8454: „Ablage → Auf CD brennen …“
             head = Gtk.Box(spacing=28, margin_start=36, margin_end=36, margin_top=30, margin_bottom=10)
             cover = Cover(220, 10); cover.show("mixtape:" + p.name if getattr(p, "mixtape", False) and not getattr(p, "own_cover", False) else
                                                 self.server.cover_url(p.cover_id, 500) if p.cover_id else
@@ -2032,6 +2066,13 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                 ab.append(Gtk.Label(label=_("Musik hinzufügen"))); add.set_child(ab)
                 add.connect("clicked", lambda *_a: self.add_music_dialog(p))
                 box.append(add)
+            # Card dd6a3d1c: a cassette playlist shows side A and B instead of the plain list
+            from .kassetteui import kassette_von, ansicht as kassetten_ansicht
+            k = kassette_von(self, p)
+            if k:
+                box.append(kassetten_ansicht(self, p, tracks, k, lambda: self._reload_playlist_page(p)))
+                box.append(Gtk.Box(height_request=30))
+                return
             lst = self.track_list(tracks, show_art=True, playlist=p)
             if p.missing:
                 # Card f436a1f7: like Android – what the server lacks stands greyed at its place in the list (cover and length

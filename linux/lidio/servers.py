@@ -62,6 +62,7 @@ class Playlist:
     origin: str | None = None                     # Deezer/Spotify link the playlist came from
     mixtape: bool = False                         # card c9b15c67: marked as a Mixtape on the server
     own_cover: bool = False                       # card 5d1ab4c8: the user chose its cover
+    kassette: str | None = None                   # card dd6a3d1c: „LiDio: Kassette 60 30 7 1“ (see kassette.py)
 
 
 @dataclass
@@ -179,6 +180,7 @@ def normal(address):
 
 
 MIXTAPE, OWN_COVER = "LiDio: Mixtape", "LiDio: eigenes Cover"
+KASSETTE = "LiDio: Kassette "                     # card dd6a3d1c, same prefix as kassette.PREFIX and Android
 
 
 def _tags_of(j):
@@ -391,7 +393,8 @@ class MediaBrowser:
     @staticmethod
     def _playlist(j, count=0):
         return Playlist(j["Id"], j.get("Name") or "Playlist", count, _primary(j, fallback=False),
-                        MissingNote.read(j.get("Overview")), MissingNote.origin(j.get("Overview")), MIXTAPE in _tags_of(j), OWN_COVER in _tags_of(j))
+                        MissingNote.read(j.get("Overview")), MissingNote.origin(j.get("Overview")), MIXTAPE in _tags_of(j), OWN_COVER in _tags_of(j),
+                        next((x for x in _tags_of(j) if x and x.startswith(KASSETTE)), None))
 
     def playlist(self, playlist_id):
         p = self._get(f"/Users/{self.user_id}/Items/{playlist_id}")
@@ -507,6 +510,16 @@ class MediaBrowser:
 
     def mark_mixtape(self, playlist_id, on=True):
         self._tag(playlist_id, MIXTAPE, on)
+
+    def set_kassette(self, playlist_id, tag):
+        """Card dd6a3d1c: the playlist's cassette plan as one tag (None = no cassette any more); the old one goes."""
+        item = self._get(f"/Users/{self.user_id}/Items/{playlist_id}")
+        if self.kind == "emby":
+            items = [x for x in item.get("TagItems") or [] if not (x.get("Name") or "").startswith(KASSETTE)]
+            item["TagItems"] = items + ([{"Name": tag}] if tag else [])
+        else:
+            item["Tags"] = [x for x in item.get("Tags") or [] if not x.startswith(KASSETTE)] + ([tag] if tag else [])
+        _request(f"{self.base}/Items/{playlist_id}", self._auth(), item)
 
     def _tag(self, item_id, tag, on):
         """Tags: Emby keeps them as "TagItems" ({Name}), Jellyfin as "Tags" (strings)."""

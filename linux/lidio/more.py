@@ -834,7 +834,11 @@ class MoreMixin:
         # Michelle 12.11. (gap 56, like Android's playlist menu): last in the queue, into another playlist or Mixtape.
         item(_("Zuletzt spielen"), lambda: self._queue(tracks, False))
         if tracks:
-            item(_("Auf CD brennen …"), lambda: self.brennen(tracks, p.name))
+            item(_("Auf CD brennen …"), lambda: self.brennen(tracks, p.name, playlist=p))
+        # Card dd6a3d1c (Olaf 18.11.): plan the playlist for a cassette – side A and B with the time left
+        from .kassetteui import kassette_von, einrichten as kassette_einrichten
+        item(_("Kassette …") if kassette_von(self, p) else _("Als Kassette planen …"),
+             lambda: kassette_einrichten(self, p, tracks, lambda: self._reload_playlist_page(p)))
         if hasattr(self.server, "add_to_playlist") and tracks:
             item(_("Zur Playlist hinzufügen …"), lambda: self._choose_playlist(tracks, p))
         item(_("Nicht mehr anheften") if self.is_pinned(("playlist", p.id, p.name)) else _("Anheften"), lambda: self.toggle_pin(("playlist", p.id, p.name)))

@@ -99,6 +99,9 @@ class Application(Adw.Application):
             if keys:
                 self.set_accels_for_action(f"app.{name}", keys)
         # Card 7a5f8454: the playlist/album opened last onto a CD
+        kneu = Gio.SimpleAction.new("kassette-neu", None)
+        kneu.connect("activate", lambda *_: self.window and self.window.neue_kassette())
+        self.add_action(kneu)
         brennen = Gio.SimpleAction.new("brennen", None)
         brennen.connect("activate", lambda *_: self.window and self.window.brennen_aktuell())
         self.add_action(brennen)
@@ -112,6 +115,7 @@ class Application(Adw.Application):
         m.append("Milkdrop", "app.milkdrop")
         m.append(_("Playlist importieren …"), "app.import")
         m.append(_("Auf CD brennen …"), "app.brennen")
+        m.append(_("Neue Kassette …"), "app.kassette-neu")
         if PRIVATE:
             m.append(_("Musik hochladen …"), "app.upload")
         m.append(_("Einstellungen …"), "app.settings")

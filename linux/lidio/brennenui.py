@@ -22,8 +22,11 @@ class BrennBlatt:
     PAUSEN = [0, 1, 2, 3, 4, 5]
     TEMPI = [0, 4, 8, 16, 24]
 
-    def __init__(self, window, tracks, titel, interpret):
+    def __init__(self, window, tracks, titel, interpret, kassette_plan=None):
         self.w = window
+        # Card dd6a3d1c: a cassette brings its own plan – pause → [[(track or Stille, CD-Text title)]] per CD
+        self.kassette_plan = kassette_plan
+        self.cd_titel = []
         self.tracks = [t for t in tracks if t is not None]
         self.titel, self.interpret = titel, interpret
         self.laufwerke = brennen.laufwerke()
@@ -71,8 +74,9 @@ class BrennBlatt:
         g2.add(self.fmt)
         self.pause = Adw.ComboRow(title=_("Pause zwischen Titeln"),
                                   model=Gtk.StringList.new([_("Keine")] + [ngettext("{n} Sekunde", "{n} Sekunden", n) for n in self.PAUSEN[1:]]))
-        self.pause.set_selected(2)
-        self.pause.connect("notify::selected", lambda *_a: self._neu_planen())
+        gemerkt = self.w.app._setting("brennen-pause", 2) if hasattr(self.w.app, "_setting") else 2
+        self.pause.set_selected(gemerkt if gemerkt in self.PAUSEN else 2)
+        self.pause.connect("notify::selected", lambda *_a: self._pause_gewaehlt())
         g2.add(self.pause)
         self.laut = Adw.SwitchRow(title=_("Lautstärke anpassen"), subtitle=_("Alle Titel gleich laut, wie beim Abspielen"), active=False)
         g2.add(self.laut)
@@ -91,6 +95,11 @@ class BrennBlatt:
         g3.add(self.los)
         seite.add(g3)
         return seite
+
+    def _pause_gewaehlt(self):
+        if hasattr(self.w.app, "_set"):
+            self.w.app._set("brennen-pause", self.PAUSEN[self.pause.get_selected()])     # the cassette plan counts with it, too
+        self._neu_planen()
 
     def _dev(self):
         return self.laufwerke[self.lw.get_selected()][0] if self.laufwerke else None
@@ -152,18 +161,34 @@ class BrennBlatt:
             # Gapless needs disc-at-once
             self.pause.set_selected(2); return
         kap = self.f.kapazitaet_s if self.f else brennen.AUDIO_MAX_S
-        self.discs = brennen.verteilen(self.tracks, fmt, pause_s, kapazitaet_s=kap)
+        if self.kassette_plan:
+            self.fmt.set_visible(False); self.mp3_hinweis.set_visible(False)
+            for r in (self.pause, self.laut, self.text):
+                r.set_visible(True)
+            plan = self.kassette_plan(pause_s)
+            self.discs = [[x for x, _t in d] for d in plan]
+            self.cd_titel = [[ti for _x, ti in d] for d in plan]
+        else:
+            self.discs = brennen.verteilen(self.tracks, fmt, pause_s, kapazitaet_s=kap)
         n = len(self.tracks)
-        if audio:
+        if self.kassette_plan:
+            t = "  ·  ".join(_("CD {i}: {dauer}", i=j + 1, dauer=_mmss(sum(x.duration or 0 for x in d) + pause_s * max(0, len(d) - 1) + 2))
+                             for j, d in enumerate(self.discs))
+        elif audio:
             t = ngettext("{n} Titel", "{n} Titel", n) + " · " + _("{dauer} von {max} Minuten",
                                                                       dauer=_mmss(brennen.dauer(self.tracks, pause_s)), max=kap // 60)
         else:
             t = ngettext("{n} Titel", "{n} Titel", n) + " · " + _("etwa {mb} MB von 700 MB",
                                                                       mb=int(sum((x.duration or 240) * 40_000 for x in self.tracks) / 1048576))
         self.plan.set_title(t)
-        self.plan.set_subtitle(ngettext("Passt nicht auf eine CD – wird auf {n} CDs verteilt. Nach jeder CD fragt LiDio nach dem nächsten Rohling.",
-                                        "Passt nicht auf eine CD – wird auf {n} CDs verteilt. Nach jeder CD fragt LiDio nach dem nächsten Rohling.",
-                                        len(self.discs)) if len(self.discs) > 1 else "")
+        if self.kassette_plan:
+            self.plan.set_subtitle(_("Seite A und B auf einer CD, mit Stille bis zum Ende von Seite A, wenn eingestellt. CD-Text: A1 …, B1 …")
+                                   if len(self.discs) == 1 else
+                                   _("Das Band ist länger als eine CD – eine CD je Seite. Nach Seite A fragt LiDio nach dem nächsten Rohling."))
+        else:
+            self.plan.set_subtitle(ngettext("Passt nicht auf eine CD – wird auf {n} CDs verteilt. Nach jeder CD fragt LiDio nach dem nächsten Rohling.",
+                                            "Passt nicht auf eine CD – wird auf {n} CDs verteilt. Nach jeder CD fragt LiDio nach dem nächsten Rohling.",
+                                            len(self.discs)) if len(self.discs) > 1 else "")
         f = self.f
         bereit = bool(f and f.schreibt_cd and f.medium in ("cd-r", "cd-rw") and (f.leer or f.loeschbar) and self.tracks)
         fehlt = brennen.werkzeug()
@@ -192,7 +217,7 @@ class BrennBlatt:
         fehlt = brennen.werkzeug()
         if fehlt:
             return self._einrichten(fehlt)
-        dev, fmt = self._dev(), self._format()
+        dev, fmt = self._dev(), ("audio" if self.kassette_plan else self._format())
         tracks = self.discs[self.disc_nr] if self.discs else self.tracks
         if self.disc_nr == 0 and self.f and self.f.beschrieben and self.f.loeschbar:
             if not self._loeschen_gefragt():
@@ -202,6 +227,7 @@ class BrennBlatt:
                             lautstaerke=self.laut.get_active(),
                             cd_text=self.text.get_active() and bool(self.f and brennen.cd_text_moeglich(self.f)),
                             seriennummer=self.f.seriennummer if self.f else "",
+                            cd_titel=self.cd_titel[self.disc_nr] if self.kassette_plan else None,
                             tempo=self.TEMPI[self.tempo.get_selected()], simulieren=os.environ.get("LIDIO_BRENNEN_TEST") == "1")
         self.l_titel.set_label(titel)
         self.l_rest.set_label("")
@@ -328,7 +354,7 @@ def _klang():
         pass
 
 
-def oeffnen(window, tracks, titel, interpret=None):
+def oeffnen(window, tracks, titel, interpret=None, kassette_plan=None):
     """From the playlist/album menu (tracks already loaded) or with a function that loads them."""
     if not brennen.laufwerke():
         window.toast(_("Es ist kein CD-Brenner angeschlossen."))
@@ -336,4 +362,4 @@ def oeffnen(window, tracks, titel, interpret=None):
     if interpret is None:
         artists = {t.artist for t in tracks if t.artist}
         interpret = artists.pop() if len(artists) == 1 else _("Verschiedene Interpreten")
-    BrennBlatt(window, tracks, titel, interpret).zeigen()
+    BrennBlatt(window, tracks, titel, interpret, kassette_plan).zeigen()
