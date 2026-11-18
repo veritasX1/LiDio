@@ -256,6 +256,17 @@ class Editor(Adw.Window):
         gr.add(self.je_blatt)
         self.beidseitig = Adw.SwitchRow(title=_("Beidseitig (Wenden an der kurzen Kante)"), active=True)
         gr.add(self.beidseitig)
+        # Michelle 18.11.: the back lands a little off – per printer, read off the calibration sheet
+        name = drucken.drucker()
+        vx, vy = drucken.versatz(name)
+        self.versatz = []
+        for titel, wert in ((_("Versatz Rückseite x (mm)"), vx), (_("Versatz Rückseite y (mm)"), vy)):
+            r = Adw.SpinRow.new_with_range(-10, 10, 0.1); r.set_digits(1); r.set_title(titel); r.set_value(wert)
+            r.connect("notify::value", lambda *_a: drucken.versatz_merken(name, self.versatz[0].get_value(), self.versatz[1].get_value()))
+            gr.add(r); self.versatz.append(r)
+        kal = Adw.ButtonRow(title=_("Kalibrierblatt drucken"))
+        kal.connect("activated", lambda *_a: self._kalibrieren())
+        gr.add(kal)
         self._ueberlauf()
 
     def _wahl(self, gr, titel, werte, d, schluessel):
@@ -529,7 +540,8 @@ class Editor(Adw.Window):
                 ziel = d.save_finish(res).get_path()
             except GLib.Error:
                 return
-            drucken.pdf(self.p, ziel, self.teil, 2 if self.je_blatt.get_selected() else 1, self.beidseitig.get_active())
+            drucken.pdf(self.p, ziel, self.teil, 2 if self.je_blatt.get_selected() else 1, self.beidseitig.get_active(),
+                            rueck_versatz=(self.versatz[0].get_value(), self.versatz[1].get_value()))
             self._toast(_("PDF gesichert: {name}", name=os.path.basename(ziel)))
         Gtk.FileDialog(title=_("Als PDF sichern"), initial_name=name).save(self, None, fertig)
 
@@ -557,6 +569,14 @@ class Editor(Adw.Window):
             self.aendern(lambda: (self.p.clear(), self.p.update(neu)), True)
         Gtk.FileDialog(title=_("Entwurf öffnen")).open(self, None, fertig)
 
+    def _kalibrieren(self):
+        ziel = os.path.join(tempfile.gettempdir(), "lidio-kalibrierblatt.pdf")
+        try:
+            drucken.drucken(drucken.kalibrierblatt(ziel), drucken.drucker(), True)
+            self._toast(_("Kalibrierblatt gedruckt – gegen das Licht halten und die Werte unter „Versatz Rückseite“ eintragen."))
+        except RuntimeError as e:
+            self._toast(str(e))
+
     def _drucken(self):
         name = drucken.drucker()
         d = Adw.AlertDialog(heading=_("Einleger drucken?"),
@@ -572,7 +592,8 @@ class Editor(Adw.Window):
                 return
             ziel = os.path.join(tempfile.gettempdir(), f"lidio-einleger-{self.p['id']}.pdf")
             try:
-                drucken.pdf(self.p, ziel, self.teil, 2 if self.je_blatt.get_selected() else 1, self.beidseitig.get_active())
+                drucken.pdf(self.p, ziel, self.teil, 2 if self.je_blatt.get_selected() else 1, self.beidseitig.get_active(),
+                            rueck_versatz=(self.versatz[0].get_value(), self.versatz[1].get_value()))
                 drucken.drucken(ziel, name, self.beidseitig.get_active())
                 self._toast(_("An den Drucker geschickt."))
             except RuntimeError as e:

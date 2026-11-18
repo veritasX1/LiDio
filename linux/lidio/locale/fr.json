@@ -1668,5 +1668,9 @@
  "Schrift wählen": "Choisir une police",
  "Als PDF sichern": "Enregistrer en PDF",
  "Entwurf sichern unter": "Enregistrer le brouillon sous",
- "Entwurf öffnen": "Ouvrir un brouillon"
+ "Entwurf öffnen": "Ouvrir un brouillon",
+ "Versatz Rückseite x (mm)": "Décalage verso x (mm)",
+ "Versatz Rückseite y (mm)": "Décalage verso y (mm)",
+ "Kalibrierblatt drucken": "Imprimer la feuille de calibrage",
+ "Kalibrierblatt gedruckt – gegen das Licht halten und die Werte unter „Versatz Rückseite“ eintragen.": "Feuille de calibrage imprimée – regardez-la à contre-jour et saisissez les valeurs sous « Décalage verso »."
 }

@@ -45,6 +45,32 @@ class PdfTest(unittest.TestCase):
         x, y = orte[0]
         self.assertAlmostEqual(297 - y - fmt.hoehe, orte[1][1], places=6)
 
+    def test_innen_falzmarken_gespiegelt(self):
+        """Michelle 18.11.: the inside fold marks sat 39.5 mm beside the folds – they must be mirrored like the panels."""
+        import cairo
+        fmt = formate.FORMATE["jcard-lang-0"]
+        for seite, erwartet in (("aussen", [64.92, 77.62]), ("innen", [round(fmt.hoehe - 64.92, 2), round(fmt.hoehe - 77.62, 2)])):
+            s = cairo.RecordingSurface(cairo.CONTENT_COLOR_ALPHA, None)
+            ctx = cairo.Context(s)
+            zeichnen.marken(ctx, fmt, seite=seite)
+            # read the drawn dashed segments back from the recording: fold marks are the horizontal ones left of x = 0 at fold height
+            img = cairo.ImageSurface(cairo.FORMAT_ARGB32, 140, 140)
+            c2 = cairo.Context(img); c2.translate(20, 20); c2.set_source_surface(s, 0, 0); c2.paint()
+            spalte = [img.get_data()[(y * img.get_stride()) + (20 - 4) * 4 + 3] for y in range(140)]
+            zeilen = [y - 20 for y, a in enumerate(spalte) if a]
+            for e in erwartet:
+                self.assertTrue(any(abs(z - e) <= 1 for z in zeilen), (seite, e, zeilen))
+
+    def test_rueckseiten_versatz_verschiebt_nur_innen(self):
+        with tempfile.TemporaryDirectory() as d:
+            a = drucken.pdf(beispiel(), f"{d}/a.pdf", rueck_versatz=(0, 0))
+            b = drucken.pdf(beispiel(), f"{d}/b.pdf", rueck_versatz=(2.0, -1.5))
+            text = lambda f, s: subprocess.run(["pdftotext", "-f", str(s), "-l", str(s), "-bbox", f, "-"], capture_output=True, text=True).stdout
+            self.assertEqual(text(a, 1), text(b, 1), "Vorderseite unverändert")
+            self.assertNotEqual(text(a, 2), text(b, 2), "Rückseite verschoben")
+            k = drucken.kalibrierblatt(f"{d}/k.pdf")
+            self.assertIn("Pages:           2", subprocess.run(["pdfinfo", k], capture_output=True, text=True).stdout)
+
     def test_ein_blatt_bei_langer_karte(self):
         self.assertEqual(len(drucken.plaetze(formate.FORMATE["jcard-lang-2"], 2)), 1)
 

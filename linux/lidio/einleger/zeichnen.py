@@ -309,8 +309,9 @@ def zeichne(ctx, p, teil=0, seite="aussen", falzlinien=True):
     return fmt
 
 
-def marken(ctx, fmt, abstand=2.0, laenge=5.0):
-    """Cut marks at the corners and fold marks at the folds, outside the card (for the print)."""
+def marken(ctx, fmt, abstand=2.0, laenge=5.0, seite="aussen"):
+    """Cut marks at the corners and fold marks at the folds, outside the card (for the print). Inside the folds are mirrored
+    like the panels (Michelle 18.11.: they sat 39.5 mm beside the real folds after turning over)."""
     ctx.save()
     ctx.set_source_rgba(0, 0, 0, 1); ctx.set_line_width(0.15)
     w, h = fmt.breite, fmt.hoehe
@@ -322,6 +323,7 @@ def marken(ctx, fmt, abstand=2.0, laenge=5.0):
             ctx.move_to(x, y + dy * abstand); ctx.line_to(x, y + dy * (abstand + laenge)); ctx.stroke()
     ctx.set_dash([0.8, 0.6])
     for y in fmt.falze():
+        y = h - y if seite == "innen" else y
         for x0, x1 in ((-abstand - laenge, -abstand), (w + abstand, w + abstand + laenge)):
             ctx.move_to(x0, y); ctx.line_to(x1, y); ctx.stroke()
     ctx.restore()

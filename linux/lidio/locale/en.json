@@ -1668,5 +1668,9 @@
  "Schrift wählen": "Choose Font",
  "Als PDF sichern": "Save as PDF",
  "Entwurf sichern unter": "Save Draft As",
- "Entwurf öffnen": "Open Draft"
+ "Entwurf öffnen": "Open Draft",
+ "Versatz Rückseite x (mm)": "Back offset x (mm)",
+ "Versatz Rückseite y (mm)": "Back offset y (mm)",
+ "Kalibrierblatt drucken": "Print calibration sheet",
+ "Kalibrierblatt gedruckt – gegen das Licht halten und die Werte unter „Versatz Rückseite“ eintragen.": "Calibration sheet printed – hold it against the light and enter the values under “Back offset”."
 }

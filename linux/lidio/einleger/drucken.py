@@ -1,6 +1,8 @@
 """Card 33f6d44c point 9: PDF in true size with cut and fold marks, 1 or 2 cards per A4, both sides (turned over the short
 edge), and the print on the Epson at 100 % (CUPS: print-scaling=none, two-sided-short-edge)."""
 
+import json
+import os
 import shutil
 import subprocess
 
@@ -22,7 +24,63 @@ def plaetze(fmt, je_blatt):
     return [(x, (A4[1] - fmt.hoehe) / 2)]
 
 
-def pdf(p, ziel, teil=0, je_blatt=1, beidseitig=True, marken=True):
+def _versatz_datei():
+    from . import projekt
+    return os.path.join(projekt.ORDNER, "drucker.json")
+
+
+def versatz(name):
+    """Michelle 18.11.: the back of a two-sided print lands a little off – (dx, dy) in mm per printer, from the calibration sheet."""
+    try:
+        with open(_versatz_datei()) as f:
+            v = json.load(f).get(name or "", {})
+        return float(v.get("x", 0)), float(v.get("y", 0))
+    except (OSError, ValueError):
+        return 0.0, 0.0
+
+
+def versatz_merken(name, x, y):
+    try:
+        with open(_versatz_datei()) as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        d = {}
+    d[name or ""] = {"x": round(x, 1), "y": round(y, 1)}
+    os.makedirs(os.path.dirname(_versatz_datei()), exist_ok=True)
+    with open(_versatz_datei(), "w") as f:
+        json.dump(d, f)
+
+
+def kalibrierblatt(ziel):
+    """Front: a cross in the middle. Back: scales in x and y around the same place – held against the light, where the
+    cross meets the scales is entered as read: the back is then moved by that much."""
+    s = cairo.PDFSurface(ziel, A4[0] * PT_JE_MM, A4[1] * PT_JE_MM)
+    ctx = cairo.Context(s); ctx.scale(PT_JE_MM, PT_JE_MM)
+    mx, my = A4[0] / 2, A4[1] / 2
+    ctx.set_line_width(0.15); ctx.set_source_rgb(0, 0, 0)
+    ctx.move_to(mx - 30, my); ctx.line_to(mx + 30, my); ctx.move_to(mx, my - 30); ctx.line_to(mx, my + 30); ctx.stroke()
+    ctx.select_font_face("Sans"); ctx.set_font_size(3.5)
+    ctx.move_to(20, 20); ctx.show_text("LiDio – Kalibrierblatt Vorderseite: beidseitig drucken (kurze Kante), gegen das Licht halten")
+    ctx.show_page()
+    # back: turned over the short edge the middle stays the middle; a tick every 0.5 mm, a number every 2 mm (±10 mm)
+    ctx.set_line_width(0.1)
+    for i in range(-20, 21):
+        d = i * 0.5
+        lang = 4 if i % 4 == 0 else 2.5 if i % 2 == 0 else 1.5
+        ctx.move_to(mx + d, my + 3); ctx.line_to(mx + d, my + 3 + lang); ctx.stroke()
+        ctx.move_to(mx + 3, my + d); ctx.line_to(mx + 3 + lang, my + d); ctx.stroke()
+        if i % 4 == 0:
+            ctx.set_font_size(2.2)
+            ctx.move_to(mx + d - 1.2, my + 10); ctx.show_text(f"{d:+.0f}" if d else "0")
+            ctx.move_to(mx + 9, my + d + 0.8); ctx.show_text(f"{d:+.0f}" if d else "0")
+    ctx.set_font_size(3.5)
+    ctx.move_to(20, 20); ctx.show_text("Rückseite: Wo das Kreuz durchscheint, die Werte ablesen (x unten, y rechts) und so in LiDio eintragen.")
+    ctx.show_page()
+    s.finish()
+    return ziel
+
+
+def pdf(p, ziel, teil=0, je_blatt=1, beidseitig=True, marken=True, rueck_versatz=(0.0, 0.0)):
     """Writes the PDF; page 2 is the inside, placed so that it lands behind the outside when turned over the short edge."""
     fmt = formate.format_von(p["teile"][teil]["format"])
     s = cairo.PDFSurface(ziel, A4[0] * PT_JE_MM, A4[1] * PT_JE_MM)
@@ -35,10 +93,12 @@ def pdf(p, ziel, teil=0, je_blatt=1, beidseitig=True, marken=True):
         for x, y in orte:
             if seite == "innen":
                 y = A4[1] - y - fmt.hoehe          # turned over the short edge: top ↔ bottom
+                # The printer's own offset: the values read off the calibration sheet shift the back towards the cross
+                x, y = x + rueck_versatz[0], y + rueck_versatz[1]
             ctx.save(); ctx.translate(x, y)
             zeichnen.zeichne(ctx, p, teil, seite, falzlinien=False)
             if marken:
-                zeichnen.marken(ctx, fmt)
+                zeichnen.marken(ctx, fmt, seite=seite)
             ctx.restore()
         ctx.show_page()
     s.finish()
