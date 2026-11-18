@@ -1680,5 +1680,6 @@
  "Stifte Mitte–Mitte (mm)": "Ergots entraxe (mm)",
  "Stifte unter dem Falz (mm)": "Ergots sous le pli (mm)",
  "Loch-Ø (mm)": "Ø du trou (mm)",
- "Quelle der Lochmaße": "Source des cotes des trous"
+ "Quelle der Lochmaße": "Source des cotes des trous",
+ "Ein Feld liegt über einem Loch der Hülle – es wird beim Ausschneiden angeschnitten.": "Un élément recouvre un trou du boîtier – il sera entamé à la découpe."
 }

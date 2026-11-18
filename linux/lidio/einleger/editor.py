@@ -310,7 +310,29 @@ class Editor(Adw.Window):
         y, h = fmt.lage("klappe")
         if hasattr(self, "ueberlauf_zeile"):
             self.ueberlauf_zeile.set_visible(zeichnen.ueberlauf(self.p, self.g, fmt.breite, h))
-        self.hinweis.set_label(_("{breite} × {hoehe} mm · gestrichelt: Falz", breite=f"{fmt.breite:.1f}", hoehe=f"{fmt.hoehe:.1f}"))
+        text = _("{breite} × {hoehe} mm · gestrichelt: Falz", breite=f"{fmt.breite:.1f}", hoehe=f"{fmt.hoehe:.1f}")
+        # Michelle 18.11.: a free field over a hole for the case's pins loses its part when the hole is cut out
+        if self._feld_ueber_loch(fmt):
+            text += " · " + _("Ein Feld liegt über einem Loch der Hülle – es wird beim Ausschneiden angeschnitten.")
+        self.hinweis.set_label(text)
+
+    def _feld_ueber_loch(self, fmt):
+        import cairo
+        import math
+        ctx = cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 2, 2))
+        teil = self.p["teile"][self.teil]
+        for f in self.g.get("felder", []):
+            fw, fh = zeichnen.feld_rahmen(ctx, f)
+            a = math.radians(f.get("drehen", 0))
+            ecken = [(f.get("x", 0) + px * math.cos(a) - py * math.sin(a), f.get("y", 0) + px * math.sin(a) + py * math.cos(a))
+                     for px, py in ((0, 0), (fw, 0), (0, fh), (fw, fh))]
+            x0, x1 = min(e[0] for e in ecken), max(e[0] for e in ecken)
+            y0, y1 = min(e[1] for e in ecken), max(e[1] for e in ecken)
+            for lx, ly, d in formate.loecher(fmt, formate.huelle_von(teil)):
+                ly = fmt.hoehe - ly if f.get("seite", "aussen") == "innen" else ly
+                if x0 < lx + d / 2 and x1 > lx - d / 2 and y0 < ly + d / 2 and y1 > ly - d / 2:
+                    return True
+        return False
 
     # ---------- the track list ----------
 

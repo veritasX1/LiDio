@@ -42,6 +42,48 @@ class HuellenTest(unittest.TestCase):
         self.assertAlmostEqual(formate.loecher(fmt, eigen)[1][0], 70.8)
 
 
+class SperrTest(unittest.TestCase):
+    """Michelle 18.11.: on the inside the track list ran through both holes (cut out, parts of titles were gone)."""
+
+    def tinte_in_loechern(self, p, seite):
+        import cairo
+        fmt = formate.format_von(p["teile"][0]["format"])
+        s = 10
+        img = cairo.ImageSurface(cairo.FORMAT_RGB24, int(fmt.breite * s), int(fmt.hoehe * s))
+        ctx = cairo.Context(img); ctx.scale(s, s)
+        zeichnen.zeichne(ctx, p, 0, seite, falzlinien=False)
+        img.flush(); daten, stride = img.get_data(), img.get_stride()
+        dunkel = 0
+        # always measured where the Gallun pins are – with and without the case chosen
+        for x, y, d in formate.loecher(fmt, formate.HUELLEN["gallun"]):
+            y = fmt.hoehe - y if seite == "innen" else y
+            r = (d / 2 - 0.6) * s                       # inside the dashed ring
+            for py in range(int(y * s - r), int(y * s + r)):
+                for px in range(int(x * s - r), int(x * s + r)):
+                    if (px - x * s) ** 2 + (py - y * s) ** 2 < r * r:
+                        o = py * stride + px * 4
+                        if daten[o] < 200 or daten[o + 1] < 200 or daten[o + 2] < 200:
+                            dunkel += 1
+        return dunkel
+
+    def test_titelliste_meidet_die_loecher(self):
+        p = beispiel(9, 9)
+        for s in ("A", "B"):
+            for i, x in enumerate(p["inhalt"]["seiten"][s]):
+                x["titel"] = f"Kassettenton Nummer {i} mit langem Namen"
+        self.assertGreater(self.tinte_in_loechern(p, "innen"), 0, "ohne Hülle läuft die Liste durch die Stellen")
+        p["teile"][0]["huelle"] = {"id": "gallun"}
+        self.assertEqual(self.tinte_in_loechern(p, "innen"), 0)
+
+    def test_cover_titel_meidet_die_loecher(self):
+        p = beispiel(); p["teile"][0]["huelle"] = {"id": "gallun"}
+        p["teile"][0]["gestaltung"]["cover"]["titel"] = "mitte"
+        self.assertEqual(self.tinte_in_loechern(p, "aussen"), 0)
+
+    def test_streifen(self):
+        self.assertEqual(zeichnen._streifen(60, [(20, 30)], rand=0), [(0.0, 20), (30, 60)])
+
+
 class PdfTest(unittest.TestCase):
     def test_echte_groesse_und_wenden(self):
         with tempfile.TemporaryDirectory() as d:

@@ -101,7 +101,7 @@ def _gedreht(ctx, x, y, w, h, grad, malen):
 
 # ---------- the panels ----------
 
-def _cover(ctx, p, g, w, h):
+def _cover(ctx, p, g, w, h, gesperrt=()):
     inhalt = p["inhalt"]
     c = g["cover"]
     pb = bild(inhalt.get("cover"))
@@ -138,6 +138,10 @@ def _cover(ctx, p, g, w, h):
         wer = _layout(ctx, inhalt.get("interpret") or "", g["schrift"], 11, breite=w - 2 * rand)
         th, ih = _groesse(titel)[1], _groesse(wer)[1]
         y = {"oben": rand, "mitte": (h - th - ih) / 2}.get(pos, h - rand - th - ih)
+        # Not into a hole of the case: below it if there is room, else above
+        for a, b in gesperrt:
+            if y < b + 1 and y + th + ih > a - 1:
+                y = b + 1 if b + 1 + th + ih <= h - 1 else max(1, a - 1 - th - ih)
         ctx.set_source_rgba(*rgba); ctx.move_to(rand, y); PangoCairo.show_layout(ctx, titel)
         ctx.move_to(rand, y + th); PangoCairo.show_layout(ctx, wer)
     if c.get("stereo", True):
@@ -182,8 +186,9 @@ def titelzeilen(p, zeiten=True, tab=False):
     return aus
 
 
-def _titelliste(ctx, p, g, w, h, rand=3.0, start_pt=8.0):
-    """The track list A/B in the panel, columns or running text – the font shrinks until it fits."""
+def _titelliste(ctx, p, g, w, h, rand=3.0, start_pt=8.0, min_pt=3.5):
+    """The track list A/B in the panel, columns or running text – the font shrinks until it fits. True when it fit at
+    [min_pt] or more (else it is drawn cut off at 3.5 pt, or – with min_pt above 3.5 – not at all)."""
     k = g["klappe"]
     seiten = titelzeilen(p, k.get("zeiten", True))
     spalten_seiten = titelzeilen(p, k.get("zeiten", True), tab=True)
@@ -197,7 +202,7 @@ def _titelliste(ctx, p, g, w, h, rand=3.0, start_pt=8.0):
             lay = _layout(ctx, text, g["schrift"], pt, breite=w - 2 * rand)
             if _groesse(lay)[1] <= h - 2 * rand:
                 ctx.set_source_rgba(*rgba); ctx.move_to(rand, rand); PangoCairo.show_layout(ctx, lay)
-                return
+                return True
         else:
             spalte = (w - 2 * rand - (rand if len(seiten) > 1 else 0)) / len(seiten)
             layouts = []
@@ -218,12 +223,62 @@ def _titelliste(ctx, p, g, w, h, rand=3.0, start_pt=8.0):
                     ctx.set_source_rgba(*rgba)
                     ctx.move_to(x, rand); PangoCairo.show_layout(ctx, kopf)
                     ctx.move_to(x, rand + _groesse(kopf)[1]); PangoCairo.show_layout(ctx, liste)
-                return
+                return True
         pt -= 0.25
+        if pt < min_pt:
+            return False
     # Does not fit even at 3.5 pt: shown cut off, the editor says so (ueberlauf)
     ctx.set_source_rgba(*rgba)
     lay = _layout(ctx, "  ".join(f"{s}: " + " · ".join(z) for s, z in seiten), g["schrift"], 3.5, breite=w - 2 * rand)
     ctx.move_to(rand, rand); PangoCairo.show_layout(ctx, lay)
+    return False
+
+
+def _streifen(h, sperren, rand=1.5):
+    """Free horizontal strips (y0, y1) of a panel of height h without the blocked bands (holes plus a margin)."""
+    baender = sorted((max(0.0, a - rand), min(h, b + rand)) for a, b in sperren if b > 0 and a < h)
+    frei, y = [], 0.0
+    for a, b in baender:
+        if a > y:
+            frei.append((y, a))
+        y = max(y, b)
+    if y < h:
+        frei.append((y, h))
+    return frei
+
+
+def _titelliste_um(ctx, p, g, w, h, sperren, rand=3.0, start_pt=8.0):
+    """Michelle 18.11.: the list must not run through the holes for the case's pins (cut out, the text would be gone).
+    Into the larger free strip if it fits at 5 pt or more; else side A above, side B below; else the larger strip smaller."""
+    frei = _streifen(h, sperren)
+    if not sperren or not frei:
+        return _titelliste(ctx, p, g, w, h, rand, start_pt)
+
+    def versuch(y0, y1, q, min_pt):
+        ctx.push_group()
+        ctx.translate(0, y0)
+        ok = _titelliste(ctx, q, g, w, y1 - y0, rand, start_pt, min_pt)
+        muster = ctx.pop_group()
+        if ok:
+            ctx.set_source(muster); ctx.paint()
+        return ok
+    groesst = max(frei, key=lambda s: s[1] - s[0])
+    if versuch(*groesst, p, 5.0):
+        return True
+    if len(frei) >= 2 and p["inhalt"]["seiten"].get("A") and p["inhalt"]["seiten"].get("B"):
+        nur = lambda s: {**p, "inhalt": {**p["inhalt"], "seiten": {s: p["inhalt"]["seiten"][s]}}}
+        oben, unten = sorted(frei, key=lambda s: s[1] - s[0], reverse=True)[:2]
+        oben, unten = sorted((oben, unten))
+        ctx.push_group()
+        ok = all(versuch(*streifen, nur(s), 4.0) for streifen, s in ((oben, "A"), (unten, "B")))
+        muster = ctx.pop_group()
+        if ok:
+            ctx.set_source(muster); ctx.paint()
+            return True
+    ctx.save(); ctx.translate(0, groesst[0])
+    _titelliste(ctx, p, g, w, groesst[1] - groesst[0], rand, start_pt)
+    ctx.restore()
+    return False
 
 
 def ueberlauf(p, g, w, h):
@@ -273,6 +328,16 @@ def _feld(ctx, f, g):
 
 # ---------- the whole part ----------
 
+def sperren(fmt, t, feld, seite):
+    """Bands (y0, y1) in the panel's own coordinates that the holes for the case's pins block."""
+    py, ph = fmt.lage(feld)
+    aus = []
+    for _x, y, d in formate.loecher(fmt, formate.huelle_von(t)):
+        lokal = y - py if seite == "aussen" else py + ph - y
+        aus.append((lokal - d / 2, lokal + d / 2))
+    return aus
+
+
 def zeichne(ctx, p, teil=0, seite="aussen", falzlinien=True):
     t = p["teile"][teil]
     fmt = formate.format_von(t["format"])
@@ -286,14 +351,14 @@ def zeichne(ctx, p, teil=0, seite="aussen", falzlinien=True):
             # The back of the paper after turning over the short edge: what is on top outside is at the bottom inside
             y = fmt.hoehe - y - h
         if seite == "aussen":
-            malen = {"cover": lambda w_, h_: _cover(ctx, p, g, w_, h_),
+            malen = {"cover": lambda w_, h_: _cover(ctx, p, g, w_, h_, sperren(fmt, t, "cover", "aussen")),
                      "ruecken": lambda w_, h_: _ruecken(ctx, p, g, w_, h_),
                      "klappe": lambda w_, h_: _titelliste(ctx, p, g, w_, h_)}.get(f.name, lambda w_, h_: _notiz(ctx, p, g, w_, h_))
             _gedreht(ctx, 0, y, w, h, f.drehen, malen)
         else:
             # Inside: the full track list behind the cover (readable when the card is taken out), the note on the flap
             if f.name == "cover":
-                _gedreht(ctx, 0, y, w, h, 0, lambda w_, h_: _titelliste(ctx, p, g, w_, h_, rand=4, start_pt=9))
+                _gedreht(ctx, 0, y, w, h, 0, lambda w_, h_: _titelliste_um(ctx, p, g, w_, h_, sperren(fmt, t, "cover", "innen"), rand=4, start_pt=9))
             elif f.name == "klappe":
                 _gedreht(ctx, 0, y, w, h, 0, lambda w_, h_: _notiz(ctx, p, g, w_, h_))
     for feld in g.get("felder", []):
