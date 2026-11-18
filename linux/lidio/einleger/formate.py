@@ -52,6 +52,7 @@ class Format:
     schnitte: list = field(default_factory=list)        # cutting lines inside the card [(x0, y0, x1, y1)]
     kleben: list = field(default_factory=list)          # glue tabs [(x, y, w, h)]
     seiten: dict = field(default_factory=dict)          # booklet: panel name → (page outside, page inside)
+    weg: list = field(default_factory=list)             # waste to cut away [(x, y, w, h)] (paper sleeve)
 
     @property
     def gedreht(self):
@@ -324,6 +325,39 @@ def leporello_mit_inhalten(n, inhalte):
 LEPORELLO_START = {"1": "cover", "2": "liste", "3": "notiz"}
 
 
+# Card point 11: the O-card – a sleeve open at both short ends, glued with a tab. Around the bare cassette (the classic
+# O-card of cassingles) or around the plastic box. Flat from the top: front | lower edge | back | upper edge | glue tab.
+QUELLE_OCARD_KASSETTE = "Wikipedia „Cassette tape“ (Kassette 102 × 63,5 × 12,7 mm), dazu 0,5 mm Zugabe je Fläche; an Olafs Kassette prüfen"
+QUELLE_OCARD_BOX = "Händlerangabe Norelco-Box 109 × 69,6 × 16,8 mm (duplication.com), dazu 0,5 mm Zugabe je Fläche; an Olafs Hülle nachmessen"
+OCARD_LASCHE = 8.0
+
+
+def ocard(id_, name, b, h, d, quelle):
+    h, d = h + 0.5, d + 0.5
+    teile = [("vorne", h, "cover", "leer", 0), ("unten", d, "ruecken", "leer", 0), ("hinten", h, "liste", "leer", 180),
+             ("oben", d, "ruecken", "leer", 180)]
+    felder, falze, y = _stapeln(teile, b)
+    falze.append(("h", y))
+    felder.append(Feld("lasche", 0, y, b, OCARD_LASCHE, "leer", "leer"))
+    return Format(id_, name, "kassette", b, y + OCARD_LASCHE, felder, falze, quelle, kleben=[(0, y, b, OCARD_LASCHE)])
+
+
+# CD paper sleeve (card point 11): a pocket 125 × 125 mm (folded size of the usual sleeves, 125–126 mm). Flat from the top:
+# closing flap | back | front (folded behind at the pocket's bottom), glue tabs left and right of the back.
+QUELLE_CD_HUELLE = ("übliche Papierhüllen 125 × 125 mm gefaltet (eco-craft, natuerlich-verpacken; andere 126 × 126); Laschen "
+                    "15 mm, Verschlusslasche 30 mm; Papier ab 120 g/m² – am Probedruck mit einer CD prüfen")
+
+
+def cd_papierhuelle():
+    s, l, k = 125.0, 15.0, 30.0
+    b = s + 2 * l
+    felder = [Feld("verschluss", l, 0, s, k, "leer", "leer", 180), Feld("hinten", l, k, s, s, "liste", "leer"),
+              Feld("vorne", l, k + s, s, s, "cover", "leer", 180)]
+    return Format("cd-huelle", "CD-Papierhülle", "cd", b, k + 2 * s, felder, [("h", k), ("h", k + s), ("v", l), ("v", l + s)],
+                  QUELLE_CD_HUELLE, lage_fest=True, kleben=[(0, k, l, s), (l + s, k, l, s)],
+                  weg=[(0, 0, l, k), (l + s, 0, l, k), (0, k + s, l, s), (l + s, k + s, l, s)])
+
+
 # Cases and their holding pins. Olaf 18.11.: „keines meiner tapes hat die stifte so, dass das cover durchlöchert wird“ – the
 # pins go through the FLAP: measured from the fold spine/flap into the flap, symmetric around the card's middle. With the
 # long flap they cut half-round notches at its edge; the short flap ends before them (no notches needed).
@@ -369,12 +403,14 @@ def loecher(fmt, huelle):
 FORMATE = {f.id: f for f in (jcard(1.0, 0), jcard(0.5, 0), jcard(1.0, 1), jcard(1.0, 2), jcard(0.5, 1), jcard(0.5, 2),
                              cd_booklet_einzeln(), cd_booklet_gefaltet(), cd_inlay(), cd_slim(), cd_aufdruck())}
 FORMATE.update({f.id: f for f in (ucard(0), ucard(1), ucard(2))})
+FORMATE.update({f.id: f for f in (ocard("ocard-kassette", "O-Card um die Kassette", 102.0, 63.5, 12.7, QUELLE_OCARD_KASSETTE),
+                                    ocard("ocard-box", "O-Card um die Box", 109.0, 69.6, 16.8, QUELLE_OCARD_BOX), cd_papierhuelle())})
 FORMATE.update(etikett_vorlagen())
 FORMATE.update(md_etiketten())
 FORMATE.update({f.id: f for f in (md_jcard(), md_jcard_ausklapp())})
 REIHENFOLGE = ["jcard-lang-0", "jcard-kurz-0", "jcard-lang-1", "jcard-lang-2", "jcard-kurz-1", "jcard-kurz-2", "jcard-eigen",
-               "ucard-0", "ucard-1", "ucard-2", "leporello",
-               "cd-booklet-1", "cd-booklet-2", "cd-inlay", "cd-slim", "cd-disc",
+               "ucard-0", "ucard-1", "ucard-2", "leporello", "ocard-kassette", "ocard-box",
+               "cd-booklet-1", "cd-booklet-2", "cd-inlay", "cd-slim", "cd-huelle", "cd-disc",
                "etikett-streifen", "etikett-voll", "etikett-fenster", "etikett-spulen", "etikett-eigen",
                "md-jcard", "md-jcard-2", "md-etikett", "md-ruecken"]
 

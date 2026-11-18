@@ -276,6 +276,30 @@ class LeporelloTest(unittest.TestCase):
             self.assertIn("595.276 x 841.89", info)
 
 
+class HuellenFormateTest(unittest.TestCase):
+    """Card point 11: O-card (sleeve around the cassette or the box) and the CD paper sleeve."""
+
+    def test_ocard(self):
+        f = formate.FORMATE["ocard-box"]
+        self.assertEqual(f.breite, 109.0)
+        self.assertAlmostEqual(f.hoehe, 2 * 70.1 + 2 * 17.3 + 8, places=2)
+        self.assertEqual([x.name for x in f.felder], ["vorne", "unten", "hinten", "oben", "lasche"])
+        self.assertEqual(f.feld("hinten").drehen, 180)
+        self.assertEqual(len(f.kleben), 1)
+        self.assertIn("nachmessen", f.quelle)
+        self.assertAlmostEqual(formate.FORMATE["ocard-kassette"].breite, 102.0)
+
+    def test_cd_papierhuelle(self):
+        f = formate.FORMATE["cd-huelle"]
+        self.assertEqual((f.breite, f.hoehe, f.gedreht), (155.0, 280.0, False))
+        self.assertEqual((f.feld("vorne").w, f.feld("vorne").h, f.feld("vorne").drehen), (125.0, 125.0, 180))
+        self.assertEqual(len(f.weg), 4)
+        p = beispiel(); p["teile"][0]["format"] = {"id": "cd-huelle"}
+        with tempfile.TemporaryDirectory() as d:
+            info = subprocess.run(["pdfinfo", drucken.pdf(p, f"{d}/h.pdf")], capture_output=True, text=True).stdout
+            self.assertIn("Pages:           1", info)          # nichts innen: einseitig
+
+
 class MiniDiscTest(unittest.TestCase):
     def test_masse_mit_quelle(self):
         j = formate.FORMATE["md-jcard"]

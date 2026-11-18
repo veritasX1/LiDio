@@ -1825,5 +1825,8 @@
  "Als Vorlage sichern": "Save as template",
  "Eigene Vorlage anwenden": "Apply own template",
  "Ersetzt die Teile, Titel und Titelliste bleiben": "Replaces the parts; title and track list stay",
- "Name der Vorlage, z. B. „U-Card + Faltbooklet“. Gesichert werden die Teile mit ihrer Gestaltung, nicht die Titel.": "Template name, e.g. “U-card + booklet”. The parts with their design are saved, not the titles."
+ "Name der Vorlage, z. B. „U-Card + Faltbooklet“. Gesichert werden die Teile mit ihrer Gestaltung, nicht die Titel.": "Template name, e.g. “U-card + booklet”. The parts with their design are saved, not the titles.",
+ "O-Card um die Kassette": "O-card around the cassette",
+ "O-Card um die Box": "O-card around the box",
+ "CD-Papierhülle": "CD paper sleeve"
 }

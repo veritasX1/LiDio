@@ -774,7 +774,7 @@ def zeichne(ctx, p, teil=0, seite="aussen", falzlinien=True):
 def schnitt_und_kleben(ctx, fmt, seite="aussen"):
     """Booklet strips: solid thin cutting lines between them, the glue tabs grey with „kleben“ (outside; inside the tabs
     stay blank – they go behind the next strip). Mirrored inside like the panels."""
-    if not fmt.schnitte and not fmt.kleben:
+    if not fmt.schnitte and not fmt.kleben and not fmt.weg:
         return
     h = fmt.hoehe
     spiegeln = (lambda y: h - y) if seite == "innen" else (lambda y: y)
@@ -785,6 +785,16 @@ def schnitt_und_kleben(ctx, fmt, seite="aussen"):
             lay = _layout(ctx, "kleben ↓", "Sans", 5)
             lw, lh = _groesse(lay)
             ctx.set_source_rgba(0.35, 0.35, 0.35, 1); ctx.move_to(x + (w - lw) / 2, y + (hh - lh) / 2); PangoCairo.show_layout(ctx, lay)
+    for x, y, w, hh in fmt.weg:
+        # waste: white again (nothing printed there), a light hatch and the scissors in the preview and print
+        y = h - y - hh if seite == "innen" else y
+        ctx.save(); ctx.rectangle(x, y, w, hh); ctx.clip()
+        ctx.set_source_rgba(1, 1, 1, 1); ctx.paint()
+        ctx.set_source_rgba(0.75, 0.75, 0.75, 1); ctx.set_line_width(0.15)
+        for i in range(-int(hh), int(w) + 1, 4):
+            ctx.move_to(x + i, y); ctx.line_to(x + i + hh, y + hh)
+        ctx.stroke(); ctx.restore()
+        ctx.set_source_rgba(0, 0, 0, 0.6); ctx.set_line_width(0.12); ctx.rectangle(x, y, w, hh); ctx.stroke()
     ctx.set_source_rgba(0, 0, 0, 0.6); ctx.set_line_width(0.12)
     for x0, y0, x1, y1 in fmt.schnitte:
         ctx.new_path(); ctx.move_to(x0, spiegeln(y0)); ctx.line_to(x1, spiegeln(y1)); ctx.stroke()
