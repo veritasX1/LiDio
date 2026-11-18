@@ -119,6 +119,16 @@ class UmwandelnTest(unittest.TestCase):
             kopf = f.read(44)
         self.assertEqual((kopf[:4], int.from_bytes(kopf[24:28], "little"), int.from_bytes(kopf[34:36], "little")), (b"RIFF", 44100, 16))
 
+    def test_mp3_ohne_tags_bekommt_sie_in_der_kopie(self):
+        subprocess.run(["gst-launch-1.0", "-q", "audiotestsrc", "num-buffers=100", "!", "audioconvert", "!", "lamemp3enc", "!",
+                        "filesink", f"location={self.d}/roh.mp3"], check=True)
+        vorher = open(f"{self.d}/roh.mp3", "rb").read()
+        b.mp3_markieren(f"{self.d}/roh.mp3", f"{self.d}/kopie.mp3", Track("1", "Titel", "Band", "Album"), 2)
+        self.assertEqual(open(f"{self.d}/roh.mp3", "rb").read(), vorher, "Original unverändert")
+        kopf = open(f"{self.d}/kopie.mp3", "rb").read(300)
+        for k in (b"ID3", b"TIT2", b"TPE1", b"TALB", b"TRCK"):
+            self.assertIn(k, kopf)
+
     def test_mp3_mit_tags(self):
         b.mp3(f"{self.d}/laut.flac", f"{self.d}/x.mp3", Track("1", "Titel", "Band", "Album"), 7)
         kopf = open(f"{self.d}/x.mp3", "rb").read(300)

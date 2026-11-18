@@ -429,6 +429,9 @@ class Brenner:
             endung = os.path.splitext(src)[1].lower() or ".mp3"
             if self.a.format_ == "mp3" and endung != ".mp3":
                 mp3(src, os.path.join(wurzel, dateiname(i + 1, t, ".mp3")), t, i + 1)
+            elif self.a.format_ == "mp3":
+                # Michelle 18.11.: car radios show the tags – the copy on the CD gets the library's (the original stays as it is)
+                mp3_markieren(src, os.path.join(wurzel, dateiname(i + 1, t, ".mp3")), t, i + 1)
             else:
                 ziel = os.path.join(wurzel, dateiname(i + 1, t, endung))
                 if src.startswith(self.ordner):
@@ -619,6 +622,27 @@ def mp3(src, ziel, t, nummer):
         tags.append(f'album="{esc(t.album)}"')
     p.get_by_name("tags").set_property("tags", ",".join(tags))
     _laufen_lassen(Gst, p)
+
+
+def _tags(t, nummer):
+    esc = lambda s: (s or "").replace("\\", "\\\\").replace('"', '\\"')
+    tags = [f'title="{esc(t.title)}"', f'artist="{esc(t.artist)}"', f"track-number=(uint){nummer}"]
+    if t.album:
+        tags.append(f'album="{esc(t.album)}"')
+    return ",".join(tags)
+
+
+def mp3_markieren(src, ziel, t, nummer):
+    """An MP3 copied as it is (no new encoding), with ID3 tags from the own library added."""
+    Gst = _gst()
+    p = Gst.parse_launch("filesrc name=ein ! id3demux ! taginject name=tags ! id3v2mux ! filesink name=aus")
+    p.get_by_name("ein").set_property("location", src)
+    p.get_by_name("aus").set_property("location", ziel)
+    p.get_by_name("tags").set_property("tags", _tags(t, nummer))
+    try:
+        _laufen_lassen(Gst, p)
+    except RuntimeError:
+        shutil.copyfile(src, ziel)          # an odd file: then as it was, rather than not at all
 
 
 def holen(server, offline):
