@@ -1521,5 +1521,6 @@
  "CD-Text wird geprüft …": "Checking CD Text …",
  "Die CD wird ohne CD-Text gebrannt …": "Burning the CD without CD Text …",
  "Das Brennen ist gescheitert.": "Burning failed.",
- "Erst eine Playlist oder ein Album öffnen.": "Open a playlist or an album first."
+ "Erst eine Playlist oder ein Album öffnen.": "Open a playlist or an album first.",
+ "Der Brenner möchte den Rohling neu einlesen. Bitte die Lade einmal öffnen und wieder schließen, dann erneut brennen.": "The burner wants to read the blank disc again. Please open and close the tray once, then burn again."
 }

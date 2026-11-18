@@ -1521,5 +1521,6 @@
  "CD-Text wird geprüft …": "Vérification du CD-Text …",
  "Die CD wird ohne CD-Text gebrannt …": "Gravure du CD sans CD-Text …",
  "Das Brennen ist gescheitert.": "La gravure a échoué.",
- "Erst eine Playlist oder ein Album öffnen.": "Ouvrez d’abord une playlist ou un album."
+ "Erst eine Playlist oder ein Album öffnen.": "Ouvrez d’abord une playlist ou un album.",
+ "Der Brenner möchte den Rohling neu einlesen. Bitte die Lade einmal öffnen und wieder schließen, dann erneut brennen.": "Le graveur veut relire le disque vierge. Ouvrez et refermez le tiroir une fois, puis gravez à nouveau."
 }

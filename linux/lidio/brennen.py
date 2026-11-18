@@ -6,7 +6,9 @@ Like Apple Music's „Burn Playlist to Disc“. Nothing but the own server (or t
   (disc-at-once, gapless) and bit R-W, feature 002Dh „CD Track at Once“ bit RW-Subcode. The R-W bits are only a hint: Olaf's
   Panasonic VW-BN1 reports them as „no“ and still wrote CD-Text that read back exactly (Michelle 18.11.). So CD-Text stays on
   unless this very drive (its serial number) has shown that it cannot; every CD-Text burn is read back and the result kept.
-  A probe by `cdrdao simulate` is not used: it reloads the tray, which the slim drive cannot pull in again.
+  No probe by `cdrdao simulate` before burning (tried 18.11.): afterwards the drive takes the blank for written until the
+  tray is reloaded – cdrdao ejects it, and a slim drive like the VW-BN1 cannot pull it in again, so the real burn would fail
+  until someone pushes the tray in. cdrdao itself refuses CD-Text it cannot write before the lead-in (then: once more without).
 - Audio-CD: every title decoded by GStreamer to 44.1 kHz/16 bit WAV, measured on the way (BS.1770 as the player does) for
   „Lautstärke anpassen“, written disc-at-once by cdrdao from a TOC file with the pauses and the CD-Text. Afterwards the
   CD-Text is read back (READ TOC format 5) and compared.
@@ -442,7 +444,7 @@ class Brenner:
         from .i18n import _
         self._stand(von, text)
         beginn = None
-        self._proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
+        self._proc = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
                                       bufsize=1)
         letzte = []
         zeile = ""
@@ -493,6 +495,8 @@ def fehlertext(ausgabe):
         return _("Die CD ist schon beschrieben. Bitte einen leeren Rohling einlegen.")
     if "too large" in a or "exceeds" in a or "not enough" in a:
         return _("Das passt nicht auf diese CD.")
+    if "seems to be written" in a or "reload" in a or "cannot load tray" in a:
+        return _("Der Brenner möchte den Rohling neu einlesen. Bitte die Lade einmal öffnen und wieder schließen, dann erneut brennen.")
     if "permission denied" in a or "cannot open" in a:
         return _("Kein Zugriff auf den Brenner.")
     return ""
