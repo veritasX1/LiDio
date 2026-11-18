@@ -245,6 +245,37 @@ class UCardTest(unittest.TestCase):
                         self.assertGreater(d[py * st + px * 4], 200, "Text im Loch")
 
 
+class LeporelloTest(unittest.TestCase):
+    """Card point 19: cover + up to 5 panels, 12 pages, strips of two on A4 with glue tabs, inside behind the right page."""
+
+    def test_lage_und_seiten(self):
+        f = formate.format_von({"id": "leporello", "masse": {"felder": 6}})
+        self.assertEqual((f.breite, f.hoehe, f.gedreht), (192.0, 206.0, False))
+        self.assertEqual(f.seiten["s1"], (1, 12))
+        self.assertEqual(f.seiten["s6"], (6, 7))                      # Seite 7 hinter Seite 6
+        self.assertEqual(len(f.kleben), 2)
+        self.assertEqual(f.feld("s3").x, 64.0)
+        # behind page 6 (strip 3, lower panel) lies page 7 – mirrored top↔bottom by turning the sheet over
+        s6 = f.feld("s6")
+        self.assertEqual(f.innen_rechteck(s6), (128.0, 6.0, 64.0, 100.0))
+        f3 = formate.format_von({"id": "leporello", "masse": {"felder": 3}})
+        self.assertEqual((f3.breite, len(f3.felder), f3.seiten["s3"]), (128.0, 3, (3, 4)))
+
+    def test_inhalte_und_druck(self):
+        with tempfile.TemporaryDirectory() as d:
+            text = os.path.join(d, "lied.txt")
+            with open(text, "w") as fh:
+                fh.write("Lied\n" + "Zeile\n" * 30)
+            p = beispiel()
+            p["teile"][0]["format"] = {"id": "leporello", "masse": {"felder": 6, "inhalte": {"1": "cover", "2": "liste", "7": f"text:{text}"}}}
+            f = formate.format_von(p["teile"][0]["format"])
+            self.assertEqual((f.feld("s6").innen, f.feld("s2").rolle), (f"text:{text}", "liste"))
+            self.assertTrue(zeichnen.hat_innen(p))
+            info = subprocess.run(["pdfinfo", drucken.pdf(p, f"{d}/l.pdf")], capture_output=True, text=True).stdout
+            self.assertIn("Pages:           2", info)
+            self.assertIn("595.276 x 841.89", info)
+
+
 class MiniDiscTest(unittest.TestCase):
     def test_masse_mit_quelle(self):
         j = formate.FORMATE["md-jcard"]

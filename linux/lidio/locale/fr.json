@@ -1809,5 +1809,16 @@
  "U-Card + 1 Einlage": "U-card + 1 volet",
  "U-Card + 2 Einlagen": "U-card + 2 volets",
  "Gallun-Hülle": "Boîtier Gallun",
- "Die lange Klappe reicht über die Stifte der Hülle – dort sind Löcher zum Ausschneiden.": "Le long rabat passe sur les ergots du boîtier – découpez les trous à cet endroit."
+ "Die lange Klappe reicht über die Stifte der Hülle – dort sind Löcher zum Ausschneiden.": "Le long rabat passe sur les ergots du boîtier – découpez les trous à cet endroit.",
+ "Faltbooklet (Leporello)": "Livret dépliant (leporello)",
+ "Felder": "Volets",
+ "{n} Seiten mit Vorder- und Rückseite": "{n} pages recto verso",
+ "Als Doppelseiten zeigen": "Afficher en doubles pages",
+ "Aus: der Druckbogen mit Streifen und Klebelaschen": "Désactivé : la feuille d’impression avec bandes et languettes",
+ "Leer": "Vide",
+ "Text aus Datei (z. B. Liedtext) …": "Texte depuis un fichier (p. ex. paroles) …",
+ "Bild …": "Image …",
+ "Seite {n}": "Page {n}",
+ "Textdateien": "Fichiers texte",
+ "Text wählen": "Choisir un texte"
 }

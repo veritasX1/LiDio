@@ -48,10 +48,14 @@ class Format:
     aussparungen: list = field(default_factory=list)    # label: [{"art": "fenster", x, y, w, h, r} | {"art": "loch", x, y, d}]
     scan: dict | None = None                            # label: own scan as background {"pfad", "dpi", "x", "y"} (preview only)
     ab: bool = True                                     # label: one per cassette side A/B (False: a MiniDisc has one side)
+    lage_fest: bool = False                             # never turned on A4 (the booklet is laid out for the sheet already)
+    schnitte: list = field(default_factory=list)        # cutting lines inside the card [(x0, y0, x1, y1)]
+    kleben: list = field(default_factory=list)          # glue tabs [(x, y, w, h)]
+    seiten: dict = field(default_factory=dict)          # booklet: panel name → (page outside, page inside)
 
     @property
     def gedreht(self):
-        return self.breite > GEDREHT_AB
+        return self.breite > GEDREHT_AB and not self.lage_fest
 
     @property
     def spiegel(self):
@@ -270,6 +274,56 @@ def md_etiketten():
     }
 
 
+# Card point 19: the fold-out booklet (Leporello) for the cassette – cover + up to 5 more panels, 2–12 pages with both
+# sides, accordion folds every panel. A strip of 6 panels is 600 mm long – on A4 it is printed as strips of two panels side
+# by side (turned by 90°), each with a glue tab for the next strip. Turned over the short edge, the inside's page 7 lands
+# behind page 6 (the strip turned over like a page).
+LEPORELLO_FELD = (100.0, 64.0)        # a panel, reading way: width × height
+LEPORELLO_LASCHE = 6.0
+QUELLE_LEPORELLO = ("Feld 100 × 64 mm, knapp kleiner als das J-Card-Cover (101,6 × 64,9 mm), damit es mit der Karte in die Hülle "
+                    "passt; dünnes Papier (80 g/m²) nehmen, sonst tragen 6 Felder zu dick auf – am Probedruck prüfen")
+LEPORELLO_INHALTE = ["leer", "cover", "liste", "notiz", "text", "bild"]
+
+
+def leporello(felder=6):
+    """[felder] panels (2–6) in strips of two: strip k at x = k·64, its panels at y 0 and 100 (content turned by 90°, the
+    strip's reading way runs down the sheet), the glue tab below the strip that has a next one."""
+    n = max(2, min(6, int(felder)))
+    fw, fh = LEPORELLO_FELD
+    streifen = (n + 1) // 2
+    breite, hoehe = streifen * fh, 2 * fw + LEPORELLO_LASCHE
+    fe, seiten, schnitte, kleben = [], {}, [], []
+    for i in range(n):
+        k, unten = divmod(i, 2)
+        name = f"s{i + 1}"
+        fe.append(Feld(name, k * fh, unten * fw, fh, fw, "leer", "leer", 90, 90))
+        seiten[name] = (i + 1, 2 * n - i)                         # outside page i+1, behind it page 2n−i
+    for k in range(streifen):
+        if k:
+            schnitte.append((k * fh, 0, k * fh, hoehe))
+        letztes = (k == streifen - 1)
+        if not letztes:
+            kleben.append((k * fh, 2 * fw, fh, LEPORELLO_LASCHE))
+        else:
+            schnitte.append((k * fh, (2 if n % 2 == 0 else 1) * fw, (k + 1) * fh, (2 if n % 2 == 0 else 1) * fw))
+    falze = [("h", fw)] + ([("h", 2 * fw)] if streifen > 1 else [])
+    return Format(f"leporello-{n}", f"Faltbooklet, {n} Felder ({2 * n} Seiten)", "kassette", breite, hoehe, fe, falze,
+                  QUELLE_LEPORELLO, lage_fest=True, schnitte=schnitte, kleben=kleben, seiten=seiten)
+
+
+def leporello_mit_inhalten(n, inhalte):
+    """The booklet with the pages' contents ({"1": "cover", "2": "liste", "7": "text:/pfad", …}) set on its panels."""
+    f = leporello(n)
+    for fe in f.felder:
+        aussen, innen = f.seiten[fe.name]
+        fe.rolle = inhalte.get(str(aussen), "leer")
+        fe.innen = inhalte.get(str(innen), "leer")
+    return f
+
+
+LEPORELLO_START = {"1": "cover", "2": "liste", "3": "notiz"}
+
+
 # Cases and their holding pins. Olaf 18.11.: „keines meiner tapes hat die stifte so, dass das cover durchlöchert wird“ – the
 # pins go through the FLAP: measured from the fold spine/flap into the flap, symmetric around the card's middle. With the
 # long flap they cut half-round notches at its edge; the short flap ends before them (no notches needed).
@@ -319,7 +373,7 @@ FORMATE.update(etikett_vorlagen())
 FORMATE.update(md_etiketten())
 FORMATE.update({f.id: f for f in (md_jcard(), md_jcard_ausklapp())})
 REIHENFOLGE = ["jcard-lang-0", "jcard-kurz-0", "jcard-lang-1", "jcard-lang-2", "jcard-kurz-1", "jcard-kurz-2", "jcard-eigen",
-               "ucard-0", "ucard-1", "ucard-2",
+               "ucard-0", "ucard-1", "ucard-2", "leporello",
                "cd-booklet-1", "cd-booklet-2", "cd-inlay", "cd-slim", "cd-disc",
                "etikett-streifen", "etikett-voll", "etikett-fenster", "etikett-spulen", "etikett-eigen",
                "md-jcard", "md-jcard-2", "md-etikett", "md-ruecken"]
@@ -330,6 +384,9 @@ def format_von(d):
     if d.get("id") in ("cd-disc",) or str(d.get("id", "")).startswith("cd-disc-"):
         m = d.get("masse") or {}
         return cd_aufdruck(m.get("aussen", 118.0), m.get("innen", 23.0), bool(m.get("platte")))
+    if str(d.get("id", "")).startswith("leporello"):
+        m = d.get("masse") or {}
+        return leporello_mit_inhalten(m.get("felder", 6), m.get("inhalte") or LEPORELLO_START)
     if d.get("id") == "etikett-eigen":
         m = d.get("masse") or {}
         return etikett("etikett-eigen", m.get("name") or "Etikett, eigene Form", {**ETIKETT_STANDARD, "fenster": None, "loecher": None, **m},

@@ -639,7 +639,52 @@ def etikett_ueberlauf(p, teil=0):
 _etikett_ergebnis = {}
 
 
+def _textdatei(pfad):
+    try:
+        with open(pfad, encoding="utf-8", errors="replace") as f:
+            return f.read(20000)
+    except (OSError, TypeError):
+        return ""
+
+
+def _seite_text(ctx, g, text, w, h, rand=4.0):
+    """A page of own text (lyrics from an own file): the font shrinks until it fits, at least 4 pt."""
+    pt = 9.0
+    while True:
+        lay = _layout(ctx, text, g["schrift"], pt, breite=w - 2 * rand)
+        if _groesse(lay)[1] <= h - 2 * rand or pt <= 4:
+            break
+        pt -= 0.25
+    ctx.save(); ctx.rectangle(0, 0, w, h); ctx.clip()
+    ctx.set_source_rgba(*farbe(g["schriftfarbe"])); ctx.move_to(rand, rand); PangoCairo.show_layout(ctx, lay)
+    ctx.restore()
+
+
+def _seite_bild(ctx, pfad, w, h):
+    pb = bild(pfad)
+    if not pb:
+        return
+    s = max(w / pb.get_width(), h / pb.get_height())
+    ctx.save(); ctx.rectangle(0, 0, w, h); ctx.clip()
+    ctx.translate((w - pb.get_width() * s) / 2, (h - pb.get_height() * s) / 2); ctx.scale(s, s)
+    from gi.repository import Gdk
+    Gdk.cairo_set_source_pixbuf(ctx, pb, 0, 0); ctx.paint()
+    ctx.restore()
+
+
+def seitenzahl(ctx, g, n, w, h):
+    lay = _layout(ctx, str(n), g["schrift"], 6)
+    lw, lh = _groesse(lay)
+    ctx.set_source_rgba(*farbe(g["schriftfarbe"], 0.7)); ctx.move_to((w - lw) / 2, h - lh - 1.5); PangoCairo.show_layout(ctx, lay)
+
+
 def _rolle(ctx, p, g, rolle, w, h, gesperrt=(), innen=False, kassette=True):
+    if rolle.startswith("text:"):
+        _seite_text(ctx, g, _textdatei(rolle[5:]), w, h)
+        return
+    if rolle.startswith("bild:"):
+        _seite_bild(ctx, rolle[5:], w, h)
+        return
     if rolle == "cover":
         _cover(ctx, p, g, w, h, kassette)
     elif rolle == "ruecken":
@@ -681,6 +726,13 @@ def zeichne(ctx, p, teil=0, seite="aussen", falzlinien=True):
         else:
             x, y, fw, fh = f.x, f.y, f.w, f.h
             rolle, grad = f.rolle, f.drehen
+        if fmt.seiten:
+            # booklet page: its number below (not on the cover)
+            n = fmt.seiten[f.name][1 if seite == "innen" else 0]
+            _gedreht(ctx, x, y, fw, fh, grad, lambda w_, h_, r=rolle, n=n: (
+                _rolle(ctx, p, g, r, w_, h_, (), False, True) if r != "leer" else None,
+                seitenzahl(ctx, g, n, w_, h_) if n > 1 and r != "cover" else None))
+            continue
         if rolle == "leer":
             continue
         if rolle == "disc":
@@ -703,6 +755,7 @@ def zeichne(ctx, p, teil=0, seite="aussen", falzlinien=True):
         ctx.restore()
     if falzlinien and fmt.rund:
         disc_umriss(ctx, fmt)
+    schnitt_und_kleben(ctx, fmt, seite)
     if falzlinien:
         ctx.set_source_rgba(0.5, 0.5, 0.5, 0.6); ctx.set_line_width(0.2); ctx.set_dash([1.0, 1.0])
         for art, pos in fmt.falzlinien:
@@ -716,6 +769,26 @@ def zeichne(ctx, p, teil=0, seite="aussen", falzlinien=True):
         ctx.set_dash([])
     ctx.restore()
     return fmt
+
+
+def schnitt_und_kleben(ctx, fmt, seite="aussen"):
+    """Booklet strips: solid thin cutting lines between them, the glue tabs grey with „kleben“ (outside; inside the tabs
+    stay blank – they go behind the next strip). Mirrored inside like the panels."""
+    if not fmt.schnitte and not fmt.kleben:
+        return
+    h = fmt.hoehe
+    spiegeln = (lambda y: h - y) if seite == "innen" else (lambda y: y)
+    ctx.save()
+    if seite == "aussen":
+        for x, y, w, hh in fmt.kleben:
+            ctx.set_source_rgba(0.85, 0.85, 0.85, 1); ctx.rectangle(x, y, w, hh); ctx.fill()
+            lay = _layout(ctx, "kleben ↓", "Sans", 5)
+            lw, lh = _groesse(lay)
+            ctx.set_source_rgba(0.35, 0.35, 0.35, 1); ctx.move_to(x + (w - lw) / 2, y + (hh - lh) / 2); PangoCairo.show_layout(ctx, lay)
+    ctx.set_source_rgba(0, 0, 0, 0.6); ctx.set_line_width(0.12)
+    for x0, y0, x1, y1 in fmt.schnitte:
+        ctx.new_path(); ctx.move_to(x0, spiegeln(y0)); ctx.line_to(x1, spiegeln(y1)); ctx.stroke()
+    ctx.restore()
 
 
 def hat_innen(p, teil=0):
@@ -739,6 +812,16 @@ def marken(ctx, fmt, abstand=2.0, laenge=5.0, seite="aussen"):
             dy = -1 if y == 0 else 1
             ctx.move_to(x + dx * abstand, y); ctx.line_to(x + dx * (abstand + laenge), y); ctx.stroke()
             ctx.move_to(x, y + dy * abstand); ctx.line_to(x, y + dy * (abstand + laenge)); ctx.stroke()
+    # cutting lines between booklet strips: a solid tick outside where they meet the card's edge
+    for x0, y0, x1, y1 in fmt.schnitte:
+        for x, y in ((x0, y0), (x1, y1)):
+            y = h - y if seite == "innen" else y
+            if abs(y) < 0.01 or abs(y - h) < 0.01:
+                d = -1 if abs(y) < 0.01 else 1
+                ctx.move_to(x, y + d * abstand); ctx.line_to(x, y + d * (abstand + laenge)); ctx.stroke()
+            elif abs(x) < 0.01 or abs(x - w) < 0.01:
+                d = -1 if abs(x) < 0.01 else 1
+                ctx.move_to(x + d * abstand, y); ctx.line_to(x + d * (abstand + laenge), y); ctx.stroke()
     ctx.set_dash([0.8, 0.6])
     for art, pos in fmt.falzlinien:
         if art == "h":

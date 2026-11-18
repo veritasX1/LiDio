@@ -1809,5 +1809,16 @@
  "U-Card + 1 Einlage": "U-card + 1 insert",
  "U-Card + 2 Einlagen": "U-card + 2 inserts",
  "Gallun-Hülle": "Gallun case",
- "Die lange Klappe reicht über die Stifte der Hülle – dort sind Löcher zum Ausschneiden.": "The long flap reaches over the case’s pins – cut out the holes there."
+ "Die lange Klappe reicht über die Stifte der Hülle – dort sind Löcher zum Ausschneiden.": "The long flap reaches over the case’s pins – cut out the holes there.",
+ "Faltbooklet (Leporello)": "Fold-out booklet (leporello)",
+ "Felder": "Panels",
+ "{n} Seiten mit Vorder- und Rückseite": "{n} pages front and back",
+ "Als Doppelseiten zeigen": "Show as spreads",
+ "Aus: der Druckbogen mit Streifen und Klebelaschen": "Off: the print sheet with strips and glue tabs",
+ "Leer": "Empty",
+ "Text aus Datei (z. B. Liedtext) …": "Text from a file (e.g. lyrics) …",
+ "Bild …": "Picture …",
+ "Seite {n}": "Page {n}",
+ "Textdateien": "Text files",
+ "Text wählen": "Choose text"
 }

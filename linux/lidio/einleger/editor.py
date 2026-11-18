@@ -26,7 +26,7 @@ def format_name(i):
             "jcard-kurz-2": _("J-Card, kurze Klappe + 2 Einlagen"), "jcard-eigen": _("J-Card, eigene Maße"),
             "cd-booklet-1": _("CD-Booklet, ein Blatt"), "cd-booklet-2": _("CD-Booklet, gefaltet (4 Seiten)"),
             "cd-inlay": _("CD-Inlay (Rückseite)"), "cd-slim": _("CD-Slimcase (Vorderseite)"), "cd-disc": _("CD-Aufdruck (Disc-Fach)"),
-            "ucard-0": _("U-Card (volle Rückseite)"), "ucard-1": _("U-Card + 1 Einlage"), "ucard-2": _("U-Card + 2 Einlagen"),
+            "leporello": _("Faltbooklet (Leporello)"), "ucard-0": _("U-Card (volle Rückseite)"), "ucard-1": _("U-Card + 1 Einlage"), "ucard-2": _("U-Card + 2 Einlagen"),
             "etikett-streifen": _("Etikett, schmaler Streifen"), "etikett-voll": _("Etikett, vollflächig"),
             "etikett-fenster": _("Etikett mit Fenster"), "etikett-spulen": _("Etikett mit Spulenlöchern"),
             "etikett-eigen": _("Etikett, eigene Form"), "md-jcard": _("MiniDisc-Einleger"),
@@ -209,6 +209,8 @@ class Editor(Adw.Window):
                 r = Adw.SpinRow.new_with_range(5, 250, 0.1); r.set_digits(1); r.set_title(titel); r.set_value(m.get(schluessel, wert))
                 r.connect("notify::value", lambda r, *_a, s=schluessel: self.aendern(lambda: m.__setitem__(s, round(r.get_value(), 1))))
                 gr.add(r)
+        if aktuell.startswith("leporello"):
+            self._leporello(gr, self.p["teile"][self.teil]["format"].setdefault("masse", {}), fmt)
         if aktuell == "etikett-eigen":
             self._etikett_form(gr, self.p["teile"][self.teil]["format"].setdefault("masse", {}), fmt)
         gr.add(Adw.ActionRow(title=_("Größe"), subtitle=f"{fmt.breite:.1f} × {fmt.hoehe:.1f} mm"))
@@ -407,6 +409,91 @@ class Editor(Adw.Window):
             gr.add(r); self.disc_versatz.append(r)
         for titel, papier in ((_("Probedruck auf Papier"), True), (_("Auf die CD drucken …"), False)):
             b = Adw.ButtonRow(title=titel); b.connect("activated", lambda *_a, pa=papier: self._disc_drucken(pa)); gr.add(b)
+
+    # ---------- the fold-out booklet (card point 19) ----------
+
+    def _leporello(self, gr, m, fmt):
+        m.setdefault("felder", 6)
+        m.setdefault("inhalte", dict(formate.LEPORELLO_START))
+        n = m["felder"]
+        r = Adw.SpinRow.new_with_range(2, 6, 1); r.set_title(_("Felder")); r.set_subtitle(_("{n} Seiten mit Vorder- und Rückseite", n=2 * n))
+        r.set_value(n)
+        r.connect("notify::value", lambda r, *_a: self.aendern(lambda: m.__setitem__("felder", int(r.get_value())), True))
+        gr.add(r)
+        ansicht = Adw.SwitchRow(title=_("Als Doppelseiten zeigen"), subtitle=_("Aus: der Druckbogen mit Streifen und Klebelaschen"),
+                                active=getattr(self, "doppelseiten", False))
+        ansicht.connect("notify::active", lambda s, *_a: (setattr(self, "doppelseiten", s.get_active()), setattr(self, "auswahl", None),
+                                                           self.flaeche.queue_draw()))
+        gr.add(ansicht)
+        arten = [("leer", _("Leer")), ("cover", _("Cover")), ("liste", _("Titelliste")), ("notiz", _("Notiz")),
+                 ("text", _("Text aus Datei (z. B. Liedtext) …")), ("bild", _("Bild …"))]
+        inh = m["inhalte"]
+        for seite in range(1, 2 * n + 1):
+            jetzt = inh.get(str(seite), "leer")
+            art = jetzt.split(":", 1)[0]
+            zeile = Adw.ComboRow(title=_("Seite {n}", n=seite), model=Gtk.StringList.new([x[1] for x in arten]))
+            zeile.set_selected([a for a, _t in arten].index(art) if art in [a for a, _t in arten] else 0)
+            if ":" in jetzt:
+                zeile.set_subtitle(os.path.basename(jetzt.split(":", 1)[1]))
+
+            def gewaehlt(z, *_a, s=seite):
+                a = arten[z.get_selected()][0]
+                if a in ("text", "bild"):
+                    def setzen(pfad, a=a):
+                        self.aendern(lambda: inh.__setitem__(str(s), f"{a}:{pfad}"), True)
+                    (self._textdatei_waehlen if a == "text" else self._bild_waehlen)(setzen)
+                else:
+                    self.aendern(lambda: inh.__setitem__(str(s), a), True)
+            zeile.connect("notify::selected", gewaehlt)
+            gr.add(zeile)
+
+    def _textdatei_waehlen(self, dann):
+        f = Gtk.FileFilter(); f.set_name(_("Textdateien")); f.add_mime_type("text/plain"); f.add_pattern("*.txt")
+        filter_ = Gio.ListStore.new(Gtk.FileFilter); filter_.append(f)
+
+        def fertig(d, res):
+            try:
+                quelle = d.open_finish(res).get_path()
+            except GLib.Error:
+                self._fuellen(); return
+            # a copy next to the draft, like the pictures
+            ordner = os.path.join(projekt.ORDNER, "texte"); os.makedirs(ordner, exist_ok=True)
+            ziel = os.path.join(ordner, f"{self.p['id']}-{os.path.basename(quelle)}")
+            shutil.copyfile(quelle, ziel)
+            dann(ziel)
+        Gtk.FileDialog(title=_("Text wählen"), filters=filter_).open(self, None, fertig)
+
+    def _doppelseiten_malen(self, ctx, w, h, fmt):
+        """Card point 19: the booklet as one reads it – the cover alone, then spreads (2|3), (4|5) … each page 100 × 64 mm."""
+        fw, fh = formate.LEPORELLO_FELD
+        n = len(fmt.felder)
+        seiten = {}
+        for f in fmt.felder:
+            a, i = fmt.seiten[f.name]
+            seiten[a], seiten[i] = f.rolle, f.innen
+        paare = [(None, 1)] + [(s, s + 1 if s + 1 <= 2 * n else None) for s in range(2, 2 * n + 1, 2)]
+        spalten = 2
+        zeilen = (len(paare) + spalten - 1) // spalten
+        gw, gh = spalten * (2 * fw + 12), zeilen * (fh + 12)
+        s = min((w - 40) / gw, (h - 40) / gh)
+        ctx.save(); ctx.translate((w - gw * s) / 2, (h - gh * s) / 2); ctx.scale(s, s)
+        for i, (links, rechts) in enumerate(paare):
+            x0, y0 = (i % spalten) * (2 * fw + 12) + 6, (i // spalten) * (fh + 12) + 6
+            for j, nr in enumerate((links, rechts)):
+                if nr is None:
+                    continue
+                x = x0 + j * fw
+                ctx.save(); ctx.translate(x, y0)
+                ctx.set_source_rgba(0, 0, 0, 0.18); ctx.rectangle(0.6, 0.9, fw, fh); ctx.fill()
+                ctx.set_source_rgba(*zeichnen.farbe(self.g["papier"])); ctx.rectangle(0, 0, fw, fh); ctx.fill()
+                ctx.rectangle(0, 0, fw, fh); ctx.clip()
+                r = seiten.get(nr, "leer")
+                if r != "leer":
+                    zeichnen._rolle(ctx, self.p, self.g, r, fw, fh)
+                if nr > 1 and r != "cover":
+                    zeichnen.seitenzahl(ctx, self.g, nr, fw, fh)
+                ctx.restore()
+        ctx.restore()
 
     # ---------- cassette labels (card points 15–17) ----------
 
@@ -803,6 +890,9 @@ class Editor(Adw.Window):
 
     def _malen(self, _area, ctx, w, h):
         fmt, s, x0, y0 = self._massstab(w, h)
+        if fmt.seiten and getattr(self, "doppelseiten", False):
+            self._doppelseiten_malen(ctx, w, h, fmt)
+            return
         ctx.save()
         ctx.translate(x0, y0)
         if fmt.rund:
@@ -846,6 +936,9 @@ class Editor(Adw.Window):
 
     def _zieh_anfang(self, _g, x, y):
         mx, my, fmt = self._mm(x, y)
+        if fmt.seiten and getattr(self, "doppelseiten", False):
+            self._zieh = None
+            return
         i = self._treffer(mx, my)
         self.auswahl = i
         self._feld_inspektor()
