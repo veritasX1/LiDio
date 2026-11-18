@@ -72,12 +72,13 @@ def eigene(breite, cover, ruecken, klappe, einlagen=0):
     return f
 
 
-# Cases and their holding pins (Michelle 18.11.: Olaf had to cut notches for the two pins of his Gallun case – they sit
-# under the cover panel). Holes measured from the fold cover/spine into the cover, symmetric around the card's middle.
+# Cases and their holding pins. Olaf 18.11.: „keines meiner tapes hat die stifte so, dass das cover durchlöchert wird“ – the
+# pins go through the FLAP: measured from the fold spine/flap into the flap, symmetric around the card's middle. With the
+# long flap they cut half-round notches at its edge; the short flap ends before them (no notches needed).
 HUELLEN = {
     "keine": {"name": "Ohne Löcher", "abstand": 0.0, "falz": 0.0, "d": 0.0, "quelle": ""},
     "gallun": {"name": "Gallun-Hülle", "abstand": 42.6, "falz": 24.0, "d": 10.0,
-               "quelle": "Scan Olafs Gallun-Hülle 18.11., 600 dpi (Mitte–Mitte 42,6 mm, 24,0 ± 1 mm unter dem Falz Cover/Rücken, Dreizack Ø ≈ 9,7 mm)"},
+               "quelle": "Scan Olafs Gallun-Hülle 18.11., 600 dpi (Mitte–Mitte 42,6 mm, 24,0 ± 1 mm ab dem Falz Rücken/Klappe, Dreizack Ø ≈ 9,7 mm)"},
 }
 
 
@@ -91,11 +92,14 @@ def huelle_von(t):
 
 
 def loecher(fmt, huelle):
-    """[(x, y, d)] of the holes on the flat card (outside), mm."""
-    if not huelle["d"] or "cover" not in [f.name for f in fmt.felder]:
+    """[(x, y, d)] of the holes on the flat card (outside), mm – only those that reach into the flap (a short flap ends
+    before the pins: none). Holes reaching over the flap's edge are notches; the drawing clips them to the card."""
+    if not huelle["d"] or "klappe" not in [f.name for f in fmt.felder]:
         return []
-    y_falz = fmt.lage("cover")[0] + fmt.lage("cover")[1]          # fold cover/spine
-    y = y_falz - huelle["falz"]
+    ky, kh = fmt.lage("klappe")
+    y = ky + huelle["falz"]                                       # from the fold spine/flap into the flap
+    if y - huelle["d"] / 2 >= ky + kh:
+        return []
     m = fmt.breite / 2
     return [(m - huelle["abstand"] / 2, y, huelle["d"]), (m + huelle["abstand"] / 2, y, huelle["d"])]
 

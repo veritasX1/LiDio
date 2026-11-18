@@ -1678,8 +1678,10 @@
  "Eigene Hülle": "Custom case",
  "Hülle": "Case",
  "Stifte Mitte–Mitte (mm)": "Pins centre to centre (mm)",
- "Stifte unter dem Falz (mm)": "Pins below the fold (mm)",
  "Loch-Ø (mm)": "Hole Ø (mm)",
  "Quelle der Lochmaße": "Source of the hole sizes",
- "Ein Feld liegt über einem Loch der Hülle – es wird beim Ausschneiden angeschnitten.": "An item lies over a hole for the case – it will be cut when the hole is cut out."
+ "Ein Feld liegt über einem Loch der Hülle – es wird beim Ausschneiden angeschnitten.": "An item lies over a hole for the case – it will be cut when the hole is cut out.",
+ "Stifte ab Falz Rücken/Klappe (mm)": "Pins from the spine/flap fold (mm)",
+ "Die Stifte gehen durch die Klappe.": "The pins go through the flap.",
+ "Mit kurzer Klappe sind keine Aussparungen nötig.": "With a short flap no notches are needed."
 }

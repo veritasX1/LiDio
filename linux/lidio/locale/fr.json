@@ -1678,8 +1678,10 @@
  "Eigene Hülle": "Boîtier personnalisé",
  "Hülle": "Boîtier",
  "Stifte Mitte–Mitte (mm)": "Ergots entraxe (mm)",
- "Stifte unter dem Falz (mm)": "Ergots sous le pli (mm)",
  "Loch-Ø (mm)": "Ø du trou (mm)",
  "Quelle der Lochmaße": "Source des cotes des trous",
- "Ein Feld liegt über einem Loch der Hülle – es wird beim Ausschneiden angeschnitten.": "Un élément recouvre un trou du boîtier – il sera entamé à la découpe."
+ "Ein Feld liegt über einem Loch der Hülle – es wird beim Ausschneiden angeschnitten.": "Un élément recouvre un trou du boîtier – il sera entamé à la découpe.",
+ "Stifte ab Falz Rücken/Klappe (mm)": "Ergots depuis le pli dos/rabat (mm)",
+ "Die Stifte gehen durch die Klappe.": "Les ergots traversent le rabat.",
+ "Mit kurzer Klappe sind keine Aussparungen nötig.": "Avec un rabat court, aucune encoche n’est nécessaire."
 }

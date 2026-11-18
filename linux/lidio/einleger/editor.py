@@ -193,9 +193,12 @@ class Editor(Adw.Window):
         gr.add(huelle)
         if info.get("quelle") and h_jetzt != "eigen":
             gr.add(Adw.ActionRow(title=_("Quelle der Lochmaße"), subtitle=info["quelle"], subtitle_lines=0, css_classes=["property"]))
+        if h_jetzt != "keine":
+            gr.add(Adw.ActionRow(title=_("Die Stifte gehen durch die Klappe."), subtitle=_("Mit kurzer Klappe sind keine Aussparungen nötig."),
+                                 subtitle_lines=0))
         if h_jetzt == "eigen":
             h = teil["huelle"]
-            for schluessel, titel in (("abstand", _("Stifte Mitte–Mitte (mm)")), ("falz", _("Stifte unter dem Falz (mm)")), ("d", _("Loch-Ø (mm)"))):
+            for schluessel, titel in (("abstand", _("Stifte Mitte–Mitte (mm)")), ("falz", _("Stifte ab Falz Rücken/Klappe (mm)")), ("d", _("Loch-Ø (mm)"))):
                 r = Adw.SpinRow.new_with_range(0, 120, 0.1); r.set_digits(1); r.set_title(titel); r.set_value(float(h.get(schluessel, 0)))
                 r.connect("notify::value", lambda r, *_a, s=schluessel: self.aendern(lambda: h.__setitem__(s, round(r.get_value(), 1))))
                 gr.add(r)
@@ -309,7 +312,8 @@ class Editor(Adw.Window):
         fmt = formate.format_von(self.p["teile"][self.teil]["format"])
         y, h = fmt.lage("klappe")
         if hasattr(self, "ueberlauf_zeile"):
-            self.ueberlauf_zeile.set_visible(zeichnen.ueberlauf(self.p, self.g, fmt.breite, h))
+            self.ueberlauf_zeile.set_visible(zeichnen.ueberlauf(self.p, self.g, fmt.breite, h,
+                                                                zeichnen.sperren(fmt, self.p["teile"][self.teil], "klappe")))
         text = _("{breite} × {hoehe} mm · gestrichelt: Falz", breite=f"{fmt.breite:.1f}", hoehe=f"{fmt.hoehe:.1f}")
         # Michelle 18.11.: a free field over a hole for the case's pins loses its part when the hole is cut out
         if self._feld_ueber_loch(fmt):

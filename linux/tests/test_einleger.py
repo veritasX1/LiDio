@@ -33,10 +33,14 @@ class FormatTest(unittest.TestCase):
 
 class HuellenTest(unittest.TestCase):
     def test_gallun_loecher(self):
-        """Michelle 18.11., scan of Olaf's Gallun case: pins 42.6 mm apart, 24.0 mm under the fold cover/spine, Ø 10."""
+        """Scan of Olaf's Gallun case: pins 42.6 mm apart, 24.0 mm from the fold spine/flap INTO THE FLAP (Olaf: never the cover), Ø 10."""
         fmt = formate.FORMATE["jcard-lang-0"]
         l = formate.loecher(fmt, formate.huelle_von({"huelle": {"id": "gallun"}}))
-        self.assertEqual([(round(x, 2), round(y, 2), d) for x, y, d in l], [(29.5, 40.92, 10.0), (72.1, 40.92, 10.0)])
+        self.assertEqual([(round(x, 2), round(y, 2), d) for x, y, d in l], [(29.5, 101.62, 10.0), (72.1, 101.62, 10.0)])
+        # notch depth at the long flap's edge: 6.4 mm
+        self.assertAlmostEqual(fmt.hoehe - (l[0][1] - 5), 6.4, places=1)
+        # the short flap ends before the pins
+        self.assertEqual(formate.loecher(formate.FORMATE["jcard-kurz-0"], formate.huelle_von({"huelle": {"id": "gallun"}})), [])
         self.assertEqual(formate.loecher(fmt, formate.huelle_von({})), [])
         eigen = formate.huelle_von({"huelle": {"id": "eigen", "abstand": 40, "falz": 20, "d": 8}})
         self.assertAlmostEqual(formate.loecher(fmt, eigen)[1][0], 70.8)
@@ -58,7 +62,7 @@ class SperrTest(unittest.TestCase):
         for x, y, d in formate.loecher(fmt, formate.HUELLEN["gallun"]):
             y = fmt.hoehe - y if seite == "innen" else y
             r = (d / 2 - 0.6) * s                       # inside the dashed ring
-            for py in range(int(y * s - r), int(y * s + r)):
+            for py in range(max(0, int(y * s - r)), min(img.get_height(), int(y * s + r))):
                 for px in range(int(x * s - r), int(x * s + r)):
                     if (px - x * s) ** 2 + (py - y * s) ** 2 < r * r:
                         o = py * stride + px * 4
@@ -66,19 +70,40 @@ class SperrTest(unittest.TestCase):
                             dunkel += 1
         return dunkel
 
-    def test_titelliste_meidet_die_loecher(self):
-        p = beispiel(9, 9)
+    def test_klappe_meidet_die_aussparungen(self):
+        p = beispiel(8, 8)
         for s in ("A", "B"):
             for i, x in enumerate(p["inhalt"]["seiten"][s]):
-                x["titel"] = f"Kassettenton Nummer {i} mit langem Namen"
-        self.assertGreater(self.tinte_in_loechern(p, "innen"), 0, "ohne Hülle läuft die Liste durch die Stellen")
+                x["titel"] = f"Kassettenton {i} mit Namen"
+        # running text fills the flap's edge over the whole width – a fair test for the notches
+        p["teile"][0]["gestaltung"]["klappe"]["layout"] = "fliesstext"
+        self.assertGreater(self.tinte_in_loechern(p, "aussen"), 0, "ohne Hülle läuft die Liste durch die Stellen")
+        p["teile"][0]["huelle"] = {"id": "gallun"}
+        self.assertEqual(self.tinte_in_loechern(p, "aussen"), 0)
+
+    def test_liste_bleibt_sichtbar_mit_aussparungen(self):
+        """It must not vanish when it does not fit beside the notches (it did at first)."""
+        p = beispiel(8, 8); p["teile"][0]["huelle"] = {"id": "gallun"}
+        import cairo
+        fmt = formate.format_von(p["teile"][0]["format"]); s = 6
+        img = cairo.ImageSurface(cairo.FORMAT_RGB24, int(fmt.breite * s), int(fmt.hoehe * s))
+        ctx = cairo.Context(img); ctx.scale(s, s); zeichnen.zeichne(ctx, p, 0, "aussen", falzlinien=False)
+        img.flush(); d, st = img.get_data(), img.get_stride()
+        ky, _kh = fmt.lage("klappe")
+        dunkel = sum(1 for y in range(int(ky * s) + 2, img.get_height()) for x in range(img.get_width()) if d[y * st + x * 4] < 128)
+        self.assertGreater(dunkel, 200)
+
+    def test_notiz_innen_meidet_die_aussparungen(self):
+        p = beispiel(); p["inhalt"]["notiz"] = "Aufgenommen am 18.11.2026 von Olaf – für das Auto, Seite A zuerst hören"
+        self.assertGreater(self.tinte_in_loechern(p, "innen"), 0)
         p["teile"][0]["huelle"] = {"id": "gallun"}
         self.assertEqual(self.tinte_in_loechern(p, "innen"), 0)
 
-    def test_cover_titel_meidet_die_loecher(self):
-        p = beispiel(); p["teile"][0]["huelle"] = {"id": "gallun"}
-        p["teile"][0]["gestaltung"]["cover"]["titel"] = "mitte"
-        self.assertEqual(self.tinte_in_loechern(p, "aussen"), 0)
+    def test_cover_bekommt_nie_loecher(self):
+        fmt = formate.FORMATE["jcard-lang-0"]
+        cy, ch = fmt.lage("cover")
+        for x, y, d in formate.loecher(fmt, formate.HUELLEN["gallun"]):
+            self.assertGreater(y - d / 2, cy + ch)
 
     def test_streifen(self):
         self.assertEqual(zeichnen._streifen(60, [(20, 30)], rand=0), [(0.0, 20), (30, 60)])
