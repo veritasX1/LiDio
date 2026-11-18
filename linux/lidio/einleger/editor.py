@@ -130,9 +130,11 @@ class Editor(Adw.Window):
         menue.append(_("Als PDF sichern …"), "einleger.pdf")
         menue.append(_("Entwurf sichern unter …"), "einleger.json-sichern")
         menue.append(_("Entwurf öffnen …"), "einleger.json-oeffnen")
+        menue.append(_("Als Vorlage sichern …"), "einleger.vorlage-sichern")
         kopf.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menue, tooltip_text=_("Mehr")))
         gruppe = Gio.SimpleActionGroup()
-        for name, cb in (("pdf", self._pdf), ("json-sichern", self._json_sichern), ("json-oeffnen", self._json_oeffnen)):
+        for name, cb in (("pdf", self._pdf), ("json-sichern", self._json_sichern), ("json-oeffnen", self._json_oeffnen),
+                         ("vorlage-sichern", self._vorlage_sichern)):
             a = Gio.SimpleAction.new(name, None); a.connect("activate", lambda *_a, cb=cb: cb()); gruppe.add_action(a)
         self.insert_action_group("einleger", gruppe)
         tasten = Gtk.ShortcutController()
@@ -185,6 +187,20 @@ class Editor(Adw.Window):
         teilwahl = Adw.ComboRow(title=_("Teil"), model=Gtk.StringList.new(teile_namen), selected=self.teil)
         teilwahl.connect("notify::selected", lambda r, *_a: self._teil_wechseln(r.get_selected()))
         gr.add(teilwahl)
+        # card point 20: own templates (e.g. U-card + booklet) – parts and their design, the content stays
+        vorlagen = drucken.bibliothek("vorlagen.json")
+        if vorlagen:
+            v_ids = list(vorlagen)
+            vr = Adw.ComboRow(title=_("Eigene Vorlage anwenden"), model=Gtk.StringList.new(["–"] + [vorlagen[i].get("name", i) for i in v_ids]))
+            vr.set_subtitle(_("Ersetzt die Teile, Titel und Titelliste bleiben"))
+
+            def anwenden(r, *_a):
+                if r.get_selected() > 0:
+                    v = copy.deepcopy(vorlagen[v_ids[r.get_selected() - 1]])
+                    self.teil = 0
+                    self.aendern(lambda: self.p.__setitem__("teile", v["teile"]), True)
+            vr.connect("notify::selected", anwenden)
+            gr.add(vr)
         neu = Adw.ButtonRow(title=_("Teil hinzufügen"))
         neu.connect("activated", lambda *_a: self._teil_hinzu())
         gr.add(neu)
@@ -580,6 +596,8 @@ class Editor(Adw.Window):
             i = drucken.bibliothek_merken(datei, name.get_text().strip(), neu)
             if datei == "formen.json":
                 self.aendern(lambda: eintrag.update({"name": name.get_text().strip(), "quelle": neu.get("quelle"), "bibliothek": i}), True)
+            elif datei == "vorlagen.json":
+                GLib.idle_add(lambda: (self._fuellen(), False)[-1])
             else:
                 self.etikett_druck_wahl["bogen"] = i
                 GLib.idle_add(lambda: (self._fuellen(), False)[-1])
@@ -1049,6 +1067,15 @@ class Editor(Adw.Window):
                 self._toast(str(e)); return
             self._toast(_("PDF gesichert: {name}", name=os.path.basename(ziel)))
         Gtk.FileDialog(title=_("Als PDF sichern"), initial_name=name).save(self, None, fertig)
+
+    def _vorlage_sichern(self):
+        """Card point 20: the parts with formats and design (no own pictures or texts) as a template, by name."""
+        teile = copy.deepcopy(self.p["teile"])
+        for t_ in teile:
+            t_["gestaltung"]["felder"] = [f for f in t_["gestaltung"].get("felder", []) if f.get("art") == "text"]
+        self._bibliothek_sichern("vorlagen.json", {"teile": teile}, _("Als Vorlage sichern"),
+                                 _("Name der Vorlage, z. B. „U-Card + Faltbooklet“. Gesichert werden die Teile mit ihrer Gestaltung, nicht die Titel."),
+                                 False)
 
     def _json_sichern(self):
         name = (self.p["inhalt"].get("titel") or "Einleger").replace("/", "_") + ".lidio-einleger.json"

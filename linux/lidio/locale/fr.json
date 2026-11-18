@@ -1820,5 +1820,10 @@
  "Bild …": "Image …",
  "Seite {n}": "Page {n}",
  "Textdateien": "Fichiers texte",
- "Text wählen": "Choisir un texte"
+ "Text wählen": "Choisir un texte",
+ "Als Vorlage sichern …": "Enregistrer comme modèle …",
+ "Als Vorlage sichern": "Enregistrer comme modèle",
+ "Eigene Vorlage anwenden": "Appliquer un modèle personnel",
+ "Ersetzt die Teile, Titel und Titelliste bleiben": "Remplace les éléments ; le titre et la liste restent",
+ "Name der Vorlage, z. B. „U-Card + Faltbooklet“. Gesichert werden die Teile mit ihrer Gestaltung, nicht die Titel.": "Nom du modèle, p. ex. « U-card + livret ». Les éléments et leur mise en page sont enregistrés, pas les titres."
 }
