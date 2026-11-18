@@ -373,12 +373,7 @@ class Brenner:
         pfad = os.path.join(self.ordner, "cd.toc")
         with open(pfad, "w", encoding="utf-8") as f:   # cdrdao 1.2.5+ reads UTF-8 and writes ISO 8859-1
             f.write(toc(self.a.titel, self.a.interpret, eintraege, self.a.pause_s, self.a.cd_text))
-        args = ["cdrdao", "simulate" if self.a.simulieren else "write", "--device", self.a.dev, "-n", "--driver", "generic-mmc"]
-        if self.a.cd_text:
-            args[-1] = "generic-mmc-raw" if os.environ.get("LIDIO_CDTEXT_RAW") else "generic-mmc"
-        if self.a.tempo:
-            args += ["--speed", str(self.a.tempo)]
-        args.append(pfad)
+        args = cdrdao_befehl(self.a, pfad, self.a.cd_text)
         try:
             self._ausfuehren(args, 0.4, _("Die CD wird gebrannt …"), muster=re.compile(r"Wrote (\d+) of (\d+) MB"))
         except CdTextAbgelehnt:
@@ -388,7 +383,8 @@ class Brenner:
             self.a.cd_text, self.a.ohne_cd_text = False, True
             if self.a.seriennummer:
                 merken(self.a.seriennummer, cd_text=False)
-            self._ausfuehren(args, 0.4, _("Die CD wird ohne CD-Text gebrannt …"), muster=re.compile(r"Wrote (\d+) of (\d+) MB"))
+            self._ausfuehren(cdrdao_befehl(self.a, pfad, False), 0.4, _("Die CD wird ohne CD-Text gebrannt …"),
+                             muster=re.compile(r"Wrote (\d+) of (\d+) MB"))
         self._pruefen()
         if self.a.cd_text and not self.a.simulieren:
             self._stand(0.98, _("CD-Text wird geprüft …"))
@@ -399,8 +395,13 @@ class Brenner:
             self.a.abweichung = [i for i, (st, sp) in enumerate(soll)
                                  if i >= len(gelesen) or (norm(st), norm(sp)) != gelesen[i]]
             if self.a.seriennummer:
-                # What this drive has shown: CD-Text read back (at least the disc's name) – or nothing at all
-                merken(self.a.seriennummer, cd_text=bool(gelesen))
+                # What this drive has shown. Michelle 18.11.: one empty read-back must not lock CD-Text away for good (it can
+                # be our mistake, as with the driver options) – „cannot“ only when cdrdao refused, or twice in a row nothing.
+                if gelesen:
+                    merken(self.a.seriennummer, cd_text=True, leer_gelesen=0)
+                else:
+                    n = erfahrung().get(self.a.seriennummer, {}).get("leer_gelesen", 0) + 1
+                    merken(self.a.seriennummer, leer_gelesen=n, **({"cd_text": False} if n >= 2 else {}))
             if not gelesen:
                 self.a.ohne_cd_text = True
         if not self.a.simulieren:
@@ -475,6 +476,17 @@ class Brenner:
             raise CdTextAbgelehnt()
         if code != 0:
             raise RuntimeError(fehlertext("\n".join(letzte)) or _("Das Brennen ist gescheitert."))
+
+
+def cdrdao_befehl(a, toc_pfad, cd_text):
+    """Michelle 18.11.: „--driver generic-mmc“ alone means options 0x0000 – no CD-Text. With CD-Text the option 0x10
+    (OPT_MMC_CD_TEXT) goes along; without, cdrdao chooses the driver for the drive itself."""
+    args = ["cdrdao", "simulate" if a.simulieren else "write", "--device", a.dev, "-n"]
+    if cd_text:
+        args += ["--driver", "generic-mmc:0x10"]
+    if a.tempo:
+        args += ["--speed", str(a.tempo)]
+    return args + [toc_pfad]
 
 
 class Abbruch(Exception):

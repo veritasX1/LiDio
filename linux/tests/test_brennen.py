@@ -128,3 +128,25 @@ class UmwandelnTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CdrdaoTest(unittest.TestCase):
+    """Michelle 18.11.: „--driver generic-mmc“ alone is options 0x0000 – the CD-Text was silently left out."""
+
+    def test_treiber_mit_cd_text(self):
+        a = b.Auftrag("/dev/sr0", "audio", [], "x", "y", tempo=8)
+        self.assertEqual(b.cdrdao_befehl(a, "/c.toc", True),
+                         ["cdrdao", "write", "--device", "/dev/sr0", "-n", "--driver", "generic-mmc:0x10", "--speed", "8", "/c.toc"])
+        self.assertNotIn("--driver", b.cdrdao_befehl(a, "/c.toc", False))
+
+    def test_ein_leeres_zuruecklesen_sperrt_nicht(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.environ["XDG_DATA_HOME"] = d
+            try:
+                b.merken("Z", cd_text=True)
+                for runde, erwartet in ((1, True), (2, False)):
+                    n = b.erfahrung()["Z"].get("leer_gelesen", 0) + 1
+                    b.merken("Z", leer_gelesen=n, **({"cd_text": False} if n >= 2 else {}))
+                    self.assertIs(b.cd_text_moeglich(b.Faehigkeit(cd_text_bewaehrt=b.erfahrung()["Z"]["cd_text"])), erwartet, runde)
+            finally:
+                del os.environ["XDG_DATA_HOME"]
