@@ -2,6 +2,7 @@
 edge), and the print on the Epson at 100 % (CUPS: print-scaling=none, two-sided-short-edge)."""
 
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -15,13 +16,19 @@ PT_JE_MM = 72 / 25.4
 ABSTAND = 14.0               # between two cards on one sheet (room for the marks)
 
 
+def masse_auf_blatt(fmt):
+    """(width, height) the card takes on the sheet – turned by 90° when it is wider than the sheet allows (CD booklet)."""
+    return (fmt.hoehe, fmt.breite) if fmt.gedreht else (fmt.breite, fmt.hoehe)
+
+
 def plaetze(fmt, je_blatt):
     """Top left corners (mm) of the cards on the front of an A4 sheet."""
-    x = (A4[0] - fmt.breite) / 2
-    if je_blatt == 2 and 2 * fmt.hoehe + 3 * ABSTAND <= A4[1]:
-        y0 = (A4[1] - 2 * fmt.hoehe - ABSTAND) / 2
-        return [(x, y0), (x, y0 + fmt.hoehe + ABSTAND)]
-    return [(x, (A4[1] - fmt.hoehe) / 2)]
+    bw, bh = masse_auf_blatt(fmt)
+    x = (A4[0] - bw) / 2
+    if je_blatt == 2 and 2 * bh + 3 * ABSTAND <= A4[1]:
+        y0 = (A4[1] - 2 * bh - ABSTAND) / 2
+        return [(x, y0), (x, y0 + bh + ABSTAND)]
+    return [(x, (A4[1] - bh) / 2)]
 
 
 def _versatz_datei():
@@ -89,13 +96,18 @@ def pdf(p, ziel, teil=0, je_blatt=1, beidseitig=True, marken=True, rueck_versatz
     ctx = cairo.Context(s)
     ctx.scale(PT_JE_MM, PT_JE_MM)
     orte = plaetze(fmt, je_blatt)
+    bw, bh = masse_auf_blatt(fmt)
     for seite in (("aussen", "innen") if beidseitig else ("aussen",)):
         for x, y in orte:
             if seite == "innen":
-                y = A4[1] - y - fmt.hoehe          # turned over the short edge: top ↔ bottom
+                y = A4[1] - y - bh                 # turned over the short edge: top ↔ bottom
                 # The printer's own offset: the values read off the calibration sheet shift the back towards the cross
                 x, y = x + rueck_versatz[0], y + rueck_versatz[1]
             ctx.save(); ctx.translate(x, y)
+            if fmt.gedreht:
+                # card (cx, cy) → sheet (bw − cy, cx): turned by 90°; the inside is mirrored left↔right (formate.spiegel), so
+                # the same turn at the mirrored place lands it right behind the outside
+                ctx.translate(bw, 0); ctx.rotate(math.pi / 2)
             zeichnen.zeichne(ctx, p, teil, seite, falzlinien=False)
             if marken:
                 zeichnen.marken(ctx, fmt, seite=seite)

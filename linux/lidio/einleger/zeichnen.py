@@ -89,13 +89,15 @@ def _text(ctx, x, y, text, schrift, pt, rgba, **kw):
 
 
 def _gedreht(ctx, x, y, w, h, grad, malen):
-    """Draws [malen](w, h) into the panel at (x, y, w, h), turned by 0/180 degrees around its middle."""
+    """Draws [malen](w, h) into the panel at (x, y, w, h), turned by 0/90/180/270 degrees around its middle – turned by a
+    quarter, the panel's own width and height swap (a spine: long and thin)."""
     ctx.save()
     ctx.rectangle(x, y, w, h); ctx.clip()
     ctx.translate(x + w / 2, y + h / 2)
     ctx.rotate(math.radians(grad))
-    ctx.translate(-w / 2, -h / 2)
-    malen(w, h)
+    lw, lh = (h, w) if grad % 180 == 90 else (w, h)
+    ctx.translate(-lw / 2, -lh / 2)
+    malen(lw, lh)
     ctx.restore()
 
 
@@ -194,7 +196,7 @@ def _titelliste(ctx, p, g, w, h, rand=3.0, start_pt=8.0, min_pt=3.5):
     pt = start_pt
     while pt >= 3.5:
         if k.get("layout") == "fliesstext":
-            text = "   ".join(f"{s}: " + " · ".join(z) for s, z in seiten)
+            text = "   ".join((f"{s}: " if len(seiten) > 1 else "") + " · ".join(z) for s, z in seiten)
             lay = _layout(ctx, text, g["schrift"], pt, breite=w - 2 * rand)
             if _groesse(lay)[1] <= h - 2 * rand:
                 ctx.set_source_rgba(*rgba); ctx.move_to(rand, rand); PangoCairo.show_layout(ctx, lay)
@@ -208,7 +210,9 @@ def _titelliste(ctx, p, g, w, h, rand=3.0, start_pt=8.0, min_pt=3.5):
                 tabs = Pango.TabArray.new(1, True)
                 tabs.set_tab(0, Pango.TabAlign.RIGHT, int(spalte))
                 liste.set_tabs(tabs)
-                layouts.append((_layout(ctx, f"Seite {s}", g["schrift"], pt, fett=True, breite=spalte), liste))
+                # one side only (a CD): no „Seite A“ above the list
+                kopf = f"Seite {s}" if len(spalten_seiten) > 1 else ""
+                layouts.append((_layout(ctx, kopf, g["schrift"], pt, fett=True, breite=spalte), liste))
             # fits in height, and (above 5 pt) every title on one line – wrapped times look untidy
             # each line with a little room before its time, measured unwrapped
             ungebrochen = all(_groesse(_layout(ctx, "\n".join(x.replace("\t", "\u2003\u2003") for x in z), g["schrift"], pt))[0] <= spalte
@@ -331,8 +335,10 @@ def _feld(ctx, f, g):
 # ---------- the whole part ----------
 
 def sperren(fmt, t, feld):
-    """Bands (y0, y1) in the panel's own drawing coordinates that the holes for the case's pins block. For the flap the
-    same outside (turned by 180°) and inside (mirrored by turning the sheet): its edge is at the top, y = py + ph − hole."""
+    """Bands (y0, y1) in the panel's own drawing coordinates that the holes for the case's pins block (J-card flap). The
+    same outside (turned by 180°) and inside (mirrored by turning the sheet): the flap's edge is at the top, y = py + ph − hole."""
+    if feld != "klappe" or "klappe" not in [f.name for f in fmt.felder]:
+        return []
     py, ph = fmt.lage(feld)
     aus = []
     for _x, y, d in formate.loecher(fmt, formate.huelle_von(t)):
@@ -341,46 +347,61 @@ def sperren(fmt, t, feld):
     return aus
 
 
+def _rolle(ctx, p, g, rolle, w, h, gesperrt=(), innen=False):
+    if rolle == "cover":
+        _cover(ctx, p, g, w, h)
+    elif rolle == "ruecken":
+        _ruecken(ctx, p, g, w, h)
+    elif rolle == "liste":
+        if innen:
+            _titelliste(ctx, p, g, w, h, rand=4, start_pt=9)
+        else:
+            _titelliste_um(ctx, p, g, w, h, gesperrt)
+    elif rolle == "notiz":
+        _notiz(ctx, p, g, w, h, gesperrt)
+
+
 def zeichne(ctx, p, teil=0, seite="aussen", falzlinien=True):
     t = p["teile"][teil]
     fmt = formate.format_von(t["format"])
     g = t["gestaltung"]
-    w = fmt.breite
+    w, hoehe = fmt.breite, fmt.hoehe
     ctx.save()
-    ctx.set_source_rgba(*farbe(g["papier"])); ctx.rectangle(0, 0, w, fmt.hoehe); ctx.fill()
+    ctx.set_source_rgba(*farbe(g["papier"])); ctx.rectangle(0, 0, w, hoehe); ctx.fill()
     for f in fmt.felder:
-        y, h = fmt.lage(f.name)
         if seite == "innen":
-            # The back of the paper after turning over the short edge: what is on top outside is at the bottom inside
-            y = fmt.hoehe - y - h
-        if seite == "aussen":
-            malen = {"cover": lambda w_, h_: _cover(ctx, p, g, w_, h_),
-                     "ruecken": lambda w_, h_: _ruecken(ctx, p, g, w_, h_),
-                     "klappe": lambda w_, h_: _titelliste_um(ctx, p, g, w_, h_, sperren(fmt, t, "klappe"))}.get(f.name, lambda w_, h_: _notiz(ctx, p, g, w_, h_))
-            _gedreht(ctx, 0, y, w, h, f.drehen, malen)
+            # The back of the paper after turning the sheet over (top↔bottom, or left↔right for a card lying turned)
+            x, y, fw, fh = fmt.innen_rechteck(f)
+            rolle, grad = f.innen, f.innen_drehen
         else:
-            # Inside: the full track list behind the cover (readable when the card is taken out), the note on the flap
-            if f.name == "cover":
-                _gedreht(ctx, 0, y, w, h, 0, lambda w_, h_: _titelliste(ctx, p, g, w_, h_, rand=4, start_pt=9))
-            elif f.name == "klappe":
-                _gedreht(ctx, 0, y, w, h, 0, lambda w_, h_: _notiz(ctx, p, g, w_, h_, sperren(fmt, t, "klappe")))
+            x, y, fw, fh = f.x, f.y, f.w, f.h
+            rolle, grad = f.rolle, f.drehen
+        if rolle == "leer":
+            continue
+        gesperrt = sperren(fmt, t, f.name)
+        _gedreht(ctx, x, y, fw, fh, grad, lambda w_, h_, r=rolle, s=gesperrt: _rolle(ctx, p, g, r, w_, h_, s, seite == "innen"))
     for feld in g.get("felder", []):
         if feld.get("seite", "aussen") == seite:
             _feld(ctx, feld, g)
     # Holes for the case's pins: a dashed cutting line (outside; inside at the mirrored place), notches at the flap's edge
     for x, y, d in formate.loecher(fmt, formate.huelle_von(t)):
-        y = fmt.hoehe - y if seite == "innen" else y
+        y = hoehe - y if seite == "innen" else y
         ctx.save()
-        ctx.rectangle(0, 0, w, fmt.hoehe); ctx.clip()
+        ctx.rectangle(0, 0, w, hoehe); ctx.clip()
         ctx.set_source_rgba(1, 1, 1, 0.55 if falzlinien else 0); ctx.arc(x, y, d / 2, 0, 2 * math.pi); ctx.fill()
         ctx.set_source_rgba(0, 0, 0, 0.8); ctx.set_line_width(0.2); ctx.set_dash([0.8, 0.6])
         ctx.arc(x, y, d / 2, 0, 2 * math.pi); ctx.stroke()
         ctx.restore()
     if falzlinien:
         ctx.set_source_rgba(0.5, 0.5, 0.5, 0.6); ctx.set_line_width(0.2); ctx.set_dash([1.0, 1.0])
-        for y in fmt.falze():
-            y = fmt.hoehe - y if seite == "innen" else y
-            ctx.move_to(0, y); ctx.line_to(w, y); ctx.stroke()
+        for art, pos in fmt.falzlinien:
+            if art == "h":
+                y = hoehe - pos if seite == "innen" and fmt.spiegel == "y" else pos
+                ctx.move_to(0, y); ctx.line_to(w, y)
+            else:
+                x = w - pos if seite == "innen" and fmt.spiegel == "x" else pos
+                ctx.move_to(x, 0); ctx.line_to(x, hoehe)
+            ctx.stroke()
         ctx.set_dash([])
     ctx.restore()
     return fmt
@@ -399,8 +420,13 @@ def marken(ctx, fmt, abstand=2.0, laenge=5.0, seite="aussen"):
             ctx.move_to(x + dx * abstand, y); ctx.line_to(x + dx * (abstand + laenge), y); ctx.stroke()
             ctx.move_to(x, y + dy * abstand); ctx.line_to(x, y + dy * (abstand + laenge)); ctx.stroke()
     ctx.set_dash([0.8, 0.6])
-    for y in fmt.falze():
-        y = h - y if seite == "innen" else y
-        for x0, x1 in ((-abstand - laenge, -abstand), (w + abstand, w + abstand + laenge)):
-            ctx.move_to(x0, y); ctx.line_to(x1, y); ctx.stroke()
+    for art, pos in fmt.falzlinien:
+        if art == "h":
+            y = h - pos if seite == "innen" and fmt.spiegel == "y" else pos
+            for x0, x1 in ((-abstand - laenge, -abstand), (w + abstand, w + abstand + laenge)):
+                ctx.move_to(x0, y); ctx.line_to(x1, y); ctx.stroke()
+        else:
+            x = w - pos if seite == "innen" and fmt.spiegel == "x" else pos
+            for y0, y1 in ((-abstand - laenge, -abstand), (h + abstand, h + abstand + laenge)):
+                ctx.move_to(x, y0); ctx.line_to(x, y1); ctx.stroke()
     ctx.restore()

@@ -17,7 +17,15 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 from ..i18n import _
 from . import drucken, formate, projekt, zeichnen
 
-FORMAT_IDS = ["jcard-lang-0", "jcard-kurz-0", "jcard-lang-1", "jcard-lang-2", "jcard-kurz-1", "jcard-kurz-2", "jcard-eigen"]
+FORMAT_IDS = formate.REIHENFOLGE
+
+
+def format_name(i):
+    return {"jcard-lang-0": _("J-Card"), "jcard-kurz-0": _("J-Card, kurze Klappe"), "jcard-lang-1": _("J-Card + 1 Einlage"),
+            "jcard-lang-2": _("J-Card + 2 Einlagen"), "jcard-kurz-1": _("J-Card, kurze Klappe + 1 Einlage"),
+            "jcard-kurz-2": _("J-Card, kurze Klappe + 2 Einlagen"), "jcard-eigen": _("J-Card, eigene Maße"),
+            "cd-booklet-1": _("CD-Booklet, ein Blatt"), "cd-booklet-2": _("CD-Booklet, gefaltet (4 Seiten)"),
+            "cd-inlay": _("CD-Inlay (Rückseite)"), "cd-slim": _("CD-Slimcase (Vorderseite)")}.get(i, i)
 EINRASTEN_MM = 1.5
 
 
@@ -163,9 +171,22 @@ class Editor(Adw.Window):
         p, g, inh = self.p, self.g, self.p["inhalt"]
         fmt = formate.format_von(self.p["teile"][self.teil]["format"])
 
+        # Card 33f6d44c point 12: one project, several parts (J-card, CD booklet, inlay …) – the content holds for all
+        gr = self._gruppe(_("Teile"), _("Titel, Titelliste, Cover und Notiz gelten für alle Teile; die Gestaltung hat jedes Teil für sich."))
+        teile_namen = [f"{i + 1}. {format_name(t_['format'].get('id'))}" for i, t_ in enumerate(self.p["teile"])]
+        teilwahl = Adw.ComboRow(title=_("Teil"), model=Gtk.StringList.new(teile_namen), selected=self.teil)
+        teilwahl.connect("notify::selected", lambda r, *_a: self._teil_wechseln(r.get_selected()))
+        gr.add(teilwahl)
+        neu = Adw.ButtonRow(title=_("Teil hinzufügen"))
+        neu.connect("activated", lambda *_a: self._teil_hinzu())
+        gr.add(neu)
+        if len(self.p["teile"]) > 1:
+            weg = Adw.ButtonRow(title=_("Dieses Teil entfernen"), css_classes=["destructive-action"])
+            weg.connect("activated", lambda *_a: self._teil_weg())
+            gr.add(weg)
+
         gr = self._gruppe(_("Format"), fmt.quelle)
-        namen = [formate.format_von({"id": i}).name if i != "jcard-eigen" else _("Eigene Maße") for i in FORMAT_IDS]
-        namen = [_(n) for n in namen]
+        namen = [format_name(i) for i in FORMAT_IDS]
         wahl = Adw.ComboRow(title=_("Vorlage"), model=Gtk.StringList.new(namen))
         aktuell = self.p["teile"][self.teil]["format"].get("id", "jcard-lang-0")
         wahl.set_selected(FORMAT_IDS.index(aktuell) if aktuell in FORMAT_IDS else 0)
@@ -181,10 +202,16 @@ class Editor(Adw.Window):
                 r.connect("notify::value", lambda r, *_a, s=schluessel: self.aendern(lambda: m.__setitem__(s, round(r.get_value(), 1))))
                 gr.add(r)
         gr.add(Adw.ActionRow(title=_("Größe"), subtitle=f"{fmt.breite:.1f} × {fmt.hoehe:.1f} mm"))
-        # The case: holes for its pins (Gallun measured from Olaf's case, or own values)
+        # The case: holes for its pins (own values) – only cassettes with a flap
         teil = self.p["teile"][self.teil]
-        h_ids = ["keine", "gallun", "eigen"]
-        h_namen = [_("Ohne Löcher"), _("Gallun-Hülle"), _("Eigene Hülle")]
+        rollen = {f.rolle for f in fmt.felder} | {f.innen for f in fmt.felder}
+        if fmt.medium == "kassette" and "klappe" in [f.name for f in fmt.felder]:
+            self._huelle(gr, teil)
+        self._rest(p, g, inh, fmt, rollen)
+
+    def _huelle(self, gr, teil):
+        h_ids = ["keine", "eigen"]
+        h_namen = [_("Ohne Löcher"), _("Eigene Hülle")]
         h_jetzt = (teil.get("huelle") or {}).get("id", "keine")
         huelle = Adw.ComboRow(title=_("Hülle"), model=Gtk.StringList.new(h_namen), selected=h_ids.index(h_jetzt) if h_jetzt in h_ids else 0)
         info = formate.huelle_von(teil)
@@ -196,6 +223,8 @@ class Editor(Adw.Window):
         if h_jetzt != "keine":
             gr.add(Adw.ActionRow(title=_("Die Stifte gehen durch die Klappe."), subtitle=_("Mit kurzer Klappe sind keine Aussparungen nötig."),
                                  subtitle_lines=0))
+        else:
+            gr.add(Adw.ActionRow(title=_("Richtig gefaltet braucht die J-Card keine Löcher."), subtitle_lines=0))
         if h_jetzt == "eigen":
             h = teil["huelle"]
             for schluessel, titel in (("abstand", _("Stifte Mitte–Mitte (mm)")), ("falz", _("Stifte ab Falz Rücken/Klappe (mm)")), ("d", _("Loch-Ø (mm)"))):
@@ -203,6 +232,7 @@ class Editor(Adw.Window):
                 r.connect("notify::value", lambda r, *_a, s=schluessel: self.aendern(lambda: h.__setitem__(s, round(r.get_value(), 1))))
                 gr.add(r)
 
+    def _rest(self, p, g, inh, fmt, rollen):
         gr = self._gruppe(_("Inhalt"))
         for schluessel, titel in (("titel", _("Titel")), ("interpret", _("Interpret")), ("band", _("Band (z. B. C-60)")), ("notiz", _("Notiz"))):
             r = Adw.EntryRow(title=titel, text=inh.get(schluessel) or "")
@@ -215,6 +245,7 @@ class Editor(Adw.Window):
         gr.add(liste)
 
         gr = self._gruppe(_("Cover"))
+        gr.set_visible("cover" in rollen)
         c = g["cover"]
         bildwahl = Adw.ActionRow(title=_("Bild"), subtitle=os.path.basename(inh.get("cover") or "") or _("Kein Bild"), activatable=True)
         bildwahl.add_suffix(Gtk.Image.new_from_icon_name("document-open-symbolic"))
@@ -232,6 +263,7 @@ class Editor(Adw.Window):
         gr.add(mitte)
 
         gr = self._gruppe(_("Rücken"))
+        gr.set_visible("ruecken" in rollen)
         r = g["ruecken"]
         text = Adw.EntryRow(title=_("Text (leer: Interpret – Titel)"), text=r.get("text") or "")
         text.connect("changed", lambda e: self.aendern(lambda: r.__setitem__("text", e.get_text())))
@@ -240,11 +272,11 @@ class Editor(Adw.Window):
         self._farbe(gr, _("Textfarbe"), r, "farbe")
         self._farbe(gr, _("Hintergrund"), r, "hintergrund")
 
-        gr = self._gruppe(_("Klappe und Rückseite"))
+        gr = self._gruppe(_("Titelliste") if fmt.medium != "kassette" else _("Klappe und Rückseite"))
         k = g["klappe"]
-        self._wahl(gr, _("Titelliste"), [("spalten", _("Spalten A | B")), ("fliesstext", _("Fließtext"))], k, "layout")
+        self._wahl(gr, _("Anordnung"), [("spalten", _("Spalten A | B")), ("fliesstext", _("Fließtext"))], k, "layout")
         self._schalter(gr, _("Zeiten"), k, "zeiten")
-        self.ueberlauf_zeile = Adw.ActionRow(title=_("Die Titelliste passt nicht ganz auf die Klappe"), subtitle=_("Fließtext, ohne Zeiten oder eine längere Klappe wählen"),
+        self.ueberlauf_zeile = Adw.ActionRow(title=_("Die Titelliste passt nicht ganz"), subtitle=_("Fließtext, ohne Zeiten oder eine größere Vorlage wählen"),
                                              css_classes=["error"], visible=False)
         gr.add(self.ueberlauf_zeile)
 
@@ -273,7 +305,7 @@ class Editor(Adw.Window):
 
         gr = self._gruppe(_("Drucken"))
         self.je_blatt = Adw.ComboRow(title=_("Karten je A4-Blatt"), model=Gtk.StringList.new(["1", "2"]))
-        self.je_blatt.set_selected(1 if fmt.hoehe * 2 + 3 * drucken.ABSTAND <= 297 else 0)
+        self.je_blatt.set_selected(1 if len(drucken.plaetze(fmt, 2)) == 2 else 0)
         gr.add(self.je_blatt)
         self.beidseitig = Adw.SwitchRow(title=_("Beidseitig (Wenden an der kurzen Kante)"), active=True)
         gr.add(self.beidseitig)
@@ -289,6 +321,25 @@ class Editor(Adw.Window):
         kal.connect("activated", lambda *_a: self._kalibrieren())
         gr.add(kal)
         self._ueberlauf()
+
+    def _teil_wechseln(self, i):
+        if i != self.teil and 0 <= i < len(self.p["teile"]):
+            self.teil, self.auswahl = i, None
+            GLib.idle_add(lambda: (self._fuellen(), self.flaeche.queue_draw(), self._ueberlauf(), False)[-1])
+
+    def _teil_hinzu(self):
+        """A new part with the current part's design – a cassette gets a CD inlay suggested, a CD the other CD part."""
+        jetzt = self.p["teile"][self.teil]["format"].get("id", "")
+        vorschlag = {"cd-booklet-1": "cd-inlay", "cd-booklet-2": "cd-inlay", "cd-inlay": "cd-booklet-2"}.get(jetzt, "cd-booklet-1")
+        neu = {"format": {"id": vorschlag}, "gestaltung": copy.deepcopy(self.g)}
+        neu["gestaltung"]["felder"] = []
+        self.aendern(lambda: self.p["teile"].append(neu))
+        self._teil_wechseln(len(self.p["teile"]) - 1)
+
+    def _teil_weg(self):
+        i = self.teil
+        self.teil = max(0, i - 1)
+        self.aendern(lambda: self.p["teile"].pop(i), True)
 
     def _wahl(self, gr, titel, werte, d, schluessel):
         r = Adw.ComboRow(title=titel, model=Gtk.StringList.new([t for _w, t in werte]))
@@ -310,10 +361,12 @@ class Editor(Adw.Window):
 
     def _ueberlauf(self):
         fmt = formate.format_von(self.p["teile"][self.teil]["format"])
-        y, h = fmt.lage("klappe")
-        if hasattr(self, "ueberlauf_zeile"):
-            self.ueberlauf_zeile.set_visible(zeichnen.ueberlauf(self.p, self.g, fmt.breite, h,
-                                                                zeichnen.sperren(fmt, self.p["teile"][self.teil], "klappe")))
+        liste = next((f for f in fmt.felder if f.rolle == "liste"), None)
+        if hasattr(self, "ueberlauf_zeile") and liste is None:
+            self.ueberlauf_zeile.set_visible(False)
+        elif hasattr(self, "ueberlauf_zeile"):
+            w_, h_ = (liste.h, liste.w) if liste.drehen % 180 == 90 else (liste.w, liste.h)
+            self.ueberlauf_zeile.set_visible(zeichnen.ueberlauf(self.p, self.g, w_, h_, zeichnen.sperren(fmt, self.p["teile"][self.teil], liste.name)))
         text = _("{breite} × {hoehe} mm · gestrichelt: Falz", breite=f"{fmt.breite:.1f}", hoehe=f"{fmt.hoehe:.1f}")
         # Michelle 18.11.: a free field over a hole for the case's pins loses its part when the hole is cut out
         if self._feld_ueber_loch(fmt):
@@ -495,8 +548,9 @@ class Editor(Adw.Window):
             f = self.g["felder"][i]
             self._zieh = ("feld", i, f.get("x", 0), f.get("y", 0), self._stand)
         else:
-            cy, ch = fmt.lage("cover")
-            if self.seite == "aussen" and cy <= my <= cy + ch and self.p["inhalt"].get("cover"):
+            cover = next((f for f in fmt.felder if f.rolle == "cover"), None)
+            if self.seite == "aussen" and cover and cover.x <= mx <= cover.x + cover.w and cover.y <= my <= cover.y + cover.h \
+                    and self.p["inhalt"].get("cover"):
                 c = self.g["cover"]
                 self._zieh = ("cover", None, c.get("x", 0), c.get("y", 0), self._stand)
             else:

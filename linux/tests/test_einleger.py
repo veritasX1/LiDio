@@ -9,6 +9,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from lidio.einleger import drucken, formate, projekt, zeichnen
 
+# Olaf's Gallun pins as an own case (the template itself has no holes any more – a J-card folded right needs none)
+GALLUN = {"id": "eigen", "abstand": 42.6, "falz": 24.0, "d": 10.0}
+
 
 def beispiel(n_a=7, n_b=6):
     return projekt.neu("Testkassette", "Testband",
@@ -31,16 +34,53 @@ class FormatTest(unittest.TestCase):
         self.assertEqual((f.breite, round(f.hoehe, 1)), (100.0, 98.0))
 
 
+class CdTest(unittest.TestCase):
+    def test_masse_und_lage(self):
+        b, i = formate.FORMATE["cd-booklet-2"], formate.FORMATE["cd-inlay"]
+        self.assertEqual((b.breite, b.hoehe, b.gedreht, b.spiegel), (240.0, 120.0, True, "x"))
+        self.assertEqual((i.breite, i.hoehe, i.gedreht, i.spiegel), (151.0, 118.0, False, "y"))
+        self.assertEqual([round(f.w, 1) for f in i.felder], [6.5, 138.0, 6.5])
+        self.assertEqual(i.falzlinien, [("v", 6.5), ("v", 144.5)])
+        # inside of the folded booklet like a book: the cover's back is page 2, on the left
+        self.assertEqual(b.innen_rechteck(b.feld("cover"))[0], 0.0)
+
+    def test_booklet_liegt_gedreht_und_hinten_passend(self):
+        b = formate.FORMATE["cd-booklet-2"]
+        self.assertEqual(drucken.masse_auf_blatt(b), (120.0, 240.0))
+        self.assertEqual(len(drucken.plaetze(b, 2)), 1)
+        self.assertEqual(len(drucken.plaetze(formate.FORMATE["cd-inlay"], 2)), 2)
+        with tempfile.TemporaryDirectory() as d:
+            p = beispiel(); p["teile"][0]["format"] = {"id": "cd-booklet-2"}
+            self.assertIn("Pages:           2", subprocess.run(["pdfinfo", drucken.pdf(p, f"{d}/b.pdf")], capture_output=True, text=True).stdout)
+
+    def test_mehrere_teile(self):
+        p = beispiel()
+        p["teile"].append({"format": {"id": "cd-inlay"}, "gestaltung": p["teile"][0]["gestaltung"]})
+        with tempfile.TemporaryDirectory() as d:
+            q = projekt.laden(projekt.sichern(p, f"{d}/e.json"))
+            self.assertEqual([t["format"]["id"] for t in q["teile"]], ["jcard-lang-0", "cd-inlay"])
+            drucken.pdf(q, f"{d}/i.pdf", teil=1)
+
+    def test_eine_seite_ohne_ueberschrift(self):
+        p = beispiel(5, 0)
+        self.assertEqual([s for s, _z in zeichnen.titelzeilen(p)], ["A"])
+
+
 class HuellenTest(unittest.TestCase):
+    def test_ab_werk_keine_loecher(self):
+        fmt = formate.FORMATE["jcard-lang-0"]
+        self.assertEqual(formate.loecher(fmt, formate.huelle_von({})), [])
+        self.assertEqual(formate.loecher(fmt, formate.huelle_von({"huelle": {"id": "gallun"}})), [], "alte Entwürfe: keine Löcher mehr")
+
     def test_gallun_loecher(self):
         """Scan of Olaf's Gallun case: pins 42.6 mm apart, 24.0 mm from the fold spine/flap INTO THE FLAP (Olaf: never the cover), Ø 10."""
         fmt = formate.FORMATE["jcard-lang-0"]
-        l = formate.loecher(fmt, formate.huelle_von({"huelle": {"id": "gallun"}}))
+        l = formate.loecher(fmt, formate.huelle_von({"huelle": GALLUN}))
         self.assertEqual([(round(x, 2), round(y, 2), d) for x, y, d in l], [(29.5, 101.62, 10.0), (72.1, 101.62, 10.0)])
         # notch depth at the long flap's edge: 6.4 mm
         self.assertAlmostEqual(fmt.hoehe - (l[0][1] - 5), 6.4, places=1)
         # the short flap ends before the pins
-        self.assertEqual(formate.loecher(formate.FORMATE["jcard-kurz-0"], formate.huelle_von({"huelle": {"id": "gallun"}})), [])
+        self.assertEqual(formate.loecher(formate.FORMATE["jcard-kurz-0"], formate.huelle_von({"huelle": GALLUN})), [])
         self.assertEqual(formate.loecher(fmt, formate.huelle_von({})), [])
         eigen = formate.huelle_von({"huelle": {"id": "eigen", "abstand": 40, "falz": 20, "d": 8}})
         self.assertAlmostEqual(formate.loecher(fmt, eigen)[1][0], 70.8)
@@ -59,7 +99,7 @@ class SperrTest(unittest.TestCase):
         img.flush(); daten, stride = img.get_data(), img.get_stride()
         dunkel = 0
         # always measured where the Gallun pins are – with and without the case chosen
-        for x, y, d in formate.loecher(fmt, formate.HUELLEN["gallun"]):
+        for x, y, d in formate.loecher(fmt, formate.huelle_von({"huelle": GALLUN})):
             y = fmt.hoehe - y if seite == "innen" else y
             r = (d / 2 - 0.6) * s                       # inside the dashed ring
             for py in range(max(0, int(y * s - r)), min(img.get_height(), int(y * s + r))):
@@ -78,12 +118,12 @@ class SperrTest(unittest.TestCase):
         # running text fills the flap's edge over the whole width – a fair test for the notches
         p["teile"][0]["gestaltung"]["klappe"]["layout"] = "fliesstext"
         self.assertGreater(self.tinte_in_loechern(p, "aussen"), 0, "ohne Hülle läuft die Liste durch die Stellen")
-        p["teile"][0]["huelle"] = {"id": "gallun"}
+        p["teile"][0]["huelle"] = dict(GALLUN)
         self.assertEqual(self.tinte_in_loechern(p, "aussen"), 0)
 
     def test_liste_bleibt_sichtbar_mit_aussparungen(self):
         """It must not vanish when it does not fit beside the notches (it did at first)."""
-        p = beispiel(8, 8); p["teile"][0]["huelle"] = {"id": "gallun"}
+        p = beispiel(8, 8); p["teile"][0]["huelle"] = dict(GALLUN)
         import cairo
         fmt = formate.format_von(p["teile"][0]["format"]); s = 6
         img = cairo.ImageSurface(cairo.FORMAT_RGB24, int(fmt.breite * s), int(fmt.hoehe * s))
@@ -96,13 +136,13 @@ class SperrTest(unittest.TestCase):
     def test_notiz_innen_meidet_die_aussparungen(self):
         p = beispiel(); p["inhalt"]["notiz"] = "Aufgenommen am 18.11.2026 von Olaf – für das Auto, Seite A zuerst hören"
         self.assertGreater(self.tinte_in_loechern(p, "innen"), 0)
-        p["teile"][0]["huelle"] = {"id": "gallun"}
+        p["teile"][0]["huelle"] = dict(GALLUN)
         self.assertEqual(self.tinte_in_loechern(p, "innen"), 0)
 
     def test_cover_bekommt_nie_loecher(self):
         fmt = formate.FORMATE["jcard-lang-0"]
         cy, ch = fmt.lage("cover")
-        for x, y, d in formate.loecher(fmt, formate.HUELLEN["gallun"]):
+        for x, y, d in formate.loecher(fmt, formate.huelle_von({"huelle": GALLUN})):
             self.assertGreater(y - d / 2, cy + ch)
 
     def test_streifen(self):
