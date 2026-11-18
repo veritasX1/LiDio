@@ -89,21 +89,27 @@ def ansicht(window, p, tracks, k, neu_laden):
     """The two sides as Music-like sections. Returns a Gtk.Box."""
     pause_s = _pause(window)
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_start=28, margin_end=28)
-    werkzeug = Gtk.Box(spacing=8, margin_bottom=6)
-    info = Gtk.Label(xalign=0, hexpand=True, css_classes=["dim"])
+    # Michelle 18.11.: one row of label + three buttons forced ~920 px – the line wraps, the buttons flow into a second row
+    werkzeug = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_bottom=6)
+    info = Gtk.Label(xalign=0, hexpand=True, wrap=True, wrap_mode=2, css_classes=["dim"])
     gesamt = sum(t.duration or 0 for t in tracks)
     info.set_label(_("{band} · je Seite {seite} · Reserve {reserve} · Pause {pause} s", band=k.name, seite=K.mmss(k.seite_s),
                      reserve=K.mmss(k.reserve_s), pause=pause_s) + " · " + _("Musik {dauer}", dauer=K.mmss(gesamt)))
     werkzeug.append(info)
+    knoepfe = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=8, row_spacing=6, homogeneous=False,
+                          max_children_per_line=3, halign=Gtk.Align.START)
     fuellen = Gtk.Button(label=_("Seiten optimal füllen …"), css_classes=["pill"])
     fuellen.connect("clicked", lambda *_a: optimal_dialog(window, p, tracks, k, neu_laden))
-    werkzeug.append(fuellen)
+    knoepfe.append(fuellen)
     einleger = Gtk.Button(label=_("Einleger gestalten …"), css_classes=["pill"])
     einleger.connect("clicked", lambda *_a: window.einleger_aus_playlist(p, tracks))
-    werkzeug.append(einleger)
+    knoepfe.append(einleger)
     einst = Gtk.Button(icon_name="emblem-system-symbolic", css_classes=["flat"], tooltip_text=_("Kassette …"))
     einst.connect("clicked", lambda *_a: einrichten(window, p, tracks, neu_laden))
-    werkzeug.append(einst)
+    knoepfe.append(einst)
+    for kind in (fuellen, einleger, einst):
+        kind.get_parent().set_focusable(False); kind.get_parent().set_halign(Gtk.Align.START)
+    werkzeug.append(knoepfe)
     box.append(werkzeug)
 
     for s in K.seiten(tracks, k, pause_s):
@@ -132,12 +138,13 @@ def ansicht(window, p, tracks, k, neu_laden):
 
 def _kopf(window, p, tracks, k, s, neu_laden):
     kopf = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_top=14)
-    zeile = Gtk.Box(spacing=8)
+    # the time left wraps under the side's name when the window is narrow (or the text large)
+    zeile = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=8, row_spacing=2, homogeneous=False, max_children_per_line=2)
     zeile.append(Gtk.Label(label=_("Seite {seite}", seite=s.name), xalign=0, css_classes=["section-title"]))
     text = _("{belegt} von {max}", belegt=K.mmss(s.belegt_s), max=K.mmss(s.kapazitaet_s))
     text += " · " + (_("noch {frei}", frei=K.mmss(s.frei_s)) if not s.ueber else
                      ngettext("{n} Titel passt nicht mehr", "{n} Titel passen nicht mehr", len(s.ueber)))
-    rest = Gtk.Label(label=text, xalign=1, hexpand=True, css_classes=["dim"] if not s.ueber else ["red-text"])
+    rest = Gtk.Label(label=text, xalign=1, hexpand=True, wrap=True, wrap_mode=2, css_classes=["dim"] if not s.ueber else ["red-text"])
     zeile.append(rest)
     kopf.append(zeile)
     balken = Gtk.LevelBar(min_value=0, max_value=max(1, s.kapazitaet_s), value=min(s.kapazitaet_s, s.belegt_s))
@@ -161,6 +168,7 @@ def _zeile(window, p, tracks, k, s, n, i, t, neu_laden):
         # Olaf: „damit ich sehe, was auf die jeweilige Seite passt“ – the title over the end, and by how much
         titel.add_css_class("red-text")
         unter.set_label(_("passt nicht mehr ({zeit} zu lang)", zeit=K.mmss(s.ueber[i])))
+        unter.set_ellipsize(0); unter.set_wrap(True)
         unter.remove_css_class("dim"); unter.add_css_class("red-text")
     b.append(texte)
     b.append(Gtk.Label(label=K.mmss(t.duration or 0), css_classes=["dim", "numeric"]))
