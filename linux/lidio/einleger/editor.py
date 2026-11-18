@@ -1,0 +1,590 @@
+"""Card 33f6d44c: the insert editor – preview in the middle, inspector on the right like Pages, undo with Ctrl+Z, light and
+dark. Nothing from the net: the cover comes from the own library (or an own file), fonts from the system or own files."""
+
+import copy
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
+
+from ..i18n import _
+from . import drucken, formate, projekt, zeichnen
+
+FORMAT_IDS = ["jcard-lang-0", "jcard-kurz-0", "jcard-lang-1", "jcard-lang-2", "jcard-kurz-1", "jcard-kurz-2", "jcard-eigen"]
+EINRASTEN_MM = 1.5
+
+
+def _rgba(hexwert):
+    c = Gdk.RGBA(); c.parse(hexwert or "#000000"); return c
+
+
+def _hex(rgba):
+    return "#%02x%02x%02x" % (int(rgba.red * 255), int(rgba.green * 255), int(rgba.blue * 255))
+
+
+class Editor(Adw.Window):
+    def __init__(self, eltern, p, datei=None):
+        super().__init__(title=_("Einleger gestalten"), default_width=1180, default_height=820, transient_for=eltern)
+        self.p = p
+        self.datei = datei
+        self.teil = 0
+        self.seite = "aussen"
+        self.zurueck, self.vor = [], []
+        self._stand = json.dumps(p, sort_keys=True)
+        self._sichern_zeit = None
+        self.auswahl = None                         # index of the selected free field
+        self._zieh = None
+        self._baue_ui()
+        self._fuellen()
+        self.connect("close-request", lambda *_a: (self._jetzt_sichern(), False)[1])
+
+    # ---------- state, undo, saving ----------
+
+    @property
+    def g(self):
+        return self.p["teile"][self.teil]["gestaltung"]
+
+    def aendern(self, fn, neu_fuellen=False):
+        """Every change goes through here: undo step, redraw, save a moment later."""
+        vorher = self._stand
+        fn()
+        jetzt = json.dumps(self.p, sort_keys=True)
+        if jetzt == vorher:
+            return
+        self.zurueck.append(vorher); self.vor.clear()
+        del self.zurueck[:-200]
+        self._stand = jetzt
+        self._knoepfe()
+        self.flaeche.queue_draw()
+        if neu_fuellen:
+            self._fuellen()
+        self._ueberlauf()
+        if self._sichern_zeit:
+            GLib.source_remove(self._sichern_zeit)
+        self._sichern_zeit = GLib.timeout_add(800, self._jetzt_sichern)
+
+    def _jetzt_sichern(self):
+        self._sichern_zeit = None
+        try:
+            projekt.sichern(self.p)
+        except OSError:
+            pass
+        return False
+
+    def _schritt(self, von, nach):
+        if not von:
+            return
+        nach.append(self._stand)
+        self._stand = von.pop()
+        self.p.clear(); self.p.update(json.loads(self._stand))
+        self._knoepfe(); self._fuellen(); self.flaeche.queue_draw()
+
+    def _knoepfe(self):
+        self.k_zurueck.set_sensitive(bool(self.zurueck)); self.k_vor.set_sensitive(bool(self.vor))
+
+    # ---------- the window ----------
+
+    def _baue_ui(self):
+        tb = Adw.ToolbarView()
+        kopf = Adw.HeaderBar()
+        self.k_zurueck = Gtk.Button(icon_name="edit-undo-symbolic", tooltip_text=_("Rückgängig (Strg+Z)"))
+        self.k_vor = Gtk.Button(icon_name="edit-redo-symbolic", tooltip_text=_("Wiederholen (Strg+Umschalt+Z)"))
+        self.k_zurueck.connect("clicked", lambda *_a: self._schritt(self.zurueck, self.vor))
+        self.k_vor.connect("clicked", lambda *_a: self._schritt(self.vor, self.zurueck))
+        kopf.pack_start(self.k_zurueck); kopf.pack_start(self.k_vor)
+        # „Karte drehen“: outside / inside
+        seiten = Adw.ToggleGroup()
+        for name, text in (("aussen", _("Außen")), ("innen", _("Innen"))):
+            seiten.add(Adw.Toggle(name=name, label=text))
+        seiten.set_active_name("aussen")
+        seiten.connect("notify::active-name", lambda g, *_a: (setattr(self, "seite", g.get_active_name()), setattr(self, "auswahl", None),
+                                                               self.flaeche.queue_draw(), self._feld_inspektor()))
+        kopf.set_title_widget(seiten)
+        drucken_k = Gtk.Button(label=_("Drucken …"), css_classes=["suggested-action"])
+        drucken_k.connect("clicked", lambda *_a: self._drucken())
+        kopf.pack_end(drucken_k)
+        menue = Gio.Menu()
+        menue.append(_("Als PDF sichern …"), "einleger.pdf")
+        menue.append(_("Entwurf sichern unter …"), "einleger.json-sichern")
+        menue.append(_("Entwurf öffnen …"), "einleger.json-oeffnen")
+        kopf.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menue, tooltip_text=_("Mehr")))
+        gruppe = Gio.SimpleActionGroup()
+        for name, cb in (("pdf", self._pdf), ("json-sichern", self._json_sichern), ("json-oeffnen", self._json_oeffnen)):
+            a = Gio.SimpleAction.new(name, None); a.connect("activate", lambda *_a, cb=cb: cb()); gruppe.add_action(a)
+        self.insert_action_group("einleger", gruppe)
+        tasten = Gtk.ShortcutController()
+        for kuerzel, cb in (("<Control>z", lambda *_a: self._schritt(self.zurueck, self.vor)),
+                            ("<Control><Shift>z", lambda *_a: self._schritt(self.vor, self.zurueck)),
+                            ("<Control>p", lambda *_a: self._drucken()), ("Delete", lambda *_a: self._feld_loeschen())):
+            tasten.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string(kuerzel), action=Gtk.CallbackAction.new(lambda *a, cb=cb: (cb(), True)[1])))
+        self.add_controller(tasten)
+        tb.add_top_bar(kopf)
+
+        geteilt = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL, shrink_end_child=False, resize_end_child=False)
+        self.flaeche = Gtk.DrawingArea(hexpand=True, vexpand=True)
+        self.flaeche.set_draw_func(self._malen)
+        zieh = Gtk.GestureDrag()
+        zieh.connect("drag-begin", self._zieh_anfang); zieh.connect("drag-update", self._zieh_weiter); zieh.connect("drag-end", self._zieh_ende)
+        self.flaeche.add_controller(zieh)
+        rad = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.VERTICAL)
+        rad.connect("scroll", self._rad)
+        self.flaeche.add_controller(rad)
+        self.hinweis = Gtk.Label(css_classes=["dim-label", "caption"], wrap=True, margin_bottom=8, valign=Gtk.Align.END)
+        ueber = Gtk.Overlay(); ueber.set_child(self.flaeche); ueber.add_overlay(self.hinweis)
+        geteilt.set_start_child(ueber)
+        self.inspektor = Adw.PreferencesPage(width_request=360)
+        geteilt.set_end_child(self.inspektor)
+        geteilt.set_position(800)
+        tb.set_content(geteilt)
+        self.set_content(tb)
+        self._knoepfe()
+
+    # ---------- inspector ----------
+
+    def _leeren(self):
+        for gr in list(getattr(self, "_gruppen", [])):
+            self.inspektor.remove(gr)
+        self._gruppen = []
+
+    def _gruppe(self, titel, beschreibung=None):
+        gr = Adw.PreferencesGroup(title=titel, description=beschreibung)
+        self.inspektor.add(gr); self._gruppen.append(gr)
+        return gr
+
+    def _fuellen(self):
+        self._leeren()
+        p, g, inh = self.p, self.g, self.p["inhalt"]
+        fmt = formate.format_von(self.p["teile"][self.teil]["format"])
+
+        gr = self._gruppe(_("Format"), fmt.quelle)
+        namen = [formate.format_von({"id": i}).name if i != "jcard-eigen" else _("Eigene Maße") for i in FORMAT_IDS]
+        namen = [_(n) for n in namen]
+        wahl = Adw.ComboRow(title=_("Vorlage"), model=Gtk.StringList.new(namen))
+        aktuell = self.p["teile"][self.teil]["format"].get("id", "jcard-lang-0")
+        wahl.set_selected(FORMAT_IDS.index(aktuell) if aktuell in FORMAT_IDS else 0)
+        wahl.connect("notify::selected", lambda r, *_a: self.aendern(
+            lambda: self.p["teile"][self.teil].__setitem__("format", {"id": FORMAT_IDS[r.get_selected()],
+                                                                     "masse": self.p["teile"][self.teil]["format"].get("masse", {})}), True))
+        gr.add(wahl)
+        if aktuell == "jcard-eigen":
+            m = self.p["teile"][self.teil]["format"].setdefault("masse", {})
+            for schluessel, titel, wert in (("breite", _("Breite (mm)"), 101.6), ("cover", _("Cover (mm)"), 64.92),
+                                            ("ruecken", _("Rücken (mm)"), 12.7), ("klappe", _("Klappe (mm)"), 25.4)):
+                r = Adw.SpinRow.new_with_range(5, 250, 0.1); r.set_digits(1); r.set_title(titel); r.set_value(m.get(schluessel, wert))
+                r.connect("notify::value", lambda r, *_a, s=schluessel: self.aendern(lambda: m.__setitem__(s, round(r.get_value(), 1))))
+                gr.add(r)
+        gr.add(Adw.ActionRow(title=_("Größe"), subtitle=f"{fmt.breite:.1f} × {fmt.hoehe:.1f} mm"))
+
+        gr = self._gruppe(_("Inhalt"))
+        for schluessel, titel in (("titel", _("Titel")), ("interpret", _("Interpret")), ("band", _("Band (z. B. C-60)")), ("notiz", _("Notiz"))):
+            r = Adw.EntryRow(title=titel, text=inh.get(schluessel) or "")
+            r.connect("changed", lambda r, s=schluessel: self.aendern(lambda: inh.__setitem__(s, r.get_text())))
+            gr.add(r)
+        liste = Adw.ActionRow(title=_("Titelliste"), subtitle=_("Seite A: {a} · Seite B: {b}", a=len(inh["seiten"].get("A", [])),
+                                                                                         b=len(inh["seiten"].get("B", []))), activatable=True)
+        liste.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        liste.connect("activated", lambda *_a: self._titelliste())
+        gr.add(liste)
+
+        gr = self._gruppe(_("Cover"))
+        c = g["cover"]
+        bildwahl = Adw.ActionRow(title=_("Bild"), subtitle=os.path.basename(inh.get("cover") or "") or _("Kein Bild"), activatable=True)
+        bildwahl.add_suffix(Gtk.Image.new_from_icon_name("document-open-symbolic"))
+        bildwahl.connect("activated", lambda *_a: self._bild_waehlen(lambda pfad: self.aendern(lambda: inh.__setitem__("cover", pfad), True)))
+        gr.add(bildwahl)
+        self._wahl(gr, _("Titel"), [("oben", _("Oben")), ("mitte", _("Mitte")), ("unten", _("Unten")), ("aus", _("Aus"))], c, "titel")
+        self._wahl(gr, _("Überlagerung"), [("keine", _("Keine")), ("verlauf", _("Verlauf")), ("vignette", _("Vignette"))], c, "ueberlagerung")
+        self._schalter(gr, _("„Stereo“-Hinweis"), c, "stereo")
+        zoom = Adw.SpinRow.new_with_range(0.5, 4, 0.05); zoom.set_digits(2); zoom.set_title(_("Zoom")); zoom.set_value(c.get("zoom", 1.0))
+        zoom.set_subtitle(_("Bild in der Vorschau ziehen zum Verschieben – es rastet in der Mitte ein"))
+        zoom.connect("notify::value", lambda r, *_a: self.aendern(lambda: c.__setitem__("zoom", round(r.get_value(), 2))))
+        gr.add(zoom)
+        mitte = Adw.ButtonRow(title=_("Bild zurücksetzen"))
+        mitte.connect("activated", lambda *_a: self.aendern(lambda: c.update(x=0.0, y=0.0, zoom=1.0), True))
+        gr.add(mitte)
+
+        gr = self._gruppe(_("Rücken"))
+        r = g["ruecken"]
+        text = Adw.EntryRow(title=_("Text (leer: Interpret – Titel)"), text=r.get("text") or "")
+        text.connect("changed", lambda e: self.aendern(lambda: r.__setitem__("text", e.get_text())))
+        gr.add(text)
+        self._wahl(gr, _("Position"), [("links", _("Links")), ("mitte", _("Mitte")), ("rechts", _("Rechts"))], r, "position")
+        self._farbe(gr, _("Textfarbe"), r, "farbe")
+        self._farbe(gr, _("Hintergrund"), r, "hintergrund")
+
+        gr = self._gruppe(_("Klappe und Rückseite"))
+        k = g["klappe"]
+        self._wahl(gr, _("Titelliste"), [("spalten", _("Spalten A | B")), ("fliesstext", _("Fließtext"))], k, "layout")
+        self._schalter(gr, _("Zeiten"), k, "zeiten")
+        self.ueberlauf_zeile = Adw.ActionRow(title=_("Die Titelliste passt nicht ganz auf die Klappe"), subtitle=_("Fließtext, ohne Zeiten oder eine längere Klappe wählen"),
+                                             css_classes=["error"], visible=False)
+        gr.add(self.ueberlauf_zeile)
+
+        gr = self._gruppe(_("Farben und Schrift"))
+        self._farbe(gr, _("Papier"), g, "papier")
+        self._farbe(gr, _("Schrift"), g, "schriftfarbe")
+        angleichen = Adw.ButtonRow(title=_("Papier an Cover angleichen"))
+        angleichen.set_sensitive(bool(inh.get("cover")))
+        angleichen.connect("activated", lambda *_a: self.aendern(lambda: g.__setitem__("papier", zeichnen.mittelfarbe(inh.get("cover")) or g["papier"]), True))
+        gr.add(angleichen)
+        schrift = Adw.ActionRow(title=_("Schriftart"))
+        knopf = Gtk.FontDialogButton(dialog=Gtk.FontDialog(), level=Gtk.FontLevel.FAMILY, valign=Gtk.Align.CENTER)
+        knopf.set_font_desc(Pango.FontDescription.from_string(g.get("schrift") or "Sans"))
+        knopf.connect("notify::font-desc", lambda b, *_a: self.aendern(lambda: g.__setitem__("schrift", b.get_font_desc().get_family() or "Sans")))
+        schrift.add_suffix(knopf)
+        gr.add(schrift)
+        eigene = Adw.ButtonRow(title=_("Eigene Schrift hinzufügen (TTF/OTF) …"))
+        eigene.connect("activated", lambda *_a: self._schrift_hinzu())
+        gr.add(eigene)
+
+        gr = self._gruppe(_("Textfelder und Bilder"), _("Auf der Karte ziehen; Entf löscht das gewählte Feld"))
+        for titel, cb in ((_("Textfeld hinzufügen"), self._text_hinzu), (_("Bild hinzufügen …"), self._bild_hinzu)):
+            b = Adw.ButtonRow(title=titel); b.connect("activated", lambda *_a, cb=cb: cb()); gr.add(b)
+        self.feld_gruppe = self._gruppe(_("Gewähltes Feld"))
+        self._feld_inspektor()
+
+        gr = self._gruppe(_("Drucken"))
+        self.je_blatt = Adw.ComboRow(title=_("Karten je A4-Blatt"), model=Gtk.StringList.new(["1", "2"]))
+        self.je_blatt.set_selected(1 if fmt.hoehe * 2 + 3 * drucken.ABSTAND <= 297 else 0)
+        gr.add(self.je_blatt)
+        self.beidseitig = Adw.SwitchRow(title=_("Beidseitig (Wenden an der kurzen Kante)"), active=True)
+        gr.add(self.beidseitig)
+        self._ueberlauf()
+
+    def _wahl(self, gr, titel, werte, d, schluessel):
+        r = Adw.ComboRow(title=titel, model=Gtk.StringList.new([t for _w, t in werte]))
+        r.set_selected(next((i for i, (w, _t) in enumerate(werte) if w == d.get(schluessel)), 0))
+        r.connect("notify::selected", lambda r, *_a: self.aendern(lambda: d.__setitem__(schluessel, werte[r.get_selected()][0])))
+        gr.add(r)
+
+    def _schalter(self, gr, titel, d, schluessel):
+        r = Adw.SwitchRow(title=titel, active=bool(d.get(schluessel)))
+        r.connect("notify::active", lambda r, *_a: self.aendern(lambda: d.__setitem__(schluessel, r.get_active())))
+        gr.add(r)
+
+    def _farbe(self, gr, titel, d, schluessel):
+        r = Adw.ActionRow(title=titel)
+        b = Gtk.ColorDialogButton(dialog=Gtk.ColorDialog(with_alpha=False), rgba=_rgba(d.get(schluessel)), valign=Gtk.Align.CENTER)
+        b.connect("notify::rgba", lambda b, *_a: self.aendern(lambda: d.__setitem__(schluessel, _hex(b.get_rgba()))))
+        r.add_suffix(b)
+        gr.add(r)
+
+    def _ueberlauf(self):
+        fmt = formate.format_von(self.p["teile"][self.teil]["format"])
+        y, h = fmt.lage("klappe")
+        if hasattr(self, "ueberlauf_zeile"):
+            self.ueberlauf_zeile.set_visible(zeichnen.ueberlauf(self.p, self.g, fmt.breite, h))
+        self.hinweis.set_label(_("{breite} × {hoehe} mm · gestrichelt: Falz", breite=f"{fmt.breite:.1f}", hoehe=f"{fmt.hoehe:.1f}"))
+
+    # ---------- the track list ----------
+
+    def _titelliste(self):
+        """One line per title: „Titel | Interpret | 3:45“ – side A and B."""
+        d = Adw.Dialog(title=_("Titelliste"), content_width=620, content_height=560)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=16, margin_end=16, margin_top=8, margin_bottom=16)
+        box.append(Gtk.Label(label=_("Eine Zeile je Titel: Titel | Interpret | 3:45"), xalign=0, css_classes=["dim-label"]))
+        felder = {}
+        for s in ("A", "B"):
+            box.append(Gtk.Label(label=_("Seite {seite}", seite=s), xalign=0, css_classes=["heading"]))
+            tv = Gtk.TextView(monospace=False, wrap_mode=Gtk.WrapMode.NONE, top_margin=6, bottom_margin=6, left_margin=6)
+            tv.get_buffer().set_text("\n".join(f"{t.get('titel', '')} | {t.get('interpret', '')} | {projekt.mmss(t.get('dauer'))}"
+                                               for t in self.p["inhalt"]["seiten"].get(s, [])))
+            sc = Gtk.ScrolledWindow(vexpand=True, css_classes=["card"]); sc.set_child(tv)
+            box.append(sc); felder[s] = tv
+        ok = Gtk.Button(label=_("Übernehmen"), css_classes=["pill", "suggested-action"], halign=Gtk.Align.CENTER)
+
+        def lesen(*_a):
+            neu = {}
+            for s, tv in felder.items():
+                b = tv.get_buffer()
+                zeilen = b.get_text(b.get_start_iter(), b.get_end_iter(), False).splitlines()
+                neu[s] = []
+                for z in zeilen:
+                    teile = [x.strip() for x in z.split("|")]
+                    if not teile[0]:
+                        continue
+                    dauer = 0
+                    if len(teile) > 2 and ":" in teile[2]:
+                        m, _s, sek = teile[2].partition(":")
+                        dauer = int(m or 0) * 60 + int(sek or 0) if (m + sek).isdigit() else 0
+                    neu[s].append({"titel": teile[0], "interpret": teile[1] if len(teile) > 1 else "", "dauer": dauer})
+            d.close()
+            self.aendern(lambda: self.p["inhalt"]["seiten"].update(neu), True)
+        ok.connect("clicked", lesen)
+        box.append(ok)
+        tb = Adw.ToolbarView(); tb.add_top_bar(Adw.HeaderBar()); tb.set_content(box)
+        d.set_child(tb); d.present(self)
+
+    # ---------- free fields ----------
+
+    def _text_hinzu(self):
+        fmt = formate.format_von(self.p["teile"][self.teil]["format"])
+        self.aendern(lambda: self.g["felder"].append({"art": "text", "text": _("Text"), "x": fmt.breite / 2 - 8, "y": 10.0,
+                                                      "groesse": 10, "drehen": 0, "seite": self.seite}))
+        self.auswahl = len(self.g["felder"]) - 1
+        self._feld_inspektor()
+
+    def _bild_hinzu(self):
+        def gewaehlt(pfad):
+            self.aendern(lambda: self.g["felder"].append({"art": "bild", "pfad": pfad, "x": 10.0, "y": 10.0, "w": 25.0, "h": 25.0,
+                                                          "drehen": 0, "seite": self.seite}))
+            self.auswahl = len(self.g["felder"]) - 1
+            self._feld_inspektor()
+        self._bild_waehlen(gewaehlt)
+
+    def _feld_loeschen(self):
+        if self.auswahl is None:
+            return
+        i = self.auswahl
+        self.auswahl = None
+        self.aendern(lambda: self.g["felder"].pop(i))
+        self._feld_inspektor()
+
+    def _feld_inspektor(self):
+        gr = getattr(self, "feld_gruppe", None)
+        if gr is None:
+            return
+        for z in list(getattr(self, "_feld_zeilen", [])):
+            gr.remove(z)
+        self._feld_zeilen = []
+        f = self.g["felder"][self.auswahl] if self.auswahl is not None and self.auswahl < len(self.g["felder"]) else None
+        gr.set_visible(f is not None)
+        if not f:
+            return
+
+        def zeile(z):
+            gr.add(z); self._feld_zeilen.append(z)
+        if f["art"] == "text":
+            t = Adw.EntryRow(title=_("Text"), text=f.get("text", ""))
+            t.connect("changed", lambda e: self.aendern(lambda: f.__setitem__("text", e.get_text())))
+            zeile(t)
+            gr_ = Adw.SpinRow.new_with_range(4, 72, 0.5); gr_.set_title(_("Größe (pt)")); gr_.set_value(f.get("groesse", 10))
+            gr_.connect("notify::value", lambda r, *_a: self.aendern(lambda: f.__setitem__("groesse", r.get_value())))
+            zeile(gr_)
+            for schluessel, titel in (("fett", _("Fett")), ("kursiv", _("Kursiv"))):
+                s = Adw.SwitchRow(title=titel, active=bool(f.get(schluessel)))
+                s.connect("notify::active", lambda r, *_a, k=schluessel: self.aendern(lambda: f.__setitem__(k, r.get_active())))
+                zeile(s)
+            fa = Adw.ActionRow(title=_("Farbe"))
+            b = Gtk.ColorDialogButton(dialog=Gtk.ColorDialog(with_alpha=False), rgba=_rgba(f.get("farbe") or self.g["schriftfarbe"]), valign=Gtk.Align.CENTER)
+            b.connect("notify::rgba", lambda b, *_a: self.aendern(lambda: f.__setitem__("farbe", _hex(b.get_rgba()))))
+            fa.add_suffix(b); zeile(fa)
+        else:
+            for schluessel, titel in (("w", _("Breite (mm)")), ("h", _("Höhe (mm)"))):
+                s = Adw.SpinRow.new_with_range(3, 250, 0.5); s.set_title(titel); s.set_value(f.get(schluessel, 25))
+                s.connect("notify::value", lambda r, *_a, k=schluessel: self.aendern(lambda: f.__setitem__(k, r.get_value())))
+                zeile(s)
+        drehen = Adw.ButtonRow(title=_("Um 90° drehen"))
+        drehen.connect("activated", lambda *_a: self.aendern(lambda: f.__setitem__("drehen", (f.get("drehen", 0) + 90) % 360)))
+        zeile(drehen)
+        weg = Adw.ButtonRow(title=_("Feld löschen"), css_classes=["destructive-action"])
+        weg.connect("activated", lambda *_a: self._feld_loeschen())
+        zeile(weg)
+
+    # ---------- preview: drawing and dragging ----------
+
+    def _massstab(self, w, h):
+        fmt = formate.format_von(self.p["teile"][self.teil]["format"])
+        s = min((w - 60) / fmt.breite, (h - 60) / fmt.hoehe)
+        return fmt, s, (w - fmt.breite * s) / 2, (h - fmt.hoehe * s) / 2
+
+    def _malen(self, _area, ctx, w, h):
+        fmt, s, x0, y0 = self._massstab(w, h)
+        ctx.save()
+        ctx.translate(x0, y0)
+        ctx.set_source_rgba(0, 0, 0, 0.18); ctx.rectangle(2, 3, fmt.breite * s, fmt.hoehe * s); ctx.fill()
+        ctx.scale(s, s)
+        zeichnen.zeichne(ctx, self.p, self.teil, self.seite)
+        if self.auswahl is not None and self.auswahl < len(self.g["felder"]):
+            f = self.g["felder"][self.auswahl]
+            fw, fh = zeichnen.feld_rahmen(ctx, f)
+            import math
+            ctx.save(); ctx.translate(f.get("x", 0), f.get("y", 0)); ctx.rotate(math.radians(f.get("drehen", 0)))
+            ctx.set_source_rgba(0.0, 0.53, 1.0, 1); ctx.set_line_width(0.4 / s * 2); ctx.rectangle(-0.5, -0.5, fw + 1, fh + 1); ctx.stroke()
+            ctx.restore()
+        ctx.restore()
+
+    def _mm(self, x, y):
+        fmt, s, x0, y0 = self._massstab(self.flaeche.get_width(), self.flaeche.get_height())
+        return (x - x0) / s, (y - y0) / s, fmt
+
+    def _treffer(self, mx, my):
+        import cairo
+        import math
+        ctx = cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 2, 2))
+        for i in range(len(self.g["felder"]) - 1, -1, -1):
+            f = self.g["felder"][i]
+            if f.get("seite", "aussen") != self.seite:
+                continue
+            fw, fh = zeichnen.feld_rahmen(ctx, f)
+            a = math.radians(-f.get("drehen", 0))
+            dx, dy = mx - f.get("x", 0), my - f.get("y", 0)
+            lx, ly = dx * math.cos(a) - dy * math.sin(a), dx * math.sin(a) + dy * math.cos(a)
+            if -1 <= lx <= fw + 1 and -1 <= ly <= fh + 1:
+                return i
+        return None
+
+    def _zieh_anfang(self, _g, x, y):
+        mx, my, fmt = self._mm(x, y)
+        i = self._treffer(mx, my)
+        self.auswahl = i
+        self._feld_inspektor()
+        if i is not None:
+            f = self.g["felder"][i]
+            self._zieh = ("feld", i, f.get("x", 0), f.get("y", 0), self._stand)
+        else:
+            cy, ch = fmt.lage("cover")
+            if self.seite == "aussen" and cy <= my <= cy + ch and self.p["inhalt"].get("cover"):
+                c = self.g["cover"]
+                self._zieh = ("cover", None, c.get("x", 0), c.get("y", 0), self._stand)
+            else:
+                self._zieh = None
+        self.flaeche.queue_draw()
+
+    def _zieh_weiter(self, _g, dx, dy):
+        if not self._zieh:
+            return
+        art, i, x0, y0, _stand = self._zieh
+        _fmt, s, _x, _y = self._massstab(self.flaeche.get_width(), self.flaeche.get_height())
+        nx, ny = x0 + dx / s, y0 + dy / s
+        ziel = self.g["felder"][i] if art == "feld" else self.g["cover"]
+        if art == "cover":
+            # snaps into the middle (Olaf: „mit Einrasten“)
+            nx = 0.0 if abs(nx) < EINRASTEN_MM else nx
+            ny = 0.0 if abs(ny) < EINRASTEN_MM else ny
+        ziel["x"], ziel["y"] = round(nx, 2), round(ny, 2)
+        self.flaeche.queue_draw()
+
+    def _zieh_ende(self, *_a):
+        if not self._zieh:
+            return
+        vorher = self._zieh[4]
+        self._zieh = None
+        jetzt = json.dumps(self.p, sort_keys=True)
+        if jetzt != vorher:
+            self.zurueck.append(vorher); self.vor.clear(); self._stand = jetzt; self._knoepfe()
+            if self._sichern_zeit:
+                GLib.source_remove(self._sichern_zeit)
+            self._sichern_zeit = GLib.timeout_add(800, self._jetzt_sichern)
+
+    def _rad(self, ctl, _dx, dy):
+        """Ctrl + wheel over the cover: zoom the picture."""
+        if not (ctl.get_current_event_state() & Gdk.ModifierType.CONTROL_MASK):
+            return False
+        c = self.g["cover"]
+        self.aendern(lambda: c.__setitem__("zoom", round(min(4.0, max(0.5, c.get("zoom", 1.0) * (0.95 if dy > 0 else 1.05))), 2)))
+        return True
+
+    # ---------- files ----------
+
+    def _bild_waehlen(self, dann):
+        f = Gtk.FileFilter(); f.set_name(_("Bilder")); f.add_mime_type("image/*")
+        filter_liste = Gio.ListStore.new(Gtk.FileFilter); filter_liste.append(f)
+
+        def fertig(d, res):
+            try:
+                datei = d.open_finish(res)
+            except GLib.Error:
+                return
+            # A copy next to the draft: the project still has its picture if the original moves
+            ziel_ordner = os.path.join(projekt.ORDNER, "bilder"); os.makedirs(ziel_ordner, exist_ok=True)
+            ziel = os.path.join(ziel_ordner, f"{self.p['id']}-{os.path.basename(datei.get_path())}")
+            shutil.copyfile(datei.get_path(), ziel)
+            dann(ziel)
+        Gtk.FileDialog(title=_("Bild wählen"), filters=filter_liste).open(self, None, fertig)
+
+    def _schrift_hinzu(self):
+        f = Gtk.FileFilter(); f.set_name(_("Schriften")); f.add_suffix("ttf"); f.add_suffix("otf")
+        filter_liste = Gio.ListStore.new(Gtk.FileFilter); filter_liste.append(f)
+
+        def fertig(d, res):
+            try:
+                datei = d.open_finish(res)
+            except GLib.Error:
+                return
+            ziel = os.path.join(os.path.expanduser("~/.local/share/fonts"), os.path.basename(datei.get_path()))
+            os.makedirs(os.path.dirname(ziel), exist_ok=True)
+            shutil.copyfile(datei.get_path(), ziel)
+            subprocess.run(["fc-cache", "-f", os.path.dirname(ziel)], capture_output=True, timeout=60)
+            self._toast(_("Schrift hinzugefügt – sie steht jetzt in der Schriftauswahl."))
+        Gtk.FileDialog(title=_("Schrift wählen"), filters=filter_liste).open(self, None, fertig)
+
+    def _toast(self, text):
+        eltern = self.get_transient_for()
+        if eltern is not None and hasattr(eltern, "toast"):
+            eltern.toast(text)
+
+    def _pdf(self):
+        name = (self.p["inhalt"].get("titel") or "Einleger").replace("/", "_") + ".pdf"
+
+        def fertig(d, res):
+            try:
+                ziel = d.save_finish(res).get_path()
+            except GLib.Error:
+                return
+            drucken.pdf(self.p, ziel, self.teil, 2 if self.je_blatt.get_selected() else 1, self.beidseitig.get_active())
+            self._toast(_("PDF gesichert: {name}", name=os.path.basename(ziel)))
+        Gtk.FileDialog(title=_("Als PDF sichern"), initial_name=name).save(self, None, fertig)
+
+    def _json_sichern(self):
+        name = (self.p["inhalt"].get("titel") or "Einleger").replace("/", "_") + ".lidio-einleger.json"
+
+        def fertig(d, res):
+            try:
+                ziel = d.save_finish(res).get_path()
+            except GLib.Error:
+                return
+            projekt.sichern(copy.deepcopy(self.p), ziel)
+            self._toast(_("Entwurf gesichert: {name}", name=os.path.basename(ziel)))
+        Gtk.FileDialog(title=_("Entwurf sichern unter"), initial_name=name).save(self, None, fertig)
+
+    def _json_oeffnen(self):
+        def fertig(d, res):
+            try:
+                datei = d.open_finish(res).get_path()
+                neu = projekt.laden(datei)
+            except (GLib.Error, OSError, ValueError) as e:
+                if not isinstance(e, GLib.Error):
+                    self._toast(str(e))
+                return
+            self.aendern(lambda: (self.p.clear(), self.p.update(neu)), True)
+        Gtk.FileDialog(title=_("Entwurf öffnen")).open(self, None, fertig)
+
+    def _drucken(self):
+        name = drucken.drucker()
+        d = Adw.AlertDialog(heading=_("Einleger drucken?"),
+                            body=_("Auf „{drucker}“ in echter Größe (100 %, ohne Anpassen), A4. Beim Beidseitig-Druck wendet der Drucker an der kurzen Kante. "
+                                   "Tipp: zuerst auf Normalpapier probedrucken und an die Hülle halten.", drucker=name or "–"))
+        d.add_response("nein", _("Abbrechen")); d.add_response("ja", _("Drucken"))
+        d.set_response_appearance("ja", Adw.ResponseAppearance.SUGGESTED)
+        if not name:
+            d.set_body(_("Kein Drucker gefunden.")); d.set_response_enabled("ja", False)
+
+        def antwort(_d, r):
+            if r != "ja":
+                return
+            ziel = os.path.join(tempfile.gettempdir(), f"lidio-einleger-{self.p['id']}.pdf")
+            try:
+                drucken.pdf(self.p, ziel, self.teil, 2 if self.je_blatt.get_selected() else 1, self.beidseitig.get_active())
+                drucken.drucken(ziel, name, self.beidseitig.get_active())
+                self._toast(_("An den Drucker geschickt."))
+            except RuntimeError as e:
+                self._toast(str(e))
+        d.connect("response", antwort)
+        d.present(self)
+
+
+def oeffnen(eltern, p=None, datei=None):
+    if datei:
+        p = projekt.laden(datei)
+    p = p or projekt.neu()
+    e = Editor(eltern, p, datei)
+    e.present()
+    return e

@@ -834,6 +834,53 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self._ask_name(_("Neue Kassette"), _("Kassette"), _("Anlegen"),
                        lambda name: run(lambda: angelegt(self.server.create_playlist(name, [])), offen, self.toast))
 
+    def einleger_aus_playlist(self, p, tracks):
+        """Card 33f6d44c point 1: a design with everything filled in – title, artist, tape, the sides with times, the cover
+        from the own server (copied into the draft's folder; nothing from the net)."""
+        from .einleger import editor, projekt as EP
+        from .kassetteui import kassette_von, _pause
+        from . import kassette as K
+        k = kassette_von(self, p)
+        zeile = lambda t: {"titel": t.title, "interpret": t.artist, "dauer": t.duration or 0}
+        if k:
+            a, b = K.seiten(tracks, k, _pause(self))
+            seiten = {"A": [zeile(t) for i, t in a.titel if i not in a.ueber], "B": [zeile(t) for i, t in b.titel if i not in b.ueber]}
+        else:
+            seiten = {"A": [zeile(t) for t in tracks], "B": []}
+        artists = {t.artist for t in tracks if t.artist}
+        pr = EP.neu(p.name, artists.pop() if len(artists) == 1 else _("Verschiedene Interpreten"), seiten, None, k.name if k else "")
+        server = self.server
+
+        def cover():
+            import urllib.request
+            url = server.cover_url(p.cover_id, 1200) if getattr(p, "cover_id", None) else \
+                (server.cover_url(tracks[0].cover_id, 1200) if tracks and tracks[0].cover_id else None)
+            if not url:
+                return None
+            ziel = os.path.join(EP.ORDNER, "bilder", f"{pr['id']}-cover.jpg")
+            os.makedirs(os.path.dirname(ziel), exist_ok=True)
+            if url.startswith("file://"):
+                from urllib.parse import unquote, urlparse
+                import shutil
+                shutil.copyfile(unquote(urlparse(url).path), ziel)
+            else:
+                with urllib.request.urlopen(url, timeout=20) as r, open(ziel, "wb") as f:
+                    f.write(r.read())
+            return ziel
+
+        def fertig(pfad):
+            pr["inhalt"]["cover"] = pfad
+            editor.oeffnen(self, pr)
+        run(cover, fertig, lambda _m: fertig(None))
+
+    def einleger_menue(self):
+        """Menu bar „Einleger gestalten …“: the playlist opened last, else an empty design or a saved draft."""
+        from .einleger import editor
+        b = getattr(self, "_brennbar", None)
+        if b and len(b) > 3 and b[3] is not None:
+            self.einleger_aus_playlist(b[3], b[0]); return
+        editor.oeffnen(self)
+
     def _reload_playlist_page(self, p):
         self.nav.replace([self.playlist_page(p.id, p.name)])
 

@@ -99,6 +99,9 @@ class Application(Adw.Application):
             if keys:
                 self.set_accels_for_action(f"app.{name}", keys)
         # Card 7a5f8454: the playlist/album opened last onto a CD
+        einl = Gio.SimpleAction.new("einleger", None)
+        einl.connect("activate", lambda *_: self.window and self.window.einleger_menue())
+        self.add_action(einl)
         kneu = Gio.SimpleAction.new("kassette-neu", None)
         kneu.connect("activate", lambda *_: self.window and self.window.neue_kassette())
         self.add_action(kneu)
@@ -116,6 +119,7 @@ class Application(Adw.Application):
         m.append(_("Playlist importieren …"), "app.import")
         m.append(_("Auf CD brennen …"), "app.brennen")
         m.append(_("Neue Kassette …"), "app.kassette-neu")
+        m.append(_("Einleger gestalten …"), "app.einleger")
         if PRIVATE:
             m.append(_("Musik hochladen …"), "app.upload")
         m.append(_("Einstellungen …"), "app.settings")

@@ -837,6 +837,7 @@ class MoreMixin:
             item(_("Auf CD brennen …"), lambda: self.brennen(tracks, p.name, playlist=p))
         # Card dd6a3d1c (Olaf 18.11.): plan the playlist for a cassette – side A and B with the time left
         from .kassetteui import kassette_von, einrichten as kassette_einrichten
+        item(_("Einleger gestalten …"), lambda: self.einleger_aus_playlist(p, tracks))
         item(_("Kassette …") if kassette_von(self, p) else _("Als Kassette planen …"),
              lambda: kassette_einrichten(self, p, tracks, lambda: self._reload_playlist_page(p)))
         if hasattr(self.server, "add_to_playlist") and tracks:

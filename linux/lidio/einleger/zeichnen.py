@@ -1,0 +1,327 @@
+"""Card 33f6d44c: draws one part of a project with Cairo, in millimetres – the same for the preview, the PDF and the print.
+
+The context must be set up so that one unit is one millimetre and (0, 0) is the flat card's top left corner.
+seite: "aussen" (what one sees when it is in the case) or "innen" (the back of the paper).
+"""
+
+import math
+
+import cairo
+import gi
+
+gi.require_version("Pango", "1.0")
+gi.require_version("PangoCairo", "1.0")
+gi.require_version("GdkPixbuf", "2.0")
+gi.require_version("Gdk", "4.0")
+from gi.repository import GdkPixbuf, Pango, PangoCairo
+
+from . import formate, projekt
+
+PT = 25.4 / 72              # one typographic point in mm
+_bilder = {}
+
+
+def farbe(hexwert, alpha=1.0):
+    h = (hexwert or "#000000").lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    try:
+        return int(h[0:2], 16) / 255, int(h[2:4], 16) / 255, int(h[4:6], 16) / 255, alpha
+    except ValueError:
+        return 0, 0, 0, alpha
+
+
+def bild(pfad):
+    if not pfad:
+        return None
+    if pfad not in _bilder:
+        try:
+            _bilder[pfad] = GdkPixbuf.Pixbuf.new_from_file(pfad)
+        except Exception:      # noqa: BLE001 – a missing or broken picture is just not drawn
+            _bilder[pfad] = None
+    return _bilder[pfad]
+
+
+def mittelfarbe(pfad):
+    """„Papier an Cover angleichen“: the cover's average colour as #rrggbb."""
+    pb = bild(pfad)
+    if not pb:
+        return None
+    klein = pb.scale_simple(1, 1, GdkPixbuf.InterpType.BILINEAR)
+    p = klein.get_pixels()
+    return "#%02x%02x%02x" % (p[0], p[1], p[2])
+
+
+def _layout(ctx, text, schrift, groesse_pt, fett=False, kursiv=False, breite=None, ausrichtung=Pango.Alignment.LEFT):
+    lay = PangoCairo.create_layout(ctx)
+    # One unit is one millimetre: hinted metrics and rounded glyph positions would snap text to whole millimetres
+    pctx = lay.get_context()
+    fo = cairo.FontOptions(); fo.set_hint_metrics(cairo.HINT_METRICS_OFF); fo.set_hint_style(cairo.HINT_STYLE_NONE)
+    PangoCairo.context_set_font_options(pctx, fo)
+    pctx.set_round_glyph_positions(False)
+    lay.context_changed()
+    d = Pango.FontDescription.from_string(schrift or "Sans")
+    d.set_absolute_size(groesse_pt * PT * Pango.SCALE)
+    if fett:
+        d.set_weight(Pango.Weight.BOLD)
+    if kursiv:
+        d.set_style(Pango.Style.ITALIC)
+    lay.set_font_description(d)
+    if breite:
+        lay.set_width(int(breite * Pango.SCALE))
+        lay.set_wrap(Pango.WrapMode.WORD_CHAR)
+    lay.set_alignment(ausrichtung)
+    lay.set_text(text, -1)
+    return lay
+
+
+def _groesse(lay):
+    _ink, log = lay.get_extents()
+    return log.width / Pango.SCALE, log.height / Pango.SCALE
+
+
+def _text(ctx, x, y, text, schrift, pt, rgba, **kw):
+    lay = _layout(ctx, text, schrift, pt, **kw)
+    ctx.set_source_rgba(*rgba)
+    ctx.move_to(x, y)
+    PangoCairo.show_layout(ctx, lay)
+    return _groesse(lay)
+
+
+def _gedreht(ctx, x, y, w, h, grad, malen):
+    """Draws [malen](w, h) into the panel at (x, y, w, h), turned by 0/180 degrees around its middle."""
+    ctx.save()
+    ctx.rectangle(x, y, w, h); ctx.clip()
+    ctx.translate(x + w / 2, y + h / 2)
+    ctx.rotate(math.radians(grad))
+    ctx.translate(-w / 2, -h / 2)
+    malen(w, h)
+    ctx.restore()
+
+
+# ---------- the panels ----------
+
+def _cover(ctx, p, g, w, h):
+    inhalt = p["inhalt"]
+    c = g["cover"]
+    pb = bild(inhalt.get("cover"))
+    if pb:
+        # fills the panel („cover“), then moved and zoomed by the user (mm and factor)
+        s = max(w / pb.get_width(), h / pb.get_height()) * max(0.2, c.get("zoom", 1.0))
+        bw, bh = pb.get_width() * s, pb.get_height() * s
+        ctx.save()
+        ctx.translate((w - bw) / 2 + c.get("x", 0), (h - bh) / 2 + c.get("y", 0))
+        ctx.scale(s, s)
+        from gi.repository import Gdk
+        Gdk.cairo_set_source_pixbuf(ctx, pb, 0, 0)
+        ctx.paint()
+        ctx.restore()
+    pos = c.get("titel", "unten")
+    ueber = c.get("ueberlagerung", "verlauf")
+    if pb and ueber == "verlauf" and pos != "aus":
+        y0, y1 = (h, h * 0.45) if pos == "unten" else (0, h * 0.55) if pos == "oben" else (h / 2, h / 2)
+        if pos == "mitte":
+            ctx.set_source_rgba(0, 0, 0, 0.35); ctx.rectangle(0, h * 0.3, w, h * 0.4); ctx.fill()
+        else:
+            grad = cairo.LinearGradient(0, y0, 0, y1)
+            grad.add_color_stop_rgba(0, 0, 0, 0, 0.65); grad.add_color_stop_rgba(1, 0, 0, 0, 0)
+            ctx.set_source(grad); ctx.rectangle(0, 0, w, h); ctx.fill()
+    elif pb and ueber == "vignette":
+        grad = cairo.RadialGradient(w / 2, h / 2, min(w, h) * 0.35, w / 2, h / 2, max(w, h) * 0.75)
+        grad.add_color_stop_rgba(0, 0, 0, 0, 0); grad.add_color_stop_rgba(1, 0, 0, 0, 0.6)
+        ctx.set_source(grad); ctx.rectangle(0, 0, w, h); ctx.fill()
+    hell = bool(pb) and ueber != "keine"
+    rgba = (1, 1, 1, 1) if hell else farbe(g["schriftfarbe"])
+    if pos != "aus":
+        rand = 4.0
+        titel = _layout(ctx, inhalt.get("titel") or "", g["schrift"], 16, fett=True, breite=w - 2 * rand)
+        wer = _layout(ctx, inhalt.get("interpret") or "", g["schrift"], 11, breite=w - 2 * rand)
+        th, ih = _groesse(titel)[1], _groesse(wer)[1]
+        y = {"oben": rand, "mitte": (h - th - ih) / 2}.get(pos, h - rand - th - ih)
+        ctx.set_source_rgba(*rgba); ctx.move_to(rand, y); PangoCairo.show_layout(ctx, titel)
+        ctx.move_to(rand, y + th); PangoCairo.show_layout(ctx, wer)
+    if c.get("stereo", True):
+        lay = _layout(ctx, "STEREO" + (f"  ·  {inhalt['band']}" if inhalt.get("band") else ""), g["schrift"], 6, fett=True)
+        lw, lh = _groesse(lay)
+        ctx.set_source_rgba(*rgba[:3], 0.85)
+        ctx.move_to(w - lw - 3, 3 if pos != "oben" else h - lh - 3); PangoCairo.show_layout(ctx, lay)
+
+
+def _ruecken(ctx, p, g, w, h):
+    r = g["ruecken"]
+    ctx.set_source_rgba(*farbe(r.get("hintergrund", "#ffffff"))); ctx.rectangle(0, 0, w, h); ctx.fill()
+    inhalt = p["inhalt"]
+    text = r.get("text") or " – ".join(x for x in (inhalt.get("interpret"), inhalt.get("titel")) if x)
+    pt = 9.0
+    while True:
+        lay = _layout(ctx, text, g["schrift"], pt, fett=True)
+        lw, lh = _groesse(lay)
+        if (lw <= w - 6 and lh <= h - 1.5) or pt <= 5:
+            break
+        pt -= 0.5
+    x = {"links": 3, "rechts": w - 3 - lw}.get(r.get("position"), (w - lw) / 2)
+    ctx.set_source_rgba(*farbe(r.get("farbe", "#1d1d1f"))); ctx.move_to(x, (h - lh) / 2); PangoCairo.show_layout(ctx, lay)
+
+
+def titelzeilen(p, zeiten=True, tab=False):
+    """[(Seite, [lines])] of the track list; with [tab] the time stands after a tab (right-aligned in columns)."""
+    aus = []
+    for s in ("A", "B"):
+        titel = p["inhalt"]["seiten"].get(s) or []
+        if not titel:
+            continue
+        zeilen = []
+        for n, t in enumerate(titel, 1):
+            z = f"{n}. {t.get('titel', '')}"
+            if t.get("interpret") and t.get("interpret") != p["inhalt"].get("interpret"):
+                z += f" – {t['interpret']}"
+            if zeiten and t.get("dauer"):
+                z += ("\t" if tab else "  ") + projekt.mmss(t["dauer"])
+            zeilen.append(z)
+        aus.append((s, zeilen))
+    return aus
+
+
+def _titelliste(ctx, p, g, w, h, rand=3.0, start_pt=8.0):
+    """The track list A/B in the panel, columns or running text – the font shrinks until it fits."""
+    k = g["klappe"]
+    seiten = titelzeilen(p, k.get("zeiten", True))
+    spalten_seiten = titelzeilen(p, k.get("zeiten", True), tab=True)
+    if not seiten:
+        return
+    rgba = farbe(g["schriftfarbe"])
+    pt = start_pt
+    while pt >= 3.5:
+        if k.get("layout") == "fliesstext":
+            text = "   ".join(f"{s}: " + " · ".join(z) for s, z in seiten)
+            lay = _layout(ctx, text, g["schrift"], pt, breite=w - 2 * rand)
+            if _groesse(lay)[1] <= h - 2 * rand:
+                ctx.set_source_rgba(*rgba); ctx.move_to(rand, rand); PangoCairo.show_layout(ctx, lay)
+                return
+        else:
+            spalte = (w - 2 * rand - (rand if len(seiten) > 1 else 0)) / len(seiten)
+            layouts = []
+            for s, z in spalten_seiten:
+                liste = _layout(ctx, "\n".join(z), g["schrift"], pt, breite=spalte)
+                # the times right-aligned at the column's edge
+                tabs = Pango.TabArray.new(1, True)
+                tabs.set_tab(0, Pango.TabAlign.RIGHT, int(spalte))
+                liste.set_tabs(tabs)
+                layouts.append((_layout(ctx, f"Seite {s}", g["schrift"], pt, fett=True, breite=spalte), liste))
+            # fits in height, and (above 5 pt) every title on one line – wrapped times look untidy
+            # each line with a little room before its time, measured unwrapped
+            ungebrochen = all(_groesse(_layout(ctx, "\n".join(x.replace("\t", "\u2003\u2003") for x in z), g["schrift"], pt))[0] <= spalte
+                              for _s, z in spalten_seiten)
+            if all(_groesse(a)[1] + _groesse(b)[1] <= h - 2 * rand for a, b in layouts) and (ungebrochen or pt <= 5):
+                for i, (kopf, liste) in enumerate(layouts):
+                    x = rand + i * (spalte + rand)
+                    ctx.set_source_rgba(*rgba)
+                    ctx.move_to(x, rand); PangoCairo.show_layout(ctx, kopf)
+                    ctx.move_to(x, rand + _groesse(kopf)[1]); PangoCairo.show_layout(ctx, liste)
+                return
+        pt -= 0.25
+    # Does not fit even at 3.5 pt: shown cut off, the editor says so (ueberlauf)
+    ctx.set_source_rgba(*rgba)
+    lay = _layout(ctx, "  ".join(f"{s}: " + " · ".join(z) for s, z in seiten), g["schrift"], 3.5, breite=w - 2 * rand)
+    ctx.move_to(rand, rand); PangoCairo.show_layout(ctx, lay)
+
+
+def ueberlauf(p, g, w, h):
+    """True when the track list does not fit the flap even at the smallest size (for a hint in the editor)."""
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, 4, 4)
+    ctx = cairo.Context(s)
+    seiten = titelzeilen(p, g["klappe"].get("zeiten", True))
+    if not seiten:
+        return False
+    lay = _layout(ctx, "  ".join(f"{x}: " + " · ".join(z) for x, z in seiten), g["schrift"], 3.5, breite=w - 6)
+    return _groesse(lay)[1] > h - 6
+
+
+def _notiz(ctx, p, g, w, h):
+    text = p["inhalt"].get("notiz") or ""
+    if text:
+        _text(ctx, 3, 3, text, g["schrift"], 8, farbe(g["schriftfarbe"]), breite=w - 6)
+
+
+# ---------- free fields ----------
+
+def feld_rahmen(ctx, f):
+    """(w, h) of a free field in mm."""
+    if f.get("art") == "bild":
+        return f.get("w", 30), f.get("h", 30)
+    lay = _layout(ctx, f.get("text", ""), f.get("schrift") or "Sans", f.get("groesse", 10), f.get("fett"), f.get("kursiv"))
+    return _groesse(lay)
+
+
+def _feld(ctx, f, g):
+    ctx.save()
+    ctx.translate(f.get("x", 0), f.get("y", 0))
+    ctx.rotate(math.radians(f.get("drehen", 0)))
+    if f.get("art") == "bild":
+        pb = bild(f.get("pfad"))
+        if pb:
+            w, h = f.get("w", 30), f.get("h", 30)
+            ctx.scale(w / pb.get_width(), h / pb.get_height())
+            from gi.repository import Gdk
+            Gdk.cairo_set_source_pixbuf(ctx, pb, 0, 0)
+            ctx.paint()
+    else:
+        _text(ctx, 0, 0, f.get("text", ""), f.get("schrift") or g["schrift"], f.get("groesse", 10), farbe(f.get("farbe") or g["schriftfarbe"]),
+              fett=f.get("fett", False), kursiv=f.get("kursiv", False))
+    ctx.restore()
+
+
+# ---------- the whole part ----------
+
+def zeichne(ctx, p, teil=0, seite="aussen", falzlinien=True):
+    t = p["teile"][teil]
+    fmt = formate.format_von(t["format"])
+    g = t["gestaltung"]
+    w = fmt.breite
+    ctx.save()
+    ctx.set_source_rgba(*farbe(g["papier"])); ctx.rectangle(0, 0, w, fmt.hoehe); ctx.fill()
+    for f in fmt.felder:
+        y, h = fmt.lage(f.name)
+        if seite == "innen":
+            # The back of the paper after turning over the short edge: what is on top outside is at the bottom inside
+            y = fmt.hoehe - y - h
+        if seite == "aussen":
+            malen = {"cover": lambda w_, h_: _cover(ctx, p, g, w_, h_),
+                     "ruecken": lambda w_, h_: _ruecken(ctx, p, g, w_, h_),
+                     "klappe": lambda w_, h_: _titelliste(ctx, p, g, w_, h_)}.get(f.name, lambda w_, h_: _notiz(ctx, p, g, w_, h_))
+            _gedreht(ctx, 0, y, w, h, f.drehen, malen)
+        else:
+            # Inside: the full track list behind the cover (readable when the card is taken out), the note on the flap
+            if f.name == "cover":
+                _gedreht(ctx, 0, y, w, h, 0, lambda w_, h_: _titelliste(ctx, p, g, w_, h_, rand=4, start_pt=9))
+            elif f.name == "klappe":
+                _gedreht(ctx, 0, y, w, h, 0, lambda w_, h_: _notiz(ctx, p, g, w_, h_))
+    for feld in g.get("felder", []):
+        if feld.get("seite", "aussen") == seite:
+            _feld(ctx, feld, g)
+    if falzlinien:
+        ctx.set_source_rgba(0.5, 0.5, 0.5, 0.6); ctx.set_line_width(0.2); ctx.set_dash([1.0, 1.0])
+        for y in fmt.falze():
+            y = fmt.hoehe - y if seite == "innen" else y
+            ctx.move_to(0, y); ctx.line_to(w, y); ctx.stroke()
+        ctx.set_dash([])
+    ctx.restore()
+    return fmt
+
+
+def marken(ctx, fmt, abstand=2.0, laenge=5.0):
+    """Cut marks at the corners and fold marks at the folds, outside the card (for the print)."""
+    ctx.save()
+    ctx.set_source_rgba(0, 0, 0, 1); ctx.set_line_width(0.15)
+    w, h = fmt.breite, fmt.hoehe
+    for x in (0, w):
+        for y in (0, h):
+            dx = -1 if x == 0 else 1
+            dy = -1 if y == 0 else 1
+            ctx.move_to(x + dx * abstand, y); ctx.line_to(x + dx * (abstand + laenge), y); ctx.stroke()
+            ctx.move_to(x, y + dy * abstand); ctx.line_to(x, y + dy * (abstand + laenge)); ctx.stroke()
+    ctx.set_dash([0.8, 0.6])
+    for y in fmt.falze():
+        for x0, x1 in ((-abstand - laenge, -abstand), (w + abstand, w + abstand + laenge)):
+            ctx.move_to(x0, y); ctx.line_to(x1, y); ctx.stroke()
+    ctx.restore()
