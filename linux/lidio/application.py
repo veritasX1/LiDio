@@ -98,6 +98,10 @@ class Application(Adw.Application):
                 a = Gio.SimpleAction.new(name, None); a.connect("activate", cb); self.add_action(a)
             if keys:
                 self.set_accels_for_action(f"app.{name}", keys)
+        # Card 7a5f8454: the playlist/album opened last onto a CD
+        brennen = Gio.SimpleAction.new("brennen", None)
+        brennen.connect("activate", lambda *_: self.window and self.window.brennen_aktuell())
+        self.add_action(brennen)
         online = Gio.SimpleAction.new_stateful("lyrics-online", None, GLib.Variant("b", self._setting("liedtexteNetz", LYRICS_ONLINE_DEFAULT)))
         online.connect("change-state", lambda a, v: (a.set_state(v), self._set("liedtexteNetz", v.unpack())))
         self.add_action(online)
@@ -107,6 +111,7 @@ class Application(Adw.Application):
         m.append(_("Mini-Player"), "app.mini")
         m.append("Milkdrop", "app.milkdrop")
         m.append(_("Playlist importieren …"), "app.import")
+        m.append(_("Auf CD brennen …"), "app.brennen")
         if PRIVATE:
             m.append(_("Musik hochladen …"), "app.upload")
         m.append(_("Einstellungen …"), "app.settings")

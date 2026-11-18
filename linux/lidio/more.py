@@ -833,6 +833,8 @@ class MoreMixin:
         item(_("Als Nächstes spielen"), lambda: self._queue(tracks, True))
         # Michelle 12.11. (gap 56, like Android's playlist menu): last in the queue, into another playlist or Mixtape.
         item(_("Zuletzt spielen"), lambda: self._queue(tracks, False))
+        if tracks:
+            item(_("Auf CD brennen …"), lambda: self.brennen(tracks, p.name))
         if hasattr(self.server, "add_to_playlist") and tracks:
             item(_("Zur Playlist hinzufügen …"), lambda: self._choose_playlist(tracks, p))
         item(_("Nicht mehr anheften") if self.is_pinned(("playlist", p.id, p.name)) else _("Anheften"), lambda: self.toggle_pin(("playlist", p.id, p.name)))

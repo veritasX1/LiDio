@@ -1160,6 +1160,11 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
                     self.toast(_("„{name}“ wird nicht mehr automatisch geladen.", name=pin[2]) if auto else
                                _("„{name}“ bleibt auf diesem Computer – auch was später dazukommt.", name=pin[2]))
                 b.connect("clicked", flip); col.append(b)
+        # Card 7a5f8454 (Olaf 18.11.): the album onto a CD, like Music's „Playlist auf Disc brennen“
+        if pin and pin[0] == "album":
+            b = Gtk.Button(label=_("Auf CD brennen …"), css_classes=["flat"]); b.get_child().set_xalign(0)
+            b.connect("clicked", lambda *_a: (pop.popdown(), run(tracks_of, lambda t: self.brennen(t, pin[2]))))
+            col.append(b)
         if getattr(self.server, "kind", "") != "local":
             # Olaf 12.11.: a list's downloads go from its menu, after a question – the tick on ↓ only shows.
             gone = Gtk.Button(label=_("Downloads entfernen"), css_classes=["flat", "destructive-text"]); gone.get_child().set_xalign(0)
@@ -1168,6 +1173,18 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         pop.set_child(col)
         return pop
 
+    def brennen(self, tracks, titel, interpret=None):
+        from .brennenui import oeffnen
+        oeffnen(self, list(tracks), titel, interpret)
+
+    def brennen_aktuell(self):
+        """Menu bar „Auf CD brennen …“: the playlist or album opened last."""
+        b = getattr(self, "_brennbar", None)
+        if not b or not b[0]:
+            self.toast(_("Erst eine Playlist oder ein Album öffnen."))
+            return
+        self.brennen(*b)
+
     def album_page(self, album_id):
         page_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         page = self._page(_("Album"), self._scroll(page_box))
@@ -1175,6 +1192,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         def show(r):
             album, tracks = r
             page.set_title(album.title)
+            self._brennbar = (tracks, album.title, album.artist)      # card 7a5f8454: „Ablage → Auf CD brennen …“
             head = Gtk.Box(spacing=28, margin_start=36, margin_end=36, margin_top=30, margin_bottom=10)
             cover = Cover(260, 10); cover.show(self.server.cover_url(album.cover_id, 600) if album.cover_id else
                                                  (self.server.cover_url(tracks[0].cover_id, 600) if tracks and tracks[0].cover_id else None))
@@ -1971,6 +1989,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
 
         def show(r):
             p, tracks = r
+            self._brennbar = (tracks, p.name, None)                  # card 7a5f8454: „Ablage → Auf CD brennen …“
             head = Gtk.Box(spacing=28, margin_start=36, margin_end=36, margin_top=30, margin_bottom=10)
             cover = Cover(220, 10); cover.show("mixtape:" + p.name if getattr(p, "mixtape", False) and not getattr(p, "own_cover", False) else
                                                 self.server.cover_url(p.cover_id, 500) if p.cover_id else
