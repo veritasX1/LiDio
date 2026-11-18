@@ -1565,5 +1565,11 @@
  "Neue Kassette …": "New Cassette …",
  "Neue Kassette": "New Cassette",
  "Diese Quelle kann keine Playlists anlegen.": "This source cannot create playlists.",
- "Als Kassette planen …": "Plan as Cassette …"
+ "Als Kassette planen …": "Plan as Cassette …",
+ "„{titel}“ ist zu lang für eine CD ({dauer} von {max}).": "“{titel}” is too long for a CD ({dauer} of {max}).",
+ "{n} Titel sind zu lang für eine CD.": {
+  "one": "{n} song is too long for a CD.",
+  "other": "{n} songs are too long for a CD."
+ },
+ "Gebrannt wird ohne – eine MP3-CD fasst auch so lange Titel.": "It is left out – an MP3 CD holds even titles this long."
 }

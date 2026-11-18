@@ -169,7 +169,9 @@ class BrennBlatt:
             self.discs = [[x for x, _t in d] for d in plan]
             self.cd_titel = [[ti for _x, ti in d] for d in plan]
         else:
-            self.discs = brennen.verteilen(self.tracks, fmt, pause_s, kapazitaet_s=kap)
+            # Michelle 18.11.: a single title longer than a whole CD fits on none – named, left out, MP3-CD proposed
+            self.zu_lang = [x for x in self.tracks if audio and (x.duration or 0) + 2 > kap]
+            self.discs = brennen.verteilen([x for x in self.tracks if x not in self.zu_lang], fmt, pause_s, kapazitaet_s=kap)
         n = len(self.tracks)
         if self.kassette_plan:
             t = "  ·  ".join(_("CD {i}: {dauer}", i=j + 1, dauer=_mmss(sum(x.duration or 0 for x in d) + pause_s * max(0, len(d) - 1) + 2))
@@ -189,8 +191,14 @@ class BrennBlatt:
             self.plan.set_subtitle(ngettext("Passt nicht auf eine CD – wird auf {n} CDs verteilt. Nach jeder CD fragt LiDio nach dem nächsten Rohling.",
                                             "Passt nicht auf eine CD – wird auf {n} CDs verteilt. Nach jeder CD fragt LiDio nach dem nächsten Rohling.",
                                             len(self.discs)) if len(self.discs) > 1 else "")
+        lang = getattr(self, "zu_lang", []) if not self.kassette_plan else []
+        if lang:
+            x = lang[0]
+            hinweis = (_("„{titel}“ ist zu lang für eine CD ({dauer} von {max}).", titel=x.title, dauer=_mmss(x.duration or 0), max=_mmss(kap))
+                       if len(lang) == 1 else ngettext("{n} Titel sind zu lang für eine CD.", "{n} Titel sind zu lang für eine CD.", len(lang)))
+            self.plan.set_subtitle(hinweis + " " + _("Gebrannt wird ohne – eine MP3-CD fasst auch so lange Titel."))
         f = self.f
-        bereit = bool(f and f.schreibt_cd and f.medium in ("cd-r", "cd-rw") and (f.leer or f.loeschbar) and self.tracks)
+        bereit = bool(f and f.schreibt_cd and f.medium in ("cd-r", "cd-rw") and (f.leer or f.loeschbar) and any(self.discs))
         fehlt = brennen.werkzeug()
         if fehlt:
             self.plan.set_subtitle(_("Zum Brennen fehlt: {was}. LiDio richtet es auf Wunsch ein (Passwort nötig).", was=", ".join(fehlt)))

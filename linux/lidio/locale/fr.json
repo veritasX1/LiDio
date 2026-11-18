@@ -1565,5 +1565,11 @@
  "Neue Kassette …": "Nouvelle cassette …",
  "Neue Kassette": "Nouvelle cassette",
  "Diese Quelle kann keine Playlists anlegen.": "Cette source ne peut pas créer de playlists.",
- "Als Kassette planen …": "Planifier comme cassette …"
+ "Als Kassette planen …": "Planifier comme cassette …",
+ "„{titel}“ ist zu lang für eine CD ({dauer} von {max}).": "« {titel} » est trop long pour un CD ({dauer} sur {max}).",
+ "{n} Titel sind zu lang für eine CD.": {
+  "one": "{n} morceau est trop long pour un CD.",
+  "other": "{n} morceaux sont trop longs pour un CD."
+ },
+ "Gebrannt wird ohne – eine MP3-CD fasst auch so lange Titel.": "Il est laissé de côté – un CD MP3 contient aussi des titres aussi longs."
 }
