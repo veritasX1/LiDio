@@ -1571,5 +1571,17 @@
   "one": "{n} song is too long for a CD.",
   "other": "{n} songs are too long for a CD."
  },
- "Gebrannt wird ohne – eine MP3-CD fasst auch so lange Titel.": "It is left out – an MP3 CD holds even titles this long."
+ "Gebrannt wird ohne – eine MP3-CD fasst auch so lange Titel.": "It is left out – an MP3 CD holds even titles this long.",
+ "Die Kassette ließ sich nicht speichern.": "The cassette could not be saved.",
+ "Noch leer": "Still empty",
+ "Auf Seite {seite}": "To side {seite}",
+ "„{name}“ ist keine Kassette mehr.": "“{name}” is no longer a cassette.",
+ "„{name}“ ist als {band} geplant.": "“{name}” is planned as a {band}.",
+ "je Seite {seite}": "{seite} per side",
+ "Eigene Länge (Minuten)": "Custom length (minutes)",
+ "Reserve je Seite: {zeit}": "Reserve per side: {zeit}",
+ "Weniger Reserve": "Less reserve",
+ "Mehr Reserve": "More reserve",
+ "Stille bis zum Ende von Seite A": "Silence up to the end of side A",
+ "Beim Brennen unter Ubuntu – die Überspielung läuft in einem Rutsch": "When burning on Ubuntu – the dubbing runs in one go"
 }

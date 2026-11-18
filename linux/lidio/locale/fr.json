@@ -1571,5 +1571,17 @@
   "one": "{n} morceau est trop long pour un CD.",
   "other": "{n} morceaux sont trop longs pour un CD."
  },
- "Gebrannt wird ohne – eine MP3-CD fasst auch so lange Titel.": "Il est laissé de côté – un CD MP3 contient aussi des titres aussi longs."
+ "Gebrannt wird ohne – eine MP3-CD fasst auch so lange Titel.": "Il est laissé de côté – un CD MP3 contient aussi des titres aussi longs.",
+ "Die Kassette ließ sich nicht speichern.": "La cassette n’a pas pu être enregistrée.",
+ "Noch leer": "Encore vide",
+ "Auf Seite {seite}": "Vers la face {seite}",
+ "„{name}“ ist keine Kassette mehr.": "« {name} » n’est plus une cassette.",
+ "„{name}“ ist als {band} geplant.": "« {name} » est prévue comme {band}.",
+ "je Seite {seite}": "{seite} par face",
+ "Eigene Länge (Minuten)": "Durée personnalisée (minutes)",
+ "Reserve je Seite: {zeit}": "Réserve par face : {zeit}",
+ "Weniger Reserve": "Moins de réserve",
+ "Mehr Reserve": "Plus de réserve",
+ "Stille bis zum Ende von Seite A": "Silence jusqu’à la fin de la face A",
+ "Beim Brennen unter Ubuntu – die Überspielung läuft in einem Rutsch": "À la gravure sous Ubuntu – la copie se fait d’une traite"
 }

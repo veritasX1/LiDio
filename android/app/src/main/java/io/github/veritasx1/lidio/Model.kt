@@ -35,7 +35,9 @@ data class Playlist(val id: String, val name: String, val trackCount: Int = 0, v
                     /** Card c9b15c67: shared as a Mixtape (marked on the server) – a cassette under its name, the section "Mixtapes". */
                     val mixtape: Boolean = false,
                     /** The user chose its cover (card 5d1ab4c8) – else a Mixtape shows the drawn cassette. */
-                    val ownCover: Boolean = false)
+                    val ownCover: Boolean = false,
+                    /** Card dd6a3d1c: planned for a cassette – „LiDio: Kassette 60 30 7 1“ (see Kassette.kt), the same on Ubuntu. */
+                    val kassette: String? = null)
 
 /** What a playlist lacks is kept in its description on the server (Emby/Jellyfin "Overview", Navidrome "comment") – readable in
  *  every app, and LiDio privat offers it for loading (Olaf 05.10.2026). Block format: a heading line, then one "♪ " line each. */
@@ -278,6 +280,8 @@ interface MusicServer {
         if (setPlaylistCover(itemId, jpeg, own = true)) null else tr("Das Cover ließ sich nicht setzen.")
     /** Marks a playlist as a Mixtape on the server (Emby/Jellyfin tag). */
     fun markMixtape(playlistId: String, on: Boolean = true): Boolean = false
+    /** Card dd6a3d1c: the playlist's cassette plan as one tag (null = no cassette any more). */
+    fun setKassette(playlistId: String, tag: String?): Boolean = false
     /** Card f3cba42b: the playlist's sharing (null = this server can't share). */
     fun sharing(playlistId: String): Sharing? = null
     /** Sets who may use it: per user (id → level) and "everyone". */

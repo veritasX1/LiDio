@@ -486,7 +486,8 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     private fun playlist(j: JSONObject) = Playlist(j.id(), j.str("Name") ?: "Playlist", (j.int("ChildCount") ?: 0), ticks(j),
         j.obj("ImageTags")?.str("Primary")?.let { tag -> "${j.id()}#$tag" }, MissingNote.read(j.str("Overview")),
         MissingNote.origin(j.str("Overview")),
-        mixtape = MIXTAPE in tagsOf(j), ownCover = OWN_COVER in tagsOf(j))
+        mixtape = MIXTAPE in tagsOf(j), ownCover = OWN_COVER in tagsOf(j),
+        kassette = tagsOf(j).firstOrNull { it.startsWith(Kassette.PREFIX) })
 
     override fun discover(count: Int): List<Track> =
         items("IncludeItemTypes" to "Audio", "Filters" to "IsUnplayed", "SortBy" to "Random", "Limit" to count).map(::track)
@@ -588,6 +589,20 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
 
     private val OWN_COVER = "LiDio: eigenes Cover"
     private val MIXTAPE = "LiDio: Mixtape"
+
+    override fun setKassette(playlistId: String, tag: String?): Boolean = runCatching {
+        val item = get("/Users/$userId/Items/$playlistId")
+        if (kind == ServerKind.Emby) {
+            val alt = item.optJSONArray("TagItems")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } } ?: emptyList()
+            item.put("TagItems", org.json.JSONArray(alt.filter { !it.optString("Name").startsWith(Kassette.PREFIX) } +
+                listOfNotNull(tag?.let { JSONObject().put("Name", it) })))
+        } else {
+            val alt = item.optJSONArray("Tags")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
+            item.put("Tags", org.json.JSONArray(alt.filter { !it.startsWith(Kassette.PREFIX) } + listOfNotNull(tag)))
+        }
+        Http.send("POST", "$base/Items/$playlistId", item.toString(), "application/json", headers)
+        true
+    }.getOrDefault(false)
 
     override fun markMixtape(playlistId: String, on: Boolean): Boolean = runCatching { if (on) addTag(playlistId, MIXTAPE) else removeTag(playlistId, MIXTAPE); true }.getOrDefault(false)
 

@@ -138,6 +138,8 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
     val scope = menuScope
     var picking by remember { mutableStateOf<List<Track>?>(null) }
     var mixing by remember { mutableStateOf(false) }
+    var kassette by remember { mutableStateOf(false) }
+    if (kassette) { KassettenSheet(state, server, pin.id, pin.name) { kassette = false; onClose() }; return }
     val account = state.account?.id ?: ""
     fun withTracks(then: (List<Track>) -> Unit) = scope.launch {
         val tracks = withContext(Dispatchers.IO) { runCatching { if (pin.kind == "album") server.album(pin.id).second else server.playlist(pin.id).second }.getOrNull() }
@@ -231,6 +233,9 @@ fun CollectionMenu(state: AppState, server: MusicServer, pin: Pin, subtitle: Str
                         state.notice = if (mixtape) tr("„{name}“ ist kein Mixtape mehr.", "name" to pin.name) else tr("„{name}“ steht jetzt bei den Mixtapes.", "name" to pin.name) }
                     onClose()
                 }
+            // Card dd6a3d1c (Olaf 18.11.): plan the playlist for a cassette – side A and B with the time left
+            if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin)
+                MenuRow(tr("Kassette …"), Symbol.Cassette) { kassette = true }
             // Card 5d1ab4c8: an own cover from the photos, the user picks the square section.
             if (server.kind == ServerKind.Emby || server.kind == ServerKind.Jellyfin)
                 MenuRow(tr("Cover wählen …"), Symbol.Photo) { onClose(); state.open(Route.CoverCrop(pin.id, pin.name)) }

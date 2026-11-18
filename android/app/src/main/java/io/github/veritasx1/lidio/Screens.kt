@@ -1237,6 +1237,11 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
             }
         }
     }
+    // Card dd6a3d1c: the cassette's settings and „Seiten optimal füllen“ (as sheets over the page)
+    var kassetteOffen by remember(route.id) { mutableStateOf(false) }
+    var optimal by remember(route.id) { mutableStateOf<Pair<Playlist, List<Track>>?>(null) }
+    if (kassetteOffen) KassettenSheet(state, server, route.id, route.name) { kassetteOffen = false }
+    optimal?.let { (p, all) -> Kassette.ausTag(p.kassette)?.let { k -> OptimalSheet(state, server, p, all, k) { optimal = null } } }
     Column(Modifier.fillMaxSize()) {
         // Card f3cba42b: "Freigeben" next to ↓ (own server playlists only).
         var sharing by remember { mutableStateOf(false) }
@@ -1322,6 +1327,21 @@ fun PlaylistScreen(state: AppState, server: MusicServer, route: Route.PlaylistPa
                     ListRow(tr("Musik hinzufügen"), onClick = { state.open(Route.AddMusic(playlist.id, playlist.name, playlist.mixtape)) }, titleColor = Ink.tint, height = 52.dp,
                         leading = { Box(Modifier.size(48.dp).clip(RoundedCornerShape(5.dp)).background(Ink.fill.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
                             if (playlist.mixtape) SymbolIcon(Symbol.CassetteAdd, Ink.tint, 26.dp) else SymbolIcon(Symbol.Plus, Ink.tint, 22.dp, weight = 2.2f) } })
+                }
+                // Card dd6a3d1c: a cassette playlist shows side A and B with the time left instead of the plain list
+                Kassette.ausTag(playlist.kassette)?.let { k ->
+                    kassettenRows(state, server, playlist, all, k, fuellen = { optimal = playlist to all }, einstellen = { kassetteOffen = true },
+                        verschieben = { von, ziel ->
+                            val (nach, neu) = kassetteVerschieben(all, k, von, ziel)
+                            scope.launch {
+                                val ok = withContext(Dispatchers.IO) {
+                                    (nach == von || server.movePlaylistItem(playlist.id, von, nach, all[von].id)) && server.setKassette(playlist.id, neu.tag())
+                                }
+                                if (!ok) state.notice = tr("Die Kassette ließ sich nicht speichern.")
+                                state.generation++
+                            }
+                        })
+                    return@loading
                 }
                 // Card f23bb4f0: what the server lacks stands in its place, greyed, like an unavailable title in Apple Music.
                 val rows = withMissing(tracks, playlist.missing)
