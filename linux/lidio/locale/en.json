@@ -1828,5 +1828,12 @@
  "Name der Vorlage, z. B. „U-Card + Faltbooklet“. Gesichert werden die Teile mit ihrer Gestaltung, nicht die Titel.": "Template name, e.g. “U-card + booklet”. The parts with their design are saved, not the titles.",
  "O-Card um die Kassette": "O-card around the cassette",
  "O-Card um die Box": "O-card around the box",
- "CD-Papierhülle": "CD paper sleeve"
+ "CD-Papierhülle": "CD paper sleeve",
+ "Die Kassette passt nicht auf eine CD – jetzt Seite A, Seite B danach mit „Seite B auf CD brennen …“.": "The cassette does not fit on one CD – side A now, side B afterwards with “Burn Side B to CD …”.",
+ "Diese Kassette passt auf eine CD – „Auf CD brennen …“ nimmt beide Seiten.": "This cassette fits on one CD – “Burn to CD …” takes both sides.",
+ "„{title}“ ließ sich nicht holen.": "“{title}” could not be fetched.",
+ "LiBurn ließ sich nicht öffnen.": "LiBurn could not be opened.",
+ "LiBurn ist nicht installiert.": "LiBurn is not installed.",
+ "Seite B auf CD brennen …": "Burn Side B to CD …",
+ "Titel {n} von {gesamt} wird geholt …": "Fetching track {n} of {gesamt} …"
 }

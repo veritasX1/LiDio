@@ -54,4 +54,24 @@ class KassetteTest {
             assertEquals(best, (sa + sb) to sa)
         }
     }
+
+    /** Card 0c2021e9: the CD for LiBurn like Ubuntu's brenn_posten – A, the silence in 4-s tracks to the side's end, B. */
+    @Test fun brennPostenWieUbuntu() {
+        val a = tr(200, 200, 200, 200, 200, 200, 200, 200)          // 1600 s + 7 × 2 s = 1614 s on side A
+        val b = tr(200, 200, 200, 200, 200, 200).map { it.copy(id = "b" + it.id) }
+        val k = Kassette(60.0, 30, 8, Kassette.SYNCHRON)
+        val cds = LiBurnUebergabe.kassettenPosten(a + b, k)
+        assertEquals(1, cds.size)
+        val posten = cds[0]
+        val stille = posten.filterIsInstance<LiBurnUebergabe.Stille>()
+        // silence up to the side's real length (1800 s) + 10 s: 196 s in tracks of 4 s with their 2-s gaps → 32
+        assertEquals(32, stille.size)
+        assertTrue(stille.all { it.sekunden == 4 })
+        assertEquals(listOf("A1 Lied 0", "A8 Lied 7"), posten.take(8).let { listOf(it.first().titel, it.last().titel) })
+        assertEquals("B1 Lied 0", posten[8 + 32].titel)
+        // too long for one CD: one CD per side
+        val lang = KassettenPlan.seiten(tr(*IntArray(14) { 300 }), Kassette(90.0, 30, 7, Kassette.SYNCHRON))
+        assertTrue(lang.isNotEmpty())
+        assertEquals(2, LiBurnUebergabe.kassettenPosten(tr(*IntArray(14) { 340 }), Kassette(100.0, 30, 7, Kassette.SYNCHRON)).size)
+    }
 }

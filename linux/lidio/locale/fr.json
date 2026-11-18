@@ -1828,5 +1828,12 @@
  "Name der Vorlage, z. B. „U-Card + Faltbooklet“. Gesichert werden die Teile mit ihrer Gestaltung, nicht die Titel.": "Nom du modèle, p. ex. « U-card + livret ». Les éléments et leur mise en page sont enregistrés, pas les titres.",
  "O-Card um die Kassette": "O-card autour de la cassette",
  "O-Card um die Box": "O-card autour du boîtier",
- "CD-Papierhülle": "Pochette papier CD"
+ "CD-Papierhülle": "Pochette papier CD",
+ "Die Kassette passt nicht auf eine CD – jetzt Seite A, Seite B danach mit „Seite B auf CD brennen …“.": "La cassette ne tient pas sur un CD – face A maintenant, face B ensuite avec « Graver la face B sur CD … ».",
+ "Diese Kassette passt auf eine CD – „Auf CD brennen …“ nimmt beide Seiten.": "Cette cassette tient sur un CD – « Graver sur CD … » prend les deux faces.",
+ "„{title}“ ließ sich nicht holen.": "« {title} » n’a pas pu être récupéré.",
+ "LiBurn ließ sich nicht öffnen.": "LiBurn n’a pas pu être ouvert.",
+ "LiBurn ist nicht installiert.": "LiBurn n’est pas installé.",
+ "Seite B auf CD brennen …": "Graver la face B sur CD …",
+ "Titel {n} von {gesamt} wird geholt …": "Récupération du titre {n} sur {gesamt} …"
 }

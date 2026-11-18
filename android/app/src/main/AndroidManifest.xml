@@ -16,6 +16,11 @@
          background only for apps allowed to display over others). -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
+    <!-- Card 0c2021e9: „Auf CD brennen …“ hands over to LiBurn – LiDio must be able to see whether it is installed -->
+    <queries>
+        <package android:name="io.github.veritasx1.liburn" />
+    </queries>
+
     <application
         android:name=".LiDioApp"
         android:allowBackup="false"

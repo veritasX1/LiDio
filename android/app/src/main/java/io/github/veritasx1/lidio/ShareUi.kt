@@ -51,11 +51,10 @@ suspend fun shareList(context: Context, state: AppState, server: MusicServer, na
  *  it failed now and then, because only the server's MP3 conversion was tried (slow or refused for some files) and a title on
  *  the phone was fetched again. Now in this order, the first that works: the file on the phone (download, completely heard,
  *  or loaded from the internet) → the server's MP3 → the original file from the server. Only to the chosen app. */
-suspend fun shareFile(context: Context, state: AppState, server: MusicServer, track: Track) {
-    val name = "${track.artist} - ${track.title}".replace(Regex("""[\\/:*?"<>|]+"""), "_").trim().take(120)
-    val dir = java.io.File(context.cacheDir, "teilen").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
-    state.notice = tr("Wird vorbereitet …")
-    val file = withContext(Dispatchers.IO) {
+/** The title's file on the phone (card 0c2021e9: also for burning with LiBurn) – the first that works: the file on the phone
+ *  (download, completely heard, loaded from the internet) → the server's MP3 → the original file from the server. */
+suspend fun titleFile(context: Context, state: AppState, server: MusicServer, track: Track, dir: java.io.File, name: String): java.io.File? =
+    withContext(Dispatchers.IO) {
         val suffix = (track.suffix ?: "mp3").lowercase().takeIf { it.matches(Regex("[a-z0-9]{2,5}")) } ?: "mp3"
         fun fetch(url: String, out: java.io.File) = runCatching {
             val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
@@ -79,6 +78,12 @@ suspend fun shareFile(context: Context, state: AppState, server: MusicServer, tr
             ?: server.mp3Url(track)?.let { fetch(it, java.io.File(dir, "$name.mp3")) }
             ?: server.streamUrl(track, 0).takeIf { it.startsWith("http") }?.let { fetch(it, java.io.File(dir, "$name.$suffix")) }
     }
+
+suspend fun shareFile(context: Context, state: AppState, server: MusicServer, track: Track) {
+    val name = "${track.artist} - ${track.title}".replace(Regex("""[\\/:*?"<>|]+"""), "_").trim().take(120)
+    val dir = java.io.File(context.cacheDir, "teilen").apply { mkdirs(); listFiles()?.filter { it.isFile }?.forEach { it.delete() } }
+    state.notice = tr("Wird vorbereitet …")
+    val file = titleFile(context, state, server, track, dir, name)
     if (file == null || file.length() == 0L) { state.notice = tr("Die Datei ließ sich nicht holen."); return }
     state.notice = null
     val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".teilen", file)
