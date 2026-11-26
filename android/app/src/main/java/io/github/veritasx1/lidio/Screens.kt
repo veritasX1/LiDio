@@ -1848,11 +1848,25 @@ fun ServersScreen(state: AppState) {
                             })
                         }
                     }
-                    ListRow(tr("Diesen Server abmelden"), onClick = {
-                        state.account?.let { state.accounts.remove(it.id) }
-                        state.playback.controller?.stop()
-                        all = state.accounts.all(); state.account = state.accounts.active(); state.stacks.clear(); state.generation++
-                    }, titleColor = androidx.compose.ui.graphics.Color(0xFFFF3B30), separator = false)
+                    // Michelle 26.11.: one tap signed off Erika's Emby on 12.11. – she heard only the internet for two weeks unnoticed.
+                    // Now asked first, like every destructive action on iOS; the last own server says what goes with it.
+                    var askSignOff by remember { mutableStateOf(false) }
+                    ListRow(tr("Diesen Server abmelden"), onClick = { askSignOff = true },
+                        titleColor = androidx.compose.ui.graphics.Color(0xFFFF3B30), separator = false)
+                    if (askSignOff) {
+                        val current = state.account
+                        val last = current != null && current.kind != ServerKind.Web && current.kind != ServerKind.Local &&
+                            all.none { it.id != current.id && it.kind != ServerKind.Web && it.kind != ServerKind.Local }
+                        Ask(tr("„{name}“ abmelden?", "name" to (current?.name?.ifEmpty { current.address } ?: "")),
+                            if (last) tr("Das ist dein einziger eigener Server. Danach spielt LiDio nur noch aus dem Netz – deine Mediathek, Playlists, Podcasts und Hörbücher sind weg, bis du den Server mit Benutzername und Passwort wieder hinzufügst.")
+                            else tr("Du kannst ihn jederzeit mit Benutzername und Passwort wieder hinzufügen."),
+                            tr("Abmelden"), onYes = {
+                                askSignOff = false
+                                state.account?.let { state.accounts.remove(it.id) }
+                                state.playback.controller?.stop()
+                                all = state.accounts.all(); state.account = state.accounts.active(); state.stacks.clear(); state.generation++
+                            }, onNo = { askSignOff = false })
+                    }
                 }
             }
             item {

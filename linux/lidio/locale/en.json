@@ -1898,5 +1898,9 @@
  "Schlaf-Timer: noch {n} Min.": "Sleep timer: {n} min left",
  "In 1 Stunde": "In 1 Hour",
  "In {n} Minuten": "In {n} Minutes",
- "Am Ende der Folge": "When Current Episode Ends"
+ "Am Ende der Folge": "When Current Episode Ends",
+ "„{name}“ abmelden?": "Sign out of “{name}”?",
+ "Das ist dein einziger eigener Server. Danach spielt LiDio nur noch aus dem Netz – deine Mediathek, Playlists, Podcasts und Hörbücher sind weg, bis du den Server mit Benutzername und Passwort wieder hinzufügst.": "This is your only own server. Afterwards LiDio plays only from the internet – your library, playlists, podcasts and audiobooks are gone until you add the server again with user name and password.",
+ "Du kannst ihn jederzeit mit Benutzername und Passwort wieder hinzufügen.": "You can add it again at any time with user name and password.",
+ "Abmelden": "Sign Out"
 }

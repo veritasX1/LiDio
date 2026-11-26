@@ -761,7 +761,10 @@ class Application(Adw.Application):
                 def ask_remove(b, a=a):
                     # Deleting asks first (Michelle 12.11., HIG) – the music on the server stays.
                     q = Adw.AlertDialog(heading=_("„{name}“ entfernen?", name=a["name"]),
-                                        body=_("LiDio vergisst die Verbindung. Die Musik auf dem Server bleibt."))
+                                        body=_("Das ist dein einziger eigener Server. Danach spielt LiDio nur noch aus dem Netz – deine Mediathek, Playlists, Podcasts und Hörbücher sind weg, bis du den Server mit Benutzername und Passwort wieder hinzufügst.")
+                                        # Michelle 26.11. (like Android): Erika signed off her only Emby and heard the internet for two weeks.
+                                        if a["kind"] not in ("local", "web") and not any(x["id"] != a["id"] and x["kind"] not in ("local", "web") for x in have)
+                                        else _("LiDio vergisst die Verbindung. Die Musik auf dem Server bleibt."))
                     q.add_response("cancel", _("Abbrechen")); q.add_response("del", _("Entfernen"))
                     q.set_response_appearance("del", Adw.ResponseAppearance.DESTRUCTIVE); q.set_close_response("cancel")
                     q.connect("response", lambda _q, r: (accounts.remove(a["id"]), d.close(), self.window.connect_account()) if r == "del" else None)
