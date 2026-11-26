@@ -298,7 +298,7 @@ class SpokenTest {
         server.longBook = true
         val state = state()
         compose.setContent { LiDioTheme(dark = false) { ShowScreen(state, server, Route.ShowPage("b2", "Das lange Buch", SpokenKind.Books)) } }
-        compose.waitForIdle()
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Teil 4").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Inhalt").assertExists()
         for (n in 1..4) compose.onNodeWithText("Teil $n").assertExists()
         shot("675-inhalt")
