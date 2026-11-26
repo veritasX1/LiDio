@@ -274,5 +274,68 @@ class Chapters(unittest.TestCase):
         self.assertIn("/Users/u1/Items/b1", r.call_args[0][0]); self.assertIn("Fields=Chapters", r.call_args[0][0])
 
 
+
+class Books(unittest.TestCase):
+    """Card 675bbc17 (Olaf 26.11.: „konzentriere dich auf die hörbücher“): Apple Books' hours, progress, contents, chapter end."""
+
+    def test_hours(self):
+        self.assertEqual("8 Std. 59 Min.", S.minutes(539 * 60))
+        self.assertEqual("1 Std.", S.minutes(3600))
+        self.assertEqual("45 Min.", S.minutes(45 * 60))
+        self.assertEqual("1 Min.", S.minutes(20))
+
+    def test_book_progress(self):
+        with tempfile.TemporaryDirectory() as d:
+            store = S.Store(os.path.join(d, "g.json"))
+            book = S.Show("b", "Buch", "A", None, [S.Episode(Track("x1", "Buch", "A", "Buch", duration=3600))])
+            self.assertEqual("Neu", store.progress_text(book))
+            store.keep_place("x1", 900)
+            self.assertEqual((900, 3600), store.progress(book))
+            self.assertEqual("25 %", store.progress_text(book))
+            store.set_heard("x1", True)
+            self.assertEqual("Beendet", store.progress_text(book))
+            # Several files: heard ones whole, the begun one to its place.
+            two = S.Show("c", "Zwei", "A", None, [S.Episode(Track("y1", "1", "A", "B", duration=600), played=True),
+                                                    S.Episode(Track("y2", "2", "A", "B", duration=600), position=300)])
+            self.assertEqual((900, 1200), store.progress(two))
+
+    def test_chapter_line_and_end(self):
+        parts = S.chapter_list([], 47 * 60)
+        self.assertEqual("Teil 2 · noch 5 Min.", S.chapter_line(parts, 1500, 47 * 60))
+        self.assertEqual(1800, S.chapter_end(parts, 1500, 47 * 60))
+        self.assertEqual(47 * 60, S.chapter_end(parts, 2800, 47 * 60))   # the last runs to the end
+        self.assertEqual("", S.chapter_line([], 10, 600))
+        self.assertIsNone(S.chapter_end([], 10, 600))
+
+    def test_sleep_at_chapter_end(self):
+        polls = []
+
+        class P:
+            playing, pause_at_end, at = True, False, 1500.0
+            said = []
+
+            def pause(self):
+                self.playing = False
+
+            def position(self):
+                return self.at
+
+            def _changed(self, what):
+                self.said.append(what)
+        p = P()
+        t = S.SleepTimer(p, poll=lambda ms, f: polls.append(f) or 9)
+        with mock.patch.object(S.GLib, "source_remove", lambda *_a: None):
+            t.at_chapter_end(1800)
+            self.assertTrue(t.on)
+            self.assertTrue(polls[-1]())             # not there yet: keeps watching
+            p.at = 1799.9                            # reached (a jump or the speed counts the same)
+            self.assertFalse(polls[-1]())
+            self.assertFalse(p.playing); self.assertFalse(t.on)
+            t.at_chapter_end(2700); t.off()
+            p.playing, p.at = True, 3000
+            self.assertFalse(polls[-1]())            # switched off: does nothing
+            self.assertTrue(p.playing)
+
+
 if __name__ == "__main__":
     unittest.main()

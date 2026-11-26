@@ -186,7 +186,8 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, Adw.ApplicationWindow):
         self.speed_btn.connect("clicked", lambda *_: self.player.set_rate(1.0))
         # Card c16e4957: the sleep timer (moon) beside the speed, only for spoken word.
         from .spokenui import SleepButton
-        self.sleep_btn = SleepButton(app.sleep); self.sleep_btn.set_visible(False)
+        from .spokenui import current_chapter_end
+        self.sleep_btn = SleepButton(app.sleep, chapter_end=lambda: current_chapter_end(self.player)); self.sleep_btn.set_visible(False)
         # Card 02e36a5c: the chapters (Apple Books) beside the moon – the file's own or a part every 15 minutes.
         from .spokenui import ChapterButton
         self.chapter_btn = ChapterButton(self.player)

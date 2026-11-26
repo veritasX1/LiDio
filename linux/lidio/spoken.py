@@ -67,8 +67,13 @@ def order(kind, episodes):
 
 
 def minutes(seconds):
+    """Card 675bbc17 (Apple Books): „45 Min.“, „1 Std.“, „8 Std. 59 Min.“ – a book of 9 hours is not „539 Min.“."""
     from .i18n import _
-    return _("{n} Min.", n=max(1, int(seconds // 60)))
+    total = max(1, int(seconds // 60))
+    h, m = divmod(total, 60)
+    if not h:
+        return _("{n} Min.", n=m)
+    return _("{h} Std.", h=h) if not m else _("{h} Std. {m} Min.", h=h, m=m)
 
 
 class Store:
@@ -159,6 +164,22 @@ class Store:
                     if self.owed.get(key) is not None:
                         self.owed.pop(key, None)
             self.save()
+
+    def progress(self, show):
+        """Card 675bbc17: how far a book is – heard chapters whole, the begun one to its place – as (heard, length) in seconds."""
+        total = sum(e.track.duration or 0 for e in show.episodes)
+        heard = sum((e.track.duration or 0) if self.is_heard(e) else min(self.resume_at(e), e.track.duration or 0) for e in show.episodes)
+        return heard, total
+
+    def progress_text(self, show):
+        """„Neu“, „23 %“ or „Beendet“, like the books in Apple Books."""
+        from .i18n import _
+        if show.episodes and all(self.is_heard(e) for e in show.episodes):
+            return _("Beendet")
+        heard, total = self.progress(show)
+        if heard <= 0 or total <= 0:
+            return _("Neu")
+        return _("{p} %", p=max(1, min(99, int(heard * 100 // total))))
 
     def next(self, show):
         """„Fortsetzen“: the one begun – else the first not heard (newest for podcasts, first chapter for books)."""
@@ -294,6 +315,24 @@ def chapter_at(chapters, position):
     return at
 
 
+def chapter_line(chapters, position, length):
+    """Card 675bbc17 (Apple Books): „Kapitel 3 · noch 12 Min.“ – the chapter playing and what is left of it; "" without chapters."""
+    from .i18n import _
+    at = chapter_at(chapters, position)
+    if at < 0:
+        return ""
+    end = chapters[at + 1].start if at + 1 < len(chapters) else length
+    return _("{chapter} · noch {left}", chapter=chapters[at].title, left=minutes(max(0, end - position)))
+
+
+def chapter_end(chapters, position, length):
+    """Where the chapter playing ends (seconds), None without chapters."""
+    at = chapter_at(chapters, position)
+    if at < 0:
+        return None
+    return chapters[at + 1].start if at + 1 < len(chapters) else length
+
+
 def clock(seconds):
     """1:02:03 or 15:00."""
     seconds = int(max(0, seconds))
@@ -346,10 +385,14 @@ class SleepTimer:
     """Apple Podcasts' sleep timer: pauses after some minutes, or at the end of the episode (the player stops there instead
     of going on)."""
 
-    def __init__(self, player, clock=time.time, later=None):
+    def __init__(self, player, clock=time.time, later=None, poll=None):
         self.player, self.clock = player, clock
         self.later = later or (lambda seconds, f: GLib.timeout_add_seconds(seconds, f))
+        self.poll = poll or (lambda ms, f: GLib.timeout_add(ms, f))
         self.until = 0.0
+        # Card 675bbc17 (Apple Books „Ende des Kapitels“): the place where it pauses (0 = not set).
+        self.chapter_end = 0.0
+        self._watch = None
         self._source = None
         self._token = 0
 
@@ -359,7 +402,27 @@ class SleepTimer:
 
     @property
     def on(self):
-        return self.until > 0 or self.end_of_episode
+        return self.until > 0 or self.end_of_episode or self.chapter_end > 0
+
+    def at_chapter_end(self, end):
+        """Pauses when the place reaches the chapter's end – watched, so jumps and the speed are counted in."""
+        self.off()
+        self.chapter_end = float(end)
+        self._token += 1
+        token = self._token
+        self._watch = self.poll(400, lambda: self._check(token))
+        self._changed()
+
+    def _check(self, token):
+        if token != self._token or self.chapter_end <= 0:
+            return False
+        if self.player.position() >= self.chapter_end - 0.25:
+            self.chapter_end, self._watch = 0.0, None
+            if self.player.playing:
+                self.player.pause()
+            self._changed()
+            return False
+        return True
 
     def minutes(self, n):
         self.off()
@@ -380,7 +443,12 @@ class SleepTimer:
                 GLib.source_remove(self._source)
             except Exception:       # noqa: BLE001 – already gone
                 pass
-        self._source, self.until = None, 0.0
+        if self._watch:
+            try:
+                GLib.source_remove(self._watch)
+            except Exception:       # noqa: BLE001 – already gone
+                pass
+        self._source, self.until, self._watch, self.chapter_end = None, 0.0, None, 0.0
         self._token += 1
         self.player.pause_at_end = False
         self._changed()

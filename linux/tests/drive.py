@@ -536,6 +536,11 @@ def step(i=0):
         b = w.now.chapter_btn if (w.now and w.top.get_visible_child_name() == "now") else w.chapter_btn
         b.popup()
         globals()["_pop"] = b.pop
+    elif s == "sleepmenu":
+        # Card 675bbc17: the moon's menu (with „Am Ende des Kapitels“ when there are chapters).
+        b = w.now.sleep_btn if (w.now and w.top.get_visible_child_name() == "now") else w.sleep_btn
+        b.popup()
+        globals()["_pop"] = b.get_popover()
     elif s.startswith("popshot:"):
         # The open popover is a surface of its own – not in the window's picture; drawn alone (its child, on the card colour).
         pop = globals().get("_pop")
@@ -551,6 +556,21 @@ def step(i=0):
             print("Bild:", arg, flush=True)
     elif s.startswith("seek:"):
         app.player.seek(float(arg))
+    elif s.startswith("book:"):
+        # Card 675bbc17: the folder's longest title as an audio book of one file, a quarter heard; „page“ its page, „tab“ the tab.
+        from lidio import spoken as S
+        t = max(w.server.tracks(), key=lambda x: x.duration or 0)
+        show = S.Show("buch1", "Das lange Buch", "Max Muster", None, [S.Episode(t)])
+        w.server.spoken_libraries = lambda: [S.Library("hb", "Hörbücher", "books")]
+        w.server.spoken = lambda lib: [show]
+        app.spoken.mark([t]); app.spoken.keep_place(t.id, int((t.duration or 0) * 0.55))
+        if arg == "page":
+            w.push(w.show_spoken("buch1", "Das lange Buch", "books"))
+        elif arg == "tab":
+            w.push(w.spoken_page("books"))
+        elif arg == "dark":
+            from gi.repository import Adw
+            Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
     elif s == "quit":
         app.player.stop(); app.quit(); return False
     else:

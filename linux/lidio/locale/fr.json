@@ -1906,5 +1906,12 @@
  "Kapitel": "Chapitres",
  "Teil {n}": "Partie {n}",
  "Kapitel: {name}": "Chapitre : {name}",
- "Keine Kapitel": "Aucun chapitre"
+ "Keine Kapitel": "Aucun chapitre",
+ "{h} Std.": "{h} h",
+ "{h} Std. {m} Min.": "{h} h {m} min",
+ "Beendet": "Terminé",
+ "Wird gerade gehört": "En cours d’écoute",
+ "{chapter} · noch {left}": "{chapter} · encore {left}",
+ "Am Ende des Kapitels": "À la fin du chapitre",
+ "Schlaf-Timer: am Ende des Kapitels": "Minuteur de veille : à la fin du chapitre"
 }

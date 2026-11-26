@@ -140,6 +140,9 @@ class NowPlaying(Gtk.Overlay):
         self.title = Gtk.Label(xalign=0, css_classes=["np-title"], ellipsize=Pango.EllipsizeMode.END, max_width_chars=30, margin_top=18)
         self.artist = Gtk.Label(xalign=0, css_classes=["np-artist"], ellipsize=Pango.EllipsizeMode.END, max_width_chars=40)
         left.append(self.title); left.append(self.artist)
+        # Card 675bbc17 (Apple Books): the chapter playing and what is left of it, under the author.
+        self.chapter_line = Gtk.Label(xalign=0, css_classes=["np-chapter"], ellipsize=Pango.EllipsizeMode.END, max_width_chars=40, visible=False)
+        left.append(self.chapter_line)
         # Michelle 12.11. (gap 36, like Android): the artist opens the artist's page.
         go = Gtk.GestureClick(); go.connect("released", lambda *_a: self._open_artist()); self.artist.add_controller(go)
         self.artist.set_cursor(Gdk.Cursor.new_from_name("pointer")); self.artist.set_tooltip_text(_("Zum Interpreten"))
@@ -233,7 +236,8 @@ class NowPlaying(Gtk.Overlay):
         # Card c16e4957: Apple Podcasts' speed and sleep timer – only for spoken word.
         from .spokenui import SleepButton, SpeedButton
         self.speed_btn = SpeedButton(self.player, css=("flat", "circular", "np-extra"))
-        self.sleep_btn = SleepButton(window.app.sleep, css=("flat", "circular", "np-extra"), size=20)
+        from .spokenui import current_chapter_end
+        self.sleep_btn = SleepButton(window.app.sleep, css=("flat", "circular", "np-extra"), size=20, chapter_end=lambda: current_chapter_end(self.player))
         # Card 02e36a5c: the chapters, like Apple Books.
         from .spokenui import ChapterButton
         self.chapter_btn = ChapterButton(self.player, css=("flat", "circular", "np-extra"), size=20)
@@ -432,6 +436,11 @@ class NowPlaying(Gtk.Overlay):
         if not p.current:
             return
         pos, length = p.position(), p.length()
+        from .spokenui import current_chapter_line
+        line = current_chapter_line(p)
+        if line != self.chapter_line.get_label():
+            self.chapter_line.set_label(line)
+        self.chapter_line.set_visible(bool(line))
         self.progress.set_range(0, max(1, length)); self.progress.set_value(pos)
         from .window import clock
         self.pos.set_text(clock(pos)); self.left.set_text("-" + clock(length - pos))

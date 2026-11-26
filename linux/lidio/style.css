@@ -102,6 +102,9 @@ image.missing-x { color: #ff3b30; }
 .np-button:not(.np-on) { }
 /* Card c16e4957: the sleep timer and a speed other than 1× lit like Android's knobs (Apple Podcasts) – in Now Playing and in the bar. */
 menubutton.np-on > button { background: alpha(currentColor, 0.18); }
+/* Card 675bbc17 (Apple Books): a book's thin progress bar, the chapter line under the author in Now Playing. */
+progressbar.book-progress trough, progressbar.book-progress progress { min-height: 3px; border-radius: 2px; }
+.np-chapter { color: alpha(white, 0.75); font-size: 1.05em; margin-top: 2px; }
 .np-play { min-width: 64px; min-height: 64px; }
 .np-play image { }
 .np-close { background: alpha(white, 0.18); color: white; min-width: 40px; min-height: 40px; }

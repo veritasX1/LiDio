@@ -1906,5 +1906,12 @@
  "Kapitel": "Chapters",
  "Teil {n}": "Part {n}",
  "Kapitel: {name}": "Chapter: {name}",
- "Keine Kapitel": "No Chapters"
+ "Keine Kapitel": "No Chapters",
+ "{h} Std.": "{h} hr",
+ "{h} Std. {m} Min.": "{h} hr {m} min",
+ "Beendet": "Finished",
+ "Wird gerade gehört": "Now listening",
+ "{chapter} · noch {left}": "{chapter} · {left} left",
+ "Am Ende des Kapitels": "When Current Chapter Ends",
+ "Schlaf-Timer: am Ende des Kapitels": "Sleep timer: when the chapter ends"
 }

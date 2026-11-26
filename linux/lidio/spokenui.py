@@ -69,8 +69,15 @@ class SpokenMixin:
             if begun:
                 body.append(self._spoken_heading(_("Weiterhören")))
                 lst = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, selection_mode=Gtk.SelectionMode.NONE)
-                for s, i, e in begun:
-                    lst.append(self._episode_row(s, i, e, kind, True))
+                if podcasts:
+                    for s, i, e in begun:
+                        lst.append(self._episode_row(s, i, e, kind, True))
+                else:
+                    # Card 675bbc17: books once each with cover and how far (Apple Books).
+                    seen = set()
+                    for s, i, _e in begun:
+                        if s.id not in seen:
+                            seen.add(s.id); lst.append(self._book_row(s, i))
                 body.append(lst)
             body.append(self._spoken_heading(_("Sendungen") if podcasts else _("Bücher")))
             grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=2, max_children_per_line=12,
@@ -108,8 +115,12 @@ class SpokenMixin:
         cover.show(self.server.cover_url(cid, 360) if cid else None)
         box.append(cover)
         left = sum(1 for e in show.episodes if not store.is_heard(e))
-        line = (_("{n} ungespielt", n=left) if left else _("Alles gehört")) if kind == "podcasts" else \
-            _("{done} von {total} Kapiteln", done=len(show.episodes) - left, total=len(show.episodes))
+        # Card 675bbc17: a book says how far it is – „Neu“, „23 %“, „Beendet“ (Apple Books), not „0 von 1 Kapiteln“.
+        line = (_("{n} ungespielt", n=left) if left else _("Alles gehört")) if kind == "podcasts" else store.progress_text(show)
+        if kind == "books":
+            heard, total = store.progress(show)
+            if 0 < heard < total:
+                box.append(Gtk.ProgressBar(fraction=max(0.02, heard / total), css_classes=["book-progress"], margin_top=2))
         for text, css in ((show.title, "tile-title"), (line, "dim")):
             l = label(text, css); l.set_max_width_chars(1); l.set_hexpand(True); box.append(l)
         click = Gtk.GestureClick(); click.connect("released", lambda *_a: self.push(self.show_spoken(show.id, show.title, kind)))
@@ -152,11 +163,18 @@ class SpokenMixin:
             if getattr(self.server, "kind", "") != "local":
                 d = DownloadButton(self, [e.track for e in show.episodes]); self._downloads.append(d); row.append(d)
             col.append(row); head.append(col); box.append(head)
-            lst = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, margin_top=20, selection_mode=Gtk.SelectionMode.NONE)
-            for i, e in enumerate(show.episodes):
-                lst.append(self._episode_row(show, i, e, kind, False))
-            box.append(lst)
-            box.append(label(summary(len(show.episodes), sum(e.track.duration or 0 for e in show.episodes)), "dim caption"))
+            single = show.episodes[0] if kind == "books" and len(show.episodes) == 1 else None
+            if single is not None:
+                # Card 675bbc17 (Olaf 26.11.: „damit man nicht ewig scrollen muss“): a book in one file shows its contents.
+                box.append(self._spoken_heading(_("Inhalt")))
+                box.append(self._book_contents(show, single))
+            else:
+                lst = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, margin_top=20, selection_mode=Gtk.SelectionMode.NONE)
+                for i, e in enumerate(show.episodes):
+                    lst.append(self._episode_row(show, i, e, kind, False))
+                box.append(lst)
+            total = sum(e.track.duration or 0 for e in show.episodes)
+            box.append(label(S.minutes(total) if kind == "books" else summary(len(show.episodes), total), "dim caption"))
             box.get_last_child().set_margin_start(28); box.get_last_child().set_margin_top(10); box.get_last_child().set_margin_bottom(28)
 
         if kept is not None:
@@ -165,6 +183,85 @@ class SpokenMixin:
             box.append(Gtk.Spinner(spinning=True, margin_top=40, halign=Gtk.Align.CENTER))
         run(work, fill, lambda m: fill(kept) if kept is not None else (self.toast(m), fill([]))[0])
         return self._page(title, self._scroll(box))
+
+    def _book_row(self, show, index):
+        """Card 675bbc17: a begun book in „Weiterhören“ – cover, title, author, how far and what is left; a click goes on listening."""
+        from .window import label
+        store = self.app.spoken
+        heard, total = store.progress(show)
+        left = max(0, total - heard)
+        line = " · ".join(x for x in (store.progress_text(show), _("noch {left}", left=S.minutes(left)) if left else "") if x)
+        h = Gtk.Box(spacing=12, margin_start=12, margin_end=12, margin_top=8, margin_bottom=8)
+        c = Cover(64, 8)
+        cid = show.cover_id or next((e.track.cover_id for e in show.episodes if e.track.cover_id), None)
+        c.show(self.server.cover_url(cid, 128) if cid else None); h.append(c)
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER, spacing=2)
+        col.append(label(show.title, "title", wrap=True, lines=2))
+        if show.author:
+            col.append(label(show.author, "dim"))
+        if total:
+            col.append(Gtk.ProgressBar(fraction=max(0.02, min(1.0, heard / total)), css_classes=["book-progress"], margin_top=4, width_request=160, halign=Gtk.Align.START))
+        col.append(label(line, "accent caption"))
+        h.append(col)
+        play = Gtk.Button(icon_name="media-playback-start-symbolic", css_classes=["flat", "circular"], valign=Gtk.Align.CENTER, tooltip_text=_("Fortsetzen"))
+        play.connect("clicked", lambda *_a: self.play_spoken(show, index, "books"))
+        h.append(play)
+        row = Gtk.ListBoxRow(child=h, activatable=True)
+        row.update_property([Gtk.AccessibleProperty.LABEL], [f"{show.title}, {line}"])
+        click = Gtk.GestureClick(); click.connect("released", lambda g, n, x, y: self.play_spoken(show, index, "books") if n == 2 else None)
+        row.add_controller(click)
+        return row
+
+    def _book_contents(self, show, e):
+        """Card 675bbc17: the contents of a book that is one file (Apple Books' „Inhalt“) – each chapter with its length, the one
+        heard now marked; a click plays the book from there (it only jumps when the book plays already)."""
+        from .window import label
+        store = self.app.spoken
+        lst = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, margin_top=4, selection_mode=Gtk.SelectionMode.NONE)
+        length = e.track.duration or 0
+        state = {"chapters": []}
+
+        def build():
+            while (c := lst.get_first_child()) is not None:
+                lst.remove(c)
+            real = S.CHAPTERS.of(self.server, e.track)
+            chapters = state["chapters"] = S.chapter_list(real or [], length)
+            if not chapters:
+                lst.append(self._episode_row(show, 0, e, "books", False)); return
+            playing = self.player.current is not None and self.player.current.id == e.track.id
+            place = self.player.position() if playing else store.resume_at(e)
+            now = S.chapter_at(chapters, place) if (place > 0 or playing) else -1
+            for i, c in enumerate(chapters):
+                end = chapters[i + 1].start if i + 1 < len(chapters) else length
+                h = Gtk.Box(spacing=10, margin_start=12, margin_end=12, margin_top=10, margin_bottom=10)
+                mark = Gtk.Image(icon_name="media-playback-start-symbolic", pixel_size=12, opacity=1 if i == now else 0, css_classes=["accent"])
+                h.append(mark)
+                css = "accent" if i == now else ("dim" if place > 0 and end <= place else None)
+                name = label(c.title, css, wrap=True, lines=2); name.set_hexpand(True); h.append(name)
+                h.append(label(S.minutes(end - c.start), "dim numeric"))
+                row = Gtk.ListBoxRow(child=h, activatable=True)
+                row.chapter_start = c.start
+                if i == now:
+                    row.update_property([Gtk.AccessibleProperty.DESCRIPTION], [_("Wird gerade gehört")])
+                lst.append(row)
+
+        def go(_lb, row):
+            start = getattr(row, "chapter_start", None)
+            if start is None:
+                return
+            if self.player.current is not None and self.player.current.id == e.track.id:
+                self.player.seek(start)
+            else:
+                store.mark([e.track]); self.player.play(self.server, [e.track]); S.start_at(self.player, start)
+            GLib.timeout_add(400, lambda: (build(), False)[1])
+        lst.connect("row-activated", go)
+
+        def arrived(track_id):
+            if track_id == e.track.id and lst.get_root() is not None:
+                build()
+        S.CHAPTERS.listeners.append(arrived)
+        build()
+        return lst
 
     def play_spoken(self, show, index, kind):
         """An episode alone (podcasts) or the book from this chapter on – at the kept place."""
@@ -273,9 +370,29 @@ def rate_text(v):
     return text.replace(".", ",") if _("Geschwindigkeit") == "Geschwindigkeit" else text
 
 
+def current_chapter_end(player):
+    """Card 675bbc17: where the chapter playing ends (seconds), None without chapters or for music."""
+    t = player.current
+    if t is None or not player.spoken():
+        return None
+    chapters = S.chapter_list(S.CHAPTERS.known.get(t.id) or [], player.length() or t.duration or 0)
+    return S.chapter_end(chapters, player.position(), player.length() or t.duration or 0)
+
+
+def current_chapter_line(player):
+    """„Kapitel 3 · noch 12 Min.“ for „Jetzt läuft“, "" without chapters."""
+    t = player.current
+    if t is None or not player.spoken():
+        return ""
+    length = player.length() or t.duration or 0
+    return S.chapter_line(S.chapter_list(S.CHAPTERS.known.get(t.id) or [], length), player.position(), length)
+
+
 def sleep_said(timer):
     if timer.end_of_episode:
         return _("Schlaf-Timer: am Ende der Folge")
+    if getattr(timer, "chapter_end", 0) > 0:
+        return _("Schlaf-Timer: am Ende des Kapitels")
     n = timer.left_minutes()
     return _("Schlaf-Timer: noch {n} Min.", n=n) if n else _("Schlaf-Timer aus")
 
@@ -283,9 +400,11 @@ def sleep_said(timer):
 class SleepButton(Gtk.MenuButton):
     """The moon of Apple Podcasts: Aus · In 5 … 45 Minuten · In 1 Stunde · Am Ende der Folge; lit while on, the minutes left beside it."""
 
-    def __init__(self, timer, css=("flat",), size=16):
+    def __init__(self, timer, css=("flat",), size=16, chapter_end=None):
         super().__init__(css_classes=list(css), valign=Gtk.Align.CENTER)
         self.timer = timer
+        # Card 675bbc17: a callable giving the end of the chapter playing (None without chapters) – „Am Ende des Kapitels“.
+        self.chapter_end = chapter_end
         box = Gtk.Box(spacing=4)
         box.append(Gtk.Image(icon_name="weather-clear-night-symbolic", pixel_size=size))
         self.left = Gtk.Label(css_classes=["caption", "numeric"], visible=False)
@@ -302,12 +421,23 @@ class SleepButton(Gtk.MenuButton):
             r.append(mark); r.append(Gtk.Label(label=text, xalign=0)); b.set_child(r)
             b.connect("clicked", lambda *_a: (act(), pop.popdown()))
             col.append(b)
+            return b
         row(_("Aus"), timer.off, lambda: not timer.on)
         for n in (5, 10, 15, 30, 45, 60):
             row(_("In 1 Stunde") if n == 60 else _("In {n} Minuten", n=n), lambda n=n: timer.minutes(n), lambda: False)
+        def chapter():
+            end = self.chapter_end() if self.chapter_end else None
+            if end:
+                timer.at_chapter_end(end)
+        self.chapter_row = row(_("Am Ende des Kapitels"), chapter, lambda: getattr(timer, "chapter_end", 0) > 0)
         row(_("Am Ende der Folge"), timer.at_end, lambda: timer.end_of_episode)
         pop.set_child(col); self.set_popover(pop)
-        pop.connect("show", lambda *_a: [m.set_opacity(1 if chosen() else 0) for m, chosen in self.marks])
+
+        def showing(*_a):
+            self.chapter_row.set_visible(bool(self.chapter_end and self.chapter_end()))
+            for m, chosen in self.marks:
+                m.set_opacity(1 if chosen() else 0)
+        pop.connect("show", showing)
         self._tick = 0
         self.refresh()
 
