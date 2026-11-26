@@ -259,6 +259,7 @@ class SpokenTest {
         assertEquals(listOf("Teil 1", "Teil 2", "Teil 3", "Teil 4"), parts.map { it.title })
         assertEquals(listOf(0L, 900_000L, 1_800_000L, 2_700_000L), parts.map { it.startMs })
         assertTrue(Spoken.chapters(emptyList(), 14 * 60_000L).isEmpty())
+        assertEquals(2, Spoken.chapters(emptyList(), 30 * 60_000L + 1_000L).size)     // no part of one second at the end
         assertEquals(2, Spoken.chapterAt(parts, 2_000_000L))
         assertEquals(-1, Spoken.chapterAt(emptyList(), 5L))
     }

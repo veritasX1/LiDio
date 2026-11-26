@@ -231,7 +231,8 @@ class Chapters(unittest.TestCase):
         self.assertEqual([0, 900, 1800, 2700], [int(c.start) for c in got])
         # One chapter only (a whole MP3 as one) counts as none.
         self.assertEqual(4, len(S.chapter_list([("Alles", 0)], 47 * 60)))
-        self.assertEqual(3, len(S.chapter_list([], 30 * 60 + 1)))   # 0, 15:00, 30:00 – as on Android (start < length)
+        self.assertEqual(2, len(S.chapter_list([], 30 * 60 + 1)))   # a rest under 2 min belongs to the part before (as on Android)
+        self.assertEqual(3, len(S.chapter_list([], 33 * 60)))
 
     def test_short_or_unknown_without_chapters(self):
         self.assertEqual([], S.chapter_list([], 14 * 60))

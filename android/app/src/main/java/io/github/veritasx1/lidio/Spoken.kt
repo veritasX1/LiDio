@@ -217,7 +217,9 @@ object Spoken {
     fun chapters(real: List<TrackChapter>, lengthMs: Long): List<TrackChapter> {
         if (real.size >= 2) return real.sortedBy { it.startMs }.mapIndexed { i, c -> if (c.title.isBlank()) c.copy(title = tr("Kapitel {n}", "n" to i + 1)) else c }
         if (lengthMs <= PART_MS) return emptyList()
-        return (0 until ((lengthMs + PART_MS - 1) / PART_MS).toInt()).map { TrackChapter(tr("Teil {n}", "n" to it + 1), it * PART_MS) }
+        var n = ((lengthMs + PART_MS - 1) / PART_MS).toInt()
+        if (n > 1 && lengthMs - (n - 1) * PART_MS < 120_000L) n--      // a rest under 2 min belongs to the part before (30:01 → 2 parts)
+        return (0 until n).map { TrackChapter(tr("Teil {n}", "n" to it + 1), it * PART_MS) }
     }
     /** The chapter playing at this place (the last one begun), -1 when there are none. */
     fun chapterAt(chapters: List<TrackChapter>, positionMs: Long): Int = chapters.indexOfLast { it.startMs <= positionMs + 500 }.coerceAtLeast(if (chapters.isEmpty()) -1 else 0)

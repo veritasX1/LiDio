@@ -277,7 +277,10 @@ def chapter_list(real, length):
         return [Chapter(name.strip() or _("Kapitel {n}", n=i + 1), max(0.0, float(start))) for i, (name, start) in enumerate(real)]
     if not length or length <= PART:
         return []
-    return [Chapter(_("Teil {n}", n=i + 1), float(i * PART)) for i in range(int((length - 1) // PART) + 1)]
+    n = int((length - 1) // PART) + 1
+    if n > 1 and length - (n - 1) * PART < 120:    # a rest under 2 min belongs to the part before (30:01 → 2 parts, not 3)
+        n -= 1
+    return [Chapter(_("Teil {n}", n=i + 1), float(i * PART)) for i in range(n)]
 
 
 def chapter_at(chapters, position):
