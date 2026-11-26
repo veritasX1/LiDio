@@ -59,12 +59,13 @@ object Spoken {
     /** Card 5b566a07 (Michelle: the old series line stayed 5.4 s): a series set by hand shows at once, everywhere – the server
      *  learns it behind; when it says no, the mark goes and the page is as before. id → (series, volume). */
     val handSeries = androidx.compose.runtime.mutableStateMapOf<String, Pair<String?, Int?>>()
-    private val behind = kotlinx.coroutines.MainScope()
+    // In the background (not the main thread's scope: it outlives the dialog, and state may be written from any thread).
+    private val behind = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
     fun withHand(show: Show): Show = handSeries[show.id]?.let { (s, v) -> show.copy(series = s, volume = if (s == null) null else v) } ?: show
     fun setSeries(state: AppState, server: MusicServer, show: Show, name: String?, volume: Int?) {
         handSeries[show.id] = name to volume
         behind.launch {
-            val done = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { server.setSeries(show.id, name, volume) }
+            val done = server.setSeries(show.id, name, volume)
             if (done != Saved.Ok) handSeries.remove(show.id)
             state.notice = when (done) {
                 Saved.Ok -> if (name == null) tr("„{book}“ gehört zu keiner Reihe mehr.", "book" to show.title)
