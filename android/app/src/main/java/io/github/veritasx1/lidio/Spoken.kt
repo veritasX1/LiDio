@@ -242,10 +242,39 @@ object Spoken {
         if (kind == SpokenKind.Podcasts) episodes.sortedWith(compareByDescending<Episode> { it.date ?: 0L }.thenBy { it.track.title })
         else episodes.sortedWith(compareBy<Episode>({ it.track.disc ?: 1 }, { it.track.number ?: Int.MAX_VALUE }, { it.track.path ?: it.track.title }))
 
-    fun minutes(ms: Long): String = (ms / 60_000L).coerceAtLeast(1).let { tr("{n} Min.", "n" to it) }
+    /** Card 675bbc17 (Apple Books): „45 Min.“, „1 Std.“, „8 Std. 59 Min.“ – a book of 9 hours is not „539 Min.“. */
+    fun minutes(ms: Long): String {
+        val all = (ms / 60_000L).coerceAtLeast(1)
+        val h = all / 60; val m = all % 60
+        return when { h == 0L -> tr("{n} Min.", "n" to m); m == 0L -> tr("{h} Std.", "h" to h); else -> tr("{h} Std. {m} Min.", "h" to h, "m" to m) }
+    }
+
+    /** Card 675bbc17: how far a book is – heard chapters whole, the begun one to its place – as (heard, length) in ms. */
+    fun progress(context: Context, show: Show): Pair<Long, Long> {
+        val total = show.episodes.sumOf { it.track.duration * 1000L }
+        val heard = show.episodes.sumOf { e -> if (isHeard(context, e)) e.track.duration * 1000L else resumeAt(context, e).coerceAtMost(e.track.duration * 1000L) }
+        return heard to total
+    }
+    /** „Neu“, „23 %“ or „Beendet“, like the books in Apple Books. */
+    fun progressText(context: Context, show: Show): String {
+        if (show.episodes.isNotEmpty() && show.episodes.all { isHeard(context, it) }) return tr("Beendet")
+        val (heard, total) = progress(context, show)
+        if (heard <= 0L || total <= 0L) return tr("Neu")
+        return tr("{p} %", "p" to (heard * 100 / total).coerceIn(1, 99))
+    }
 
     fun day(ms: Long): String = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).apply {
         timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(ms))
+}
+
+/** Card 02e36a5c/675bbc17: the chapters of a title – the file's own (asked once) or parts every 15 minutes. */
+@Composable
+fun rememberChapters(server: MusicServer, track: Track?, lengthMs: Long): List<TrackChapter> {
+    var real by remember(track?.id) { mutableStateOf<List<TrackChapter>>(emptyList()) }
+    androidx.compose.runtime.LaunchedEffect(track?.id) {
+        real = track?.let { t -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Spoken.realChapters(server, t) } } ?: emptyList()
+    }
+    return remember(real, lengthMs) { Spoken.chapters(real, lengthMs) }
 }
 
 /** The last list of shows or books, so the tab shows at once and away from home (Android may clear the cache – then it loads again). */
@@ -297,9 +326,10 @@ fun SpokenScreen(state: AppState, server: MusicServer, kind: SpokenKind) {
                 .sortedByDescending { it.third.date ?: 0L }.take(5)
             if (begun.isNotEmpty()) {
                 item { SectionHeader(tr("Weiterhören")) }
-                items(begun, key = { "w" + it.third.track.id }) { (show, i, e) ->
+                // Card 675bbc17: books once each with cover and how far (Apple Books), episodes as episodes.
+                if (podcasts) items(begun, key = { "w" + it.third.track.id }) { (show, i, e) ->
                     EpisodeRow(state, server, show, i, e, kind, showName = true)
-                }
+                } else items(begun.distinctBy { it.first.id }, key = { "w" + it.first.id }) { (show, i, _) -> BookRow(state, server, show, i) }
             }
             item { SectionHeader(if (podcasts) tr("Sendungen") else tr("Bücher")) }
             items(shows.chunked(2), key = { row -> "sz-" + row.first().id }) { row ->
@@ -322,12 +352,17 @@ fun SpokenScreen(state: AppState, server: MusicServer, kind: SpokenKind) {
 private fun ShowTile(state: AppState, server: MusicServer, show: Show, kind: SpokenKind) {
     val context = LocalContext.current
     val open = show.episodes.count { !Spoken.isHeard(context, it) }
+    // Card 675bbc17: a book says how far it is – „Neu“, „23 %“, „Beendet“ (Apple Books), not „0 von 1 Kapiteln“.
     val line = if (kind == SpokenKind.Podcasts) (if (open > 0) tr("{n} ungespielt", "n" to open) else tr("Alles gehört"))
-        else tr("{done} von {total} Kapiteln", "done" to (show.episodes.size - open), "total" to show.episodes.size)
+        else Spoken.progressText(context, show)
+    val (heard, total) = if (kind == SpokenKind.Books) Spoken.progress(context, show) else 0L to 0L
     Column(Modifier.clickable(role = Role.Button) { state.open(Route.ShowPage(show.id, show.title, kind)) }
         .semantics(mergeDescendants = true) { contentDescription = "${show.title}, $line" }) {
         Cover(show.coverId?.let { server.cover(it, 400) } ?: show.episodes.firstOrNull()?.let { server.cover(it.track, 400) },
             Modifier.fillMaxWidth().aspectRatio(1f), 10.dp)
+        if (heard > 0L && total > 0L && heard < total) Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Ink.fill)) {
+            Box(Modifier.fillMaxWidth((heard.toFloat() / total).coerceIn(0.02f, 1f)).height(3.dp).background(Ink.tint))
+        }
         Label(show.title, 13f, 500, modifier = Modifier.padding(top = 6.dp), lines = 2)
         Label(line, 13f, color = Ink.secondary)
     }
@@ -365,11 +400,69 @@ fun ShowScreen(state: AppState, server: MusicServer, route: Route.ShowPage) {
                     }
                 }
                 item { Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(0.5.dp).background(ink.separator)) }
-                items(show.episodes.size, key = { "e" + show.episodes[it].track.id }) { i ->
+                // Card 675bbc17 (Olaf 26.11.: „damit man nicht ewig scrollen muss“): a book in one file shows its contents – the
+                // file's chapters or parts every 15 minutes; a tap plays from there.
+                val single = show.episodes.singleOrNull()?.takeIf { route.kind == SpokenKind.Books }
+                if (single != null) item { BookContents(state, server, show, single) }
+                else items(show.episodes.size, key = { "e" + show.episodes[it].track.id }) { i ->
                     EpisodeRow(state, server, show, i, show.episodes[i], route.kind, showName = false)
                 }
                 item { Label(summary(show.episodes.size, show.episodes.sumOf { it.track.duration }), 13f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
             }
+        }
+    }
+}
+
+/** Card 675bbc17: a begun book in „Weiterhören“ – cover, title, author, how far and what is left; a tap goes on listening. */
+@Composable
+private fun BookRow(state: AppState, server: MusicServer, show: Show, index: Int) {
+    val ink = Ink
+    val context = LocalContext.current
+    val (heard, total) = Spoken.progress(context, show)
+    val left = (total - heard).coerceAtLeast(0)
+    val line = listOf(Spoken.progressText(context, show), if (left > 0) tr("noch {left}", "left" to Spoken.minutes(left)) else "").filter { it.isNotEmpty() }.joinToString(" · ")
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = tr("Fortsetzen")) { Spoken.play(state, server, show, index, SpokenKind.Books) }
+        .semantics(mergeDescendants = true) { contentDescription = "${show.title}, $line" }
+        .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Cover(show.coverId?.let { server.cover(it, 160) } ?: show.episodes.firstOrNull()?.let { server.cover(it.track, 160) }, Modifier.size(64.dp), 8.dp)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Label(show.title, 17f, 600, lines = 2)
+            if (show.author.isNotBlank()) Label(show.author, 15f, color = ink.secondary)
+            if (total > 0) Box(Modifier.padding(top = 6.dp).fillMaxWidth(0.6f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(ink.fill)) {
+                Box(Modifier.fillMaxWidth((heard.toFloat() / total).coerceIn(0.02f, 1f)).height(4.dp).background(ink.tint))
+            }
+            Label(line, 13f, 500, ink.tint, Modifier.padding(top = 2.dp))
+        }
+        SymbolIcon(Symbol.Play, ink.tint, 18.dp, filled = true)
+    }
+}
+
+/** Card 675bbc17: the contents of a book that is one file (Apple Books' „Inhalt“) – each chapter with its length; the one playing
+ *  marked; a tap plays the book from there. */
+@Composable
+private fun BookContents(state: AppState, server: MusicServer, show: Show, e: Episode) {
+    val ink = Ink
+    val context = LocalContext.current
+    val length = e.track.duration * 1000L
+    val chapters = rememberChapters(server, e.track, length)
+    val playing = state.playback.current?.id == e.track.id
+    val place = if (playing) state.playback.position else Spoken.resumeAt(context, e)
+    val now = if (place > 0 || playing) Spoken.chapterAt(chapters, place) else -1
+    if (chapters.isEmpty()) { EpisodeRow(state, server, show, 0, e, SpokenKind.Books, showName = false); return }
+    Column {
+        SectionHeader(tr("Inhalt"))
+        chapters.forEachIndexed { i, c ->
+            val end = chapters.getOrNull(i + 1)?.startMs ?: length
+            Row(Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                if (playing) state.playback.seek(c.startMs)
+                else { Spoken.mark(context, listOf(e.track)); state.playback.play(server, listOf(e.track), 0, at = c.startMs) }
+            }.semantics(mergeDescendants = true) { if (i == now) stateDescription = tr("Wird gerade gehört") }
+                .padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(22.dp)) { if (i == now) SymbolIcon(if (playing && state.playback.playing) Symbol.SpeakerHigh else Symbol.Play, ink.tint, 14.dp, filled = true) }
+                Label(c.title, 17f, if (i == now) 600 else 400, if (i == now) ink.tint else if (end <= place && place > 0) ink.secondary else ink.label, Modifier.weight(1f), lines = 2)
+                Label(Spoken.minutes(end - c.startMs), 15f, color = ink.secondary, tabular = true)
+            }
+            Box(Modifier.fillMaxWidth().padding(start = 38.dp).height(0.5.dp).background(ink.separator))
         }
     }
 }

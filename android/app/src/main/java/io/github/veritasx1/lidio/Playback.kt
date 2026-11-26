@@ -192,7 +192,7 @@ object SleepTimer {
         private set
     var endOfEpisode by mutableStateOf(false)
         private set
-    val on get() = until > 0L || endOfEpisode
+    val on get() = until > 0L || endOfEpisode || chapterEnd > 0L
     private val stop = Runnable { player?.pause(); until = 0L }
 
     fun minutes(n: Int) {
@@ -201,7 +201,20 @@ object SleepTimer {
         main.postDelayed(stop, n * 60_000L)
     }
     fun atEnd() { off(); endOfEpisode = true; player?.pauseAtEndOfMediaItems = true }
+    /** Card 675bbc17 (Apple Books „Ende des Kapitels“): pauses when the place reaches the chapter's end – seeks and speed included. */
+    var chapterEnd by mutableLongStateOf(0L)
+        private set
+    private val watch = object : Runnable {
+        override fun run() {
+            val p = player ?: return
+            if (chapterEnd <= 0L) return
+            if (p.currentPosition >= chapterEnd - 250L) { p.pause(); chapterEnd = 0L; return }
+            main.postDelayed(this, 400L)
+        }
+    }
+    fun atChapterEnd(endMs: Long) { off(); chapterEnd = endMs; main.post(watch) }
     fun off() {
+        main.removeCallbacks(watch); chapterEnd = 0L
         main.removeCallbacks(stop); until = 0L
         if (endOfEpisode) { endOfEpisode = false; player?.pauseAtEndOfMediaItems = false }
     }

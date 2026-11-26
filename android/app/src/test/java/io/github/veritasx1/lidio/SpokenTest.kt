@@ -279,4 +279,31 @@ class SpokenTest {
         compose.waitForIdle()
         assertEquals(900_000L, state.playback.position)
     }
+
+    /** Card 675bbc17 (Apple Books): hours, how far a book is. */
+    @Test fun bookTimesAndProgress() {
+        assertEquals("8 Std. 59 Min.", Spoken.minutes(539 * 60_000L))
+        assertEquals("1 Std.", Spoken.minutes(60 * 60_000L))
+        assertEquals("45 Min.", Spoken.minutes(45 * 60_000L))
+        val book = Show("b", "Buch", "A", null, listOf(Episode(Track("x1", "Buch", "A", "Buch", duration = 3600))))
+        assertEquals("Neu", Spoken.progressText(context, book))
+        Spoken.keepPlace(context, "x1", 900_000L)
+        assertEquals("25 %", Spoken.progressText(context, book))
+        Spoken.keepHeard(context, "x1", true)
+        assertEquals("Beendet", Spoken.progressText(context, book))
+    }
+
+    /** Card 675bbc17 (Olaf: „damit man nicht ewig scrollen muss“): a book in one file lists its parts; a tap plays from there. */
+    @Test fun oneFileBookShowsItsContents() {
+        server.longBook = true
+        val state = state()
+        compose.setContent { LiDioTheme(dark = false) { ShowScreen(state, server, Route.ShowPage("b2", "Das lange Buch", SpokenKind.Books)) } }
+        compose.waitForIdle()
+        compose.onNodeWithText("Inhalt").assertExists()
+        for (n in 1..4) compose.onNodeWithText("Teil $n").assertExists()
+        shot("675-inhalt")
+        compose.onNodeWithText("Teil 3").performClick()
+        compose.waitForIdle()
+        assertTrue(Spoken.isSpoken(context, "lang"))
+    }
 }

@@ -141,6 +141,16 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                     Label(track.title, 22f, 700, white)
                     Label(track.artist, 20f, 400, soft, Modifier.clickable(enabled = track.artist.isNotBlank(), onClickLabel = tr("Zum Interpreten")) {
                         onClose(); state.openArtist(track) })
+                    // Card 675bbc17 (Apple Books): the chapter playing and what is left of it.
+                    if (playback.spoken) {
+                        val chapters = rememberChapters(server, track, playback.length)
+                        val at = Spoken.chapterAt(chapters, playback.position)
+                        chapters.getOrNull(at)?.let { c ->
+                            val end = chapters.getOrNull(at + 1)?.startMs ?: playback.length
+                            Label(tr("{chapter} · noch {left}", "chapter" to c.title, "left" to Spoken.minutes((end - playback.position).coerceAtLeast(0))),
+                                15f, 500, soft, Modifier.padding(top = 2.dp))
+                        }
+                    }
                     // Card 567ef35c: why the internet title did not come (the round arrow under it tries again).
                     loadingReason(playback, track)?.let { Label(it, 15f, 600, Color(0xFFFF6961)) }
                 }
@@ -366,9 +376,7 @@ private fun SpokenRow(playback: Playback, server: MusicServer, white: Color, sof
     var sleepMenu by remember { mutableStateOf(false) }
     // Card 02e36a5c: the file's chapters (asked once per title) or parts every 15 minutes.
     val track = playback.current
-    var real by remember(track?.id) { mutableStateOf<List<TrackChapter>>(emptyList()) }
-    LaunchedEffect(track?.id) { real = track?.let { t -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Spoken.realChapters(server, t) } } ?: emptyList() }
-    val chapters = remember(real, playback.length) { Spoken.chapters(real, playback.length) }
+    val chapters = rememberChapters(server, track, playback.length)
     val chapterNow = Spoken.chapterAt(chapters, playback.position)
     var chapterMenu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -382,7 +390,7 @@ private fun SpokenRow(playback: Playback, server: MusicServer, white: Color, sof
         var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
         LaunchedEffect(SleepTimer.until) { while (SleepTimer.until > 0L) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1_000) } }
         val left = if (SleepTimer.until > 0L) ((SleepTimer.until - now + 59_999L) / 60_000L).coerceAtLeast(1) else 0L
-        val said = when { SleepTimer.endOfEpisode -> tr("Schlaf-Timer: am Ende der Folge"); left > 0 -> tr("Schlaf-Timer: noch {n} Min.", "n" to left); else -> tr("Schlaf-Timer aus") }
+        val said = when { SleepTimer.endOfEpisode -> tr("Schlaf-Timer: am Ende der Folge"); SleepTimer.chapterEnd > 0L -> tr("Schlaf-Timer: am Ende des Kapitels"); left > 0 -> tr("Schlaf-Timer: noch {n} Min.", "n" to left); else -> tr("Schlaf-Timer aus") }
         Row(Modifier.height(40.dp).widthIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).background(if (on) white.copy(alpha = 0.25f) else Color.Transparent)
             .clickable(role = Role.Button, onClickLabel = tr("Schlaf-Timer")) { sleepMenu = true }
             .semantics(mergeDescendants = true) { contentDescription = said }.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -416,6 +424,9 @@ private fun SpokenRow(playback: Playback, server: MusicServer, white: Color, sof
         ListRow(tr("Aus"), onClick = { SleepTimer.off(); sleepMenu = false }, trailing = { tick(!SleepTimer.on) })
         for (n in listOf(5, 10, 15, 30, 45, 60)) ListRow(if (n == 60) tr("In 1 Stunde") else tr("In {n} Minuten", "n" to n),
             onClick = { SleepTimer.minutes(n); sleepMenu = false })
+        // Card 675bbc17 (Apple Books): with chapters also the end of the one playing.
+        if (chapterNow >= 0) ListRow(tr("Am Ende des Kapitels"), onClick = {
+            SleepTimer.atChapterEnd(chapters.getOrNull(chapterNow + 1)?.startMs ?: playback.length); sleepMenu = false }, trailing = { tick(SleepTimer.chapterEnd > 0L) })
         ListRow(tr("Am Ende der Folge"), separator = false, onClick = { SleepTimer.atEnd(); sleepMenu = false }, trailing = { tick(SleepTimer.endOfEpisode) })
     }
 }
