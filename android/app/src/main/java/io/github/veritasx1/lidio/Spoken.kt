@@ -683,6 +683,7 @@ private fun SeriesRow(state: AppState, server: MusicServer, name: String, books:
 
 /** Card 0ff92dca: the genre capsules – „Alle“ and each genre with how many books; a tap filters, a second tap shows all again. */
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun GenreBar(genres: List<Pair<String, Int>>, all: Int, chosen: String?, onChoose: (String?) -> Unit) {
     val ink = Ink
     Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp)
