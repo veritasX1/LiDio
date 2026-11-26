@@ -87,7 +87,9 @@ class SpokenTest {
         state.open(Route.ShowPage("s1", "Testfunk", SpokenKind.Podcasts))
         page.value = 1
         compose.waitUntil(3000) { compose.onAllNodesWithText("Fortsetzen").fetchSemanticsNodes().isNotEmpty() }
-        val titles = compose.onAllNodesWithText("Folge", substring = true).fetchSemanticsNodes().map {
+        // The row merges its texts (it is one button): the single texts are read unmerged.
+        compose.waitUntil(3000) { compose.onAllNodesWithText("#2 Die zweite Folge", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        val titles = compose.onAllNodesWithText("Folge", substring = true, useUnmergedTree = true).fetchSemanticsNodes().map {
             it.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString() }
         assertEquals(listOf("#2 Die zweite Folge", "#1 Die erste Folge"), titles.filter { it.startsWith("#") })
         shot("b9812a3d-sendung-dunkel")
