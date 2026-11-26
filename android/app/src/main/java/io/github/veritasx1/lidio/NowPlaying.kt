@@ -369,7 +369,7 @@ private fun SpokenRow(playback: Playback, server: MusicServer, white: Color, sof
     var real by remember(track?.id) { mutableStateOf<List<Chapter>>(emptyList()) }
     LaunchedEffect(track?.id) { real = track?.let { t -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Spoken.realChapters(server, t) } } ?: emptyList() }
     val chapters = remember(real, playback.length) { Spoken.chapters(real, playback.length) }
-    val now = Spoken.chapterAt(chapters, playback.position)
+    val chapterNow = Spoken.chapterAt(chapters, playback.position)
     var chapterMenu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.height(40.dp).widthIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).background(if (playback.speed != 1f) white.copy(alpha = 0.25f) else Color.Transparent)
@@ -389,7 +389,7 @@ private fun SpokenRow(playback: Playback, server: MusicServer, white: Color, sof
             SymbolIcon(Symbol.Moon, if (on) white else soft, 22.dp)
             if (left > 0) Label(tr("{n} Min.", "n" to left), 13f, 600, white, Modifier.padding(start = 4.dp), tabular = true)
         }
-        val chapterSaid = chapters.getOrNull(now)?.let { tr("Kapitel: {name}", "name" to it.title) } ?: tr("Keine Kapitel")
+        val chapterSaid = chapters.getOrNull(chapterNow)?.let { tr("Kapitel: {name}", "name" to it.title) } ?: tr("Keine Kapitel")
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
             .clickable(role = Role.Button, enabled = chapters.isNotEmpty(), onClickLabel = tr("Kapitel")) { chapterMenu = true }
             .semantics { contentDescription = chapterSaid }, contentAlignment = Alignment.Center) {
@@ -401,12 +401,12 @@ private fun SpokenRow(playback: Playback, server: MusicServer, white: Color, sof
     }
     // Like Apple Books: the list with the times, the one playing marked and in view; a tap goes there.
     if (chapterMenu) MenuSheet(tr("Kapitel"), track?.title, { chapterMenu = false }) {
-        val list = androidx.compose.foundation.lazy.rememberLazyListState((now - 2).coerceAtLeast(0))
+        val list = androidx.compose.foundation.lazy.rememberLazyListState((chapterNow - 2).coerceAtLeast(0))
         LazyColumn(Modifier.heightIn(max = 440.dp), state = list) {
             itemsIndexed(chapters) { i, c ->
-                ListRow(c.title, separator = i < chapters.lastIndex, titleColor = if (i == now) Ink.tint else Ink.label,
+                ListRow(c.title, separator = i < chapters.lastIndex, titleColor = if (i == chapterNow) Ink.tint else Ink.label,
                     onClick = { playback.seek(c.startMs); chapterMenu = false },
-                    leading = { Box(Modifier.width(18.dp)) { if (i == now) SymbolIcon(Symbol.Check, Ink.tint, 16.dp, weight = 2.4f) } },
+                    leading = { Box(Modifier.width(18.dp)) { if (i == chapterNow) SymbolIcon(Symbol.Check, Ink.tint, 16.dp, weight = 2.4f) } },
                     trailing = { Label(duration((c.startMs / 1000).toInt()), 15f, color = Ink.secondary, tabular = true) })
             }
         }
