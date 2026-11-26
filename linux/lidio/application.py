@@ -76,8 +76,19 @@ class Application(Adw.Application):
         # Card b9812a3d: places and heard marks of podcasts and audio books, followed while they play.
         from .spoken import Store, Follow
         self.spoken = Store(); self.spoken_follow = Follow(self.spoken, self.player)
+        # Card c16e4957: ±15 s, its own speed and the sleep timer for spoken word.
+        from .spoken import SleepTimer
+        self.player.is_spoken = self.spoken.is_spoken
+        self.sleep = SleepTimer(self.player)
         self.window = None
         self.settings_file = os.path.join(accounts.FOLDER, "einstellungen.json")
+        try:
+            self.player.spoken_rate = min(2.0, max(0.5, float(self._setting("gesprochenTempo", 1.0))))
+        except (TypeError, ValueError):
+            pass
+        # The spoken word's speed is kept for the next start (Android: Settings.spokenSpeed).
+        self.player.listeners.append(lambda what: what == "rate" and self.player.spoken()
+                                     and self._setting("gesprochenTempo", 1.0) != self.player.rate and self._set("gesprochenTempo", self.player.rate))
         self._apply_offline()
         self._held = False
         for name, cb, keys in [("quit", lambda *_: self.quit(), ["<Control>q"]), ("servers", lambda *_: self.server_dialog(), []),

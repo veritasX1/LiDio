@@ -245,3 +245,113 @@ class SpokenMixin:
         pop.set_child(col); pop.set_parent(row)
         rect = Gdk.Rectangle(); rect.x, rect.y, rect.width, rect.height = int(x), int(y), 1, 1
         pop.set_pointing_to(rect); pop.popup()
+
+
+# ---- card c16e4957 (Olaf 26.11.: „für hörbücher und podcasts die buttons mit 15 sekunden vor oder zurück“) ----
+
+def jump_look(player):
+    """(icon, label) for ⏮ and ⏭: ⟲15 / 15⟳ while a podcast episode or audio book plays, the titles' for music."""
+    if player.spoken():
+        return ("lidio-skip-back-15-symbolic", _("15 Sekunden zurück")), ("lidio-skip-forward-15-symbolic", _("15 Sekunden vor"))
+    return ("media-skip-backward-symbolic", _("Zurück")), ("media-skip-forward-symbolic", _("Weiter"))
+
+
+def show_jump(button, look, image=None):
+    """Gives a transport button its symbol and label (image: the button's own Gtk.Image, kept at its size)."""
+    icon, tip = look
+    if image is not None:
+        image.set_from_icon_name(icon)
+    else:
+        button.set_icon_name(icon)
+    button.set_tooltip_text(tip)
+    button.update_property([Gtk.AccessibleProperty.LABEL], [tip])
+
+
+def rate_text(v):
+    """„1×“, „1,25×“ – the decimal comma in German (like the Android app's speedLabel)."""
+    text = f"{v:g}×"
+    return text.replace(".", ",") if _("Geschwindigkeit") == "Geschwindigkeit" else text
+
+
+def sleep_said(timer):
+    if timer.end_of_episode:
+        return _("Schlaf-Timer: am Ende der Folge")
+    n = timer.left_minutes()
+    return _("Schlaf-Timer: noch {n} Min.", n=n) if n else _("Schlaf-Timer aus")
+
+
+class SleepButton(Gtk.MenuButton):
+    """The moon of Apple Podcasts: Aus · In 5 … 45 Minuten · In 1 Stunde · Am Ende der Folge; lit while on, the minutes left beside it."""
+
+    def __init__(self, timer, css=("flat",), size=16):
+        super().__init__(css_classes=list(css), valign=Gtk.Align.CENTER)
+        self.timer = timer
+        box = Gtk.Box(spacing=4)
+        box.append(Gtk.Image(icon_name="weather-clear-night-symbolic", pixel_size=size))
+        self.left = Gtk.Label(css_classes=["caption", "numeric"], visible=False)
+        box.append(self.left)
+        self.set_child(box)
+        pop = Gtk.Popover()
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
+        col.append(Gtk.Label(label=_("Schlaf-Timer"), css_classes=["dim", "caption"], margin_bottom=4))
+        self.marks = []
+
+        def row(text, act, chosen):
+            b = Gtk.Button(css_classes=["flat"]); r = Gtk.Box(spacing=8)
+            mark = Gtk.Image(icon_name="object-select-symbolic"); self.marks.append((mark, chosen))
+            r.append(mark); r.append(Gtk.Label(label=text, xalign=0)); b.set_child(r)
+            b.connect("clicked", lambda *_a: (act(), pop.popdown()))
+            col.append(b)
+        row(_("Aus"), timer.off, lambda: not timer.on)
+        for n in (5, 10, 15, 30, 45, 60):
+            row(_("In 1 Stunde") if n == 60 else _("In {n} Minuten", n=n), lambda n=n: timer.minutes(n), lambda: False)
+        row(_("Am Ende der Folge"), timer.at_end, lambda: timer.end_of_episode)
+        pop.set_child(col); self.set_popover(pop)
+        pop.connect("show", lambda *_a: [m.set_opacity(1 if chosen() else 0) for m, chosen in self.marks])
+        self._tick = 0
+        self.refresh()
+
+    def refresh(self):
+        t = self.timer
+        said = sleep_said(t)
+        self.set_tooltip_text(said); self.update_property([Gtk.AccessibleProperty.LABEL], [said])
+        (self.add_css_class if t.on else self.remove_css_class)("np-on")
+        n = t.left_minutes()
+        self.left.set_visible(n > 0)
+        if n:
+            self.left.set_label(_("{n} Min.", n=n))
+        if t.until > 0 and not self._tick:
+            self._tick = GLib.timeout_add_seconds(15, self._count)
+
+    def _count(self):
+        if self.timer.until <= 0:
+            self._tick = 0; self.refresh(); return False
+        self.refresh(); return True
+
+
+class SpeedButton(Gtk.MenuButton):
+    """Spoken word's speed in „Jetzt läuft“: 0,5× – 2× (Apple Podcasts)."""
+
+    def __init__(self, player, css=("flat",)):
+        super().__init__(label=rate_text(player.rate), css_classes=list(css), valign=Gtk.Align.CENTER, tooltip_text=_("Geschwindigkeit"))
+        self.player = player
+        pop = Gtk.Popover()
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
+        col.append(Gtk.Label(label=_("Geschwindigkeit"), css_classes=["dim", "caption"], margin_bottom=4))
+        self.marks = {}
+        for v in S.SPOKEN_RATES:
+            b = Gtk.Button(css_classes=["flat"]); r = Gtk.Box(spacing=8)
+            mark = Gtk.Image(icon_name="object-select-symbolic"); self.marks[v] = mark
+            r.append(mark); r.append(Gtk.Label(label=rate_text(v), xalign=0)); b.set_child(r)
+            b.connect("clicked", lambda _b, v=v: (player.set_rate(v), pop.popdown()))
+            col.append(b)
+        pop.set_child(col); self.set_popover(pop)
+        pop.connect("show", lambda *_a: [m.set_opacity(1 if abs(player.rate - v) < 0.01 else 0) for v, m in self.marks.items()])
+        self.refresh()
+
+    def refresh(self):
+        r = self.player.rate
+        self.set_label(rate_text(r))
+        said = _("Geschwindigkeit: {v}", v=rate_text(r))
+        self.update_property([Gtk.AccessibleProperty.LABEL], [said])
+        (self.add_css_class if r != 1.0 else self.remove_css_class)("np-on")

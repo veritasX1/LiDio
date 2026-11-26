@@ -45,9 +45,10 @@ class MiniPlayer(Gtk.Window):
         def button(icon, tip, cb, css="mini-button"):
             b = Gtk.Button(icon_name=icon, tooltip_text=tip, css_classes=["flat", "circular", css]); b.connect("clicked", lambda *_: cb())
             b.update_property([Gtk.AccessibleProperty.LABEL], [tip]); row.append(b); return b
-        button("media-skip-backward-symbolic", _("Zurück"), self.player.previous)
+        # Card c16e4957: ⟲15 / 15⟳ for podcasts and audio books.
+        self.back = button("media-skip-backward-symbolic", _("Zurück"), self.player.backward)
         self.play = button("media-playback-start-symbolic", _("Wiedergabe"), self.player.toggle, "mini-play")
-        button("media-skip-forward-symbolic", _("Weiter"), self.player.next)
+        self.ahead = button("media-skip-forward-symbolic", _("Weiter"), self.player.forward)
         self.glass.append(row)
         overlay.add_overlay(self.glass)
         top = Gtk.Box(spacing=6, halign=Gtk.Align.END, valign=Gtk.Align.START, margin_top=8, margin_end=8, css_classes=["mini-top"])
@@ -76,6 +77,10 @@ class MiniPlayer(Gtk.Window):
             return
         t = self.player.current
         show_play_state(self.play, self.player)
+        if what in ("track", "spoken"):
+            from .spokenui import jump_look, show_jump
+            back, ahead = jump_look(self.player)
+            show_jump(self.back, back); show_jump(self.ahead, ahead)
         if what in ("track", "state", "loading"):
             self.title.set_text(t.title if t else "LiDio")
             failed = self.player.load_failed if self.player.loading else None

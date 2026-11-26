@@ -1888,5 +1888,15 @@
  "noch {left}": "{left} left",
  "Kapitel {n}": "Chapter {n}",
  "{n} Min.": "{n} min",
- "Der eigene Server ist gerade nicht erreichbar.": "Your own server can’t be reached right now."
+ "Der eigene Server ist gerade nicht erreichbar.": "Your own server can’t be reached right now.",
+ "15 Sekunden zurück": "Back 15 Seconds",
+ "15 Sekunden vor": "Forward 15 Seconds",
+ "Geschwindigkeit: {v}": "Speed: {v}",
+ "Schlaf-Timer": "Sleep Timer",
+ "Schlaf-Timer aus": "Sleep timer off",
+ "Schlaf-Timer: am Ende der Folge": "Sleep timer: when the episode ends",
+ "Schlaf-Timer: noch {n} Min.": "Sleep timer: {n} min left",
+ "In 1 Stunde": "In 1 Hour",
+ "In {n} Minuten": "In {n} Minutes",
+ "Am Ende der Folge": "When Current Episode Ends"
 }

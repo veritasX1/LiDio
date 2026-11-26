@@ -89,9 +89,9 @@ class Mpris:
         elif method == "Stop":
             p.stop()
         elif method == "Next":
-            p.next()
+            p.forward()             # card c16e4957: 15 s ahead for spoken word (like Android's MediaSession)
         elif method == "Previous":
-            p.previous()
+            p.backward()
         elif method == "Seek":
             p.seek(max(0, p.position() + params.unpack()[0] / 1_000_000))
         elif method == "SetPosition":

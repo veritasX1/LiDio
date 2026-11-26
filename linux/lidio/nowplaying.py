@@ -162,9 +162,11 @@ class NowPlaying(Gtk.Overlay):
             b.update_property([Gtk.AccessibleProperty.LABEL], [tip])
             controls.append(b); return b
         self.shuffle = button("media-playlist-shuffle-symbolic", _("Zufall"), self.player.toggle_shuffle)
-        back = button("media-skip-backward-symbolic", _("Zurück"), self.player.previous)
+        # Card c16e4957: ⟲15 / 15⟳ for podcasts and audio books (the symbols follow in _changed).
+        back = button("media-skip-backward-symbolic", _("Zurück"), self.player.backward)
         self.play = button("media-playback-start-symbolic", _("Wiedergabe"), self.player.toggle, "np-play")
-        ahead = button("media-skip-forward-symbolic", _("Weiter"), self.player.next)
+        ahead = button("media-skip-forward-symbolic", _("Weiter"), self.player.forward)
+        self.back, self.ahead = back, ahead
         # Michelle 12.11. (gap 38, like Android and Music): held down, ⏮ / ⏭ scrub through the title instead of skipping.
         for b, step in ((back, -1), (ahead, 1)):
             self._scrub_on(b, step)
@@ -228,7 +230,11 @@ class NowPlaying(Gtk.Overlay):
             if self.player.current is not None and PRIVAT_UI is not None:
                 PRIVAT_UI.load_all(window, [self.player.current])
         self.to_server.connect("clicked", send)
-        for b in (self.star, self.lyrics_btn, self.big_btn, out, self.to_server, queue, more):
+        # Card c16e4957: Apple Podcasts' speed and sleep timer – only for spoken word.
+        from .spokenui import SleepButton, SpeedButton
+        self.speed_btn = SpeedButton(self.player, css=("flat", "circular", "np-extra"))
+        self.sleep_btn = SleepButton(window.app.sleep, css=("flat", "circular", "np-extra"), size=20)
+        for b in (self.speed_btn, self.sleep_btn, self.star, self.lyrics_btn, self.big_btn, out, self.to_server, queue, more):
             extras.append(b)
         left.append(extras)
         body.append(left)
@@ -263,6 +269,19 @@ class NowPlaying(Gtk.Overlay):
         self.player.listeners.append(self._changed)
         self._changed("track")
 
+    def _spoken_look(self):
+        """Card c16e4957: spoken word has ⟲15 / 15⟳, speed and sleep timer; order, the sound knobs and lyrics belong to the music."""
+        from .spokenui import jump_look, show_jump
+        spoken = self.player.spoken()
+        back, ahead = jump_look(self.player)
+        show_jump(self.back, back, self.back.get_child()); show_jump(self.ahead, ahead, self.ahead.get_child())
+        for w in (self.shuffle, self.repeat, self.bass, self.treble, self.lyrics_btn, self.big_btn):
+            w.set_visible(not spoken)
+        if spoken and self.lyrics_scroll.get_visible():
+            self.lyrics_btn.set_active(False)
+        self.speed_btn.set_visible(spoken); self.sleep_btn.set_visible(spoken)
+        self.speed_btn.refresh(); self.sleep_btn.refresh()
+
     def _flash(self, text):
         self.notice.set_label(text); self.notice.set_visible(True)
         if self._notice_off:
@@ -280,6 +299,12 @@ class NowPlaying(Gtk.Overlay):
             self.bass.show_level(); self.treble.show_level(); return
         if what == "meter":
             self.meter.set_visible(self.player.meter); return
+        if what == "sleep":
+            self.sleep_btn.refresh(); return
+        if what == "rate":
+            self.speed_btn.refresh(); return
+        if what in ("track", "spoken"):
+            self._spoken_look()
         p, t = self.player, self.player.current
         self._sync = True
         show_play_state(self.play, p)

@@ -80,7 +80,7 @@ class Blender:
 
     def eligible(self):
         m = self.main
-        if not self.on or not m.playing or m.repeat == 2 or m.rate != 1.0 or m.gapless_pending:   # 2: REPEAT_ONE
+        if not self.on or not m.playing or m.repeat == 2 or m.rate != 1.0 or m.gapless_pending or getattr(m, "pause_at_end", False) or (hasattr(m, "spoken") and m.spoken()):   # 2: REPEAT_ONE
             return False
         nxt = self._next_index()
         if nxt is None or m.index == self.skip_index:

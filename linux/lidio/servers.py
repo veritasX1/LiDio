@@ -705,16 +705,20 @@ class MediaBrowser:
     def set_played(self, track, played):
         url = f"{self.base}/Users/{self.user_id}/PlayedItems/{track.id}"
         _request(url, self._auth(), {} if played else None, method="POST" if played else "DELETE")
+        return True
 
     def save_position(self, track, seconds):
-        """Like any Emby player: „playing“ and „stopped“ at this place – the server keeps it for every device."""
+        """Like any Emby player: „playing“ and „stopped“ at this place – the server keeps it for every device. True when the
+        server has it (c16e4957: otherwise it is kept and sent later)."""
         body = {"ItemId": track.id, "PositionTicks": int(seconds * 10_000_000), "CanSeek": True, "PlayMethod": "DirectStream",
                 "PlaySessionId": f"lidio-spoken-{track.id}"}
+        ok = False
         for path in ("/Sessions/Playing", "/Sessions/Playing/Stopped"):
             try:
-                _request(f"{self.base}{path}", self._auth(), body)
+                _request(f"{self.base}{path}", self._auth(), body); ok = True
             except Exception:       # noqa: BLE001 – best effort
-                pass
+                ok = False
+        return ok
 
     def similar(self, track, count=30):
         mix = self._similar(track, count)

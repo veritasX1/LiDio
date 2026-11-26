@@ -94,5 +94,126 @@ class Spoken(unittest.TestCase):
         self.assertEqual(["c1", "c2", "c3"], [e.track.id for e in S.order("books", chapters)])
 
 
+class FifteenSeconds(unittest.TestCase):
+    """Card c16e4957: ±15 s, its own speed, the sleep timer and what is sent later – like Android's SpokenTest."""
+
+    def test_skip_stays_inside_the_episode(self):
+        self.assertEqual(115, S.skip_to(100, 600, 15))
+        self.assertEqual(85, S.skip_to(100, 600, -15))
+        self.assertEqual(0, S.skip_to(10, 600, -15))           # never before the start
+        self.assertEqual(599.5, S.skip_to(595, 600, 15))      # never past half a second before the end
+        self.assertEqual(30, S.skip_to(15, 0, 15))            # length not known yet: forward anyway
+
+    def player(self, spoken_ids):
+        from lidio.player import Player
+        p = Player.__new__(Player)          # without GStreamer: only the speed and the jumps
+        p.listeners, p.queue, p.order, p.index = [], [], [], -1
+        p.rate, p.music_rate, p.spoken_rate, p.pause_at_end, p._was_spoken = 1.0, 1.0, 1.0, False, False
+        p.is_spoken = lambda tid: tid in spoken_ids
+        p.seeks, p.skipped = [], []
+        p.seek = lambda sec: p.seeks.append(sec)
+        p.position = lambda: 100.0
+        p.length = lambda: 600.0
+        p.next = lambda: p.skipped.append("next")
+        p.previous = lambda: p.skipped.append("previous")
+
+        class Pb:
+            def query_position(self, fmt):
+                return False, 0
+        p.playbin = Pb()
+        return p
+
+    def test_forward_backward_and_speeds_apart(self):
+        p = self.player({"ep"})
+        p.queue, p.order, p.index = [Track("song", "Lied", "A"), Track("ep", "Folge", "B")], [0, 1], 0
+        with mock.patch.object(S.GLib, "timeout_add", lambda ms, f: f()):
+            p._changed("track")
+            p.forward(); p.backward()
+            self.assertEqual(["next", "previous"], p.skipped)          # music: the titles
+            p.set_rate(1.25)
+            p.index = 1; p._changed("track")
+            self.assertEqual(1.0, p.rate)                              # spoken word: its own speed
+            p.forward(); p.backward()
+            self.assertEqual([115.0, 85.0], p.seeks)                   # ±15 s
+            p.set_rate(1.75)
+            self.assertEqual((1.25, 1.75), (p.music_rate, p.spoken_rate))
+            p.index = 0; p._changed("track")
+            self.assertEqual(1.25, p.rate)                             # back to the music's
+
+    def test_sleep_timer(self):
+        clock = [1000.0]
+        fired = []
+
+        class P:
+            playing, pause_at_end = True, False
+            said = []
+
+            def pause(self):
+                self.playing = False
+
+            def _changed(self, what):
+                self.said.append(what)
+        p = P()
+        t = S.SleepTimer(p, clock=lambda: clock[0], later=lambda sec, f: fired.append((sec, f)) or 7)
+        with mock.patch.object(S.GLib, "source_remove", lambda *_a: None):
+            t.minutes(15)
+            self.assertTrue(t.on); self.assertEqual(15, t.left_minutes()); self.assertEqual(900, fired[0][0])
+            clock[0] += 61; self.assertEqual(14, t.left_minutes())
+            t.minutes(5); fired[0][1]()                            # the old one no longer counts
+            self.assertTrue(p.playing)
+            fired[1][1]()
+            self.assertFalse(p.playing); self.assertFalse(t.on)
+            t.at_end(); self.assertTrue(p.pause_at_end and t.end_of_episode)
+            t.off(); self.assertFalse(p.pause_at_end or t.on)
+        self.assertIn("sleep", p.said)
+
+    def test_owed_places_are_sent_later(self):
+        with tempfile.TemporaryDirectory() as d:
+            store = S.Store(os.path.join(d, "g.json"))
+
+            class Emby:
+                reachable = False
+                places, heard = {}, set()
+
+                def save_position(self, track, seconds):
+                    if not self.reachable:
+                        raise OSError("no route")
+                    self.places[track.id] = seconds
+                    return True
+
+                def set_played(self, track, on):
+                    if not self.reachable:
+                        raise OSError("no route")
+                    self.heard.add(track.id)
+                    return True
+            server = Emby()
+
+            class P:
+                listeners, playing, queue = [], True, []
+                current = Track("f1", "Folge", "A", duration=600)
+                pos = 160
+
+                def position(self):
+                    return self.pos
+
+                def length(self):
+                    return 600
+            p = P(); p.server = server; p.queue = [p.current]
+            store.mark([p.current])
+            ran = []
+            with mock.patch.object(S.GLib, "timeout_add_seconds", lambda *a: None), \
+                    mock.patch.object(S.threading, "Thread", lambda target, daemon: type("T", (), {"start": lambda self: (ran.append(1), target())})()):
+                f = S.Follow(store, p)
+                f.tick(); p.playing = False; f.tick()                 # paused offline: kept for later
+                self.assertEqual({"p:f1": 160}, store.owed); self.assertEqual({}, server.places)
+                p.pos = 590; f.tick(); p.current = None; f.tick()     # heard to the end offline
+                self.assertIn("h:f1", store.owed)
+                self.assertEqual(160, S.Store(os.path.join(d, "g.json")).owed["p:f1"])   # survives a restart
+                server.reachable = True
+                store.flush(server)
+            self.assertEqual({}, store.owed)
+            self.assertEqual(160, server.places["f1"]); self.assertIn("f1", server.heard)
+
+
 if __name__ == "__main__":
     unittest.main()

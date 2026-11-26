@@ -85,11 +85,14 @@ class Store:
         self.places = dict(d.get("orte", {}))
         self.heard = dict(d.get("gehoert", {}))
         self.kinds = {k: set(v) for k, v in d.get("arten", {}).items()}
+        # Michelle 26.11. (c16e4957): what did not reach the server while it was out of reach – „p:<id>“ place, „h:<id>“ heard.
+        self.owed = dict(d.get("offen", {}))
         self._lock = threading.Lock()
 
     def save(self):
         with self._lock:
-            d = {"ids": sorted(self.ids), "orte": self.places, "gehoert": self.heard, "arten": {k: sorted(v) for k, v in self.kinds.items()}}
+            d = {"ids": sorted(self.ids), "orte": self.places, "gehoert": self.heard, "arten": {k: sorted(v) for k, v in self.kinds.items()},
+                 "offen": self.owed}
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
             tmp = self.path + ".neu"
             with open(tmp, "w", encoding="utf-8") as f:
@@ -129,6 +132,33 @@ class Store:
 
     def keep_place(self, track_id, seconds):
         self.places[track_id] = int(seconds)
+
+    def owe(self, key, value):
+        """Kept until the server is reached again; the newest place of an episode wins."""
+        with self._lock:
+            self.owed[key] = value
+        self.save()
+
+    def flush(self, server):
+        """Sends what was owed (places and heard marks from while the server was out of reach). Off the main thread."""
+        if not self.owed or server is None:
+            return
+        from .servers import Track
+        done = []
+        for key, value in list(self.owed.items()):
+            kind, _sep, tid = key.partition(":")
+            if kind == "h":
+                ok = _tried(getattr(server, "set_played", None), Track(tid, "", ""), True)
+            else:
+                ok = _tried(getattr(server, "save_position", None), Track(tid, "", ""), value)
+            if ok:
+                done.append(key)
+        if done:
+            with self._lock:
+                for key in done:
+                    if self.owed.get(key) is not None:
+                        self.owed.pop(key, None)
+            self.save()
 
     def next(self, show):
         """„Fortsetzen“: the one begun – else the first not heard (newest for podcasts, first chapter for books)."""
@@ -182,16 +212,112 @@ class Follow:
             self.store.set_heard(tid, True)
             server = self.player.server
             track = next((t for t in self.player.queue if t.id == tid), None)
-            if server is not None and track is not None and hasattr(server, "set_played"):
-                threading.Thread(target=lambda: _quiet(server.set_played, track, True), daemon=True).start()
+            if track is not None:
+                def mark():
+                    if _tried(getattr(server, "set_played", None), track, True):
+                        self.store.flush(server)
+                    else:
+                        self.store.owe(f"h:{tid}", 1)
+                threading.Thread(target=mark, daemon=True).start()
         elif self.place > 0:
             self.store.keep_place(tid, self.place); self.store.save()
         self.current = None
 
     def _send(self, track, seconds):
         server = self.player.server
-        if server is not None and hasattr(server, "save_position"):
-            threading.Thread(target=lambda: _quiet(server.save_position, track, seconds), daemon=True).start()
+
+        def send():
+            if _tried(getattr(server, "save_position", None), track, seconds):
+                self.store.flush(server)
+            else:
+                self.store.owe(f"p:{track.id}", int(seconds))
+        threading.Thread(target=send, daemon=True).start()
+
+
+def _tried(f, *a):
+    """True when the server took it (a missing call or an error: not)."""
+    if f is None:
+        return False
+    try:
+        return f(*a) is not False
+    except Exception:       # noqa: BLE001 – out of reach
+        return False
+
+
+# ---- card c16e4957 (Olaf 26.11.: „für hörbücher und podcasts die buttons mit 15 sekunden vor oder zurück“) ----
+
+SKIP = 15
+SPOKEN_RATES = (0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0)
+MUSIC_RATES = (1.0, 1.25, 1.5, 2.0)
+
+
+def skip_to(position, length, delta):
+    """Where ±15 s lands: never before the start, never past half a second before the end."""
+    end = max(0.0, length - 0.5) if length and length > 0 else float("inf")
+    return min(max(0.0, position + delta), end)
+
+
+class SleepTimer:
+    """Apple Podcasts' sleep timer: pauses after some minutes, or at the end of the episode (the player stops there instead
+    of going on)."""
+
+    def __init__(self, player, clock=time.time, later=None):
+        self.player, self.clock = player, clock
+        self.later = later or (lambda seconds, f: GLib.timeout_add_seconds(seconds, f))
+        self.until = 0.0
+        self._source = None
+        self._token = 0
+
+    @property
+    def end_of_episode(self):
+        return bool(getattr(self.player, "pause_at_end", False))
+
+    @property
+    def on(self):
+        return self.until > 0 or self.end_of_episode
+
+    def minutes(self, n):
+        self.off()
+        self.until = self.clock() + n * 60
+        self._token += 1
+        token = self._token
+        self._source = self.later(n * 60, lambda: self._fire(token))
+        self._changed()
+
+    def at_end(self):
+        self.off()
+        self.player.pause_at_end = True
+        self._changed()
+
+    def off(self):
+        if self._source:
+            try:
+                GLib.source_remove(self._source)
+            except Exception:       # noqa: BLE001 – already gone
+                pass
+        self._source, self.until = None, 0.0
+        self._token += 1
+        self.player.pause_at_end = False
+        self._changed()
+
+    def left_minutes(self):
+        """The minutes left, rounded up (0 when off or at the end of the episode)."""
+        if self.until <= 0:
+            return 0
+        return max(1, int((self.until - self.clock() + 59) // 60))
+
+    def _fire(self, token):
+        if token == self._token:
+            self._source, self.until = None, 0.0
+            if self.player.playing:
+                self.player.pause()
+            self._changed()
+        return False
+
+    def _changed(self):
+        f = getattr(self.player, "_changed", None)
+        if f:
+            f("sleep")
 
 
 def _quiet(f, *a):

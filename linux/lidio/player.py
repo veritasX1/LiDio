@@ -115,6 +115,12 @@ class Player:
         spec.get_static_pad("src").add_probe(Gst.PadProbeType.BUFFER, self._pcm)
         # Card 483109af (iOS: 1×–2× by a long press on play): the speed changes by a seek with a rate; scaletempo keeps the pitch.
         self.rate = 1.0
+        # Card c16e4957: podcasts and audio books (the application sets is_spoken) jump ±15 s instead of a title, keep their own
+        # speed apart from the music's, and the sleep timer can stop at the end of the episode.
+        self.is_spoken = lambda track_id: False
+        self.music_rate, self.spoken_rate = 1.0, 1.0
+        self.pause_at_end = False
+        self._was_spoken = False
         tempo_conv = Gst.ElementFactory.make("audioconvert", "tempo-wandler")
         self.tempo = Gst.ElementFactory.make("scaletempo", "tempo")
         if self.tempo is not None and tempo_conv is not None:
@@ -162,8 +168,38 @@ class Player:
         return dur / Gst.SECOND if ok and dur > 0 else float(self.current.duration if self.current else 0)
 
     def _changed(self, what="state"):
+        if what in ("track", "state") and self.spoken() != self._was_spoken:
+            # Card c16e4957: from music to spoken word or back – that one's own speed (a new title starts at 1×, set once it runs).
+            self._was_spoken = not self._was_spoken
+            want = self.spoken_rate if self._was_spoken else self.music_rate
+            if want != self.rate:
+                self.rate = want
+                GLib.timeout_add(120, lambda: (self.set_rate(want) if self.rate == want else None, False)[1])
+            for f in list(self.listeners):
+                f("spoken")
         for f in list(self.listeners):
             f(what)
+
+    def spoken(self):
+        """Card c16e4957: a podcast episode or an audio book plays."""
+        t = self.current
+        return t is not None and bool(self.is_spoken(t.id))
+
+    def skip(self, seconds):
+        """±15 s in the episode – never before its start, never past half a second before its end."""
+        from .spoken import skip_to
+        if self.current is not None:
+            self.seek(skip_to(self.position(), self.length(), seconds))
+
+    def forward(self):
+        """⏭ / 15⟳: the next title for music, 15 s ahead for spoken word."""
+        from .spoken import SKIP
+        self.skip(SKIP) if self.spoken() else self.next()
+
+    def backward(self):
+        """⏮ / ⟲15: the title before (or its start) for music, 15 s back for spoken word."""
+        from .spoken import SKIP
+        self.skip(-SKIP) if self.spoken() else self.previous()
 
     # ---------- playing ----------
     def play(self, server, tracks, start=0, shuffled=False):
@@ -353,8 +389,12 @@ class Player:
         self._changed("position")
 
     def set_rate(self, rate):
-        """Card 483109af: 1×, 1.25×, 1.5×, 2× – from where it is now, the pitch kept."""
+        """Card 483109af: 1×, 1.25×, 1.5×, 2× – from where it is now, the pitch kept. Spoken word 0.5×–2×, kept apart (c16e4957)."""
         self.rate = rate
+        if self.spoken():
+            self.spoken_rate = rate
+        else:
+            self.music_rate = rate
         ok, pos = self.playbin.query_position(Gst.Format.TIME)
         if ok:
             self.seek(pos / Gst.SECOND)
@@ -698,6 +738,8 @@ class Player:
             other.output_device = self.output_device
 
     def _about_to_finish(self, playbin):
+        if self.pause_at_end:
+            return              # card c16e4957: the sleep timer stops at the end of this episode
         # Gapless: the next title's address goes in before this one ends.
         self.gapless_pending = True
         if self.repeat == REPEAT_ONE:
@@ -720,7 +762,14 @@ class Player:
     def _message(self, bus, msg):
         if msg.type == Gst.MessageType.EOS:
             self._sc_title(None)            # the last title's loudness is kept too
-            self.playing = False; self.playbin.set_state(Gst.State.NULL); self._changed()
+            self.playing = False; self.playbin.set_state(Gst.State.NULL)
+            if self.pause_at_end:
+                # Card c16e4957: the sleep timer's „Am Ende der Folge“ is done; Play goes on with the next episode.
+                self.pause_at_end = False
+                if self.index + 1 < len(self.order):
+                    self.index += 1; self._load(False)
+                self._changed("sleep")
+            self._changed()
         elif msg.type == Gst.MessageType.STREAM_START:
             self.gapless_pending = False
             if self.blender:

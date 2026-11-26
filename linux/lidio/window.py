@@ -168,11 +168,12 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, Adw.ApplicationWindow):
         header = Adw.HeaderBar(css_classes=["main-toolbar"]); self.header = header
         transport = Gtk.Box(spacing=2, css_classes=["transport"]); self.transport = transport
         self.shuffle_btn = self._button("media-playlist-shuffle-symbolic", _("Zufall"), lambda *_: self.player.toggle_shuffle(), toggle=True)
-        self.prev_btn = self._button("media-skip-backward-symbolic", _("Zurück"), lambda *_: self.player.previous())
+        # Card c16e4957: ⏮ / ⏭ become ⟲15 / 15⟳ while a podcast episode or audio book plays.
+        self.prev_btn = self._button("media-skip-backward-symbolic", _("Zurück"), lambda *_: self.player.backward())
         self.play_btn = self._button("lidio-play-symbolic", _("Wiedergabe"), lambda *_: self.player.toggle()); self.play_btn.add_css_class("play")
         # Card 483109af (iOS: a long press on play chooses 1×–2×): right click or long press on play – the speed.
         self._speed_menu(self.play_btn)
-        self.next_btn = self._button("media-skip-forward-symbolic", _("Weiter"), lambda *_: self.player.next())
+        self.next_btn = self._button("media-skip-forward-symbolic", _("Weiter"), lambda *_: self.player.forward())
         self.repeat_btn = self._button("media-playlist-repeat-symbolic", _("Wiederholen"), lambda *_: self.player.cycle_repeat(), toggle=True)
         # Michelle 11.11. (483109af): like Android, the chosen speed shows beside play; a click goes back to 1×.
         self.speed_btn = Gtk.Button(label="1×", css_classes=["flat", "speed-chip"], valign=Gtk.Align.CENTER, tooltip_text=_("Normale Geschwindigkeit"))
@@ -183,7 +184,10 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, Adw.ApplicationWindow):
         # A 0-wide revealer still gets the box's spacing on both sides – once closed it leaves the box altogether.
         self.speed_slot.connect("notify::child-revealed", lambda r, _p: r.set_visible(r.get_reveal_child()))
         self.speed_btn.connect("clicked", lambda *_: self.player.set_rate(1.0))
-        for b in (self.shuffle_btn, self.prev_btn, self.play_btn, self.next_btn, self.speed_slot, self.repeat_btn):   # speed after next: no gap in the middle
+        # Card c16e4957: the sleep timer (moon) beside the speed, only for spoken word.
+        from .spokenui import SleepButton
+        self.sleep_btn = SleepButton(app.sleep); self.sleep_btn.set_visible(False)
+        for b in (self.shuffle_btn, self.prev_btn, self.play_btn, self.next_btn, self.speed_slot, self.sleep_btn, self.repeat_btn):   # speed after next: no gap in the middle
             transport.append(b)
         # Card fb44cb2d: the pages have no header bar of their own (the toolbar is the player), so Adw's back button never
         # showed and an album was a dead end. Like the ‹ in Music on the Mac: a back button at the very left of the toolbar,
@@ -2515,19 +2519,23 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, Adw.ApplicationWindow):
         pop = Gtk.Popover(has_arrow=True); pop.set_parent(button)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
         box.append(Gtk.Label(label=_("Geschwindigkeit"), css_classes=["dim", "caption"], margin_bottom=4))
-        checks = {}
-        for v in (1.0, 1.25, 1.5, 2.0):
+        checks, rows = {}, {}
+        from . import spoken as S
+        # Card c16e4957: spoken word 0,5×–2× (Apple Podcasts), the music its four steps.
+        for v in S.SPOKEN_RATES:
             text = (f"{v:g}".replace(".", ",") if _("Geschwindigkeit") == "Geschwindigkeit" else f"{v:g}") + "×"
             b = Gtk.Button(css_classes=["flat"]); row = Gtk.Box(spacing=8)
-            mark = Gtk.Image(icon_name="object-select-symbolic"); checks[v] = mark
+            mark = Gtk.Image(icon_name="object-select-symbolic"); checks[v] = mark; rows[v] = b
             row.append(mark); row.append(Gtk.Label(label=text, xalign=0)); b.set_child(row)
             b.connect("clicked", lambda _b, v=v: (self.player.set_rate(v), pop.popdown()))
             box.append(b)
         pop.set_child(box)
 
         def show(*_a):
+            steps = S.SPOKEN_RATES if self.player.spoken() else S.MUSIC_RATES
             for v, m in checks.items():
                 m.set_opacity(1 if abs(self.player.rate - v) < 0.01 else 0)
+                rows[v].set_visible(v in steps)
             pop.popup()
         right = Gtk.GestureClick(button=3); right.connect("pressed", lambda *_a: show()); button.add_controller(right)
         hold = Gtk.GestureLongPress(); hold.connect("pressed", lambda *_a: show()); button.add_controller(hold)
@@ -2549,6 +2557,15 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, Adw.ApplicationWindow):
             return
         if what == "meter":
             self.meter.set_visible(self.player.meter); return
+        if what == "sleep":
+            self.sleep_btn.refresh(); return
+        if what in ("spoken", "track"):
+            from .spokenui import jump_look, show_jump
+            back, ahead = jump_look(self.player)
+            show_jump(self.prev_btn, back); show_jump(self.next_btn, ahead)
+            self.sleep_btn.set_visible(self.player.spoken()); self.sleep_btn.refresh()
+            if what == "spoken":
+                return
         t = self.player.current
         self._syncing = True
         show_play_state(self.play_btn, self.player)

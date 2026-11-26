@@ -1888,5 +1888,15 @@
  "noch {left}": "encore {left}",
  "Kapitel {n}": "Chapitre {n}",
  "{n} Min.": "{n} min",
- "Der eigene Server ist gerade nicht erreichbar.": "Votre serveur n’est pas joignable pour le moment."
+ "Der eigene Server ist gerade nicht erreichbar.": "Votre serveur n’est pas joignable pour le moment.",
+ "15 Sekunden zurück": "Reculer de 15 secondes",
+ "15 Sekunden vor": "Avancer de 15 secondes",
+ "Geschwindigkeit: {v}": "Vitesse : {v}",
+ "Schlaf-Timer": "Minuteur de veille",
+ "Schlaf-Timer aus": "Minuteur de veille désactivé",
+ "Schlaf-Timer: am Ende der Folge": "Minuteur de veille : à la fin de l’épisode",
+ "Schlaf-Timer: noch {n} Min.": "Minuteur de veille : encore {n} min",
+ "In 1 Stunde": "Dans 1 heure",
+ "In {n} Minuten": "Dans {n} minutes",
+ "Am Ende der Folge": "À la fin de l’épisode"
 }
