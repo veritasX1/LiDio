@@ -28,6 +28,8 @@ enum class Symbol {
     Podcast, Book,
     /** Card c16e4957: ±15 s for podcasts and audio books (SF gobackward.15 / goforward.15), the sleep timer (SF moon.zzz). */
     GoBackward15, GoForward15, Moon,
+    /** Card 02e36a5c: the chapters (SF list.bullet). */
+    Chapters,
 }
 
 @Composable
@@ -94,6 +96,10 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
                 typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
             }
             drawContext.canvas.nativeCanvas.drawText("15", 12f * u, 16f * u, paint)
+        }
+        Symbol.Chapters -> for (y in listOf(6f, 12f, 18f)) {
+            drawCircle(color, 1.4f * u, p(4.5f, y))
+            shape { m(9f, y); l(21f, y) }
         }
         Symbol.Moon -> {
             // A crescent: the full disc less one moved up and right; with two small z beside it.

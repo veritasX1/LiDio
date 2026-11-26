@@ -250,4 +250,32 @@ class SpokenTest {
         assertEquals(120_000L, server.placesOnServer["e1"])
         assertEquals(true, server.heardOnServer["e2"])
     }
+
+    /** Card 02e36a5c (Olaf 26.11.): the file's chapters when it has them, else parts every 15 minutes. */
+    @Test fun chaptersOrPartsEveryFifteenMinutes() {
+        val real = listOf(Chapter("Prolog", 0), Chapter("", 600_000), Chapter("Eins", 300_000))
+        assertEquals(listOf("Prolog", "Eins", "Kapitel 3"), Spoken.chapters(real, 3_600_000).map { it.title })
+        val parts = Spoken.chapters(listOf(Chapter("Ganz", 0)), 47 * 60_000L)
+        assertEquals(listOf("Teil 1", "Teil 2", "Teil 3", "Teil 4"), parts.map { it.title })
+        assertEquals(listOf(0L, 900_000L, 1_800_000L, 2_700_000L), parts.map { it.startMs })
+        assertTrue(Spoken.chapters(emptyList(), 14 * 60_000L).isEmpty())
+        assertEquals(2, Spoken.chapterAt(parts, 2_000_000L))
+        assertEquals(-1, Spoken.chapterAt(emptyList(), 5L))
+    }
+
+    @Test fun chapterListJumps() {
+        val state = state()
+        val episode = server.spoken(SpokenLibrary("p", "Podcasts", SpokenKind.Podcasts)).first().episodes.first().track   // 30 min
+        Spoken.mark(context, listOf(episode))
+        state.playback.preview(episode, listOf(episode))      // at a third: 10:00
+        state.nowPlaying = true
+        compose.setContent { LiDioTheme(dark = true) { LiDioApp(state) } }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Kapitel: Teil 1").performClick()
+        compose.waitForIdle()
+        shot("02e-kapitel")
+        compose.onNodeWithText("Teil 2").performClick()
+        compose.waitForIdle()
+        assertEquals(900_000L, state.playback.position)
+    }
 }

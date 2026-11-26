@@ -80,5 +80,8 @@ class FakeServer(private val more: List<Pair<Artist, List<Album>>> = emptyList()
     override fun setPlayed(track: Track, played: Boolean): Boolean { if (!reachable) return false; heardOnServer[track.id] = played; return true }
     /** Card b9812a3d: false while „offline“, like Emby out of reach. */
     var reachable = true
+    /** Card 02e36a5c: chapters per title, as Emby reads them from an m4b. */
+    var chapterList = mapOf<String, List<Chapter>>()
+    override fun chapters(track: Track): List<Chapter> = chapterList[track.id].orEmpty()
     override fun savePosition(track: Track, positionMs: Long): Boolean { if (!reachable) return false; placesOnServer[track.id] = positionMs; return true }
 }
