@@ -396,7 +396,12 @@ private fun SpokenRow(playback: Playback, server: MusicServer, white: Color, sof
         var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
         LaunchedEffect(SleepTimer.until) { while (SleepTimer.until > 0L) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1_000) } }
         val left = if (SleepTimer.until > 0L) ((SleepTimer.until - now + 59_999L) / 60_000L).coerceAtLeast(1) else 0L
-        val said = when { SleepTimer.endOfEpisode -> tr("Schlaf-Timer: am Ende der Folge"); SleepTimer.chapterEnd > 0L -> tr("Schlaf-Timer: am Ende des Kapitels"); left > 0 -> tr("Schlaf-Timer: noch {n} Min.", "n" to left); else -> tr("Schlaf-Timer aus") }
+        // Michelle 26.11.: a book ends as a book – one file: „des Buchs“, a book in many files: each file is a chapter.
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val book = track?.id?.let { Spoken.isBook(context, it) } == true
+        val fileEnd = when { !book -> tr("Am Ende der Folge"); playback.queue.size <= 1 -> tr("Am Ende des Buchs"); else -> tr("Am Ende des Kapitels") }
+        val partEnd = if (chapters.firstOrNull()?.part == true) tr("Am Ende des Teils") else tr("Am Ende des Kapitels")
+        val said = when { SleepTimer.endOfEpisode -> tr("Schlaf-Timer: {when}", "when" to fileEnd.replaceFirstChar { it.lowercase() }); SleepTimer.chapterEnd > 0L -> tr("Schlaf-Timer: {when}", "when" to partEnd.replaceFirstChar { it.lowercase() }); left > 0 -> tr("Schlaf-Timer: noch {n} Min.", "n" to left); else -> tr("Schlaf-Timer aus") }
         Row(Modifier.height(40.dp).widthIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).background(if (on) white.copy(alpha = 0.25f) else Color.Transparent)
             .clickable(role = Role.Button, onClickLabel = tr("Schlaf-Timer")) { sleepMenu = true }
             .semantics(mergeDescendants = true) { contentDescription = said }.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -434,9 +439,9 @@ private fun SpokenRow(playback: Playback, server: MusicServer, white: Color, sof
         for (n in listOf(5, 10, 15, 30, 45, 60)) ListRow(if (n == 60) tr("In 1 Stunde") else tr("In {n} Minuten", "n" to n),
             onClick = { SleepTimer.minutes(n); sleepMenu = false })
         // Card 675bbc17 (Apple Books): with chapters also the end of the one playing.
-        if (chapterNow >= 0) ListRow(tr("Am Ende des Kapitels"), onClick = {
+        if (chapterNow >= 0) ListRow(partEnd, onClick = {
             SleepTimer.atChapterEnd(chapters.getOrNull(chapterNow + 1)?.startMs ?: playback.length); sleepMenu = false }, trailing = { tick(SleepTimer.chapterEnd > 0L) })
-        ListRow(tr("Am Ende der Folge"), separator = false, onClick = { SleepTimer.atEnd(); sleepMenu = false }, trailing = { tick(SleepTimer.endOfEpisode) })
+        ListRow(fileEnd, separator = false, onClick = { SleepTimer.atEnd(); sleepMenu = false }, trailing = { tick(SleepTimer.endOfEpisode) })
     }
 }
 

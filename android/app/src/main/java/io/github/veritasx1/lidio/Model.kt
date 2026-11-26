@@ -346,7 +346,7 @@ interface MusicServer {
 enum class SpokenKind { Podcasts, Books }
 
 /** Card 02e36a5c: a chapter of an audio book or episode – its name and where it begins. */
-data class TrackChapter(val title: String, val startMs: Long)
+data class TrackChapter(val title: String, val startMs: Long, /** made up every 15 minutes, not the file's own */ val part: Boolean = false)
 
 data class SpokenLibrary(val id: String, val name: String, val kind: SpokenKind)
 

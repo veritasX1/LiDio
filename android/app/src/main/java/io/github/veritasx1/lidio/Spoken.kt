@@ -68,10 +68,16 @@ object Spoken {
 
     fun isSpoken(context: Context, id: String): Boolean = id in ids(context)
 
-    @Synchronized fun mark(context: Context, tracks: List<Track>) {
+    @Synchronized fun mark(context: Context, tracks: List<Track>, book: Boolean = false) {
         val all = ids(context)
         if (all.addAll(tracks.map { it.id })) prefs(context).edit().putStringSet("ids", all.toSet()).apply()
+        if (book) { val b = books(context); if (b.addAll(tracks.map { it.id })) prefs(context).edit().putStringSet("buecher", b.toSet()).apply() }
     }
+    /** Michelle 26.11.: which of them belong to an audio book (the sleep timer says „Buch“, not „Folge“). */
+    @Volatile private var knownBooks: MutableSet<String>? = null
+    @Synchronized private fun books(context: Context): MutableSet<String> =
+        knownBooks ?: prefs(context).getStringSet("buecher", emptySet()).orEmpty().toMutableSet().also { knownBooks = it }
+    fun isBook(context: Context, id: String): Boolean = id in books(context)
 
     // ---- where it stopped, what was heard ----
 
@@ -117,7 +123,7 @@ object Spoken {
         val context = state.accounts.context
         val e = show.episodes.getOrNull(index) ?: return
         val list = if (kind == SpokenKind.Books) show.episodes.drop(index) else listOf(e)
-        mark(context, list.map { it.track })
+        mark(context, list.map { it.track }, book = kind == SpokenKind.Books)
         state.playback.play(server, list.map { it.track }, 0, at = resumeAt(context, e))
     }
 
@@ -219,7 +225,7 @@ object Spoken {
         if (lengthMs <= PART_MS) return emptyList()
         var n = ((lengthMs + PART_MS - 1) / PART_MS).toInt()
         if (n > 1 && lengthMs - (n - 1) * PART_MS < 120_000L) n--      // a rest under 2 min belongs to the part before (30:01 → 2 parts)
-        return (0 until n).map { TrackChapter(tr("Teil {n}", "n" to it + 1), it * PART_MS) }
+        return (0 until n).map { TrackChapter(tr("Teil {n}", "n" to it + 1), it * PART_MS, part = true) }
     }
     /** The chapter playing at this place (the last one begun), -1 when there are none. */
     fun chapterAt(chapters: List<TrackChapter>, positionMs: Long): Int = chapters.indexOfLast { it.startMs <= positionMs + 500 }.coerceAtLeast(if (chapters.isEmpty()) -1 else 0)
@@ -392,7 +398,7 @@ fun ShowScreen(state: AppState, server: MusicServer, route: Route.ShowPage) {
     val show = load.value?.firstOrNull { it.id == route.id }
     val trailing: (@Composable () -> Unit)? = show?.let { s -> { TopGroup { DownloadButton(state, server, s.episodes.map { it.track }, s.title) } } }
     // The downloads are spoken word too (not the music's „Geladen“).
-    androidx.compose.runtime.LaunchedEffect(show?.id) { show?.let { s -> Spoken.mark(context, s.episodes.map { it.track }) } }
+    androidx.compose.runtime.LaunchedEffect(show?.id) { show?.let { s -> Spoken.mark(context, s.episodes.map { it.track }, book = route.kind == SpokenKind.Books) } }
     var bookTab by androidx.compose.runtime.saveable.rememberSaveable(route.id) { androidx.compose.runtime.mutableIntStateOf(0) }
     // Card fa7c0a73: the bookmarks as the server has them now (once per opening).
     val account = state.account?.id ?: ""
@@ -486,7 +492,7 @@ private fun BookContents(state: AppState, server: MusicServer, show: Show, e: Ep
             val end = chapters.getOrNull(i + 1)?.startMs ?: length
             Row(Modifier.fillMaxWidth().clickable(role = Role.Button) {
                 if (playing) state.playback.seek(c.startMs)
-                else { Spoken.mark(context, listOf(e.track)); state.playback.play(server, listOf(e.track), 0, at = c.startMs) }
+                else { Spoken.mark(context, listOf(e.track), book = true); state.playback.play(server, listOf(e.track), 0, at = c.startMs) }
             }.semantics(mergeDescendants = true) { if (i == now) stateDescription = tr("Wird gerade gehört") }
                 .padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(22.dp)) { if (i == now) SymbolIcon(if (playing && state.playback.playing) Symbol.SpeakerHigh else Symbol.Play, ink.tint, 14.dp, filled = true) }
@@ -569,7 +575,7 @@ private fun BookmarkList(state: AppState, server: MusicServer, show: Show) {
             SwipeToRemove(true, onRemove = { Bookmarks.remove(context, account, server, b) }) {
                 Row(Modifier.fillMaxWidth().combinedClickable(role = Role.Button, onClickLabel = tr("Ab hier hören"), onClick = {
                         if (state.playback.current?.id == b.track) state.playback.seek(b.at)
-                        else if (i >= 0) { val list = show.episodes.drop(i).map { it.track }; Spoken.mark(context, list); state.playback.play(server, list, 0, at = b.at) }
+                        else if (i >= 0) { val list = show.episodes.drop(i).map { it.track }; Spoken.mark(context, list, book = true); state.playback.play(server, list, 0, at = b.at) }
                     }, onLongClickLabel = tr("Notiz bearbeiten"), onLongClick = { editing = b })
                     .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(Bookmarks.said(b), where, b.note.ifBlank { null }).joinToString(", ") }
                     .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
