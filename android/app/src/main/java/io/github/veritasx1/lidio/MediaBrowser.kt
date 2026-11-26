@@ -467,7 +467,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         val albums = if (library.kind != SpokenKind.Books) emptyMap() else runCatching {
             get("/Users/$userId/Items", "ParentId" to library.id, "Recursive" to true, "IncludeItemTypes" to "MusicAlbum", "Fields" to "Tags",
                 "EnableUserData" to false, "EnableImages" to false, "Limit" to 5000).arr("Items").objects()
-                .associate { a -> (a.str("Id") ?: "") to a.arr("Tags").let { t -> (0 until t.length()).map { t.optString(it) } } }
+                .associate { a -> (a.str("Id") ?: "") to (a.arr("Tags")?.let { t -> (0 until t.length()).map { t.optString(it) } } ?: emptyList()) }
         }.getOrDefault(emptyMap())
         val folders = groups.keys.filter { it.isNotEmpty() }.chunked(100).flatMap { ids ->
             runCatching { get("/Users/$userId/Items", "Ids" to ids.joinToString(","), "Fields" to "SortName", "EnableUserData" to false).arr("Items").objects() }
