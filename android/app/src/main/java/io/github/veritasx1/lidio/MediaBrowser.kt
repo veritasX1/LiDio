@@ -496,8 +496,8 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     }
 
     /** Card 02e36a5c: Emby/Jellyfin read the chapters of an m4b; „StartPositionTicks“ are 100 ns. */
-    override fun chapters(track: Track): List<Chapter> = get("/Users/$userId/Items/${track.id}", "Fields" to "Chapters")
-        .arr("Chapters").objects().map { Chapter(it.str("Name") ?: "", it.optLong("StartPositionTicks") / 10_000L) }
+    override fun chapters(track: Track): List<TrackChapter> = get("/Users/$userId/Items/${track.id}", "Fields" to "Chapters")
+        .arr("Chapters").objects().map { TrackChapter(it.str("Name") ?: "", it.optLong("StartPositionTicks") / 10_000L) }
 
     private fun artist(j: JSONObject) = Artist(j.id(), j.str("Name") ?: tr("Unbekannt"), (j.int("ChildCount") ?: 0),
         if (j.obj("ImageTags")?.has("Primary") == true && !mistaken(j)) j.id() else null)

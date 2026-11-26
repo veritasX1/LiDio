@@ -336,14 +336,14 @@ interface MusicServer {
     /** Where listening stopped – the server keeps it for every device (Fortsetzen). True when the server has it. */
     fun savePosition(track: Track, positionMs: Long): Boolean = false
     /** Card 02e36a5c: the chapters the file carries (m4b), as the server read them; none when it has none. */
-    fun chapters(track: Track): List<Chapter> = emptyList()
+    fun chapters(track: Track): List<TrackChapter> = emptyList()
 }
 
 /** Card b9812a3d: podcasts or audio books. */
 enum class SpokenKind { Podcasts, Books }
 
 /** Card 02e36a5c: a chapter of an audio book or episode – its name and where it begins. */
-data class Chapter(val title: String, val startMs: Long)
+data class TrackChapter(val title: String, val startMs: Long)
 
 data class SpokenLibrary(val id: String, val name: String, val kind: SpokenKind)
 

@@ -253,9 +253,9 @@ class SpokenTest {
 
     /** Card 02e36a5c (Olaf 26.11.): the file's chapters when it has them, else parts every 15 minutes. */
     @Test fun chaptersOrPartsEveryFifteenMinutes() {
-        val real = listOf(Chapter("Prolog", 0), Chapter("", 600_000), Chapter("Eins", 300_000))
+        val real = listOf(TrackChapter("Prolog", 0), TrackChapter("", 600_000), TrackChapter("Eins", 300_000))
         assertEquals(listOf("Prolog", "Eins", "Kapitel 3"), Spoken.chapters(real, 3_600_000).map { it.title })
-        val parts = Spoken.chapters(listOf(Chapter("Ganz", 0)), 47 * 60_000L)
+        val parts = Spoken.chapters(listOf(TrackChapter("Ganz", 0)), 47 * 60_000L)
         assertEquals(listOf("Teil 1", "Teil 2", "Teil 3", "Teil 4"), parts.map { it.title })
         assertEquals(listOf(0L, 900_000L, 1_800_000L, 2_700_000L), parts.map { it.startMs })
         assertTrue(Spoken.chapters(emptyList(), 14 * 60_000L).isEmpty())

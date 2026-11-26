@@ -366,7 +366,7 @@ private fun SpokenRow(playback: Playback, server: MusicServer, white: Color, sof
     var sleepMenu by remember { mutableStateOf(false) }
     // Card 02e36a5c: the file's chapters (asked once per title) or parts every 15 minutes.
     val track = playback.current
-    var real by remember(track?.id) { mutableStateOf<List<Chapter>>(emptyList()) }
+    var real by remember(track?.id) { mutableStateOf<List<TrackChapter>>(emptyList()) }
     LaunchedEffect(track?.id) { real = track?.let { t -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Spoken.realChapters(server, t) } } ?: emptyList() }
     val chapters = remember(real, playback.length) { Spoken.chapters(real, playback.length) }
     val chapterNow = Spoken.chapterAt(chapters, playback.position)

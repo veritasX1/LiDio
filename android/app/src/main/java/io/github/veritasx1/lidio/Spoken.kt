@@ -209,18 +209,18 @@ object Spoken {
 
     const val PART_MS = 15 * 60_000L
     /** What the server said per title, asked once per title while the app runs (Emby is spared). */
-    private val realChapters = java.util.concurrent.ConcurrentHashMap<String, List<Chapter>>()
-    fun realChapters(server: MusicServer, track: Track): List<Chapter> = realChapters[track.id]
+    private val realChapters = java.util.concurrent.ConcurrentHashMap<String, List<TrackChapter>>()
+    fun realChapters(server: MusicServer, track: Track): List<TrackChapter> = realChapters[track.id]
         ?: runCatching { server.chapters(track) }.getOrNull()?.also { realChapters[track.id] = it } ?: emptyList()
     /** The file's own chapters when there are at least two; else parts every 15 minutes („Teil 1“ at 0:00, „Teil 2“ at 15:00 …) –
      *  a file shorter than that has none. */
-    fun chapters(real: List<Chapter>, lengthMs: Long): List<Chapter> {
+    fun chapters(real: List<TrackChapter>, lengthMs: Long): List<TrackChapter> {
         if (real.size >= 2) return real.sortedBy { it.startMs }.mapIndexed { i, c -> if (c.title.isBlank()) c.copy(title = tr("Kapitel {n}", "n" to i + 1)) else c }
         if (lengthMs <= PART_MS) return emptyList()
-        return (0 until ((lengthMs + PART_MS - 1) / PART_MS).toInt()).map { Chapter(tr("Teil {n}", "n" to it + 1), it * PART_MS) }
+        return (0 until ((lengthMs + PART_MS - 1) / PART_MS).toInt()).map { TrackChapter(tr("Teil {n}", "n" to it + 1), it * PART_MS) }
     }
     /** The chapter playing at this place (the last one begun), -1 when there are none. */
-    fun chapterAt(chapters: List<Chapter>, positionMs: Long): Int = chapters.indexOfLast { it.startMs <= positionMs + 500 }.coerceAtLeast(if (chapters.isEmpty()) -1 else 0)
+    fun chapterAt(chapters: List<TrackChapter>, positionMs: Long): Int = chapters.indexOfLast { it.startMs <= positionMs + 500 }.coerceAtLeast(if (chapters.isEmpty()) -1 else 0)
 
     // ---- what the server gives, made readable ----
 
