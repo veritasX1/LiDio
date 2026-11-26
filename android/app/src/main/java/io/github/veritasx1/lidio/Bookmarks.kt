@@ -30,7 +30,9 @@ object Bookmarks {
     fun of(tracks: Collection<String>): List<Bookmark> = tracks.flatMap { byTrack[it].orEmpty() }
 
     fun add(context: Context, account: String, server: MusicServer, b: Bookmark) = change(context, account, server) {
-        byTrack[b.track] = (byTrack[b.track].orEmpty() + b).sortedBy { it.at }
+        // `made` names it – two set in the same millisecond must not become one (found on Ubuntu).
+        val made = maxOf(b.made, (byTrack.values.flatten().maxOfOrNull { it.made } ?: 0L) + 1)
+        byTrack[b.track] = (byTrack[b.track].orEmpty() + b.copy(made = made)).sortedBy { it.at }
     }
 
     fun remove(context: Context, account: String, server: MusicServer, b: Bookmark) = change(context, account, server) {
