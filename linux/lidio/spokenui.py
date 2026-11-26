@@ -215,11 +215,73 @@ class SpokenMixin:
 
         def finish():
             close(); store.set_finished(self.server, show, not finished); redraw()
-        for text, act in ((_("Aus „Möchte ich hören“ entfernen") if wanted else _("Zu „Möchte ich hören“ hinzufügen"), want),
-                          (_("Als nicht beendet markieren") if finished else _("Als beendet markieren"), finish)):
+        def series():
+            close(); self._series_dialog(show)
+        actions = [(_("Aus „Möchte ich hören“ entfernen") if wanted else _("Zu „Möchte ich hören“ hinzufügen"), want),
+                   (_("Als nicht beendet markieren") if finished else _("Als beendet markieren"), finish)]
+        if hasattr(self.server, "set_series"):
+            actions.insert(0, (_("Reihe bearbeiten"), series))      # card 5b566a07
+        for text, act in actions:
             b = Gtk.Button(label=text, css_classes=["flat"]); b.get_child().set_xalign(0)
             b.connect("clicked", lambda *_a, act=act: act()); col.append(b)
         return col
+
+    def _series_dialog(self, show):
+        """Card 5b566a07: „Reihe bearbeiten“ – the series' name (the series there are as suggestions) and the volume; „Sichern“
+        writes the book folder's tags, „Reihe entfernen“ takes them away."""
+        from .window import run
+        dlg = Adw.AlertDialog(heading=_("Reihe bearbeiten"), body=show.title)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        name = Gtk.Entry(text=show.series or "", placeholder_text=_("Name der Reihe"), activates_default=True)
+        known = [n for n, _b in S.series_list((getattr(self, "_spoken_cache", {}) or {}).get("books") or [])]
+        if known:
+            store = Gtk.ListStore(str)
+            for n in known:
+                store.append([n])
+            completion = Gtk.EntryCompletion(model=store, text_column=0, inline_completion=True, minimum_key_length=1)
+            name.set_completion(completion)
+        volume = Gtk.SpinButton.new_with_range(0, 999, 1)
+        volume.set_value(show.volume or 0)
+        row = Gtk.Box(spacing=8)
+        row.append(Gtk.Label(label=_("Band"), css_classes=["dim"])); row.append(volume)
+        box.append(name); box.append(row)
+        others = [n for n in known if n != (show.series or "")][:6]
+        if others:
+            hints = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=False, max_children_per_line=6, column_spacing=6, row_spacing=6)
+            for n in others:
+                b = Gtk.Button(label=n, css_classes=["flat", "series-link"], halign=Gtk.Align.START)
+                b.connect("clicked", lambda _b, n=n: name.set_text(n)); hints.append(b)
+            box.append(hints)
+        dlg.set_extra_child(box)
+        dlg.add_response("cancel", _("Abbrechen"))
+        if show.series:
+            dlg.add_response("remove", _("Reihe entfernen")); dlg.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
+        dlg.add_response("save", _("Sichern")); dlg.set_response_appearance("save", Adw.ResponseAppearance.SUGGESTED)
+        dlg.set_default_response("save"); dlg.set_close_response("cancel")
+        name.connect("changed", lambda e: dlg.set_response_enabled("save", bool(e.get_text().strip())))
+        dlg.set_response_enabled("save", bool(name.get_text().strip()))
+
+        def answered(_d, response):
+            if response not in ("save", "remove"):
+                return
+            new = name.get_text().strip() if response == "save" else None
+            vol = int(volume.get_value()) or None if new else None
+
+            def done(result):
+                if result == "ok":
+                    self.toast(_("„{book}“ steht jetzt in der Reihe „{series}“.", book=show.title, series=new) if new
+                               else _("„{book}“ gehört zu keiner Reihe mehr.", book=show.title))
+                    if getattr(self, "_spoken_cache", None) is not None:
+                        self._spoken_cache.pop("books", None)
+                    # the book page anew (its series line, the series list) – only the top page, the way back stays
+                    self.nav.pop(); self.push(self.show_spoken(show.id, show.title, "books"))
+                elif result == "not allowed":
+                    self.toast(_("Reihen kann nur ein Verwalter des Servers ändern."))
+                else:
+                    self.toast(_("Die Reihe ließ sich nicht sichern. Ist der Server erreichbar?"))
+            run(lambda: self.server.set_series(show.id, new, vol), done, lambda m: self.toast(m))
+        dlg.connect("response", answered)
+        dlg.present(self)
 
     def _book_popup(self, widget, show, x, y):
         pop = Gtk.Popover(has_arrow=True)

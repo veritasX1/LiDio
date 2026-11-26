@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
@@ -183,6 +184,37 @@ class SpokenTest {
         compose.waitForIdle()
         assertEquals(Route.AuthorBooksPage("Max Muster"), state.stack().last())
         context.getSharedPreferences("einstellungen", 0).edit().remove("hoerbuecher_ansicht").commit()
+    }
+
+    @Test fun seriesByHand() {
+        // Card 5b566a07: „Reihe bearbeiten“ on the book page – name (suggestions from the series there are), volume, „Sichern“.
+        server.seriesForTests = true; server.longBook = true
+        val state = state()
+        compose.setContent { LiDioTheme(dark = false) { ShowScreen(state, server, Route.ShowPage("b1", "Das Testbuch", SpokenKind.Books)) } }
+        compose.waitUntil(3000) { compose.onAllNodesWithContentDescription("Mehr").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithContentDescription("Mehr")[0].performClick()
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Reihe bearbeiten").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Reihe bearbeiten").performClick()
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Reihe entfernen").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Name der Reihe").performTextReplacement("Odyssee")
+        compose.onNodeWithContentDescription("Band").performTextReplacement("1")
+        shot("5b566a07-reihe-bearbeiten")
+        compose.onNodeWithText("Sichern").performClick()
+        compose.waitUntil(3000) { server.seriesSet.isNotEmpty() }
+        assertEquals(Triple("b1", "Odyssee", 1), server.seriesSet.single())
+        compose.waitUntil(3000) { state.notice != null }
+        assertEquals("„Das Testbuch“ steht jetzt in der Reihe „Odyssee“.", state.notice)
+    }
+
+    @Test fun seriesOnlyForAnAdministrator() {
+        server.seriesAnswer = Saved.NotAllowed
+        val state = state()
+        compose.setContent { LiDioTheme(dark = false) { SeriesDialog(state, server, server.spoken(SpokenLibrary("hb", "Hörbücher", SpokenKind.Books)).first(), listOf("Testreihe")) {} } }
+        compose.onNodeWithText("Testreihe").performClick()                         // a suggestion fills the name
+        compose.onNodeWithText("Sichern").performClick()
+        compose.waitUntil(3000) { state.notice != null }
+        assertEquals("Reihen kann nur ein Verwalter des Servers ändern.", state.notice)
+        assertEquals("Testreihe", server.seriesSet.single().second)
     }
 
     @Test fun authorIsTheFolderAbove() {

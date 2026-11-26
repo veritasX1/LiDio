@@ -1967,5 +1967,13 @@
   "other": "{genre}, {n} livres"
  },
  "Von diesem Autor liegt nichts mehr auf dem Server.": "Plus rien de cet auteur sur le serveur.",
- "{genre}, {n} Buch": "{genre}, {n} livre"
+ "{genre}, {n} Buch": "{genre}, {n} livre",
+ "Reihe bearbeiten": "Modifier la série",
+ "Name der Reihe": "Nom de la série",
+ "Band": "Tome",
+ "Reihe entfernen": "Retirer la série",
+ "„{book}“ steht jetzt in der Reihe „{series}“.": "« {book} » fait maintenant partie de la série « {series} ».",
+ "„{book}“ gehört zu keiner Reihe mehr.": "« {book} » ne fait plus partie d’aucune série.",
+ "Reihen kann nur ein Verwalter des Servers ändern.": "Seul un administrateur du serveur peut modifier les séries.",
+ "Die Reihe ließ sich nicht sichern. Ist der Server erreichbar?": "Impossible d’enregistrer la série. Le serveur est-il accessible ?"
 }

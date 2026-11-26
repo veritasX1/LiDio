@@ -487,15 +487,18 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
                 ?: episodes.map { it.track.artist }.filter { it.isNotBlank() && it != tr("Unbekannt") }.groupingBy { it }.eachCount()
                 .maxByOrNull { it.value }?.key ?: ""
             val cover = if (folder?.obj("ImageTags")?.has("Primary") == true) id else episodes.firstNotNullOfOrNull { it.track.coverId }
-            val tags = episodes.firstNotNullOfOrNull { e -> e.track.albumId?.let { albums[it] } }.orEmpty()
+            // Card 5b566a07: the folder's own tags (set in LiDio by hand, „Reihe bearbeiten“) come before the album's.
+            val folderTags = (folder?.arr("TagItems")?.let { t -> (0 until t.length()).mapNotNull { t.optJSONObject(it)?.optString("Name") } } ?: emptyList()) +
+                (folder?.arr("Tags")?.let { t -> (0 until t.length()).map { t.optString(it) } } ?: emptyList())
+            val albumTags = episodes.firstNotNullOfOrNull { e -> e.track.albumId?.let { albums[it] } }.orEmpty()
+            val tags = if (folderTags.any { it.startsWith("Reihe: ") }) folderTags else albumTags
             Show(id, title, author, cover, Spoken.order(library.kind, episodes),
                 series = tags.firstOrNull { it.startsWith("Reihe: ") }?.removePrefix("Reihe: ")?.trim()?.ifEmpty { null },
                 volume = tags.firstOrNull { it.startsWith("Band: ") }?.removePrefix("Band: ")?.trim()?.toIntOrNull(),
                 wanted = folder?.obj("UserData")?.optBoolean("IsFavorite") == true,
                 about = plainText(folder?.str("Overview")),
                 // Emby keeps no genres on a plain folder – the LiDio-Lader sets them as its tags „Genre: …“ (Emby TagItems, Jellyfin Tags).
-                genres = Spoken.genreTags(((folder?.arr("TagItems")?.let { t -> (0 until t.length()).mapNotNull { t.optJSONObject(it)?.optString("Name") } } ?: emptyList()) +
-                    (folder?.arr("Tags")?.let { t -> (0 until t.length()).map { t.optString(it) } } ?: emptyList()))))
+                genres = Spoken.genreTags(folderTags))
         }.let { shows -> if (library.kind == SpokenKind.Podcasts) shows.sortedByDescending { it.newest } else Spoken.bookOrder(shows) }
     }
 
@@ -651,6 +654,27 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     }.isSuccess
 
     /** Olaf 12.11.: the name through the API (Emby writes its playlist files itself – never touch those, lesson of 05.10.). */
+    /** Card 5b566a07 (Olaf 26.11.: „odyssee als reihe eintragen“ – in the app, not by hand on the Pi): the book's folder gets the
+     *  tags „Reihe: …“ and „Band: n“ (the same the albums carry), the other tags stay; locked, so no refresh takes them away.
+     *  One item by its id – never a library scan. Only an administrator may change an item (Emby/Jellyfin answer 401/403). */
+    override fun setSeries(bookId: String, name: String?, volume: Int?): Saved = try {
+        val item = get("/Users/$userId/Items/$bookId")
+        fun mine(t: String) = t.startsWith("Reihe: ") || t.startsWith("Band: ")
+        val add = listOfNotNull(name?.trim()?.ifEmpty { null }?.let { "Reihe: $it" }, volume?.takeIf { name != null && it > 0 }?.let { "Band: $it" })
+        val tagItems = item.optJSONArray("TagItems")
+        if (tagItems != null || item.optJSONArray("Tags") == null) {
+            val keep = (0 until (tagItems?.length() ?: 0)).mapNotNull { tagItems?.optJSONObject(it) }.filter { !mine(it.optString("Name")) }
+            item.put("TagItems", org.json.JSONArray(keep + add.map { JSONObject().put("Name", it) }))
+        }
+        item.optJSONArray("Tags")?.let { t -> item.put("Tags", org.json.JSONArray((0 until t.length()).map { t.optString(it) }.filter { !mine(it) } + add)) }
+        val locked = item.optJSONArray("LockedFields") ?: org.json.JSONArray().also { item.put("LockedFields", it) }
+        if ((0 until locked.length()).none { locked.optString(it) == "Tags" }) locked.put("Tags")
+        Http.post("$base/Items/$bookId", item.toString(), headers)
+        Saved.Ok
+    } catch (e: ServerError) {
+        if (e.status == 401 || e.status == 403) Saved.NotAllowed else Saved.Failed
+    } catch (e: Exception) { Saved.Failed }
+
     override fun renamePlaylist(playlistId: String, name: String): Boolean = runCatching {
         val item = get("/Users/$userId/Items/$playlistId")
         item.put("Name", name).put("SortName", name)

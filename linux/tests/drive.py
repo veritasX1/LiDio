@@ -589,6 +589,10 @@ def step(i=0):
             w.push(w.show_series("Testreihe"))
         elif arg == "book":
             w.push(w.show_spoken("buch1", "Das lange Buch", "books"))
+        elif arg == "edit":
+            # Card 5b566a07: „Reihe bearbeiten“ on the book's page.
+            w._spoken_cache = {"books": S.book_order(shows)}
+            w.push(w.show_spoken("buch1", "Das lange Buch", "books")); w._series_dialog(shows[0])
     elif s.startswith("view:"):
         # Card 0ff92dca: „Bücher | Reihen | Autoren“ (0, 1, 2) on the open tab.
         app.spoken.view = int(arg); w._spoken_redraw()

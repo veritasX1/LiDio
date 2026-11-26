@@ -96,6 +96,10 @@ class FakeServer(private val more: List<Pair<Artist, List<Album>>> = emptyList()
     var wantedForTests = false
     /** Card 0ff92dca: „Das Testbuch“ Fantasy + Liebesroman, „Das lange Buch“ Krimi & Thriller. */
     var genresForTests = false
+    /** Card 5b566a07: what „Reihe bearbeiten“ sent, and what the server answers. */
+    val seriesSet = mutableListOf<Triple<String, String?, Int?>>()
+    var seriesAnswer = Saved.Ok
+    override fun setSeries(bookId: String, name: String?, volume: Int?): Saved { seriesSet += Triple(bookId, name, volume); return seriesAnswer }
     override fun setFavoriteItem(kind: ItemKind, id: String, on: Boolean): Boolean = reachable
     override fun setPlayed(track: Track, played: Boolean): Boolean { if (!reachable) return false; heardOnServer[track.id] = played; return true }
     /** Card b9812a3d: false while „offline“, like Emby out of reach. */

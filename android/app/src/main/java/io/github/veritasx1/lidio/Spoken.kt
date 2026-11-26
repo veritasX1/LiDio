@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -479,7 +481,9 @@ fun ShowScreen(state: AppState, server: MusicServer, route: Route.ShowPage) {
         DownloadButton(state, server, s.episodes.map { it.track }, s.title)
         if (route.kind == SpokenKind.Books) TopSymbolButton(Symbol.Ellipsis, tr("Mehr")) { bookMenu = true }
     } } }
-    if (bookMenu && show != null) BookMenu(server, show) { bookMenu = false }
+    var seriesEdit by remember { mutableStateOf(false) }
+    if (bookMenu && show != null) BookMenu(server, show, onEditSeries = { seriesEdit = true }) { bookMenu = false }
+    if (seriesEdit && show != null) SeriesDialog(state, server, show, Spoken.series(load.value.orEmpty()).map { it.first }) { seriesEdit = false }
     // The downloads are spoken word too (not the music's „Geladen“).
     androidx.compose.runtime.LaunchedEffect(show?.id) { show?.let { s -> Spoken.mark(context, s.episodes.map { it.track }, book = route.kind == SpokenKind.Books) } }
     var bookTab by androidx.compose.runtime.saveable.rememberSaveable(route.id) { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -652,11 +656,13 @@ private fun Companions(state: AppState, show: Show) {
 
 /** Card 444f277b: what one does with a book – „Möchte ich hören“ and „Beendet“, like Apple Books' menu. */
 @Composable
-private fun BookMenu(server: MusicServer, show: Show, onClose: () -> Unit) {
+private fun BookMenu(server: MusicServer, show: Show, onEditSeries: (() -> Unit)? = null, onClose: () -> Unit) {
     val context = LocalContext.current
     val wanted = Spoken.isWanted(show)
     val finished = Spoken.isFinished(context, show)
     MenuSheet(show.title, show.author.ifBlank { null }, onClose) {
+        // Card 5b566a07: the series by hand, in the app (Olaf 26.11.: the Odyssee).
+        if (onEditSeries != null) ListRow(tr("Reihe bearbeiten"), separator = true, onClick = { onClose(); onEditSeries() })
         ListRow(if (wanted) tr("Aus „Möchte ich hören“ entfernen") else tr("Zu „Möchte ich hören“ hinzufügen"), separator = true,
             onClick = { Spoken.setWanted(server, show, !wanted); onClose() })
         ListRow(if (finished) tr("Als nicht beendet markieren") else tr("Als beendet markieren"), separator = false,
@@ -680,6 +686,71 @@ private fun SeriesRow(state: AppState, server: MusicServer, name: String, books:
             Label(count, 15f, color = ink.secondary)
         }
         SymbolIcon(Symbol.ChevronRight, ink.tertiary, 14.dp)
+    }
+}
+
+/** Card 5b566a07: „Reihe bearbeiten“ – the series' name (with the series there are as suggestions) and the volume; „Sichern“
+ *  writes the book folder's tags on the server, „Reihe entfernen“ takes them away. Like iOS's alert with text fields. */
+@Composable
+fun SeriesDialog(state: AppState, server: MusicServer, show: Show, known: List<String>, onClose: () -> Unit) {
+    val ink = Ink
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var name by remember { mutableStateOf(show.series ?: "") }
+    var volume by remember { mutableStateOf(show.volume?.toString() ?: "") }
+    var busy by remember { mutableStateOf(false) }
+    fun save(newName: String?, newVolume: Int?) {
+        busy = true
+        scope.launch {
+            val done = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { server.setSeries(show.id, newName, newVolume) }
+            busy = false
+            state.notice = when (done) {
+                Saved.Ok -> if (newName == null) tr("„{book}“ gehört zu keiner Reihe mehr.", "book" to show.title)
+                    else tr("„{book}“ steht jetzt in der Reihe „{series}“.", "book" to show.title, "series" to newName)
+                Saved.NotAllowed -> tr("Reihen kann nur ein Verwalter des Servers ändern.")
+                Saved.Failed -> tr("Die Reihe ließ sich nicht sichern. Ist der Server erreichbar?")
+            }
+            if (done == Saved.Ok) { LoadCache.clear(); state.generation++; onClose() }
+        }
+    }
+    val ok = name.isNotBlank() && !busy
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
+        Column(Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(14.dp)).background(ink.elevated), horizontalAlignment = Alignment.CenterHorizontally) {
+            Label(tr("Reihe bearbeiten"), 17f, 600, modifier = Modifier.padding(top = 18.dp, start = 16.dp, end = 16.dp))
+            Label(show.title, 13f, color = ink.secondary, modifier = Modifier.padding(top = 2.dp, start = 16.dp, end = 16.dp), lines = 2, align = TextAlign.Center)
+            SeriesField(name, tr("Name der Reihe")) { name = it.take(80) }
+            val hints = known.filter { it != name && (name.isBlank() || it.contains(name.trim(), ignoreCase = true)) }.take(6)
+            if (hints.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                hints.forEach { h -> Box(Modifier.clip(RoundedCornerShape(14.dp)).background(ink.fill.copy(alpha = if (ink.dark) 0.5f else 0.25f))
+                    .clickable(role = Role.Button) { name = h }.padding(horizontal = 12.dp, vertical = 5.dp)) { Label(h, 15f, 500) } }
+            }
+            SeriesField(volume, tr("Band"), digits = true) { v -> volume = v.filter { it.isDigit() }.take(3) }
+            Box(Modifier.fillMaxWidth().height(0.5.dp).background(ink.separator))
+            if (show.series != null) {
+                Box(Modifier.fillMaxWidth().height(44.dp).clickable(role = Role.Button, enabled = !busy) { save(null, null) }, contentAlignment = Alignment.Center) {
+                    Label(tr("Reihe entfernen"), 17f, 400, androidx.compose.ui.graphics.Color(0xFFFF3B30)) }
+                Box(Modifier.fillMaxWidth().height(0.5.dp).background(ink.separator))
+            }
+            Row(Modifier.fillMaxWidth().height(44.dp)) {
+                Box(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) { Label(tr("Abbrechen"), 17f, 400, ink.tint) }
+                Box(Modifier.width(0.5.dp).fillMaxHeight().background(ink.separator))
+                Box(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Button, enabled = ok) { save(name.trim(), volume.toIntOrNull()) }, contentAlignment = Alignment.Center) {
+                    Label(tr("Sichern"), 17f, 600, if (ok) ink.tint else ink.tertiary) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeriesField(value: String, hint: String, digits: Boolean = false, onChange: (String) -> Unit) {
+    val ink = Ink
+    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(ink.grouped).padding(10.dp)) {
+        if (value.isEmpty()) Label(hint, 17f, color = ink.tertiary)
+        androidx.compose.foundation.text.BasicTextField(value, onChange, singleLine = true, textStyle = style(17f, color = ink.label),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(ink.tint),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = if (digits) androidx.compose.ui.text.input.KeyboardType.Number
+                else androidx.compose.ui.text.input.KeyboardType.Text, imeAction = androidx.compose.ui.text.input.ImeAction.Next),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint })
     }
 }
 

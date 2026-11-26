@@ -319,6 +319,8 @@ interface MusicServer {
     fun favorites(): List<Track> = emptyList()
     /** Card cfbba4ad (Apple Music, point 7): the ★ on albums, playlists and artists, kept on the server. False where it can't. */
     fun setFavoriteItem(kind: ItemKind, id: String, on: Boolean): Boolean = false
+    /** Card 5b566a07: a book's series by hand – the folder's tags „Reihe: …“, „Band: n“ (null name: none). */
+    fun setSeries(bookId: String, name: String?, volume: Int?): Saved = Saved.Failed
     /** The ids of the favourite albums, playlists and artists – for „Nur Favoriten“ in the Mediathek. Null where the server keeps none. */
     fun favoriteItems(): Set<String>? = null
     /** „Nur Favoriten“ in Alben: the favourite albums in this order (there are few – no pages). */
@@ -376,6 +378,9 @@ enum class ServerKind(val label: String) { Navidrome("Navidrome"), Jellyfin("Jel
     Web(Variant.MUSIC) }
 
 /** [status]: the HTTP status when the server said no (card 7efa5c90: 403 on a playlist is "not yours", not a wrong password). */
+/** Card 5b566a07: how a change on the server went – done, not this user's to make (no admin), or not reached. */
+enum class Saved { Ok, NotAllowed, Failed }
+
 class ServerError(message: String, cause: Throwable? = null, val status: Int = 0) : Exception(message, cause)
 
 /** "3:07" or "1:02:45". */

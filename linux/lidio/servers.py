@@ -491,6 +491,26 @@ class MediaBrowser:
         if entries:
             _request(f"{self.base}/Playlists/{playlist_id}/Items?EntryIds={','.join(entries)}", self._auth(), None, "DELETE")
 
+    def set_series(self, book_id, name, volume):
+        """Card 5b566a07 (Olaf 26.11.: the Odyssee, in the app): the book folder's tags „Reihe: …“, „Band: n“ (name None: none),
+        the other tags stay, „Tags“ locked; one item by its id, never a scan. → "ok", "not allowed" (no administrator) or "failed"."""
+        try:
+            item = self._get(f"/Users/{self.user_id}/Items/{book_id}")
+            mine = lambda t: t.startswith("Reihe: ") or t.startswith("Band: ")
+            add = [f"Reihe: {name.strip()}"] + ([f"Band: {volume}"] if volume else []) if name and name.strip() else []
+            if "TagItems" in item or "Tags" not in item:
+                item["TagItems"] = [t for t in item.get("TagItems") or [] if not mine(t.get("Name", ""))] + [{"Name": t} for t in add]
+            if "Tags" in item:
+                item["Tags"] = [t for t in item.get("Tags") or [] if not mine(t)] + add
+            locked = item.get("LockedFields") or []
+            item["LockedFields"] = locked + ([] if "Tags" in locked else ["Tags"])
+            _request(f"{self.base}/Items/{book_id}", self._auth(), item)
+            return "ok"
+        except ServerError as e:
+            return "not allowed" if e.status in (401, 403) else "failed"
+        except Exception:       # noqa: BLE001
+            return "failed"
+
     def rename_playlist(self, playlist_id, name):
         # Emby writes its own playlist files from the database – only ever change them through the API (lesson of 05.10.2026).
         item = self._get(f"/Users/{self.user_id}/Items/{playlist_id}")
@@ -711,12 +731,15 @@ class MediaBrowser:
             cover = _primary(folder, fallback=False) if folder else None
             cover = cover or next((e.track.cover_id for e in eps if e.track.cover_id), None)
             title = folder.get("Name") or next((j.get("Album") for j in js if j.get("Album")), None) or _("Unbekannt")
-            tags = next((albums[e.track.album_id] for e in eps if e.track.album_id in albums), [])
+            # Card 5b566a07: the folder's own tags (set by hand, „Reihe bearbeiten“) come before the album's.
+            folder_tags = [t.get("Name", "") for t in folder.get("TagItems") or []] + [t for t in folder.get("Tags") or [] if isinstance(t, str)]
+            tags = folder_tags if any(t.startswith("Reihe: ") for t in folder_tags) else \
+                next((albums[e.track.album_id] for e in eps if e.track.album_id in albums), [])
             series, volume = S.series_of(tags)
             wanted = bool((folder.get("UserData") or {}).get("IsFavorite"))
             about = S.plain_text(folder.get("Overview"))
             # Emby keeps no genres on a plain folder – the LiDio-Lader sets them as its tags „Genre: …“ (Emby TagItems, Jellyfin Tags).
-            genres = S.genre_tags([t.get("Name", "") for t in folder.get("TagItems") or []] + [t for t in folder.get("Tags") or [] if isinstance(t, str)])
+            genres = S.genre_tags(folder_tags)
             shows.append(S.Show(fid, title, author, cover, S.order(library.kind, eps), series, volume, wanted, about, genres))
         return sorted(shows, key=lambda s: -s.newest) if library.kind == "podcasts" else S.book_order(shows)
 

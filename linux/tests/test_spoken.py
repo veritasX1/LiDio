@@ -493,6 +493,39 @@ class Collections(unittest.TestCase):
             book = MediaBrowser("emby", "http://test", "u1", "token", "dev").spoken(S.Library("hb", "Hörbücher", "books"))[0]
         self.assertEqual(("Mary Shelley", ["Klassiker", "Horror"]), (book.author, book.genres))
 
+    def test_series_by_hand_on_the_folder(self):
+        """Card 5b566a07: „Reihe bearbeiten“ writes the folder's tags (others stay, Tags locked); 401/403 → only an administrator;
+        the folder's series comes before the album's."""
+        m = MediaBrowser("emby", "http://test", "u1", "token", "dev")
+        sent = []
+        item = {"Id": "f1", "TagItems": [{"Name": "Genre: Science-Fiction"}, {"Name": "Reihe: Alt"}, {"Name": "Band: 9"}], "LockedFields": []}
+
+        def answer(url, headers=None, data=None, method=None, timeout=20):
+            if data is not None:
+                sent.append(data); return None
+            return dict(item)
+        with mock.patch.object(servers, "_request", side_effect=answer):
+            self.assertEqual("ok", m.set_series("f1", "Odyssee", 2))
+            self.assertEqual("ok", m.set_series("f1", None, None))
+        self.assertEqual([{"Name": "Genre: Science-Fiction"}, {"Name": "Reihe: Odyssee"}, {"Name": "Band: 2"}], sent[0]["TagItems"])
+        self.assertEqual(["Tags"], sent[0]["LockedFields"])
+        self.assertEqual([{"Name": "Genre: Science-Fiction"}], sent[1]["TagItems"])
+
+        def refused(url, headers=None, data=None, method=None, timeout=20):
+            if data is not None:
+                raise servers.ServerError("nein", 403)
+            return dict(item)
+        with mock.patch.object(servers, "_request", side_effect=refused):
+            self.assertEqual("not allowed", m.set_series("f1", "Odyssee", 1))
+        views = {"Items": [{"Id": "hb", "Name": "Hörbücher", "CollectionType": "audiobooks"}]}
+        chapters = {"Items": [{"Id": "k1", "Name": "Teil 1", "Album": "2001", "AlbumId": "al", "ParentId": "f1", "Type": "Audio", "Path": "/m/Hörbücher/A/2001/1.mp3"}]}
+        albums = {"Items": [{"Id": "al", "TagItems": [{"Name": "Reihe: Space Odyssey"}, {"Name": "Band: 7"}]}]}
+        folder = {"Items": [{"Id": "f1", "Name": "2001", "Path": "/m/Hörbücher/A/2001", "TagItems": [{"Name": "Reihe: Odyssee"}, {"Name": "Band: 1"}]}]}
+        pick = lambda url, *a, **k: views if "/Views" in url else folder if "Ids=" in url else albums if "MusicAlbum" in url else chapters if "Audio" in url else {"Items": []}
+        with mock.patch.object(servers, "_request", side_effect=pick):
+            book = m.spoken(S.Library("hb", "Hörbücher", "books"))[0]
+        self.assertEqual(("Odyssee", 1), (book.series, book.volume))
+
     def test_search_names_the_book_not_the_chapter(self):
         """Michelle 26.11.: „Frankenstein“ showed the chapter „13 Frankenstein“ – the hit carries the folder's name and picture."""
         mb = MediaBrowser("emby", "http://test", "u1", "token", "dev")

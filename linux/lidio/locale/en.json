@@ -1967,5 +1967,13 @@
   "other": "{genre}, {n} books"
  },
  "Von diesem Autor liegt nichts mehr auf dem Server.": "Nothing by this author is on the server any more.",
- "{genre}, {n} Buch": "{genre}, {n} book"
+ "{genre}, {n} Buch": "{genre}, {n} book",
+ "Reihe bearbeiten": "Edit Series",
+ "Name der Reihe": "Series Name",
+ "Band": "Book",
+ "Reihe entfernen": "Remove Series",
+ "„{book}“ steht jetzt in der Reihe „{series}“.": "“{book}” is now in the series “{series}”.",
+ "„{book}“ gehört zu keiner Reihe mehr.": "“{book}” is no longer in a series.",
+ "Reihen kann nur ein Verwalter des Servers ändern.": "Only an administrator of the server can change series.",
+ "Die Reihe ließ sich nicht sichern. Ist der Server erreichbar?": "The series couldn’t be saved. Is the server reachable?"
 }
