@@ -487,7 +487,8 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
             val tags = episodes.firstNotNullOfOrNull { e -> e.track.albumId?.let { albums[it] } }.orEmpty()
             Show(id, title, author, cover, Spoken.order(library.kind, episodes),
                 series = tags.firstOrNull { it.startsWith("Reihe: ") }?.removePrefix("Reihe: ")?.trim()?.ifEmpty { null },
-                volume = tags.firstOrNull { it.startsWith("Band: ") }?.removePrefix("Band: ")?.trim()?.toIntOrNull())
+                volume = tags.firstOrNull { it.startsWith("Band: ") }?.removePrefix("Band: ")?.trim()?.toIntOrNull(),
+                wanted = folder?.obj("UserData")?.optBoolean("IsFavorite") == true)
         }.let { shows -> if (library.kind == SpokenKind.Podcasts) shows.sortedByDescending { it.newest } else Spoken.bookOrder(shows) }
     }
 

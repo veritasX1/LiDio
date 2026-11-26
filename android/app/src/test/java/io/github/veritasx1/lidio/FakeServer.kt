@@ -78,7 +78,7 @@ class FakeServer(private val more: List<Pair<Artist, List<Album>>> = emptyList()
             Episode(Track("k$n", "Kapitel $n", "Erika Muster", "Das Testbuch", duration = 900, number = n)) },
             series = if (seriesForTests) "Testreihe" else null, volume = if (seriesForTests) 1 else null)) +
             (if (longBook) listOf(Show("b2", "Das lange Buch", "Max Muster", "a3", listOf(Episode(Track("lang", "Das lange Buch", "Max Muster", "Das lange Buch", duration = 47 * 60))),
-                series = if (seriesForTests) "Testreihe" else null, volume = if (seriesForTests) 2 else null)) else emptyList())
+                series = if (seriesForTests) "Testreihe" else null, volume = if (seriesForTests) 2 else null, wanted = wantedForTests)) else emptyList())
     }
     /** Card fa7c0a73: the bookmarks the server keeps (as Emby's DisplayPreferences). */
     val bookmarksOnServer = mutableMapOf<String, String>()
@@ -88,6 +88,9 @@ class FakeServer(private val more: List<Pair<Artist, List<Album>>> = emptyList()
     var longBook = false
     /** Card 444f277b: both books in the series „Testreihe“ (1, 2). */
     var seriesForTests = false
+    /** Card 444f277b: „Das lange Buch“ is on „Möchte ich hören“. */
+    var wantedForTests = false
+    override fun setFavoriteItem(kind: ItemKind, id: String, on: Boolean): Boolean = reachable
     override fun setPlayed(track: Track, played: Boolean): Boolean { if (!reachable) return false; heardOnServer[track.id] = played; return true }
     /** Card b9812a3d: false while „offline“, like Emby out of reach. */
     var reachable = true

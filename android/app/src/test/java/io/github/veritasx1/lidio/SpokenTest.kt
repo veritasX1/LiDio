@@ -48,7 +48,7 @@ class SpokenTest {
         context.getSharedPreferences("lidio-gesprochen", 0).edit().clear().commit()
         context.getSharedPreferences("lidio-gesprochen-offen", 0).edit().clear().commit()
         context.getSharedPreferences("lidio-lesezeichen", 0).edit().clear().commit()
-        Bookmarks.byTrack.clear(); Bookmarks.load(context, "-")
+        Bookmarks.byTrack.clear(); Bookmarks.load(context, "-"); Spoken.wanted.clear()
         SleepTimer.off()
         Spoken.places.clear(); Spoken.heard.clear(); LoadCache.clear()
         java.io.File(context.cacheDir, "gesprochen").deleteRecursively()
@@ -373,5 +373,20 @@ class SpokenTest {
         compose.waitUntil(3000) { compose.onAllNodesWithText("Das lange Buch").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("BAND 1").assertExists(); compose.onNodeWithText("BAND 2").assertExists()
         shot("444-reihe")
+    }
+
+    /** Card 444f277b (Apple Books): „Möchte ich hören“ and „Beendet“ as collections in the tab. */
+    @Test fun wantedAndFinished() {
+        server.longBook = true; server.wantedForTests = true
+        (1..3).forEach { Spoken.keepHeard(context, "k$it", true) }      // „Das Testbuch“ heard to the end
+        val state = state()
+        compose.setContent { LiDioTheme(dark = false) { SpokenScreen(state, server, SpokenKind.Books) } }
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Möchte ich hören").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText("Beendet").onFirst().assertExists()
+        shot("444-sammlungen")
+        val book = server.spoken(SpokenLibrary("hb", "Hörbücher", SpokenKind.Books)).first { it.id == "b2" }
+        assertTrue(Spoken.isWanted(book))
+        Spoken.setWanted(server, book, false)
+        assertFalse(Spoken.isWanted(book))
     }
 }

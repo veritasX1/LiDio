@@ -356,7 +356,9 @@ data class Episode(val track: Track, val played: Boolean = false, val position: 
 /** A podcast show or an audio book: its episodes newest first (podcasts) or chapters in order (books). */
 data class Show(val id: String, val title: String, val author: String, val coverId: String? = null, val episodes: List<Episode> = emptyList(),
                 /** Card 444f277b: the series and the volume (server tags „Reihe: …“, „Band: n“). */
-                val series: String? = null, val volume: Int? = null) {
+                val series: String? = null, val volume: Int? = null,
+                /** Card 444f277b: on „Möchte ich hören“ (the server's favourite mark on the book's folder). */
+                val wanted: Boolean = false) {
     val newest: Long get() = episodes.maxOfOrNull { it.date ?: 0L } ?: 0L
 }
 

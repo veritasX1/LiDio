@@ -243,6 +243,18 @@ object Spoken {
         return day(premiere) ?: day(path?.substringAfterLast('/')) ?: day(created)
     }
 
+    /** Card 444f277b (Apple Books „Möchte ich lesen“): changed on this phone, shown at once – the server's mark follows. */
+    val wanted = mutableStateMapOf<String, Boolean>()
+    fun isWanted(show: Show) = wanted[show.id] ?: show.wanted
+    fun setWanted(server: MusicServer, show: Show, on: Boolean) {
+        wanted[show.id] = on
+        Thread { if (!runCatching { server.setFavoriteItem(ItemKind.Album, show.id, on) }.getOrDefault(false))
+            android.os.Handler(android.os.Looper.getMainLooper()).post { wanted[show.id] = !on } }.start()
+    }
+    /** Beendet: every chapter heard (Apple Books puts a book there by itself at its end, or by hand). */
+    fun isFinished(context: Context, show: Show) = show.episodes.isNotEmpty() && show.episodes.all { isHeard(context, it) }
+    fun setFinished(context: Context, server: MusicServer, show: Show, on: Boolean) = show.episodes.forEach { setHeard(context, server, it, on) }
+
     /** Card 444f277b: books of a series together and in their order, the others by title among them. */
     fun bookOrder(shows: List<Show>): List<Show> = shows.sortedWith(compareBy<Show>({ (it.series ?: it.title).lowercase() }, { it.volume ?: 0 }, { it.title.lowercase() }))
     /** The series and how many books each, by name. */
@@ -298,13 +310,13 @@ object SpokenDisk : DiskCache<List<Show>> {
         JSONArray(file(context, key).readText()).objects().map { s ->
             Show(s.getString("id"), s.optString("title"), s.optString("author"), s.str("cover"), s.getJSONArray("episodes").objects().map { e ->
                 Episode(Index.decode(e.getJSONObject("track")), e.optBoolean("played"), e.optLong("position"), e.optLong("date", -1L).takeIf { it >= 0 })
-            }, s.str("series"), s.optInt("volume", -1).takeIf { it >= 0 })
+            }, s.str("series"), s.optInt("volume", -1).takeIf { it >= 0 }, s.optBoolean("wanted"))
         }
     }.getOrNull()
     override fun write(context: Context, key: String, value: List<Show>) {
         runCatching {
             file(context, key).writeText(JSONArray(value.map { s -> JSONObject().put("id", s.id).put("title", s.title).put("author", s.author)
-                .put("series", s.series).put("volume", s.volume ?: -1)
+                .put("series", s.series).put("volume", s.volume ?: -1).put("wanted", s.wanted)
                 .put("cover", s.coverId).put("episodes", JSONArray(s.episodes.map { e ->
                     JSONObject().put("track", Index.encode(e.track).put("path", e.track.path)).put("played", e.played)
                         .put("position", e.position).put("date", e.date ?: -1L) })) }).toString())
@@ -345,6 +357,12 @@ fun SpokenScreen(state: AppState, server: MusicServer, kind: SpokenKind) {
                     EpisodeRow(state, server, show, i, e, kind, showName = true)
                 } else items(begun.distinctBy { it.first.id }, key = { "w" + it.first.id }) { (show, i, _) -> BookRow(state, server, show, i) }
             }
+            // Card 444f277b (Apple Books „Möchte ich lesen“): what one wants to hear next, not begun yet.
+            val wantedBooks = if (podcasts) emptyList() else shows.filter { Spoken.isWanted(it) && !Spoken.isFinished(context, it) }
+            if (wantedBooks.isNotEmpty()) {
+                item { SectionHeader(tr("Möchte ich hören")) }
+                items(wantedBooks, key = { "m" + it.id }) { show -> BookRow(state, server, show, Spoken.next(context, show) ?: 0) }
+            }
             // Card 444f277b (Apple Books „Reihen“): each series once, its books in order behind a tap.
             val series = if (podcasts) emptyList() else Spoken.series(shows)
             if (series.isNotEmpty()) {
@@ -358,6 +376,12 @@ fun SpokenScreen(state: AppState, server: MusicServer, kind: SpokenKind) {
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
+            // Card 444f277b (Apple Books „Beendet“): the books heard to the end, at the bottom.
+            val finished = if (podcasts) emptyList() else shows.filter { Spoken.isFinished(context, it) }
+            if (finished.isNotEmpty()) {
+                item { SectionHeader(tr("Beendet")) }
+                items(finished, key = { "f" + it.id }) { show -> BookRow(state, server, show, 0) }
+            }
             if (podcasts) {
                 val newest = shows.flatMap { s -> s.episodes.mapIndexed { i, e -> Triple(s, i, e) } }.sortedByDescending { it.third.date ?: 0L }.take(20)
                 item { SectionHeader(tr("Neueste Folgen")) }
@@ -369,6 +393,7 @@ fun SpokenScreen(state: AppState, server: MusicServer, kind: SpokenKind) {
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun ShowTile(state: AppState, server: MusicServer, show: Show, kind: SpokenKind) {
     val context = LocalContext.current
     val open = show.episodes.count { !Spoken.isHeard(context, it) }
@@ -376,7 +401,10 @@ private fun ShowTile(state: AppState, server: MusicServer, show: Show, kind: Spo
     val line = if (kind == SpokenKind.Podcasts) (if (open > 0) tr("{n} ungespielt", "n" to open) else tr("Alles gehört"))
         else Spoken.progressText(context, show)
     val (heard, total) = if (kind == SpokenKind.Books) Spoken.progress(context, show) else 0L to 0L
-    Column(Modifier.clickable(role = Role.Button) { state.open(Route.ShowPage(show.id, show.title, kind)) }
+    var menu by remember { mutableStateOf(false) }
+    if (menu && kind == SpokenKind.Books) BookMenu(server, show) { menu = false }
+    Column(Modifier.combinedClickable(role = Role.Button, onClick = { state.open(Route.ShowPage(show.id, show.title, kind)) },
+            onLongClick = if (kind == SpokenKind.Books) ({ menu = true }) else null, onLongClickLabel = tr("Mehr"))
         .semantics(mergeDescendants = true) { contentDescription = "${show.title}, $line" }) {
         Cover(show.coverId?.let { server.cover(it, 400) } ?: show.episodes.firstOrNull()?.let { server.cover(it.track, 400) },
             Modifier.fillMaxWidth().aspectRatio(1f), 10.dp)
@@ -396,7 +424,12 @@ fun ShowScreen(state: AppState, server: MusicServer, route: Route.ShowPage) {
     val context = LocalContext.current
     val (load, retry) = rememberShows(state, server, route.kind)
     val show = load.value?.firstOrNull { it.id == route.id }
-    val trailing: (@Composable () -> Unit)? = show?.let { s -> { TopGroup { DownloadButton(state, server, s.episodes.map { it.track }, s.title) } } }
+    var bookMenu by remember { mutableStateOf(false) }
+    val trailing: (@Composable () -> Unit)? = show?.let { s -> { TopGroup {
+        DownloadButton(state, server, s.episodes.map { it.track }, s.title)
+        if (route.kind == SpokenKind.Books) TopSymbolButton(Symbol.Ellipsis, tr("Mehr")) { bookMenu = true }
+    } } }
+    if (bookMenu && show != null) BookMenu(server, show) { bookMenu = false }
     // The downloads are spoken word too (not the music's „Geladen“).
     androidx.compose.runtime.LaunchedEffect(show?.id) { show?.let { s -> Spoken.mark(context, s.episodes.map { it.track }, book = route.kind == SpokenKind.Books) } }
     var bookTab by androidx.compose.runtime.saveable.rememberSaveable(route.id) { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -501,6 +534,20 @@ private fun BookContents(state: AppState, server: MusicServer, show: Show, e: Ep
             }
             Box(Modifier.fillMaxWidth().padding(start = 38.dp).height(0.5.dp).background(ink.separator))
         }
+    }
+}
+
+/** Card 444f277b: what one does with a book – „Möchte ich hören“ and „Beendet“, like Apple Books' menu. */
+@Composable
+private fun BookMenu(server: MusicServer, show: Show, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val wanted = Spoken.isWanted(show)
+    val finished = Spoken.isFinished(context, show)
+    MenuSheet(show.title, show.author.ifBlank { null }, onClose) {
+        ListRow(if (wanted) tr("Aus „Möchte ich hören“ entfernen") else tr("Zu „Möchte ich hören“ hinzufügen"), separator = true,
+            onClick = { Spoken.setWanted(server, show, !wanted); onClose() })
+        ListRow(if (finished) tr("Als nicht beendet markieren") else tr("Als beendet markieren"), separator = false,
+            onClick = { Spoken.setFinished(context, server, show, !finished); onClose() })
     }
 }
 
