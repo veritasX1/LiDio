@@ -130,6 +130,19 @@ object Uploads {
         message = null
     }
 
+    /** Card 9ce60f07 (Olaf 26.11.): the name taken from a file ("And Love Said No... CD 1 TRACK 16 (320)") – without its
+     *  number in front, without "CD 1", "Track 16", "(320)" or "[FLAC]" at the end; it becomes the playlist's name, too. */
+    fun batchName(file: String): String {
+        var t = file.substringBeforeLast('.').ifEmpty { file }.replace('_', ' ').replace(Regex("""\s+"""), " ").trim()
+        // "01 - Titel", "01. Titel", "01 Titel" – but "2Pac" and "1999" stay.
+        t = t.replace(Regex("""^\d{1,3}(\s*[.\-_)]\s*|\s+)(?=\S)"""), "")
+        // Only technical bits go ("(320)", "[FLAC]", "24bit"), "(Deluxe Edition)" stays.
+        val tech = """(\d{2,4}\s*(kbps|kbit/?s|k)?|flac|mp3|aac|ogg|opus|wav|alac|m4a|v0|v2|vbr|cbr|hi-?res|web|\d+\s*bit[^()\[\]]*|\d+(\.\d)?\s*khz)"""
+        val tail = Regex("""(?i)(\s*[-–—,·|]?\s*(\(\s*$tech\s*\)|\[\s*$tech\s*\]|(cd|disc|disk)\s*\d+|(track|titel|tr\.?)\s*\d+|\d{2,4}\s*kbps))+\s*$""")
+        val cut = t.replace(tail, "").trim(' ', '-', '–', '—', ',', '·', '|')
+        return (cut.ifBlank { t }).take(80).trim()
+    }
+
     fun start(context: Context, state: AppState, batch: String) {
         val account = state.account ?: return
         if (running || items.isEmpty() || batch.isBlank()) return
@@ -138,6 +151,7 @@ object Uploads {
             val error = withContext(Dispatchers.IO) {
                 runCatching {
                     if (!Lader.available(account, state.address)) throw ServerError(tr("Braucht den LiDio-Lader auf dem Server."))
+                    Lader.checkUpload(account, state.address, batch.trim())
                     val several = items.count { it.name.endsWith(".zip", ignoreCase = true) } > 1
                     // Card 14927785: one file that does not go through does not stop the others; the failed ones stay in the list.
                     val failed = mutableListOf<String>()
@@ -191,7 +205,7 @@ fun UploadScreen(state: AppState, server: MusicServer) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         Uploads.add(context, uris)
         // A ZIP or the first file names the batch, when no name is given yet.
-        if (name.isBlank()) Uploads.items.firstOrNull()?.name?.substringBeforeLast('.')?.replace(Regex("""^\d+[\s.\-_]*"""), "")?.let { name = it }
+        if (name.isBlank()) Uploads.items.firstOrNull()?.name?.let { name = Uploads.batchName(it) }
     }
     val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         tree ?: return@rememberLauncherForActivityResult

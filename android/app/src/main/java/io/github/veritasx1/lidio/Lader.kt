@@ -28,6 +28,7 @@ object Lader {
         "Nicht angemeldet." to { tr("Nicht angemeldet.") },
         "Nur Musikdateien, Cover-Bilder oder ZIP." to { tr("Nur Musikdateien, Cover-Bilder oder ZIP.") },
         "Stapel oder Name fehlt." to { tr("Stapel oder Name fehlt.") },
+        "Bitte einen Namen für die Sammlung eingeben." to { tr("Bitte einen Namen für die Sammlung eingeben.") },
         "Titel fehlt." to { tr("Titel fehlt.") },
         "Übertragung abgebrochen." to { tr("Übertragung abgebrochen.") },
         "Emby antwortet gerade nicht – wartet …" to { tr("Emby antwortet gerade nicht – wartet …") }
@@ -158,6 +159,21 @@ object Lader {
     /** Set by the app at start, so every job handed over is followed (card 7817570f). */
     @Volatile var app: Context? = null
 
+
+    /** Card 9ce60f07 (Olaf 26.11.): login and name are checked before the first byte – a refusal in the middle of a file
+     *  reached the app only as "Verbindung zum Server abgebrochen". A Lader from before (404) is not asked. Blocking. */
+    fun checkUpload(account: Account, address: String, batch: String) {
+        val b = base(account, address) ?: throw ServerError(tr("Nur mit Emby oder Jellyfin."))
+        val c = URL("$b/hochladen/pruefen?batch=${Http.encode(batch)}").openConnection() as HttpURLConnection
+        c.connectTimeout = 5000; c.readTimeout = 15000
+        c.setRequestProperty("X-Emby-Token", account.secret); c.setRequestProperty("X-LiDio-User", account.userId)
+        try {
+            val code = c.responseCode
+            if (code == 404 || code in 200..299) return
+            throw ServerError(runCatching { JSONObject(c.errorStream.bufferedReader().readText()).optString("error").ifEmpty { null } }.getOrNull()
+                ?.let(::localize) ?: tr("Lader: Fehler {responseCode}", "responseCode" to code))
+        } finally { c.disconnect() }
+    }
 
     /** Card e1f44cfb: one file (a song, a cover picture or a ZIP) into the shared upload folder "Hochgeladen/<batch>" on the
      *  server – streamed, with progress 0..1. Blocking. */

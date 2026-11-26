@@ -93,4 +93,18 @@ class UploadTest {
         switch.performClick()
         assertEquals(ToggleableState.On, switch.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState))
     }
+
+    /** Card 9ce60f07 (Olaf 26.11.): the name taken from the first file loses its number, "CD 1 TRACK 16" and "(320)". */
+    @Test fun batchNameFromFile() {
+        assertEquals("And Love Said No...", Uploads.batchName("And Love Said No... CD 1 TRACK 16 (320).mp3"))
+        assertEquals("Razorblade Romance", Uploads.batchName("Razorblade Romance CD 1 TRACK 12 (320).mp3"))
+        assertEquals("HIM - Sigillum Diaboli", Uploads.batchName("01 - HIM - Sigillum Diaboli.mp3"))
+        assertEquals("Greatest Hits", Uploads.batchName("Greatest Hits [FLAC].zip"))
+        assertEquals("Best Of", Uploads.batchName("Best Of [24bit 96kHz].zip"))
+        assertEquals("Album (Deluxe Edition)", Uploads.batchName("Album (Deluxe Edition).zip"))
+        assertEquals("Song (Live)", Uploads.batchName("07. Song (Live).flac"))
+        assertEquals("2Pac - Changes", Uploads.batchName("2Pac - Changes.mp3"))
+        assertEquals("1999", Uploads.batchName("1999.mp3"))
+        assertEquals("(320)", Uploads.batchName("(320).mp3"))
+    }
 }
