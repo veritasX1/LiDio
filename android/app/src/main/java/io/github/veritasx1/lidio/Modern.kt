@@ -426,9 +426,12 @@ private fun MiniCapsule(state: AppState, server: MusicServer, track: Track, p: F
 private fun ModernTab(state: AppState, tab: Tab, modifier: Modifier) {
     val ink = Ink
     val on = tab == state.tab
+    // Card 3110c2da: labels at their own size; with a large font, holding a tab shows it big (Large Content Viewer).
+    var large by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (large) LargeContent(tab.symbol, tab.label)
     Column(modifier.height(54.dp).clip(RoundedCornerShape(27.dp))
         .background(if (on) (if (ink.dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.06f)) else Color.Transparent)
-        .clickable(role = Role.Tab) { select(state, tab) }.semantics { contentDescription = tab.label },
+        .tabItem(tab.label, on, { large = it }) { select(state, tab) },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         // Michelle 11.11. (e10b7a49): the chosen tab's red on the light glass's selection had 2.2:1 – on light glass a deeper red
         // (#B8003A, about 5:1 on light grey), on dark glass LiDio's own (13.6:1 measured).
@@ -436,7 +439,7 @@ private fun ModernTab(state: AppState, tab: Tab, modifier: Modifier) {
         val chosen = LocalGlassMix.current.let { m -> if (m < 0f) (if (ink.dark) Color(0xFFFFA3B5) else Color(0xFFB8003A))
             else androidx.compose.ui.graphics.lerp(Color(0xFFB8003A), Color(0xFFFFA3B5), m) }
         SymbolIcon(tab.symbol, if (on) chosen else ink.label, 24.dp, filled = on)
-        Label(tab.label, 10f, 600, if (on) chosen else ink.label, Modifier.padding(top = 2.dp))
+        UnscaledText { Label(tab.label, 10f, 600, if (on) chosen else ink.label, Modifier.padding(top = 2.dp)) }
     }
 }
 

@@ -628,16 +628,19 @@ private fun TabBar(state: AppState) {
     Column(Modifier.fillMaxWidth().background(ink.bar)) {
         Box(Modifier.fillMaxWidth().height(0.5.dp).background(ink.separator))
         Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).height(54.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            var large by remember { mutableStateOf<Tab?>(null) }
             state.tabs().forEach { tab ->
                 val on = tab == state.tab
-                Column(Modifier.weight(1f).tourAnchor(tab.anchor).clickable(role = Role.Tab) {
+                // Card 3110c2da: labels at their own size; with a large font, holding a tab shows it big (Large Content Viewer).
+                Column(Modifier.weight(1f).tourAnchor(tab.anchor).tabItem(tab.label, on, { large = if (it) tab else null }) {
                     // Tapping the tab you're on goes back to its start (iOS).
                     if (on) state.stacks.remove(tab) else state.tab = tab
-                }.padding(top = 6.dp).semantics { contentDescription = tab.label }, horizontalAlignment = Alignment.CenterHorizontally) {
+                }.padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     SymbolIcon(tab.symbol, if (on) ink.tint else ink.secondary, 26.dp, filled = on)
-                    Label(tab.label, 10f, 600, if (on) ink.tint else ink.secondary, Modifier.padding(top = 2.dp))
+                    UnscaledText { Label(tab.label, 10f, 600, if (on) ink.tint else ink.secondary, Modifier.padding(top = 2.dp)) }
                 }
             }
+            large?.let { LargeContent(it.symbol, it.label) }
         }
     }
 }

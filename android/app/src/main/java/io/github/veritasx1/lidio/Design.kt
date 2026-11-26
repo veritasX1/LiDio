@@ -59,6 +59,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.composed
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.layout.widthIn
 
 /** Apple's system colours (iOS), light and dark – LiDio's tint is systemPink, the colour of music on the iPhone. */
 data class Palette(
@@ -356,5 +362,42 @@ fun EmptyState(symbol: Symbol, title: String, text: String, modifier: Modifier =
         Label(title, 22f, 700, Ink.label, Modifier.padding(top = 14.dp), lines = 2, align = androidx.compose.ui.text.style.TextAlign.Center)
         Label(text, 15f, color = Ink.secondary, modifier = Modifier.padding(top = 6.dp), lines = 4,
             align = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+/** Card 3110c2da (Michelle, 200 %: „Media..“, „Podca..“): a tab bar's labels keep their size whatever the system's font size
+ *  (as on iOS); the large content viewer below shows them big instead. */
+@Composable
+fun UnscaledText(content: @Composable () -> Unit) {
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, 1f), content = content)
+}
+
+/** Card 3110c2da: a tab – a tap chooses it; with a large system font (from 130 %) holding it shows its symbol and name big in
+ *  the middle of the screen until let go (iOS' Large Content Viewer). TalkBack hears a tab with its name, chosen or not. */
+fun Modifier.tabItem(label: String, chosen: Boolean, onLarge: (Boolean) -> Unit, onSelect: () -> Unit): Modifier = composed {
+    val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
+    val select by androidx.compose.runtime.rememberUpdatedState(onSelect)
+    this.pointerInput(large) {
+        androidx.compose.foundation.gestures.detectTapGestures(
+            onPress = { tryAwaitRelease(); onLarge(false) },
+            onLongPress = { if (large) onLarge(true) },
+            onTap = { select() })
+    }.semantics(mergeDescendants = true) {
+        role = Role.Tab; selected = chosen; contentDescription = label
+        onClick(label = label) { select(); true }
+    }
+}
+
+/** Card 3110c2da: the large content viewer – symbol and name, big, in a rounded panel in the middle of the screen. */
+@Composable
+fun LargeContent(symbol: Symbol, label: String) {
+    val ink = Ink
+    androidx.compose.ui.window.Popup(alignment = Alignment.Center) {
+        Column(Modifier.clip(RoundedCornerShape(20.dp)).background(if (ink.dark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)).padding(28.dp)
+            .widthIn(min = 180.dp).clearAndSetSemantics { }, horizontalAlignment = Alignment.CenterHorizontally) {
+            SymbolIcon(symbol, ink.label, 64.dp)
+            Label(label, 20f, 600, ink.label, Modifier.padding(top = 10.dp), lines = 2, align = androidx.compose.ui.text.style.TextAlign.Center)
+        }
     }
 }
