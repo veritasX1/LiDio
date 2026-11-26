@@ -379,7 +379,7 @@ fun Modifier.tabItem(label: String, chosen: Boolean, onLarge: (Boolean) -> Unit,
     val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
     val select by androidx.compose.runtime.rememberUpdatedState(onSelect)
     this.pointerInput(large) {
-        androidx.compose.foundation.gestures.detectTapGestures(
+        detectTapGestures(
             onPress = { tryAwaitRelease(); onLarge(false) },
             onLongPress = { if (large) onLarge(true) },
             onTap = { select() })
