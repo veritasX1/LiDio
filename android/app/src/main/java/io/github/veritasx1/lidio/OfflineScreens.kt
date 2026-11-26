@@ -201,6 +201,16 @@ fun OfflineSettings(state: AppState) {
             Label(tr("12 s"), 13f, color = ink.secondary)
             Label("${state.playback.crossfadeSeconds} s", 15f, modifier = Modifier.padding(start = 10.dp).widthIn(min = 34.dp))
         }
+        // Card 444f277b (Apple: Einstellungen → Bücher „Vorspulen/Zurückspulen“): how far ⟲ / ⟳ jump in audio books and podcasts.
+        for (forward in listOf(false, true)) {
+            Label(if (forward) tr("Vorspringen") else tr("Zurückspringen"), 17f, modifier = Modifier.padding(start = 16.dp, top = 10.dp))
+            Label(tr("Bei Hörbüchern und Podcasts"), 13f, color = ink.secondary, modifier = Modifier.padding(start = 16.dp))
+            Segmented(Settings.SKIPS.map { tr("{n} s", "n" to it) },
+                Settings.SKIPS.indexOf(if (forward) state.playback.skipForward else state.playback.skipBack).coerceAtLeast(0),
+                Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { i ->
+                if (forward) state.playback.changeSkip(forward = Settings.SKIPS[i]) else state.playback.changeSkip(back = Settings.SKIPS[i]) }
+            Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(0.5.dp).background(ink.separator))
+        }
         ListRow(tr("Autoplay"), tr("Am Ende der Warteschlange geht es mit ähnlicher Musik weiter"), height = 60.dp,
             trailing = { IosSwitch(autoplay, tr("Autoplay")) { autoplay = it; if (it != state.playback.autoplay) state.playback.toggleAutoplay() } })
         // Card 437eb092 (Olaf 14.10.): the volume past 100 % – off from the start, a word of caution before it goes on.

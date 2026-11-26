@@ -116,6 +116,13 @@ class Settings(private val context: Context) {
     var treble: Int
         get() = prefs.getInt("hoehen", 0).coerceIn(0, 3)
         set(value) { prefs.edit().putInt("hoehen", value.coerceIn(0, 3)).apply() }
+    /** Card 444f277b (Apple: Einstellungen → Bücher): how far ⟲ / ⟳ jump in podcasts and audio books – 10, 15, 30, 45 or 60 s. */
+    var skipBack: Int
+        get() = prefs.getInt("sprungZurueck", 15).let { if (it in SKIPS) it else 15 }
+        set(value) { prefs.edit().putInt("sprungZurueck", value).apply() }
+    var skipForward: Int
+        get() = prefs.getInt("sprungVor", 15).let { if (it in SKIPS) it else 15 }
+        set(value) { prefs.edit().putInt("sprungVor", value).apply() }
     /** Card c16e4957: the speed of podcasts and audio books, apart from the music's (Apple Podcasts keeps its own). */
     var spokenSpeed: Float
         get() = prefs.getFloat("gesprochenTempo", 1f).coerceIn(0.5f, 2f)
@@ -138,6 +145,7 @@ class Settings(private val context: Context) {
     fun bitrate(): Int = if (unmetered()) wifiBitrate else mobileBitrate
 
     companion object {
+        val SKIPS = listOf(10, 15, 30, 45, 60)
         /** 300 % ≈ +9.5 dB (Olaf 14.10.: 200 % felt like less – +6 dB sounds only about 1.5 times as loud). */
         const val BOOST_MAX = 3f
         val BITRATES = listOf(0, 320, 256, 192, 128)

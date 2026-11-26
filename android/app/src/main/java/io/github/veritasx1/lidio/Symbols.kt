@@ -87,18 +87,7 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
             shape { m(5.6f, 10.8f); q(5.6f, 17.6f, 12f, 17.6f); q(18.4f, 17.6f, 18.4f, 10.8f); m(12f, 17.6f); l(12f, 21f); m(8.6f, 21f); l(15.4f, 21f) }
         }
         // "photo" (Michelle 12.11.: „Bild wählen …“ read like Copy with the two squares): a frame, a hill and a sun.
-        Symbol.GoBackward15, Symbol.GoForward15 -> {
-            // A ring open at the top, its arrowhead there pointing the way, „15“ inside.
-            val back = symbol == Symbol.GoBackward15
-            drawArc(color, if (back) -90f else -90f, if (back) 310f else -310f, false, p(3.5f, 4.5f), Size(17f * u, 17f * u), style = stroke)
-            if (back) triangle(8.6f, 4.5f, 12.4f, 2.2f, 12.4f, 6.8f) else triangle(15.4f, 4.5f, 11.6f, 2.2f, 11.6f, 6.8f)
-            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = android.graphics.Color.argb((color.alpha * 255).toInt(), (color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt())
-                textSize = 8.2f * u; textAlign = android.graphics.Paint.Align.CENTER
-                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
-            }
-            drawContext.canvas.nativeCanvas.drawText("15", 12f * u, 16f * u, paint)
-        }
+        Symbol.GoBackward15, Symbol.GoForward15 -> drawJump(symbol == Symbol.GoBackward15, 15, color, weight)
         Symbol.Chapters -> for (y in listOf(6f, 12f, 18f)) {
             drawCircle(color, 1.4f * u, p(4.5f, y))
             shape { m(9f, y); l(21f, y) }
@@ -256,4 +245,27 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
             shape { m(12f, 7f); l(12f, 13f) }; drawCircle(color, 1.2f * u, p(12f, 16.6f))
         }
     }
+}
+
+/** Card c16e4957/444f277b (SF gobackward.N / goforward.N): a ring open at the top, its arrowhead there pointing the way, the seconds inside. */
+fun DrawScope.drawJump(back: Boolean, seconds: Int, color: Color, weight: Float = 1.8f) {
+    val u = size.minDimension / 24f
+    val stroke = Stroke(width = weight * u, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    fun tri(x0: Float, y0: Float, x1: Float, y1: Float, x2: Float, y2: Float) {
+        val path = Path().apply { moveTo(x0 * u, y0 * u); lineTo(x1 * u, y1 * u); lineTo(x2 * u, y2 * u); close() }
+        drawPath(path, color, style = Fill); drawPath(path, color, style = Stroke(1.6f * u, join = StrokeJoin.Round))
+    }
+    drawArc(color, -90f, if (back) 310f else -310f, false, Offset(3.5f * u, 4.5f * u), Size(17f * u, 17f * u), style = stroke)
+    if (back) tri(8.6f, 4.5f, 12.4f, 2.2f, 12.4f, 6.8f) else tri(15.4f, 4.5f, 11.6f, 2.2f, 11.6f, 6.8f)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = android.graphics.Color.argb((color.alpha * 255).toInt(), (color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt())
+        textSize = 8.2f * u; textAlign = android.graphics.Paint.Align.CENTER
+        typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+    }
+    drawContext.canvas.nativeCanvas.drawText("$seconds", 12f * u, 16f * u, paint)
+}
+
+@Composable
+fun JumpIcon(back: Boolean, seconds: Int, color: Color, size: Dp, weight: Float = 1.8f, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(size)) { drawJump(back, seconds, color, weight) }
 }

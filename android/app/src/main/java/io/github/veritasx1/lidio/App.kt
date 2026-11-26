@@ -658,10 +658,10 @@ private fun MiniPlayer(state: AppState, server: MusicServer) {
         }
         }
         // Card c16e4957: a podcast episode or audio book jumps 15 s ahead, like Apple Podcasts' mini player.
-        val ahead = if (playback.spoken) tr("15 Sekunden vor") else tr("Nächster Titel")
-        Box(Modifier.size(40.dp).clickable(role = Role.Button, onClickLabel = ahead) { if (playback.spoken) playback.skip(SKIP_MS) else playback.next() }
+        val ahead = if (playback.spoken) tr("{n} Sekunden vor", "n" to playback.skipForward) else tr("Nächster Titel")
+        Box(Modifier.size(40.dp).clickable(role = Role.Button, onClickLabel = ahead) { if (playback.spoken) playback.jump(true) else playback.next() }
             .semantics { contentDescription = ahead }, contentAlignment = Alignment.Center) {
-            SymbolIcon(if (playback.spoken) Symbol.GoForward15 else Symbol.Forward, ink.label, 24.dp)
+            if (playback.spoken) JumpIcon(false, playback.skipForward, ink.label, 24.dp) else SymbolIcon(Symbol.Forward, ink.label, 24.dp)
         }
         Spacer(Modifier.width(2.dp))
     }

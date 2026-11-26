@@ -339,4 +339,22 @@ class SpokenTest {
         compose.onNodeWithText("31:00 · Teil 3").assertExists()
         shot("fa7-lesezeichen")
     }
+
+    /** Card 444f277b (Apple: Einstellungen → Bücher): the jump is set apart for back and ahead, 10–60 s. */
+    @Test fun jumpAsSet() {
+        val state = state()
+        try {
+            state.playback.changeSkip(back = 30, forward = 45)
+            assertEquals(30, Settings(context).skipBack); assertEquals(45, Settings(context).skipForward)
+            val episode = server.spoken(SpokenLibrary("p", "Podcasts", SpokenKind.Podcasts)).first().episodes.first().track
+            Spoken.mark(context, listOf(episode))
+            state.playback.preview(episode, listOf(episode))
+            state.nowPlaying = true
+            compose.setContent { LiDioTheme(dark = true) { LiDioApp(state) } }
+            compose.waitForIdle()
+            compose.onAllNodesWithContentDescription("30 Sekunden zurück").onFirst().assertExists()
+            compose.onAllNodesWithContentDescription("45 Sekunden vor").onFirst().assertExists()
+            shot("444-sprung-30-45")
+        } finally { state.playback.changeSkip(back = 15, forward = 15) }
+    }
 }

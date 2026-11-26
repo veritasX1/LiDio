@@ -87,10 +87,19 @@ class PlaybackService : MediaSessionService() {
         // Card c16e4957: with a podcast episode or audio book, „next“/„previous“ from outside the app (notification, lock screen,
         // headphones, car) jump 15 s like Apple Podcasts; the lock screen shows ⟲15 / 15⟳ instead of ⏮ / ⏭. Music as before.
         fun spoken() = player.currentMediaItem?.mediaId?.let { Spoken.isSpoken(this, it) } == true
+        // Card 444f277b: as far as set (10–60 s), read at each press – the settings may change while the service runs.
+        val settings = Settings(this)
         val shown = object : androidx.media3.common.ForwardingPlayer(player) {
-            override fun seekToNext() { if (spoken()) player.seekForward() else super.seekToNext() }
-            override fun seekToPrevious() { if (spoken()) player.seekBack() else super.seekToPrevious() }
+            private fun by(ms: Long) { val end = player.duration.takeIf { it > 0 }?.let { (it - 500).coerceAtLeast(0) } ?: Long.MAX_VALUE
+                player.seekTo((player.currentPosition + ms).coerceIn(0L, end)) }
+            override fun seekForward() = by(settings.skipForward * 1000L)
+            override fun seekBack() = by(-settings.skipBack * 1000L)
+            override fun getSeekForwardIncrement() = settings.skipForward * 1000L
+            override fun getSeekBackIncrement() = settings.skipBack * 1000L
+            override fun seekToNext() { if (spoken()) seekForward() else super.seekToNext() }
+            override fun seekToPrevious() { if (spoken()) seekBack() else super.seekToPrevious() }
         }
+        jump = { forward -> if (forward) shown.seekForward() else shown.seekBack() }
         SleepTimer.player = player
         session = MediaSession.Builder(this, shown).setSessionActivity(open).setCallback(object : MediaSession.Callback {
             // Michelle 26.11. (c16e4957): with one episode in the queue there is no „next“ – the session dropped the headphones'
@@ -104,7 +113,7 @@ class PlaybackService : MediaSessionService() {
                     android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> false
                     else -> return false
                 }
-                if (key.action == android.view.KeyEvent.ACTION_DOWN && key.repeatCount == 0) { if (forward) player.seekForward() else player.seekBack() }
+                if (key.action == android.view.KeyEvent.ACTION_DOWN && key.repeatCount == 0) jump(forward)
                 return true
             }
             override fun onPlaybackResumption(mediaSession: MediaSession, controller: MediaSession.ControllerInfo) =
@@ -129,6 +138,7 @@ class PlaybackService : MediaSessionService() {
                 else { Resume.save(this@PlaybackService, player); Loudness.save(this@PlaybackService)   // paused: the place to come back to
                     Spoken.paused(this@PlaybackService, player.currentMediaItem, player.currentPosition)
                     SleepTimer.paused(player) }
+                buttons(spoken())     // the jump may have been set anew meanwhile
             }
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                 // Card b9812a3d: the episode before ran to its end by itself – heard.
@@ -143,19 +153,23 @@ class PlaybackService : MediaSessionService() {
         buttons(spoken())
     }
 
-    private var spokenButtons: Boolean? = null
-    /** The lock screen's buttons beside play: ⟲15 / 15⟳ for spoken word, the default ⏮ / ⏭ for music. */
+    private var jump: (Boolean) -> Unit = {}
+    private var spokenButtons: Triple<Boolean, Int, Int>? = null
+    /** The lock screen's buttons beside play: ⟲N / N⟳ for spoken word (as far as set), the default ⏮ / ⏭ for music. */
     private fun buttons(spoken: Boolean) {
-        if (spokenButtons == spoken) return
-        spokenButtons = spoken
+        val settings = Settings(this)
+        val now = Triple(spoken, settings.skipBack, settings.skipForward)
+        if (spokenButtons == now) return
+        spokenButtons = now
         val s = session ?: return
+        val C = androidx.media3.session.CommandButton
+        val back = when (now.second) { 10 -> C.ICON_SKIP_BACK_10; 15 -> C.ICON_SKIP_BACK_15; 30 -> C.ICON_SKIP_BACK_30; else -> C.ICON_SKIP_BACK }
+        val ahead = when (now.third) { 10 -> C.ICON_SKIP_FORWARD_10; 15 -> C.ICON_SKIP_FORWARD_15; 30 -> C.ICON_SKIP_FORWARD_30; else -> C.ICON_SKIP_FORWARD }
         s.setMediaButtonPreferences(if (!spoken) emptyList() else listOf(
-            androidx.media3.session.CommandButton.Builder(androidx.media3.session.CommandButton.ICON_SKIP_BACK_15)
-                .setPlayerCommand(Player.COMMAND_SEEK_BACK).setDisplayName(tr("15 Sekunden zurück"))
-                .setSlots(androidx.media3.session.CommandButton.SLOT_BACK).build(),
-            androidx.media3.session.CommandButton.Builder(androidx.media3.session.CommandButton.ICON_SKIP_FORWARD_15)
-                .setPlayerCommand(Player.COMMAND_SEEK_FORWARD).setDisplayName(tr("15 Sekunden vor"))
-                .setSlots(androidx.media3.session.CommandButton.SLOT_FORWARD).build()))
+            C.Builder(back).setPlayerCommand(Player.COMMAND_SEEK_BACK).setDisplayName(tr("{n} Sekunden zurück", "n" to now.second))
+                .setSlots(C.SLOT_BACK).build(),
+            C.Builder(ahead).setPlayerCommand(Player.COMMAND_SEEK_FORWARD).setDisplayName(tr("{n} Sekunden vor", "n" to now.third))
+                .setSlots(C.SLOT_FORWARD).build()))
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -267,6 +281,15 @@ class Playback(private val context: Context) {
     /** Card c16e4957: a podcast episode or audio book plays – ±15 s instead of title back/next, its own speed, the sleep timer. */
     var spoken by mutableStateOf(false)
         private set
+    /** Card 444f277b: how far ⟲ / ⟳ jump (seconds), as set. */
+    var skipBack by mutableIntStateOf(settings.skipBack)
+        private set
+    var skipForward by mutableIntStateOf(settings.skipForward)
+        private set
+    fun changeSkip(back: Int? = null, forward: Int? = null) {
+        back?.let { skipBack = it; settings.skipBack = it }; forward?.let { skipForward = it; settings.skipForward = it }
+    }
+    fun jump(forward: Boolean) = skip(if (forward) skipForward * 1000L else -skipBack * 1000L)
     private var musicSpeed = 1f
     var buffering by mutableStateOf(false)
         private set

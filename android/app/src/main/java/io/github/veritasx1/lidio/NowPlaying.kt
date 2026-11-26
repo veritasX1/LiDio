@@ -368,10 +368,11 @@ private fun SkipButton(playback: Playback, forward: Boolean) {
 /** Card c16e4957 (Apple Podcasts/Books): ⟲15 / 15⟳ – a tap jumps 15 s in the episode. */
 @Composable
 private fun JumpButton(playback: Playback, forward: Boolean) {
-    val label = if (forward) tr("15 Sekunden vor") else tr("15 Sekunden zurück")
-    Box(Modifier.size(64.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label) { playback.skip(if (forward) SKIP_MS else -SKIP_MS) }
+    val seconds = if (forward) playback.skipForward else playback.skipBack
+    val label = if (forward) tr("{n} Sekunden vor", "n" to seconds) else tr("{n} Sekunden zurück", "n" to seconds)
+    Box(Modifier.size(64.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label) { playback.jump(forward) }
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-        SymbolIcon(if (forward) Symbol.GoForward15 else Symbol.GoBackward15, Color.White, 40.dp, weight = 2f)
+        JumpIcon(!forward, seconds, Color.White, 40.dp, weight = 2f)
     }
 }
 
