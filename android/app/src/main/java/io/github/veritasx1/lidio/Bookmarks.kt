@@ -48,8 +48,10 @@ object Bookmarks {
 
     private fun change(context: Context, account: String, server: MusicServer, block: () -> Unit) {
         load(context, account)
-        block()
         val p = prefs(context)
+        // Counted up before the change too: a sync that read before it never marks it as sent (nor drops its „removed“ mark).
+        p.edit().putLong("v:$account", p.getLong("v:$account", 0) + 1).commit()
+        block()
         // Every change counts up: a sync that read before it must not mark it as sent.
         p.edit().putString("l:$account", encode(byTrack)).putBoolean("d:$account", true).putLong("v:$account", p.getLong("v:$account", 0) + 1).commit()
         Thread { sync(context, account, server) }.start()
