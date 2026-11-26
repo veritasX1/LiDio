@@ -732,9 +732,22 @@ class MediaBrowser:
                     continue
                 seen.add(folder)
                 t = self._track(j)
-                title = (t.album or t.title) if lib.kind == "books" else S.clean_title(t.album or t.title)
-                hits.append(S.SpokenHit(folder, title, t.artist or "", t.cover_id, lib.kind))
-        return hits[:12]
+                hits.append(S.SpokenHit(folder, S.clean_title(t.album or t.title), t.artist or "", t.cover_id, lib.kind))
+        hits = hits[:12]
+        # Michelle 26.11. („Frankenstein“ showed „13 Frankenstein“): the book or show by its folder's name, as on its page – one question.
+        if hits:
+            try:
+                folders = {j.get("Id"): j for j in self._get(f"/Users/{self.user_id}/Items", Ids=",".join(h.id for h in hits),
+                                                              Fields="SortName", EnableUserData="false").get("Items", [])}
+            except ServerError:
+                folders = {}
+            for h in hits:
+                j = folders.get(h.id)
+                if j:
+                    h.title = j.get("Name") or h.title
+                    if "Primary" in (j.get("ImageTags") or {}):
+                        h.cover_id = h.id
+        return hits
 
     def chapters(self, track):
         """Card 02e36a5c: the chapters the file brings (m4b), as (name, start in seconds) – Emby/Jellyfin read them themselves."""

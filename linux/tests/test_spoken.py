@@ -467,3 +467,14 @@ class Collections(unittest.TestCase):
         self.assertEqual(("f9", "The Liar's Reckoning", "books"), (got[0].id, got[0].title, got[0].kind))
         asked = [c[0][0] for c in r.call_args_list if "SearchTerm" in c[0][0]][0]
         self.assertIn("ParentId=hb", asked); self.assertIn("IncludeItemTypes=Audio", asked)
+
+    def test_search_names_the_book_not_the_chapter(self):
+        """Michelle 26.11.: „Frankenstein“ showed the chapter „13 Frankenstein“ – the hit carries the folder's name and picture."""
+        mb = MediaBrowser("emby", "http://test", "u1", "token", "dev")
+        views = {"Items": [{"Id": "hb", "Name": "Hörbücher", "CollectionType": "audiobooks"}]}
+        hits = {"Items": [{"Id": "c13", "Name": "13 Frankenstein", "Album": "13 Frankenstein", "ParentId": "f1", "Type": "Audio"}]}
+        folder = {"Items": [{"Id": "f1", "Name": "Mary Shelley - Frankenstein", "ImageTags": {"Primary": "x"}}]}
+        answer = lambda url, *a, **k: views if "/Views" in url else (folder if "Ids=" in url else hits)
+        with mock.patch.object(servers, "_request", side_effect=answer):
+            got = mb.search_spoken("Frankenstein")
+        self.assertEqual(("f1", "Mary Shelley - Frankenstein", "f1"), (got[0].id, got[0].title, got[0].cover_id))
