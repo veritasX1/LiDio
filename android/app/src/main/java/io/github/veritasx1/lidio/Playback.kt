@@ -482,6 +482,8 @@ class Playback(private val context: Context) {
         val now = current ?: return
         val server = Played.server ?: return
         if (!autoplay || repeat != Player.REPEAT_MODE_OFF || queue.isEmpty() || index != queue.lastIndex || autoplayFor == now.id) return
+        // Card 444f277b (Apple Books/Podcasts): after the last chapter or an episode it is quiet – no „similar music“ after a book.
+        if (spoken || Spoken.isSpoken(context, now.id)) return
         autoplayFor = now.id
         val known = queue.map { it.id }.toSet()
         Thread {

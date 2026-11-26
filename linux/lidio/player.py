@@ -546,6 +546,9 @@ class Player:
         t = self.current
         if not (self.autoplay and t and self.repeat == REPEAT_OFF and self.index == len(self.order) - 1 and self.server):
             return
+        # Card 444f277b (Apple Books/Podcasts): after the last chapter or an episode it is quiet – no „similar music“ after a book.
+        if self.is_spoken(t.id):
+            return
         known = {x.id for x in self.queue}
 
         def work():
