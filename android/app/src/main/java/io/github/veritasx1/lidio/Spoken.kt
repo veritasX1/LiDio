@@ -66,12 +66,15 @@ object Spoken {
         handSeries[show.id] = name to volume
         behind.launch {
             val done = server.setSeries(show.id, name, volume)
-            if (done != Saved.Ok) handSeries.remove(show.id)
-            state.notice = when (done) {
-                Saved.Ok -> if (name == null) tr("„{book}“ gehört zu keiner Reihe mehr.", "book" to show.title)
-                    else tr("„{book}“ steht jetzt in der Reihe „{series}“.", "book" to show.title, "series" to name)
-                Saved.NotAllowed -> tr("Reihen kann nur ein Verwalter des Servers ändern.")
-                Saved.Failed -> tr("Die Reihe ließ sich nicht sichern. Ist der Server erreichbar?")
+            // From this thread through a snapshot of its own (Compose's way for state written off the main thread).
+            androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
+                if (done != Saved.Ok) handSeries.remove(show.id)
+                state.notice = when (done) {
+                    Saved.Ok -> if (name == null) tr("„{book}“ gehört zu keiner Reihe mehr.", "book" to show.title)
+                        else tr("„{book}“ steht jetzt in der Reihe „{series}“.", "book" to show.title, "series" to name)
+                    Saved.NotAllowed -> tr("Reihen kann nur ein Verwalter des Servers ändern.")
+                    Saved.Failed -> tr("Die Reihe ließ sich nicht sichern. Ist der Server erreichbar?")
+                }
             }
         }
     }
@@ -391,8 +394,8 @@ private fun rememberShows(state: AppState, server: MusicServer, kind: SpokenKind
     }
     // Card 5b566a07: a series set by hand counts at once (reading the map here recomposes when it changes).
     val hand = Spoken.handSeries.toMap()
-    return if (hand.isEmpty() || load.value == null) load to retry
-        else Load(load.value.map { Spoken.withHand(it) }, load.error, load.loading) to retry
+    val shown = remember(load, hand) { if (hand.isEmpty() || load.value == null) load else Load(load.value.map { Spoken.withHand(it) }, load.error, load.loading) }
+    return shown to retry
 }
 
 /** The tab „Podcasts“ or „Hörbücher“ (Apple Podcasts, Apple Books): what was begun on top, then the shows or books as tiles,
