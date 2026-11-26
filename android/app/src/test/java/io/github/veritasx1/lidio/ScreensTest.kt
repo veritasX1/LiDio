@@ -765,8 +765,8 @@ class ScreensTest {
     fun startAndLibrary() {
         val state = state()
         compose.setContent { LiDioTheme(dark = false) { LiDioApp(state) } }
+        compose.onNodeWithText("Neu erschienen").assertExists()   // card b9812a3d: "Neu" folded into Start, at the top
         compose.onNodeWithText("Zuletzt gespielt").assertExists()
-        compose.onNodeWithText("Neu hinzugefügt").assertExists()
         shot("02-start-hell")
         compose.onNodeWithContentDescription("Mediathek").performClick()
         compose.onNodeWithText("Interpreten").assertExists()
@@ -783,7 +783,7 @@ class ScreensTest {
         val state = state()
         state.modern = true
         compose.setContent { LiDioTheme(dark = true) { LiDioApp(state) } }
-        compose.onNodeWithText("Neu hinzugefügt").assertExists()
+        compose.onNodeWithText("Neu erschienen").assertExists()
         compose.onNodeWithContentDescription("Suchen").assertExists()
         shot("20-modern-start")
         compose.onNodeWithContentDescription("Mediathek").performClick()
@@ -802,7 +802,7 @@ class ScreensTest {
         val state = state()
         state.modern = true
         compose.setContent { LiDioTheme(dark = true) { LiDioApp(state) } }
-        compose.onNodeWithText("Neu hinzugefügt").assertExists()
+        compose.onNodeWithText("Neu erschienen").assertExists()
         compose.mainClock.autoAdvance = false
         state.chromeSmall = true
         for (ms in listOf(0, 60, 120, 180)) {
