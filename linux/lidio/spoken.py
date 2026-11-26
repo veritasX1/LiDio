@@ -42,6 +42,8 @@ class Show:
     wanted: bool = False
     # Card 7884e0cc: the blurb – the server's description of the book's folder (the LiDio-Lader fills it in).
     about: str | None = None
+    # Card 0ff92dca: the book's genres (German, set on the book's folder by the LiDio-Lader).
+    genres: list = field(default_factory=list)
 
     @property
     def newest(self):
@@ -112,6 +114,34 @@ def book_order(shows):
     return sorted(shows, key=lambda s: ((s.series or s.title).lower(), s.volume or 0, s.title.lower()))
 
 
+def author_folder(path, library="Hörbücher"):
+    """Card 0ff92dca: „Hörbücher/<Autor>/<Buch>“ – the author is the folder above the book's (the tags often name the reader,
+    Frankenstein); None when the book lies right in the library."""
+    parts = [p for p in (path or "").replace("\\", "/").rstrip("/").split("/") if p]
+    if len(parts) < 2:
+        return None
+    above = parts[-2]
+    return None if above.lower() in (library.lower(), "hörbücher") else above.replace("_", " ")
+
+
+def genre_list(shows):
+    """Card 0ff92dca: [(genre, how many books)], most first."""
+    counts = {}
+    for s in shows:
+        for g in dict.fromkeys(s.genres or []):
+            counts[g] = counts.get(g, 0) + 1
+    return sorted(counts.items(), key=lambda x: (-x[1], x[0]))
+
+
+def author_list(shows):
+    """Card 0ff92dca: [(author, books in book order)] by name."""
+    groups = {}
+    for s in shows:
+        if s.author:
+            groups.setdefault(s.author, []).append(s)
+    return sorted(((a, book_order(b)) for a, b in groups.items()), key=lambda x: x[0].lower())
+
+
 def series_list(shows):
     """[(name, books in volume order)] by name – the series of these books."""
     groups = {}
@@ -158,6 +188,8 @@ class Store:
         self.kinds = {k: set(v) for k, v in d.get("arten", {}).items()}
         # Michelle 26.11. (c16e4957): what did not reach the server while it was out of reach – „p:<id>“ place, „h:<id>“ heard.
         self.owed = dict(d.get("offen", {}))
+        # Card 0ff92dca: „Bücher | Reihen | Autoren“ – the last choice (0, 1, 2).
+        self.view = d.get("ansicht") if d.get("ansicht") in (0, 1, 2) else 0
         # Card 444f277b: „Möchte ich hören“ changed here, shown at once – the server's mark follows (back when it fails).
         self.wanted = {}
         self._lock = threading.Lock()
@@ -165,7 +197,7 @@ class Store:
     def save(self):
         with self._lock:
             d = {"ids": sorted(self.ids), "buecher": sorted(self.books), "orte": self.places, "gehoert": self.heard, "arten": {k: sorted(v) for k, v in self.kinds.items()},
-                 "offen": self.owed}
+                 "offen": self.owed, "ansicht": self.view}
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
             tmp = self.path + ".neu"
             with open(tmp, "w", encoding="utf-8") as f:

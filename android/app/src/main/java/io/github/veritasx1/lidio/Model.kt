@@ -365,7 +365,9 @@ data class Show(val id: String, val title: String, val author: String, val cover
                 /** Card 444f277b: on „Möchte ich hören“ (the server's favourite mark on the book's folder). */
                 val wanted: Boolean = false,
                 /** Card 7884e0cc: the blurb – the server's description of the book's folder (the LiDio-Lader fills it in). */
-                val about: String? = null) {
+                val about: String? = null,
+                /** Card 0ff92dca: the book's genres (German, set on the book's folder by the LiDio-Lader). */
+                val genres: List<String> = emptyList()) {
     val newest: Long get() = episodes.maxOfOrNull { it.date ?: 0L } ?: 0L
 }
 

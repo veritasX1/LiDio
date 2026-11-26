@@ -156,6 +156,42 @@ class SpokenTest {
         compose.waitUntil(3000) { compose.onAllNodesWithText("Mehr").fetchSemanticsNodes().isNotEmpty() }
     }
 
+    @Test fun genresAndViewsOfTheBooksTab() {
+        // Card 0ff92dca: genre capsules with counts filter; „Bücher | Reihen | Autoren“ shows one at a time and is kept.
+        server.genresForTests = true; server.longBook = true; server.seriesForTests = true
+        context.getSharedPreferences("einstellungen", 0).edit().remove("hoerbuecher_ansicht").commit()
+        val state = state()
+        compose.setContent { LiDioTheme(dark = false) { SpokenScreen(state, server, SpokenKind.Books) } }
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Fantasy").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Das lange Buch").assertExists()
+        assertTrue(compose.onAllNodesWithText("Testreihe").fetchSemanticsNodes().isEmpty())     // „Bücher“ first: no series list
+        shot("0ff92dca-buecher")
+        compose.onNodeWithText("Fantasy").performClick()
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Das lange Buch").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Das Testbuch").assertExists()
+        compose.onNodeWithText("Fantasy").performClick()                                           // a second tap: all again
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Das lange Buch").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Reihen").performClick()
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Testreihe").fetchSemanticsNodes().isNotEmpty() }
+        shot("0ff92dca-reihen")
+        assertEquals(1, context.getSharedPreferences("einstellungen", 0).getInt("hoerbuecher_ansicht", 0))
+        compose.onNodeWithText("Autoren").performClick()
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Max Muster").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Erika Muster").assertExists()
+        shot("0ff92dca-autoren")
+        compose.onNodeWithText("Max Muster").performClick()
+        compose.waitForIdle()
+        assertEquals(Route.AuthorBooksPage("Max Muster"), state.stack().last())
+        context.getSharedPreferences("einstellungen", 0).edit().remove("hoerbuecher_ansicht").commit()
+    }
+
+    @Test fun authorIsTheFolderAbove() {
+        assertEquals("Mary Shelley", Spoken.authorFolder("/media/x/Hörbücher/Mary Shelley/Frankenstein", "Hörbücher"))
+        assertEquals("Leo Tolstoi", Spoken.authorFolder("/media/x/Hörbücher/Leo_Tolstoi/Herr und Knecht", "Hörbücher"))
+        assertEquals(null, Spoken.authorFolder("/media/x/Hörbücher/Einzelbuch", "Hörbücher"))
+        assertEquals(listOf("Fantasy" to 2, "Krimi" to 1), Spoken.genres(listOf(Show("a", "A", "", genres = listOf("Fantasy", "Krimi")), Show("b", "B", "", genres = listOf("Fantasy")))))
+    }
+
     @Test fun shortBlurbHasNoMore() {
         server.blurbForTests = "Ein kurzer Klappentext."
         val state = state()

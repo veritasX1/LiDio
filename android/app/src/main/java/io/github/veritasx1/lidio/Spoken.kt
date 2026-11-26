@@ -5,6 +5,10 @@ import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -262,6 +266,20 @@ object Spoken {
     /** The series and how many books each, by name. */
     fun series(shows: List<Show>): List<Pair<String, List<Show>>> = shows.filter { it.series != null }.groupBy { it.series!! }
         .map { (name, books) -> name to books.sortedWith(compareBy<Show>({ it.volume ?: Int.MAX_VALUE }, { it.title.lowercase() })) }.sortedBy { it.first.lowercase() }
+    /** Card 0ff92dca: „Hörbücher/<Autor>/<Buch>“ – the author is the folder above the book's (the tags often name the reader,
+     *  Frankenstein). Null when the book lies right in the library. */
+    fun authorFolder(path: String?, library: String): String? {
+        val parts = path?.replace('\\', '/')?.trimEnd('/')?.split('/')?.filter { it.isNotEmpty() } ?: return null
+        if (parts.size < 2) return null
+        val above = parts[parts.size - 2]
+        return above.takeUnless { it.equals(library, ignoreCase = true) || it.equals("Hörbücher", ignoreCase = true) }?.replace('_', ' ')
+    }
+    /** Card 0ff92dca: the genres with how many books, most first. */
+    fun genres(shows: List<Show>): List<Pair<String, Int>> =
+        shows.flatMap { it.genres.distinct() }.groupingBy { it }.eachCount().toList().sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
+    /** Card 0ff92dca: each author once with the books, by name. */
+    fun authors(shows: List<Show>): List<Pair<String, List<Show>>> = shows.filter { it.author.isNotBlank() }.groupBy { it.author }
+        .map { (name, books) -> name to bookOrder(books) }.sortedBy { it.first.lowercase() }
     fun seriesLine(show: Show): String? = show.series?.let { s -> show.volume?.let { tr("{series}, Band {n}", "series" to s, "n" to it) } ?: s }
 
     /** Podcasts newest first; books by part, chapter number, then name. */
@@ -349,6 +367,9 @@ fun SpokenScreen(state: AppState, server: MusicServer, kind: SpokenKind) {
     val context = LocalContext.current
     val (load, retry) = rememberShows(state, server, kind)
     val podcasts = kind == SpokenKind.Podcasts
+    val prefs = remember { context.getSharedPreferences("einstellungen", android.content.Context.MODE_PRIVATE) }
+    var bookView by remember { androidx.compose.runtime.mutableIntStateOf(prefs.getInt("hoerbuecher_ansicht", 0).coerceIn(0, 2)) }
+    var bookGenre by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
         largeTitle(if (podcasts) tr("Podcasts") else tr("Hörbücher"))
         loading(load, retry) { shows ->
@@ -372,21 +393,36 @@ fun SpokenScreen(state: AppState, server: MusicServer, kind: SpokenKind) {
                 item { SectionHeader(tr("Möchte ich hören")) }
                 items(wantedBooks, key = { "m" + it.id }) { show -> BookRow(state, server, show, Spoken.next(context, show) ?: 0) }
             }
-            // Card 444f277b (Apple Books „Reihen“): each series once, its books in order behind a tap.
-            val series = if (podcasts) emptyList() else Spoken.series(shows)
-            if (series.isNotEmpty()) {
-                item { SectionHeader(tr("Reihen")) }
-                items(series, key = { "r" + it.first }) { (name, books) -> SeriesRow(state, server, name, books) }
+            // Card 0ff92dca (Olaf 26.11.: „man muss ganz schön lang scrollen, bis man bei den büchern ist“): genre capsules, then
+            // „Bücher | Reihen | Autoren“ – only the chosen one below (Apple Books' library); the choice is kept.
+            val genres = if (podcasts) emptyList() else Spoken.genres(shows)
+            val genre = bookGenre.takeIf { g -> genres.any { it.first == g } }
+            val shown = if (genre == null) shows else shows.filter { genre in it.genres }
+            if (genres.isNotEmpty()) item { GenreBar(genres, shows.size, genre) { bookGenre = it } }
+            if (!podcasts) item {
+                Segmented(listOf(tr("Bücher"), tr("Reihen"), tr("Autoren")), bookView, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { v ->
+                    bookView = v; prefs.edit().putInt("hoerbuecher_ansicht", v).apply()
+                }
             }
-            item { SectionHeader(if (podcasts) tr("Sendungen") else tr("Bücher")) }
-            items(shows.chunked(2), key = { row -> "sz-" + row.first().id }) { row ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    row.forEach { show -> Box(Modifier.weight(1f)) { ShowTile(state, server, show, kind) } }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
+            if (!podcasts && bookView == 1) {
+                // Card 444f277b (Apple Books „Reihen“): each series once, its books in order behind a tap.
+                val series = Spoken.series(shown)
+                if (series.isEmpty()) item { Label(tr("Keine Reihen"), 15f, color = Ink.secondary, modifier = Modifier.padding(16.dp)) }
+                items(series, key = { "r" + it.first }) { (name, books) -> SeriesRow(state, server, name, books) }
+            } else if (!podcasts && bookView == 2) {
+                val authors = Spoken.authors(shown)
+                items(authors, key = { "a" + it.first }) { (name, books) -> AuthorRow(state, server, name, books) }
+            } else {
+                if (podcasts) item { SectionHeader(tr("Sendungen")) }
+                items(shown.chunked(2), key = { row -> "sz-" + row.first().id }) { row ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        row.forEach { show -> Box(Modifier.weight(1f)) { ShowTile(state, server, show, kind) } }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
                 }
             }
             // Card 444f277b (Apple Books „Beendet“): the books heard to the end, at the bottom.
-            val finished = if (podcasts) emptyList() else shows.filter { Spoken.isFinished(context, it) }
+            val finished = if (podcasts || bookView != 0) emptyList() else shown.filter { Spoken.isFinished(context, it) }
             if (finished.isNotEmpty()) {
                 item { SectionHeader(tr("Beendet")) }
                 items(finished, key = { "f" + it.id }) { show -> BookRow(state, server, show, 0) }
@@ -627,7 +663,8 @@ private fun BookMenu(server: MusicServer, show: Show, onClose: () -> Unit) {
 @Composable
 private fun SeriesRow(state: AppState, server: MusicServer, name: String, books: List<Show>) {
     val ink = Ink
-    val count = if (books.size == 1) tr("1 Buch") else tr("{n} Bücher", "n" to books.size)
+    // Card 0ff92dca: a series with one book here says which volume it is.
+    val count = if (books.size == 1) books.single().volume?.let { tr("Band {n}", "n" to it) } ?: tr("1 Buch") else tr("{n} Bücher", "n" to books.size)
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { state.open(Route.SeriesPage(name)) }
         .semantics(mergeDescendants = true) { contentDescription = "$name, $count" }
         .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -638,6 +675,71 @@ private fun SeriesRow(state: AppState, server: MusicServer, name: String, books:
             Label(count, 15f, color = ink.secondary)
         }
         SymbolIcon(Symbol.ChevronRight, ink.tertiary, 14.dp)
+    }
+}
+
+/** Card 0ff92dca: the genre capsules – „Alle“ and each genre with how many books; a tap filters, a second tap shows all again. */
+@Composable
+private fun GenreBar(genres: List<Pair<String, Int>>, all: Int, chosen: String?, onChoose: (String?) -> Unit) {
+    val ink = Ink
+    Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp)
+        .selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        (listOf<Pair<String?, Int>>(null to all) + genres).forEach { (g, n) ->
+            val on = g == chosen
+            Row(Modifier.clip(RoundedCornerShape(16.dp)).background(if (on) ink.tint else ink.fill.copy(alpha = if (ink.dark) 0.5f else 0.25f))
+                .selectable(selected = on, role = Role.Tab) { onChoose(if (on) null else g) }
+                .semantics(mergeDescendants = true) { contentDescription = tr("{genre}, {n} Bücher", "genre" to (g ?: tr("Alle")), "n" to n) }
+                .padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Label(g ?: tr("Alle"), 15f, 600, if (on) Color.White else ink.label)
+                Label(n.toString(), 15f, 400, if (on) Color.White.copy(alpha = 0.8f) else ink.secondary, Modifier.padding(start = 6.dp), tabular = true)
+            }
+        }
+    }
+}
+
+/** Card 0ff92dca: an author in the list – the first book's cover, the name, how many books. */
+@Composable
+private fun AuthorRow(state: AppState, server: MusicServer, name: String, books: List<Show>) {
+    val ink = Ink
+    val count = if (books.size == 1) tr("1 Buch") else tr("{n} Bücher", "n" to books.size)
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { state.open(Route.AuthorBooksPage(name)) }
+        .semantics(mergeDescendants = true) { contentDescription = "$name, $count" }
+        .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        val first = books.first()
+        Cover(first.coverId?.let { server.cover(it, 160) } ?: first.episodes.firstOrNull()?.let { server.cover(it.track, 160) }, Modifier.size(56.dp), 28.dp)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Label(name, 17f, 600, lines = 2)
+            Label(count, 15f, color = ink.secondary)
+        }
+        SymbolIcon(Symbol.ChevronRight, ink.tertiary, 14.dp)
+    }
+}
+
+/** Card 0ff92dca: the books of one author – series and title order, with cover and how far. */
+@Composable
+fun AuthorBooksScreen(state: AppState, server: MusicServer, route: Route.AuthorBooksPage) {
+    val context = LocalContext.current
+    val (load, retry) = rememberShows(state, server, SpokenKind.Books)
+    Column(Modifier.fillMaxSize()) {
+        NavBar(state)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
+            largeTitle(route.name)
+            loading(load, retry) { shows ->
+                val books = Spoken.authors(shows).firstOrNull { it.first == route.name }?.second.orEmpty()
+                if (books.isEmpty()) { item { EmptyState(Symbol.Missing, tr("Nicht mehr da"), tr("Von diesem Autor liegt nichts mehr auf dem Server.")) }; return@loading }
+                items(books, key = { it.id }) { show ->
+                    Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { state.open(Route.ShowPage(show.id, show.title, SpokenKind.Books)) }
+                        .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Cover(show.coverId?.let { server.cover(it, 200) } ?: show.episodes.firstOrNull()?.let { server.cover(it.track, 200) }, Modifier.size(72.dp), 8.dp)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Spoken.seriesLine(show)?.let { Label(it.uppercase(), 12f, 600, Ink.secondary, lines = 1) }
+                            Label(show.title, 17f, 600, lines = 2)
+                            Label(Spoken.progressText(context, show), 15f, color = Ink.secondary)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

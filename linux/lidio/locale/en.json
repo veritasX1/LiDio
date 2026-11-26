@@ -1959,5 +1959,9 @@
  "Lässt sich nicht anzeigen": "Can’t Be Shown",
  "Diese PDF-Datei kann LiDio nicht öffnen.": "LiDio can’t open this PDF file.",
  "Weniger": "Less",
- "Die Klappentexte der Hörbücher holt der LiDio-Lader auf deinem Server, einmal je Buch: aus den Dateien des Buchs, sonst mit Titel und Autor bei Audible und Audnexus (api.audible.de, api.audible.com, api.audnex.us) und Open Library (openlibrary.org), ohne Konto. LiDio selbst fragt dafür niemanden.": "The LiDio-Lader on your server fetches the audiobooks’ blurbs, once per book: from the book’s files, otherwise by title and author from Audible and Audnexus (api.audible.de, api.audible.com, api.audnex.us) and Open Library (openlibrary.org), without an account. LiDio itself asks no one for them."
+ "Die Klappentexte der Hörbücher holt der LiDio-Lader auf deinem Server, einmal je Buch: aus den Dateien des Buchs, sonst mit Titel und Autor bei Audible und Audnexus (api.audible.de, api.audible.com, api.audnex.us) und Open Library (openlibrary.org), ohne Konto. LiDio selbst fragt dafür niemanden.": "The LiDio-Lader on your server fetches the audiobooks’ blurbs, once per book: from the book’s files, otherwise by title and author from Audible and Audnexus (api.audible.de, api.audible.com, api.audnex.us) and Open Library (openlibrary.org), without an account. LiDio itself asks no one for them.",
+ "Autoren": "Authors",
+ "Keine Reihen": "No Series",
+ "{genre}, {n} Bücher": "{genre}, {n} books",
+ "Von diesem Autor liegt nichts mehr auf dem Server.": "Nothing by this author is on the server any more."
 }

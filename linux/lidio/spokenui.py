@@ -89,23 +89,51 @@ class SpokenMixin:
                 for s in wanted:
                     lst.append(self._book_row(s, store.next(s) or 0))
                 body.append(lst)
-            # Card 444f277b (Apple Books „Reihen“): each series once, its books in order behind a click.
-            series = [] if podcasts else S.series_list(shows)
-            if series:
-                body.append(self._spoken_heading(_("Reihen")))
-                lst = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, selection_mode=Gtk.SelectionMode.NONE)
-                for name, books in series:
-                    lst.append(self._series_row(name, books))
-                lst.connect("row-activated", lambda _lb, r: self.push(self.show_series(r.series_name)))
+            # Card 0ff92dca (Olaf 26.11.: „man muss ganz schön lang scrollen, bis man bei den büchern ist“): genre capsules, then
+            # „Bücher | Reihen | Autoren“ – only the chosen one below (Apple Books' library); the choice is kept.
+            genres = [] if podcasts else S.genre_list(shows)
+            chosen = getattr(self, "_book_genre", None)
+            chosen = chosen if any(g == chosen for g, _n in genres) else None
+            shown = shows if chosen is None else [s for s in shows if chosen in (s.genres or [])]
+            view = 0 if podcasts else store.view
+            if genres:
+                body.append(self._genre_bar(genres, len(shows), chosen, lambda g: (setattr(self, "_book_genre", g), show(shows))))
+            if not podcasts:
+                tabs = Gtk.Box(css_classes=["linked"], margin_start=28, margin_top=10, margin_bottom=4, halign=Gtk.Align.START)
+                first = None
+                for i, text in enumerate((_("Bücher"), _("Reihen"), _("Autoren"))):
+                    b = Gtk.ToggleButton(label=text, active=view == i, group=first)
+                    first = first or b
+                    b.connect("toggled", lambda b, i=i: b.get_active() and store.view != i and (setattr(store, "view", i), store.save(), show(shows)))
+                    tabs.append(b)
+                body.append(tabs)
+            if view == 1:
+                # Card 444f277b (Apple Books „Reihen“): each series once, its books in order behind a click.
+                series = S.series_list(shown)
+                if not series:
+                    body.append(Gtk.Label(label=_("Keine Reihen"), xalign=0, css_classes=["dim"], margin_start=28, margin_top=12))
+                else:
+                    lst = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, margin_top=10, selection_mode=Gtk.SelectionMode.NONE)
+                    for name, books in series:
+                        lst.append(self._series_row(name, books))
+                    lst.connect("row-activated", lambda _lb, r: self.push(self.show_series(r.series_name)))
+                    body.append(lst)
+            elif view == 2:
+                lst = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, margin_top=10, margin_bottom=28, selection_mode=Gtk.SelectionMode.NONE)
+                for name, books in S.author_list(shown):
+                    lst.append(self._series_row(name, books, author=True))
+                lst.connect("row-activated", lambda _lb, r: self.push(self.show_author(r.series_name)))
                 body.append(lst)
-            body.append(self._spoken_heading(_("Sendungen") if podcasts else _("Bücher")))
-            grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=2, max_children_per_line=12,
-                               column_spacing=22, row_spacing=22, margin_start=28, margin_end=28, margin_bottom=10, valign=Gtk.Align.START)
-            for s in shows:
-                grid.append(self._show_tile(s, kind))
-            body.append(grid)
+            else:
+                if podcasts:
+                    body.append(self._spoken_heading(_("Sendungen")))
+                grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=2, max_children_per_line=12,
+                                   column_spacing=22, row_spacing=22, margin_start=28, margin_end=28, margin_top=10, margin_bottom=10, valign=Gtk.Align.START)
+                for s in shown:
+                    grid.append(self._show_tile(s, kind))
+                body.append(grid)
             # Card 444f277b (Apple Books „Beendet“): the books heard to the end, at the bottom.
-            finished = [] if podcasts else [s for s in shows if store.is_finished(s)]
+            finished = [] if podcasts or view != 0 else [s for s in shown if store.is_finished(s)]
             if finished:
                 body.append(self._spoken_heading(_("Beendet")))
                 lst = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, margin_bottom=28, selection_mode=Gtk.SelectionMode.NONE)
@@ -353,10 +381,33 @@ class SpokenMixin:
         run(work, fill, lambda m: fill(kept) if kept is not None else (self.toast(m), fill([]))[0])
         return self._page(title, self._scroll(box))
 
-    def _series_row(self, name, books):
-        """Card 444f277b: a series in the list – the first book's cover, the name, how many books."""
+    def _genre_bar(self, genres, total, chosen, choose):
+        """Card 0ff92dca: „Alle“ and each genre with how many books; a click filters, a second click shows all again."""
+        bar = Gtk.Box(spacing=8, margin_start=28, margin_end=28, margin_top=14)
+        for g, n in [(None, total)] + genres:
+            on = g == chosen
+            b = Gtk.ToggleButton(active=on, css_classes=["pill", "genre-pill"] + (["suggested-action"] if on else []))
+            inner = Gtk.Box(spacing=6)
+            inner.append(Gtk.Label(label=g or _("Alle"))); inner.append(Gtk.Label(label=str(n), css_classes=["dim", "numeric"]))
+            b.set_child(inner)
+            b.update_property([Gtk.AccessibleProperty.LABEL], [_("{genre}, {n} Bücher", genre=g or _("Alle"), n=n)])
+            b.connect("clicked", lambda _b, g=g, on=on: choose(None if on else g))
+            bar.append(b)
+        scroller = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER, hscrollbar_policy=Gtk.PolicyType.AUTOMATIC, propagate_natural_height=True)
+        scroller.set_child(bar)
+        return scroller
+
+    def show_author(self, name):
+        """Card 0ff92dca: the books of one author – the same list as a series' page."""
+        return self.show_series(name, author=True)
+
+    def _series_row(self, name, books, author=False):
+        """Card 444f277b: a series in the list – the first book's cover, the name, how many books (card 0ff92dca: one book of a
+        series says its volume; an author's row the same way)."""
         from .window import label
         count = _("1 Buch") if len(books) == 1 else _("{n} Bücher", n=len(books))
+        if len(books) == 1 and not author and books[0].volume is not None:
+            count = _("Band {n}", n=books[0].volume)
         h = Gtk.Box(spacing=12, margin_start=12, margin_end=12, margin_top=8, margin_bottom=8)
         c = Cover(56, 8)
         first = books[0]
@@ -371,8 +422,9 @@ class SpokenMixin:
         row.update_property([Gtk.AccessibleProperty.LABEL], [f"{name}, {count}"])
         return row
 
-    def show_series(self, name):
-        """Card 444f277b (Apple Books „Reihen“): the books of a series in their order – „BAND n“, title, author · how far."""
+    def show_series(self, name, author=False):
+        """Card 444f277b (Apple Books „Reihen“): the books of a series in their order – „BAND n“, title, author · how far.
+        Card 0ff92dca: with author=True the books of that author."""
         from .window import run, label
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         box.append(label(name, "large-title"))
@@ -384,10 +436,10 @@ class SpokenMixin:
         def fill(shows):
             while (c := body.get_first_child()) is not None:
                 body.remove(c)
-            books = next((b for n, b in S.series_list(shows or []) if n == name), [])
+            books = next((b for n, b in (S.author_list if author else S.series_list)(shows or []) if n == name), [])
             if not books:
                 body.append(Adw.StatusPage(icon_name="dialog-question-symbolic", title=_("Nicht mehr da"),
-                                           description=_("Diese Reihe liegt nicht mehr auf dem Server.")))
+                                           description=_("Von diesem Autor liegt nichts mehr auf dem Server.") if author else _("Diese Reihe liegt nicht mehr auf dem Server.")))
                 return
             lst = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, margin_bottom=28, selection_mode=Gtk.SelectionMode.NONE)
             for show in books:
@@ -396,7 +448,9 @@ class SpokenMixin:
                 cid = show.cover_id or next((e.track.cover_id for e in show.episodes if e.track.cover_id), None)
                 c.show(self.server.cover_url(cid, 144) if cid else None); h.append(c)
                 col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER, spacing=2)
-                if show.volume is not None:
+                if author and show.series:
+                    col.append(label(S.series_line(show).upper(), "dim caption-heading"))
+                elif show.volume is not None:
                     col.append(label(_("Band {n}", n=show.volume).upper(), "dim caption-heading"))
                 col.append(label(show.title, "title", wrap=True, lines=2))
                 col.append(label(" · ".join(x for x in (show.author, store.progress_text(show)) if x), "dim"))

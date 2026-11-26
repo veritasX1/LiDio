@@ -469,6 +469,29 @@ class Collections(unittest.TestCase):
         asked = [c[0][0] for c in r.call_args_list if "SearchTerm" in c[0][0]][0]
         self.assertIn("ParentId=hb", asked); self.assertIn("IncludeItemTypes=Audio", asked)
 
+    def test_genres_authors_and_the_view_kept(self):
+        """Card 0ff92dca: genres with counts, authors from the folder above the book, „Bücher | Reihen | Autoren“ remembered."""
+        self.assertEqual("Mary Shelley", S.author_folder("/m/Hörbücher/Mary Shelley/Frankenstein"))
+        self.assertEqual("Leo Tolstoi", S.author_folder("/m/Hörbücher/Leo_Tolstoi/Herr und Knecht"))
+        self.assertIsNone(S.author_folder("/m/Hörbücher/Einzelbuch"))
+        a = S.Show("a", "A", "Zoe", genres=["Fantasy", "Krimi"]); b = S.Show("b", "B", "Erika", genres=["Fantasy"]); c = S.Show("c", "C", "Zoe")
+        self.assertEqual([("Fantasy", 2), ("Krimi", 1)], S.genre_list([a, b, c]))
+        self.assertEqual(["Erika", "Zoe"], [n for n, _b in S.author_list([a, b, c])])
+        with tempfile.TemporaryDirectory() as d:
+            store = S.Store(os.path.join(d, "g.json")); self.assertEqual(0, store.view)
+            store.view = 2; store.save()
+            self.assertEqual(2, S.Store(os.path.join(d, "g.json")).view)
+
+    def test_books_bring_genres_and_the_folder_author(self):
+        views = {"Items": [{"Id": "hb", "Name": "Hörbücher", "CollectionType": "audiobooks"}]}
+        chapters = {"Items": [{"Id": "k1", "Name": "Kapitel 1", "Album": "Frankenstein", "AlbumArtist": "Thomas Leutzbach", "Artists": ["Thomas Leutzbach"],
+                               "ParentId": "f1", "Type": "Audio", "Path": "/m/Hörbücher/Mary Shelley/Frankenstein/01.mp3"}]}
+        folder = {"Items": [{"Id": "f1", "Name": "Frankenstein", "Path": "/m/Hörbücher/Mary Shelley/Frankenstein", "Genres": ["Klassiker", "Horror"]}]}
+        answer = lambda url, *a, **k: views if "/Views" in url else (folder if "Ids=" in url else (chapters if "IncludeItemTypes=Audio" in url else {"Items": []}))
+        with mock.patch.object(servers, "_request", side_effect=answer):
+            book = MediaBrowser("emby", "http://test", "u1", "token", "dev").spoken(S.Library("hb", "Hörbücher", "books"))[0]
+        self.assertEqual(("Mary Shelley", ["Klassiker", "Horror"]), (book.author, book.genres))
+
     def test_search_names_the_book_not_the_chapter(self):
         """Michelle 26.11.: „Frankenstein“ showed the chapter „13 Frankenstein“ – the hit carries the folder's name and picture."""
         mb = MediaBrowser("emby", "http://test", "u1", "token", "dev")

@@ -472,7 +472,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
                     (a.arr("Tags")?.let { t -> (0 until t.length()).map { t.optString(it) } } ?: emptyList())) }
         }.getOrDefault(emptyMap())
         val folders = groups.keys.filter { it.isNotEmpty() }.chunked(100).flatMap { ids ->
-            runCatching { get("/Users/$userId/Items", "Ids" to ids.joinToString(","), "Fields" to "SortName,Overview", "EnableUserData" to false).arr("Items").objects() }
+            runCatching { get("/Users/$userId/Items", "Ids" to ids.joinToString(","), "Fields" to "SortName,Overview,Genres,Path", "EnableUserData" to false).arr("Items").objects() }
                 .getOrDefault(emptyList()) }.associateBy { it.str("Id") ?: "" }
         return groups.map { (id, list) ->
             val episodes = list.map { j ->
@@ -483,7 +483,8 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
             }
             val folder = folders[id]
             val title = folder?.str("Name") ?: list.firstNotNullOfOrNull { it.str("Album") } ?: tr("Unbekannt")
-            val author = episodes.map { it.track.artist }.filter { it.isNotBlank() && it != tr("Unbekannt") }.groupingBy { it }.eachCount()
+            val author = (if (library.kind == SpokenKind.Books) Spoken.authorFolder(folder?.str("Path"), library.name) else null)
+                ?: episodes.map { it.track.artist }.filter { it.isNotBlank() && it != tr("Unbekannt") }.groupingBy { it }.eachCount()
                 .maxByOrNull { it.value }?.key ?: ""
             val cover = if (folder?.obj("ImageTags")?.has("Primary") == true) id else episodes.firstNotNullOfOrNull { it.track.coverId }
             val tags = episodes.firstNotNullOfOrNull { e -> e.track.albumId?.let { albums[it] } }.orEmpty()
@@ -491,7 +492,8 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
                 series = tags.firstOrNull { it.startsWith("Reihe: ") }?.removePrefix("Reihe: ")?.trim()?.ifEmpty { null },
                 volume = tags.firstOrNull { it.startsWith("Band: ") }?.removePrefix("Band: ")?.trim()?.toIntOrNull(),
                 wanted = folder?.obj("UserData")?.optBoolean("IsFavorite") == true,
-                about = plainText(folder?.str("Overview")))
+                about = plainText(folder?.str("Overview")),
+                genres = folder?.arr("Genres")?.let { g -> (0 until g.length()).map { g.optString(it) }.filter { it.isNotBlank() } }.orEmpty())
         }.let { shows -> if (library.kind == SpokenKind.Podcasts) shows.sortedByDescending { it.newest } else Spoken.bookOrder(shows) }
     }
 

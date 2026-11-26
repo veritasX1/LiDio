@@ -575,9 +575,11 @@ def step(i=0):
         # Card 444f277b: the folder's titles as three books, two of them the series „Testreihe“ (Band 1, 2); „tab“, „page“ (series), „book“.
         from lidio import spoken as S
         ts = sorted(w.server.tracks(), key=lambda x: -(x.duration or 0))
-        shows = [S.Show("buch1", "Das lange Buch", "Max Muster", None, [S.Episode(ts[0])], "Testreihe", 2),
-                 S.Show("buch2", "Der Anfang", "Max Muster", None, [S.Episode(ts[1])], "Testreihe", 1),
-                 S.Show("buch3", "Ganz allein", "Erika Muster", None, [S.Episode(ts[2])] if len(ts) > 2 else [])]
+        # Card 0ff92dca/7884e0cc: with genres and a blurb.
+        blurb = " ".join(f"Satz {n} des Klappentexts, der lang genug ist, um umzubrechen." for n in range(1, 13))
+        shows = [S.Show("buch1", "Das lange Buch", "Max Muster", None, [S.Episode(ts[0])], "Testreihe", 2, about=blurb, genres=["Fantasy", "Liebesroman"]),
+                 S.Show("buch2", "Der Anfang", "Max Muster", None, [S.Episode(ts[1])], "Testreihe", 1, genres=["Fantasy"]),
+                 S.Show("buch3", "Ganz allein", "Erika Muster", None, [S.Episode(ts[2])] if len(ts) > 2 else [], "Einzelreihe", 4, genres=["Krimi & Thriller"])]
         w.server.spoken_libraries = lambda: [S.Library("hb", "Hörbücher", "books")]
         w.server.spoken = lambda lib: S.book_order(shows)
         app.spoken.mark([ts[0], ts[1]], book=True); app.spoken.keep_place(ts[0].id, int((ts[0].duration or 0) * 0.55))
@@ -587,6 +589,11 @@ def step(i=0):
             w.push(w.show_series("Testreihe"))
         elif arg == "book":
             w.push(w.show_spoken("buch1", "Das lange Buch", "books"))
+    elif s.startswith("view:"):
+        # Card 0ff92dca: „Bücher | Reihen | Autoren“ (0, 1, 2) on the open tab.
+        app.spoken.view = int(arg); w._spoken_redraw()
+    elif s.startswith("genre:"):
+        w._book_genre = arg or None; w._spoken_redraw()
     elif s.startswith("coll:"):
         # Card 444f277b: three books – one begun, one on „Möchte ich hören“, one finished; „tab“, „book“ (with two booklets), „search“.
         from lidio import spoken as S

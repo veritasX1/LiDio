@@ -688,7 +688,7 @@ class MediaBrowser:
         for n in range(0, len(ids), 100):
             try:
                 # UserData for „Möchte ich hören“ (card 444f277b: the favourite mark on the book's folder).
-                for f in self._get(f"/Users/{self.user_id}/Items", Ids=",".join(ids[n:n + 100]), Fields="Overview").get("Items", []):
+                for f in self._get(f"/Users/{self.user_id}/Items", Ids=",".join(ids[n:n + 100]), Fields="Overview,Genres,Path").get("Items", []):
                     folders[f["Id"]] = f
             except Exception:       # noqa: BLE001 – names then come from the titles' album
                 pass
@@ -706,6 +706,8 @@ class MediaBrowser:
             folder = folders.get(fid) or {}
             artists = [e.track.artist for e in eps if e.track.artist and e.track.artist != _("Unbekannt")]
             author = max(set(artists), key=artists.count) if artists else ""
+            if library.kind == "books":
+                author = S.author_folder(folder.get("Path"), library.name) or author
             cover = _primary(folder, fallback=False) if folder else None
             cover = cover or next((e.track.cover_id for e in eps if e.track.cover_id), None)
             title = folder.get("Name") or next((j.get("Album") for j in js if j.get("Album")), None) or _("Unbekannt")
@@ -713,7 +715,8 @@ class MediaBrowser:
             series, volume = S.series_of(tags)
             wanted = bool((folder.get("UserData") or {}).get("IsFavorite"))
             about = S.plain_text(folder.get("Overview"))
-            shows.append(S.Show(fid, title, author, cover, S.order(library.kind, eps), series, volume, wanted, about))
+            genres = [g for g in folder.get("Genres") or [] if g]
+            shows.append(S.Show(fid, title, author, cover, S.order(library.kind, eps), series, volume, wanted, about, genres))
         return sorted(shows, key=lambda s: -s.newest) if library.kind == "podcasts" else S.book_order(shows)
 
     def search_spoken(self, query):
