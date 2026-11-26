@@ -333,8 +333,8 @@ interface MusicServer {
     fun spoken(library: SpokenLibrary): List<Show> = emptyList()
     /** Marks an episode heard or not heard. */
     fun setPlayed(track: Track, played: Boolean): Boolean = false
-    /** Where listening stopped – the server keeps it for every device (Fortsetzen). Best effort. */
-    fun savePosition(track: Track, positionMs: Long) {}
+    /** Where listening stopped – the server keeps it for every device (Fortsetzen). True when the server has it. */
+    fun savePosition(track: Track, positionMs: Long): Boolean = false
 }
 
 /** Card b9812a3d: podcasts or audio books. */

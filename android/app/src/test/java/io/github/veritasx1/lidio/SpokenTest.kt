@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -45,6 +46,8 @@ class SpokenTest {
     fun clean() {
         context.getSharedPreferences("konten", 0).edit().clear().commit()
         context.getSharedPreferences("lidio-gesprochen", 0).edit().clear().commit()
+        context.getSharedPreferences("lidio-gesprochen-offen", 0).edit().clear().commit()
+        SleepTimer.off()
         Spoken.places.clear(); Spoken.heard.clear(); LoadCache.clear()
         java.io.File(context.cacheDir, "gesprochen").deleteRecursively()
     }
@@ -196,5 +199,55 @@ class SpokenTest {
             assertTrue(show.episodes[1].played); assertEquals(120_000L, show.episodes[0].position)
             assertTrue(http3.seen.any { it.first.contains("ParentId=p1") && it.first.contains("Recursive=true") })
         } finally { http3.close() }
+    }
+
+    /** Card c16e4957 (Olaf 26.11.): a podcast episode has ⟲15 / 15⟳, its speed from 0.5× and the sleep timer – no sound knobs. */
+    @Test fun spokenPlayerJumpsFifteenSeconds() {
+        val state = state()
+        val episode = server.spoken(SpokenLibrary("p", "Podcasts", SpokenKind.Podcasts)).first().episodes.first().track
+        Spoken.mark(context, listOf(episode))
+        state.playback.preview(episode, listOf(episode))
+        state.nowPlaying = true
+        compose.setContent { LiDioTheme(dark = true) { LiDioApp(state) } }
+        compose.waitForIdle()
+        assertTrue(state.playback.spoken)
+        compose.onAllNodesWithContentDescription("15 Sekunden zurück").onFirst().assertExists()
+        compose.onAllNodesWithContentDescription("15 Sekunden vor").onFirst().assertExists()
+        for (music in listOf("Weiter", "Bassverstärkung aus", "Höhen absenken aus", "Kein Liedtext", "Liedtext"))
+            assertEquals(music, 0, compose.onAllNodesWithContentDescription(music).fetchSemanticsNodes().size)
+        shot("c16-podcast-player")
+        compose.onNodeWithContentDescription("Schlaf-Timer aus").performClick()
+        compose.onNodeWithText("Am Ende der Folge").performClick()
+        compose.waitForIdle()
+        assertTrue(SleepTimer.endOfEpisode)
+        compose.onNodeWithContentDescription("Schlaf-Timer: am Ende der Folge").assertExists()
+        compose.onNodeWithContentDescription("Geschwindigkeit: 1×").performClick()
+        compose.onNodeWithText("0,5×").assertExists()
+        shot("c16-geschwindigkeit")
+    }
+
+    /** Music keeps ⏮ / ⏭. */
+    @Test fun musicKeepsTitleButtons() {
+        val state = state()
+        state.playback.preview(server.tracks[2], server.tracks.take(6))
+        state.nowPlaying = true
+        compose.setContent { LiDioTheme(dark = true) { LiDioApp(state) } }
+        compose.waitForIdle()
+        assertFalse(state.playback.spoken)
+        compose.onNodeWithContentDescription("Weiter").assertExists()
+        assertEquals(0, compose.onAllNodesWithContentDescription("15 Sekunden vor").fetchSemanticsNodes().size)
+    }
+
+    /** Michelle 26.11.: heard without the server, the place reaches Emby later. */
+    @Test fun owedPlacesReachTheServerLater() {
+        server.reachable = false
+        Spoken.owe(context, "p:e1", 120_000L); Spoken.owe(context, "h:e2", 1L)
+        Spoken.flush(context, server)
+        assertEquals(2, Spoken.owedCount(context))
+        server.reachable = true
+        Spoken.flush(context, server)
+        assertEquals(0, Spoken.owedCount(context))
+        assertEquals(120_000L, server.placesOnServer["e1"])
+        assertEquals(true, server.heardOnServer["e2"])
     }
 }

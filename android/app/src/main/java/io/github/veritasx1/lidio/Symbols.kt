@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -25,6 +26,8 @@ enum class Symbol {
     Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote, Infinity, Grip, Star, Pin, People, Sparkles, Phone, Cloud, CloudOff, ServerDown, PhoneUpload, Cassette, CassetteAdd, Bass, Treble, Pencil, Photo,
     /** Card b9812a3d: the tabs „Podcasts“ (SF podcasts) and „Hörbücher“ (SF book). */
     Podcast, Book,
+    /** Card c16e4957: ±15 s for podcasts and audio books (SF gobackward.15 / goforward.15), the sleep timer (SF moon.zzz). */
+    GoBackward15, GoForward15, Moon,
 }
 
 @Composable
@@ -80,6 +83,25 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
             shape { m(5.6f, 10.8f); q(5.6f, 17.6f, 12f, 17.6f); q(18.4f, 17.6f, 18.4f, 10.8f); m(12f, 17.6f); l(12f, 21f); m(8.6f, 21f); l(15.4f, 21f) }
         }
         // "photo" (Michelle 12.11.: „Bild wählen …“ read like Copy with the two squares): a frame, a hill and a sun.
+        Symbol.GoBackward15, Symbol.GoForward15 -> {
+            // A ring open at the top, its arrowhead there pointing the way, „15“ inside.
+            val back = symbol == Symbol.GoBackward15
+            drawArc(color, if (back) -90f else -90f, if (back) 310f else -310f, false, p(3.5f, 4.5f), Size(17f * u, 17f * u), style = stroke)
+            if (back) triangle(8.6f, 4.5f, 12.4f, 2.2f, 12.4f, 6.8f) else triangle(15.4f, 4.5f, 11.6f, 2.2f, 11.6f, 6.8f)
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = android.graphics.Color.argb((color.alpha * 255).toInt(), (color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt())
+                textSize = 8.2f * u; textAlign = android.graphics.Paint.Align.CENTER
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            }
+            drawContext.canvas.nativeCanvas.drawText("15", 12f * u, 16f * u, paint)
+        }
+        Symbol.Moon -> {
+            // A crescent: the full disc less one moved up and right; with two small z beside it.
+            val disc = Path().apply { addOval(androidx.compose.ui.geometry.Rect(p(3f, 6f), Size(15f * u, 15f * u))) }
+            val cut = Path().apply { addOval(androidx.compose.ui.geometry.Rect(p(8f, 2.5f), Size(13f * u, 13f * u))) }
+            drawPath(Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, disc, cut), color, style = if (filled) Fill else stroke)
+            shape { m(16f, 3f); l(20f, 3f); l(16f, 7.5f); l(20f, 7.5f) }
+        }
         Symbol.Podcast -> {
             // SF "podcasts": a head, two open rings around it (open below), the stem.
             drawCircle(color, 2.4f * u, p(12f, 10f), style = if (filled) Fill else stroke)

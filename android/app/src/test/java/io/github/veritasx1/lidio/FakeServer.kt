@@ -77,6 +77,8 @@ class FakeServer(private val more: List<Pair<Artist, List<Album>>> = emptyList()
         SpokenKind.Books -> listOf(Show("b1", "Das Testbuch", "Erika Muster", "a2", (1..3).map { n ->
             Episode(Track("k$n", "Kapitel $n", "Erika Muster", "Das Testbuch", duration = 900, number = n)) }))
     }
-    override fun setPlayed(track: Track, played: Boolean): Boolean { heardOnServer[track.id] = played; return true }
-    override fun savePosition(track: Track, positionMs: Long) { placesOnServer[track.id] = positionMs }
+    override fun setPlayed(track: Track, played: Boolean): Boolean { if (!reachable) return false; heardOnServer[track.id] = played; return true }
+    /** Card b9812a3d: false while „offline“, like Emby out of reach. */
+    var reachable = true
+    override fun savePosition(track: Track, positionMs: Long): Boolean { if (!reachable) return false; placesOnServer[track.id] = positionMs; return true }
 }

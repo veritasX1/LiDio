@@ -116,6 +116,10 @@ class Settings(private val context: Context) {
     var treble: Int
         get() = prefs.getInt("hoehen", 0).coerceIn(0, 3)
         set(value) { prefs.edit().putInt("hoehen", value.coerceIn(0, 3)).apply() }
+    /** Card c16e4957: the speed of podcasts and audio books, apart from the music's (Apple Podcasts keeps its own). */
+    var spokenSpeed: Float
+        get() = prefs.getFloat("gesprochenTempo", 1f).coerceIn(0.5f, 2f)
+        set(value) { prefs.edit().putFloat("gesprochenTempo", value.coerceIn(0.5f, 2f)).apply() }
     /** Card 88a28fb0: bass Aus · 1 · 2 · 3 (0–3), off from the start. */
     var bass: Int
         get() = prefs.getInt("bass", 0).coerceIn(0, 3)

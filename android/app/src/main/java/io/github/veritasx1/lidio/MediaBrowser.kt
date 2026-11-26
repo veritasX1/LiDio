@@ -488,11 +488,11 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
 
     /** Like any Emby player: "playing" and "stopped" at this place – the server keeps it as the place to go on from (and past
      *  90 % counts it as heard). */
-    override fun savePosition(track: Track, positionMs: Long) {
+    override fun savePosition(track: Track, positionMs: Long): Boolean {
         val body = JSONObject().put("ItemId", track.id).put("PositionTicks", positionMs * 10_000L).put("CanSeek", true)
             .put("PlayMethod", "DirectStream").put("PlaySessionId", "lidio-spoken-${track.id}").toString()
         runCatching { Http.post("$base/Sessions/Playing", body, headers) }
-        runCatching { Http.post("$base/Sessions/Playing/Stopped", body, headers) }
+        return runCatching { Http.post("$base/Sessions/Playing/Stopped", body, headers) }.isSuccess
     }
 
     private fun artist(j: JSONObject) = Artist(j.id(), j.str("Name") ?: tr("Unbekannt"), (j.int("ChildCount") ?: 0),

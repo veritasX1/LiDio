@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
@@ -177,20 +179,21 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
 
         var choosingSpeed by remember { mutableStateOf(false) }
         Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            SkipButton(playback, forward = false)
+            if (playback.spoken) JumpButton(playback, forward = false) else SkipButton(playback, forward = false)
             PlayOrLoading(playback, white, 72.dp, 40.dp) {
                 Big(if (playback.playing) Symbol.Pause else Symbol.Play, if (playback.playing) tr("Pause") else tr("Wiedergabe"), 52.dp,
                     onLongClick = { choosingSpeed = true }, longLabel = tr("Geschwindigkeit")) { playback.toggle() }
             }
-            SkipButton(playback, forward = true)
+            if (playback.spoken) JumpButton(playback, forward = true) else SkipButton(playback, forward = true)
         }
         // Card 483109af: not at 1× – the speed stands small under the buttons; a tap goes back to 1×.
-        if (playback.speed != 1f) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        if (playback.speed != 1f && !playback.spoken) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Label(speedLabel(playback.speed), 13f, 600, white, Modifier.clip(CircleShape).clickable(role = Role.Button, onClickLabel = tr("Normale Geschwindigkeit")) { playback.changeSpeed(1f) }
                 .padding(horizontal = 12.dp, vertical = 4.dp), tabular = true)
         }
         if (choosingSpeed) MenuSheet(tr("Geschwindigkeit"), null, { choosingSpeed = false }) {
-            val speeds = listOf(1f, 1.25f, 1.5f, 2f)
+            // Card c16e4957: podcasts and books from 0.5× to 2× like Apple Podcasts; the music keeps its four steps.
+            val speeds = if (playback.spoken) listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f) else listOf(1f, 1.25f, 1.5f, 2f)
             // Michelle 11.11.: a ▶ after each step looked like a play button – like the sort menu, only the chosen one has a tick.
             speeds.forEachIndexed { i, v ->
                 ListRow(speedLabel(v), separator = i < speeds.lastIndex, onClick = { playback.changeSpeed(v); choosingSpeed = false },
@@ -222,7 +225,10 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
         }
         if (meter) LevelMeter(level, soft, white, Modifier.padding(start = 26.dp, end = 28.dp, top = if (playback.boost) 10.dp else 2.dp))
         // Like iOS's bottom row (lyrics · AirPlay · queue): lyrics · order · Winamp · queue. The music video is in "•••".
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        // Card c16e4957: a podcast episode or audio book has Apple Podcasts' row – speed · sleep timer · queue; lyrics, order,
+        // the sound knobs and Winamp belong to the music.
+        if (playback.spoken) SpokenRow(playback, white, soft, showQueue, { choosingSpeed = true }) { showQueue = !showQueue; showLyrics = false }
+        else Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             // No text found: the button stays dim and does nothing – the listener is never disturbed (card 7ac89c11).
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(if (showLyrics) white.copy(alpha = 0.25f) else Color.Transparent)
                 .clickable(role = Role.Button, enabled = lyrics != null, onClickLabel = tr("Liedtext")) { showLyrics = !showLyrics; showQueue = false }
@@ -342,6 +348,51 @@ private fun SkipButton(playback: Playback, forward: Boolean) {
             customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction(if (forward) tr("10 Sekunden vor") else tr("10 Sekunden zurück")) {
                 playback.controller?.let { c -> playback.seek((c.currentPosition + if (forward) 10_000 else -10_000).coerceAtLeast(0)) }; true })
         }, contentAlignment = Alignment.Center) { SymbolIcon(if (forward) Symbol.Forward else Symbol.Backward, Color.White, 40.dp) }
+}
+
+/** Card c16e4957 (Apple Podcasts/Books): ⟲15 / 15⟳ – a tap jumps 15 s in the episode. */
+@Composable
+private fun JumpButton(playback: Playback, forward: Boolean) {
+    val label = if (forward) tr("15 Sekunden vor") else tr("15 Sekunden zurück")
+    Box(Modifier.size(64.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label) { playback.skip(if (forward) SKIP_MS else -SKIP_MS) }
+        .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+        SymbolIcon(if (forward) Symbol.GoForward15 else Symbol.GoBackward15, Color.White, 40.dp, weight = 2f)
+    }
+}
+
+/** The bottom row for spoken word: the speed („1,5×“), the sleep timer (moon, lit while on, the minutes left beside it), the queue. */
+@Composable
+private fun SpokenRow(playback: Playback, white: Color, soft: Color, showQueue: Boolean, onSpeed: () -> Unit, onQueue: () -> Unit) {
+    var sleepMenu by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.height(40.dp).widthIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).background(if (playback.speed != 1f) white.copy(alpha = 0.25f) else Color.Transparent)
+            .clickable(role = Role.Button, onClickLabel = tr("Geschwindigkeit")) { onSpeed() }
+            .semantics { contentDescription = tr("Geschwindigkeit: {v}", "v" to speedLabel(playback.speed)) }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+            Label(speedLabel(playback.speed), 15f, 600, if (playback.speed != 1f) white else soft, tabular = true)
+        }
+        val on = SleepTimer.on
+        // The minutes left, counted down while the screen is open.
+        var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+        LaunchedEffect(SleepTimer.until) { while (SleepTimer.until > 0L) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1_000) } }
+        val left = if (SleepTimer.until > 0L) ((SleepTimer.until - now + 59_999L) / 60_000L).coerceAtLeast(1) else 0L
+        val said = when { SleepTimer.endOfEpisode -> tr("Schlaf-Timer: am Ende der Folge"); left > 0 -> tr("Schlaf-Timer: noch {n} Min.", "n" to left); else -> tr("Schlaf-Timer aus") }
+        Row(Modifier.height(40.dp).widthIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).background(if (on) white.copy(alpha = 0.25f) else Color.Transparent)
+            .clickable(role = Role.Button, onClickLabel = tr("Schlaf-Timer")) { sleepMenu = true }
+            .semantics(mergeDescendants = true) { contentDescription = said }.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            SymbolIcon(Symbol.Moon, if (on) white else soft, 22.dp)
+            if (left > 0) Label(tr("{n} Min.", "n" to left), 13f, 600, white, Modifier.padding(start = 4.dp), tabular = true)
+        }
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(if (showQueue) white.copy(alpha = 0.25f) else Color.Transparent)
+            .clickable(role = Role.Button, onClickLabel = tr("Als Nächstes")) { onQueue() }.semantics { contentDescription = tr("Als Nächstes") },
+            contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Queue, if (showQueue) white else soft, 22.dp) }
+    }
+    if (sleepMenu) MenuSheet(tr("Schlaf-Timer"), null, { sleepMenu = false }) {
+        val tick: @Composable (Boolean) -> Unit = { chosen -> if (chosen) SymbolIcon(Symbol.Check, Ink.tint, 16.dp, weight = 2.4f) }
+        ListRow(tr("Aus"), onClick = { SleepTimer.off(); sleepMenu = false }, trailing = { tick(!SleepTimer.on) })
+        for (n in listOf(5, 10, 15, 30, 45, 60)) ListRow(if (n == 60) tr("In 1 Stunde") else tr("In {n} Minuten", "n" to n),
+            onClick = { SleepTimer.minutes(n); sleepMenu = false })
+        ListRow(tr("Am Ende der Folge"), separator = false, onClick = { SleepTimer.atEnd(); sleepMenu = false }, trailing = { tick(SleepTimer.endOfEpisode) })
+    }
 }
 
 /** „1×“, „1,25×“, „1,5×“, „2×“ – with the decimal sign of the language. */

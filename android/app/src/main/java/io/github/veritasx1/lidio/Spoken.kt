@@ -148,7 +148,7 @@ object Spoken {
         if (before != id) { current = id; sent = now; savedAt = 0L }
         currentPlace = position; currentLength = length
         if (now - savedAt > 5_000L && position > 0) { keepPlace(context, id, position); savedAt = now }
-        if ((playing && now - sent > 60_000L) || (wasPlaying && !playing)) { send(track, position); sent = now }
+        if ((playing && now - sent > 60_000L) || (wasPlaying && !playing)) { send(context, track, position); sent = now }
         wasPlaying = playing
     }
 
@@ -157,7 +157,7 @@ object Spoken {
         val id = item?.mediaId ?: return
         if (!isSpoken(context, id)) return
         keepPlace(context, id, position)
-        Played.server?.let { s -> trackOf(item)?.let { t -> Thread { runCatching { s.savePosition(t, position) } }.start() } }
+        trackOf(item)?.let { t -> send(context, t, position) }
     }
 
     /** The service moved on to the next title by itself: the one before ran to its end – heard. */
@@ -165,7 +165,9 @@ object Spoken {
         val id = before?.mediaId ?: return
         if (!isSpoken(context, id)) return
         keepHeard(context, id, true)
-        Played.server?.let { s -> trackOf(before)?.let { t -> Thread { runCatching { s.setPlayed(t, true) } }.start() } }
+        val server = Played.server
+        Thread { if (server == null || !runCatching { server.setPlayed(Track(id, "", "", ""), true) }.getOrDefault(false)) owe(context, "h:$id", 1L)
+            else flush(context, server) }.start()
     }
 
     private fun leave(context: Context, id: String) {
@@ -175,10 +177,33 @@ object Spoken {
         else if (currentPlace > 0) keepPlace(context, id, currentPlace)
     }
 
-    private fun send(track: Track, position: Long) {
-        val server = Played.server ?: return
-        Thread { runCatching { server.savePosition(track, position) } }.start()
+    private fun send(context: Context, track: Track, position: Long) {
+        val server = Played.server
+        Thread {
+            if (server != null && runCatching { server.savePosition(track, position) }.getOrDefault(false)) flush(context, server)
+            else owe(context, "p:${track.id}", position)
+        }.start()
     }
+
+    // ---- what did not reach the server (Michelle 26.11.: heard offline, Emby kept the place at 0) ----
+
+    private fun owed(context: Context) = context.getSharedPreferences("lidio-gesprochen-offen", Context.MODE_PRIVATE)
+    /** Kept until the server is reached again; the newest place of an episode wins. */
+    @Synchronized fun owe(context: Context, key: String, value: Long) { owed(context).edit().putLong(key, value).apply() }
+    /** Sends what was owed: places and heard marks from while the server was out of reach. Off the main thread. */
+    @Synchronized fun flush(context: Context, server: MusicServer) {
+        val all = owed(context).all
+        if (all.isEmpty()) return
+        val done = all.keys.filter { key ->
+            val id = key.substringAfter(':')
+            val value = (all[key] as? Long) ?: return@filter true
+            runCatching { if (key.startsWith("h:")) server.setPlayed(Track(id, "", "", ""), true) else server.savePosition(Track(id, "", "", ""), value) }
+                .getOrDefault(false)
+        }
+        if (done.isNotEmpty()) owed(context).edit().apply { done.forEach { remove(it) } }.apply()
+    }
+    /** How many places and marks wait for the server (for the tests). */
+    fun owedCount(context: Context) = owed(context).all.size
 
     // ---- what the server gives, made readable ----
 
@@ -230,6 +255,7 @@ object SpokenDisk : DiskCache<List<Show>> {
 private fun rememberShows(state: AppState, server: MusicServer, kind: SpokenKind) =
     rememberCachedLoad("${state.account?.id}:gesprochen:$kind", server, state.generation, kind, disk = SpokenDisk) {
         if (server.kind == ServerKind.Web) throw ServerError(tr("Der eigene Server ist gerade nicht erreichbar."))
+        Spoken.flush(state.accounts.context, server)
         server.spokenLibraries().filter { it.kind == kind }.flatMap { server.spoken(it) }
     }
 
@@ -350,6 +376,9 @@ fun EpisodeRow(state: AppState, server: MusicServer, show: Show, index: Int, e: 
             onClick = { Spoken.setHeard(context, server, e, !heard); menu = false })
         if (!stored) ListRow(tr("Laden"), separator = false, onClick = {
             Spoken.mark(context, listOf(e.track)); Offline.download(context, account, server, listOf(e.track)); menu = false })
+        // Michelle 26.11.: what was loaded can be taken off the phone again, like in Apple Podcasts.
+        else ListRow(tr("Download entfernen"), separator = false, titleColor = Red, onClick = {
+            Offline.remove(context, listOfNotNull(Offline.stored(context, account, e.track)?.first)); menu = false })
     }
     val status = when {
         heard -> tr("Gespielt")

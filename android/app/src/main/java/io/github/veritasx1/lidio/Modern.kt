@@ -414,9 +414,10 @@ private fun MiniCapsule(state: AppState, server: MusicServer, track: Track, p: F
         }
         // "Next" makes room as the bar shrinks: it narrows and fades with the same progress.
         if (p < 1f) Box(Modifier.width(lerp(44.dp, 0.dp, p)).height(44.dp).graphicsLayer { alpha = 1f - p }.clip(CircleShape)
-            .then(if (state.chromeSmall) Modifier.clearAndSetSemantics {} else Modifier.clickable(role = Role.Button) { playback.next() }
-                .semantics { contentDescription = tr("Nächster Titel") }), contentAlignment = Alignment.Center) {
-            SymbolIcon(Symbol.Forward, ink.label, 24.dp, filled = true)
+            // Card c16e4957: 15 s ahead for a podcast episode or audio book.
+            .then(if (state.chromeSmall) Modifier.clearAndSetSemantics {} else Modifier.clickable(role = Role.Button) { if (playback.spoken) playback.skip(SKIP_MS) else playback.next() }
+                .semantics { contentDescription = if (playback.spoken) tr("15 Sekunden vor") else tr("Nächster Titel") }), contentAlignment = Alignment.Center) {
+            SymbolIcon(if (playback.spoken) Symbol.GoForward15 else Symbol.Forward, ink.label, 24.dp, filled = !playback.spoken)
         }
     }
 }

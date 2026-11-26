@@ -68,6 +68,8 @@ class PlaybackService : MediaSessionService() {
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), focus)
             .setHandleAudioBecomingNoisy(focus)   // headphones out → pause, like the iPhone
             .setWakeMode(C.WAKE_MODE_NETWORK)
+            // Card c16e4957: the lock screen's and the headphones' ±15 s for podcasts and audio books.
+            .setSeekBackIncrementMs(SKIP_MS).setSeekForwardIncrementMs(SKIP_MS)
             // Olaf 05.10.2026 "blitzschnell": start after half a second of sound instead of ExoPlayer's 2.5 s – the rest
             // keeps coming while it plays; after a stall 1.5 s, so it does not stutter on.
             .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder()
@@ -82,7 +84,15 @@ class PlaybackService : MediaSessionService() {
         // Olaf 12.11.2026: „man soll die app von bluetooth kopfhörern aus steuern können“ – also after a pause, after the service
         // ended or the phone started anew: Play on the headphones brings back the last queue at its place (Apple Music does so),
         // instead of handing the button to another player.
-        session = MediaSession.Builder(this, player).setSessionActivity(open).setCallback(object : MediaSession.Callback {
+        // Card c16e4957: with a podcast episode or audio book, „next“/„previous“ from outside the app (notification, lock screen,
+        // headphones, car) jump 15 s like Apple Podcasts; the lock screen shows ⟲15 / 15⟳ instead of ⏮ / ⏭. Music as before.
+        fun spoken() = player.currentMediaItem?.mediaId?.let { Spoken.isSpoken(this, it) } == true
+        val shown = object : androidx.media3.common.ForwardingPlayer(player) {
+            override fun seekToNext() { if (spoken()) player.seekForward() else super.seekToNext() }
+            override fun seekToPrevious() { if (spoken()) player.seekBack() else super.seekToPrevious() }
+        }
+        SleepTimer.player = player
+        session = MediaSession.Builder(this, shown).setSessionActivity(open).setCallback(object : MediaSession.Callback {
             override fun onPlaybackResumption(mediaSession: MediaSession, controller: MediaSession.ControllerInfo) =
                 com.google.common.util.concurrent.Futures.immediateFuture(Resume.load(this@PlaybackService)
                     ?: MediaSession.MediaItemsWithStartPosition(emptyList(), 0, 0L))
@@ -103,17 +113,35 @@ class PlaybackService : MediaSessionService() {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) MusicHaptics.follow(this@PlaybackService) { player.isPlaying }
                 else { Resume.save(this@PlaybackService, player); Loudness.save(this@PlaybackService)   // paused: the place to come back to
-                    Spoken.paused(this@PlaybackService, player.currentMediaItem, player.currentPosition) }
+                    Spoken.paused(this@PlaybackService, player.currentMediaItem, player.currentPosition)
+                    SleepTimer.paused(player) }
             }
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
                 // Card b9812a3d: the episode before ran to its end by itself – heard.
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) Spoken.ended(this@PlaybackService, before)
                 before = item
                 item?.let { Played.note(this@PlaybackService, it); Offline.keep(this@PlaybackService, it) }
+                buttons(spoken())
                 Resume.save(this@PlaybackService, player)
                 Loudness.save(this@PlaybackService)
             }
         })
+        buttons(spoken())
+    }
+
+    private var spokenButtons: Boolean? = null
+    /** The lock screen's buttons beside play: ⟲15 / 15⟳ for spoken word, the default ⏮ / ⏭ for music. */
+    private fun buttons(spoken: Boolean) {
+        if (spokenButtons == spoken) return
+        spokenButtons = spoken
+        val s = session ?: return
+        s.setMediaButtonPreferences(if (!spoken) emptyList() else listOf(
+            androidx.media3.session.CommandButton.Builder(androidx.media3.session.CommandButton.ICON_SKIP_BACK_15)
+                .setPlayerCommand(Player.COMMAND_SEEK_BACK).setDisplayName(tr("15 Sekunden zurück"))
+                .setSlots(androidx.media3.session.CommandButton.SLOT_BACK).build(),
+            androidx.media3.session.CommandButton.Builder(androidx.media3.session.CommandButton.ICON_SKIP_FORWARD_15)
+                .setPlayerCommand(Player.COMMAND_SEEK_FORWARD).setDisplayName(tr("15 Sekunden vor"))
+                .setSlots(androidx.media3.session.CommandButton.SLOT_FORWARD).build()))
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -126,6 +154,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        SleepTimer.off(); SleepTimer.player = null
         crossfade?.release(); crossfade = null
         session?.player?.let { Resume.save(this, it) }
         Loudness.save(this)
@@ -133,6 +162,38 @@ class PlaybackService : MediaSessionService() {
         session?.run { player.release(); release() }
         session = null
         super.onDestroy()
+    }
+}
+
+/** Card c16e4957: 15 s, like Apple Podcasts and Apple Books. */
+const val SKIP_MS = 15_000L
+
+/** Card c16e4957: the sleep timer of Apple Podcasts – pauses after some minutes or at the end of the episode. It sits with the
+ *  service's player, so it runs on with the app closed. */
+object SleepTimer {
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    internal var player: androidx.media3.exoplayer.ExoPlayer? = null
+    /** When it pauses (wall clock), 0 when off or at the end of the episode. */
+    var until by mutableLongStateOf(0L)
+        private set
+    var endOfEpisode by mutableStateOf(false)
+        private set
+    val on get() = until > 0L || endOfEpisode
+    private val stop = Runnable { player?.pause(); until = 0L }
+
+    fun minutes(n: Int) {
+        off()
+        until = System.currentTimeMillis() + n * 60_000L
+        main.postDelayed(stop, n * 60_000L)
+    }
+    fun atEnd() { off(); endOfEpisode = true; player?.pauseAtEndOfMediaItems = true }
+    fun off() {
+        main.removeCallbacks(stop); until = 0L
+        if (endOfEpisode) { endOfEpisode = false; player?.pauseAtEndOfMediaItems = false }
+    }
+    /** The player paused: at the end of the episode the timer has done its work. */
+    internal fun paused(p: Player) {
+        if (endOfEpisode && p.duration > 0 && p.currentPosition >= p.duration - 1_500L) off()
     }
 }
 
@@ -176,6 +237,10 @@ class Playback(private val context: Context) {
      *  pitch stays (Media3 keeps it). Back to 1× with a tap on the small „1,5×“ under the buttons. */
     var speed by mutableStateOf(1f)
         private set
+    /** Card c16e4957: a podcast episode or audio book plays – ±15 s instead of title back/next, its own speed, the sleep timer. */
+    var spoken by mutableStateOf(false)
+        private set
+    private var musicSpeed = 1f
     var buffering by mutableStateOf(false)
         private set
     /** Card 567ef35c: the internet title (its id) being fetched – from the tap until its first sound – and, when it went wrong
@@ -322,6 +387,7 @@ class Playback(private val context: Context) {
     fun preview(track: Track, list: List<Track> = listOf(track), playing: Boolean = true) {
         list.forEach { tracks[it.id] = it }
         current = track; queue = list; index = list.indexOf(track).coerceAtLeast(0); this.playing = playing
+        spoken = Spoken.isSpoken(context, track.id)
         length = track.duration * 1000L; position = length / 3
     }
 
@@ -351,6 +417,13 @@ class Playback(private val context: Context) {
             sounded = now.id
         } else if (loading != now.id && sounded != now.id && c.playWhenReady && c.playbackState == Player.STATE_BUFFERING) expectSound(c)
         Spoken.follow(context, current, position, length, playing)
+        val nowSpoken = current?.id?.let { Spoken.isSpoken(context, it) } == true
+        if (nowSpoken != spoken) {
+            spoken = nowSpoken
+            val want = if (nowSpoken) settings.spokenSpeed else musicSpeed
+            if (want != c.playbackParameters.speed) c.setPlaybackSpeed(want)
+            speed = want
+        }
         autoplayIfNeeded()
     }
 
@@ -466,7 +539,18 @@ class Playback(private val context: Context) {
         refresh()
     }
 
-    fun changeSpeed(value: Float) { speed = value; controller?.setPlaybackSpeed(value) }
+    fun changeSpeed(value: Float) {
+        speed = value; if (spoken) settings.spokenSpeed = value else musicSpeed = value
+        controller?.setPlaybackSpeed(value)
+    }
+    /** Card c16e4957 (Apple Podcasts/Books): 15 s back or ahead in the episode, never past its start or end. */
+    fun skip(ms: Long) {
+        controller?.run {
+            val end = duration.takeIf { it > 0 }?.let { (it - 500).coerceAtLeast(0) } ?: Long.MAX_VALUE
+            val to = (currentPosition + ms).coerceIn(0L, end)
+            seekTo(to); position = to
+        }
+    }
     fun toggle() { failedRun = 0; controller?.run { if (isPlaying) pause() else { if (playbackState == Player.STATE_IDLE) prepare(); play() } }; refresh() }
     fun next() { failedRun = 0; controller?.run { seekToNextMediaItem(); expectSound(this) }; refresh() }
     /** Back: to the start of the title, or – within the first 3 seconds – to the one before (iPhone behaviour). */
