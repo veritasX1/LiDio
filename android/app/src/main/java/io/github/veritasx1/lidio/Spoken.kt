@@ -561,6 +561,16 @@ private fun Companions(state: AppState, show: Show) {
         files = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Lader.companions(account, state.address.ifEmpty { account.address }, show.id) }
     }
     if (files.isEmpty()) return
+    // Michelle 26.11.: a PDF opens in LiDio itself (the chooser offered a drawing app and a browser); EPUB goes to an e-book app.
+    var reading by remember { mutableStateOf<Pair<java.io.File, String>?>(null) }
+    fun handOn(file: java.io.File, pdf: Boolean, kind: String) {
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".teilen", file)
+        val view = android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, if (pdf) "application/pdf" else "application/epub+zip")
+            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(android.content.Intent.createChooser(view, kind).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { state.notice = if (pdf) tr("Auf dem Handy ist keine App für PDFs.") else tr("Auf dem Handy ist keine App für E-Books.") }
+    }
+    reading?.let { (file, name) -> PdfViewer(file, name, onShare = { handOn(file, true, tr("Begleitheft")) }) { reading = null } }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
         files.forEachIndexed { i, (name, size) ->
             val pdf = name.endsWith(".pdf", ignoreCase = true)
@@ -576,11 +586,7 @@ private fun Companions(state: AppState, show: Show) {
                             Lader.fetchCompanion(account, state.address.ifEmpty { account.address }, show.id, name, file) }
                         if (!ok) { state.notice = tr("Die Datei ließ sich nicht holen."); return@launch }
                         state.notice = null
-                        val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".teilen", file)
-                        val view = android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, if (pdf) "application/pdf" else "application/epub+zip")
-                            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                        runCatching { context.startActivity(android.content.Intent.createChooser(view, kind).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                            .onFailure { state.notice = if (pdf) tr("Auf dem Handy ist keine App für PDFs.") else tr("Auf dem Handy ist keine App für E-Books.") }
+                        if (pdf) reading = file to name.substringBeforeLast('.') else handOn(file, false, kind)
                     }
                 })
         }

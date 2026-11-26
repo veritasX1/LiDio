@@ -1954,5 +1954,8 @@
  "Hörbuch": "Livre audio",
  "Podcast": "Podcast",
  "Zu „Möchte ich hören“ hinzugefügt": "Ajouté à « À écouter »",
- "Aus „Möchte ich hören“ entfernt": "Retiré de « À écouter »"
+ "Aus „Möchte ich hören“ entfernt": "Retiré de « À écouter »",
+ "Seite {n} von {total}": "Page {n} sur {total}",
+ "Lässt sich nicht anzeigen": "Impossible d’afficher",
+ "Diese PDF-Datei kann LiDio nicht öffnen.": "LiDio ne peut pas ouvrir ce fichier PDF."
 }
