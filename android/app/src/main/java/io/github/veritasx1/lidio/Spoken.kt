@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -692,9 +693,14 @@ private fun GenreBar(genres: List<Pair<String, Int>>, all: Int, chosen: String?,
         (listOf<Pair<String?, Int>>(null to all) + genres).forEach { (g, n) ->
             val on = g == chosen
             // Michelle 26.11.: the chosen capsule half out of sight – it is scrolled fully into view.
+            // … with the bar's 16 pt to the edge (Michelle: it lay flush at the right edge).
             val seen = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-            androidx.compose.runtime.LaunchedEffect(on) { if (on) seen.bringIntoView() }
-            Row(Modifier.bringIntoViewRequester(seen).clip(RoundedCornerShape(16.dp)).background(if (on) ink.tint else ink.fill.copy(alpha = if (ink.dark) 0.5f else 0.25f))
+            var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+            val edge = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() }
+            androidx.compose.runtime.LaunchedEffect(on, size) {
+                if (on && size.width > 0) seen.bringIntoView(androidx.compose.ui.geometry.Rect(-edge, 0f, size.width + edge, size.height.toFloat()))
+            }
+            Row(Modifier.bringIntoViewRequester(seen).onSizeChanged { size = it }.clip(RoundedCornerShape(16.dp)).background(if (on) ink.tint else ink.fill.copy(alpha = if (ink.dark) 0.5f else 0.25f))
                 .selectable(selected = on, role = Role.Tab) { onChoose(if (on) null else g) }
                 .semantics(mergeDescendants = true) { contentDescription = trn("{genre}, {n} Buch", "{genre}, {n} Bücher", n, "genre" to (g ?: tr("Alle"))) }
                 .padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {

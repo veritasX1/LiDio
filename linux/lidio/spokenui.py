@@ -399,8 +399,24 @@ class SpokenMixin:
         scroller.set_child(bar)
         # Michelle 26.11.: the chosen capsule fully in view (once it is laid out).
         if chosen is not None:
-            GLib.timeout_add(60, lambda: (scroller.get_child().scroll_to(chosen_button, None) if scroller.get_root() else None, False)[1])
+            GLib.timeout_add(60, lambda: (self._show_capsule(scroller, bar, chosen_button), False)[1])
         return scroller
+
+    @staticmethod
+    def _show_capsule(scroller, bar, button, edge=16):
+        """The chosen capsule fully in view, with room to the edge (Michelle 26.11.)."""
+        if scroller.get_root() is None:
+            return
+        from gi.repository import Graphene
+        ok, p = button.compute_point(bar, Graphene.Point())
+        if not ok:
+            return
+        adj, width = scroller.get_hadjustment(), button.get_width()
+        start, page = adj.get_value(), adj.get_page_size()
+        if p.x - edge < start:
+            adj.set_value(max(0, p.x - edge))
+        elif p.x + width + edge > start + page:
+            adj.set_value(min(adj.get_upper() - page, p.x + width + edge - page))
 
     def show_author(self, name):
         """Card 0ff92dca: the books of one author – the same list as a series' page."""
