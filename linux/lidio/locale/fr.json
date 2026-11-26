@@ -1913,5 +1913,21 @@
  "Wird gerade gehört": "En cours d’écoute",
  "{chapter} · noch {left}": "{chapter} · encore {left}",
  "Am Ende des Kapitels": "À la fin du chapitre",
- "Schlaf-Timer: am Ende des Kapitels": "Minuteur de veille : à la fin du chapitre"
+ "Schlaf-Timer: am Ende des Kapitels": "Minuteur de veille : à la fin du chapitre",
+ "Lesezeichen": "Signets",
+ "Lesezeichen setzen": "Ajouter un signet",
+ "Lesezeichen bei {at}": "Signet à {at}",
+ "{what} gesetzt": "{what} ajouté",
+ "Keine Lesezeichen": "Aucun signet",
+ "Im Player setzt das Lesezeichen-Symbol eins an der Stelle, die gerade läuft.": "Dans le lecteur, le symbole de signet en ajoute un à l’endroit en cours de lecture.",
+ "Ab hier hören": "Écouter à partir d’ici",
+ "Notiz bearbeiten": "Modifier la note",
+ "Was hier passiert …": "Ce qui se passe ici …",
+ "Nach links wischen entfernt, lange drücken schreibt eine Notiz.": "Balayez vers la gauche pour supprimer, maintenez appuyé pour écrire une note.",
+ "Bei Hörbüchern und Podcasts": "Pour les livres audio et les podcasts",
+ "{n} s": "{n} s",
+ "{n} Sekunden vor": "Avancer de {n} secondes",
+ "{n} Sekunden zurück": "Reculer de {n} secondes",
+ "Vorspringen": "Avancer",
+ "Zurückspringen": "Reculer"
 }

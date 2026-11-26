@@ -166,13 +166,25 @@ class SpokenMixin:
             single = show.episodes[0] if kind == "books" and len(show.episodes) == 1 else None
             if single is not None:
                 # Card 675bbc17 (Olaf 26.11.: „damit man nicht ewig scrollen muss“): a book in one file shows its contents.
-                box.append(self._spoken_heading(_("Inhalt")))
-                box.append(self._book_contents(show, single))
+                contents = self._book_contents(show, single)
             else:
-                lst = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, margin_top=20, selection_mode=Gtk.SelectionMode.NONE)
+                contents = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, margin_top=20, selection_mode=Gtk.SelectionMode.NONE)
                 for i, e in enumerate(show.episodes):
-                    lst.append(self._episode_row(show, i, e, kind, False))
-                box.append(lst)
+                    contents.append(self._episode_row(show, i, e, kind, False))
+            if kind == "books":
+                # Card fa7c0a73: „Inhalt | Lesezeichen“ side by side, like the phone.
+                stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, vhomogeneous=False)
+                stack.add_named(contents, "inhalt"); stack.add_named(self._bookmark_list(show), "lesezeichen")
+                switch = Gtk.Box(css_classes=["linked"], halign=Gtk.Align.START, margin_start=28, margin_top=20)
+                first = Gtk.ToggleButton(label=_("Inhalt"), active=True)
+                second = Gtk.ToggleButton(label=_("Lesezeichen"), group=first)
+                first.connect("toggled", lambda b: b.get_active() and stack.set_visible_child_name("inhalt"))
+                second.connect("toggled", lambda b: b.get_active() and stack.set_visible_child_name("lesezeichen"))
+                switch.append(first); switch.append(second)
+                box.append(switch); box.append(stack)
+                self.book_switch = (first, second)
+            else:
+                box.append(contents)
             total = sum(e.track.duration or 0 for e in show.episodes)
             box.append(label(S.minutes(total) if kind == "books" else summary(len(show.episodes), total), "dim caption"))
             box.get_last_child().set_margin_start(28); box.get_last_child().set_margin_top(10); box.get_last_child().set_margin_bottom(28)
@@ -262,6 +274,115 @@ class SpokenMixin:
         S.CHAPTERS.listeners.append(arrived)
         build()
         return lst
+
+    def _account_id(self):
+        return (getattr(self, "account", None) or {}).get("id") or "-"
+
+    def set_bookmark(self):
+        """Card fa7c0a73: a bookmark at the place playing, at once – the text for the toast (None when nothing spoken plays)."""
+        from .bookmarks import said
+        t = self.player.current
+        if t is None or not self.player.spoken():
+            return None
+        b = self.app.bookmarks.add(self._account_id(), self.server, t.id, int(self.player.position() * 1000))
+        return _("{what} gesetzt", what=said(b))
+
+    def _bookmark_list(self, show):
+        """Card fa7c0a73: the book's bookmarks – where (and in which chapter), the note, the day; a click plays from there, the menu
+        (right click or •••) writes the note or removes it. Synced with the server once when the page opens."""
+        from .window import label
+        from .bookmarks import clock, said
+        marks_of = self.app.bookmarks
+        acc, server = self._account_id(), self.server
+        ids = [e.track.id for e in show.episodes]
+        single = show.episodes[0] if len(show.episodes) == 1 else None
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+
+        def where(b):
+            if single is not None:
+                chapters = S.chapter_list(S.CHAPTERS.of(server, single.track) or [], single.track.duration or 0)
+                i = S.chapter_at(chapters, b.at / 1000)
+                return chapters[i].title if 0 <= i < len(chapters) else None
+            return next((e.track.title for e in show.episodes if e.track.id == b.track), None)
+
+        def play(b):
+            if self.player.current is not None and self.player.current.id == b.track:
+                self.player.seek(b.at / 1000); return
+            i = ids.index(b.track) if b.track in ids else -1
+            if i < 0:
+                return
+            tracks = [e.track for e in show.episodes[i:]]
+            self.app.spoken.mark(tracks); self.player.play(server, tracks); S.start_at(self.player, b.at / 1000)
+
+        def build():
+            while (c := box.get_first_child()) is not None:
+                box.remove(c)
+            marks = marks_of.of(acc, ids)
+            if not marks:
+                box.append(Adw.StatusPage(icon_name="user-bookmarks-symbolic", title=_("Keine Lesezeichen"),
+                                          description=_("Im Player setzt das Lesezeichen-Symbol eins an der Stelle, die gerade läuft."),
+                                          css_classes=["compact"]))
+                return
+            lst = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, margin_top=12, selection_mode=Gtk.SelectionMode.NONE)
+            for b in marks:
+                h = Gtk.Box(spacing=12, margin_start=12, margin_end=6, margin_top=8, margin_bottom=8)
+                h.append(Gtk.Image(icon_name="user-bookmarks-symbolic", pixel_size=16, css_classes=["accent"], valign=Gtk.Align.CENTER))
+                col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, spacing=2)
+                w = where(b)
+                col.append(label(" · ".join(x for x in (clock(b.at), w) if x), "title", wrap=True, lines=2))
+                if b.note:
+                    col.append(label(b.note, None, wrap=True, lines=3))
+                col.append(label(datetime.date.fromtimestamp(b.made / 1000).strftime("%x") if b.made else "", "dim caption"))
+                h.append(col)
+                more = Gtk.MenuButton(icon_name="view-more-symbolic", css_classes=["flat", "circular"], valign=Gtk.Align.CENTER, tooltip_text=_("Mehr"))
+                more.set_popover(self._bookmark_menu(b, build))
+                h.append(more)
+                row = Gtk.ListBoxRow(child=h, activatable=True)
+                row.bookmark = b
+                row.update_property([Gtk.AccessibleProperty.LABEL], [", ".join(x for x in (said(b), w, b.note) if x)])
+                right = Gtk.GestureClick(button=3)
+                right.connect("pressed", lambda g, n, x, y, b=b, row=row: self._bookmark_popup(row, b, build, x, y))
+                row.add_controller(right)
+                lst.append(row)
+            lst.connect("row-activated", lambda _l, r: play(r.bookmark))
+            box.append(lst)
+
+        def changed():
+            if box.get_root() is not None:
+                build()
+        marks_of.listeners.append(changed)
+        S.CHAPTERS.listeners.append(lambda _tid: changed())
+        build()
+        if hasattr(server, "bookmarks"):
+            marks_of.run(lambda: marks_of.sync(acc, server))
+        return box
+
+    def _bookmark_menu(self, b, rebuild):
+        pop = Gtk.Popover()
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        note = Gtk.Button(label=_("Notiz bearbeiten"), css_classes=["flat"]); note.get_child().set_xalign(0)
+        note.connect("clicked", lambda *_a: (pop.popdown(), self._bookmark_note(b)))
+        out = Gtk.Button(label=_("Entfernen"), css_classes=["flat", "destructive-text"]); out.get_child().set_xalign(0)
+        out.connect("clicked", lambda *_a: (pop.popdown(), self.app.bookmarks.remove(self._account_id(), self.server, b)))
+        col.append(note); col.append(out)
+        pop.set_child(col)
+        return pop
+
+    def _bookmark_popup(self, row, b, rebuild, x, y):
+        pop = self._bookmark_menu(b, rebuild)
+        pop.set_parent(row)
+        rect = Gdk.Rectangle(); rect.x, rect.y, rect.width, rect.height = int(x), int(y), 1, 1
+        pop.set_pointing_to(rect); pop.popup()
+
+    def _bookmark_note(self, b):
+        """The note of a bookmark – „Notiz“, „Sichern“."""
+        entry = Gtk.Entry(text=b.note, placeholder_text=_("Was hier passiert …"), activates_default=True)
+        q = Adw.AlertDialog(heading=_("Notiz"))
+        q.set_extra_child(entry)
+        q.add_response("cancel", _("Abbrechen")); q.add_response("ok", _("Sichern"))
+        q.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED); q.set_default_response("ok"); q.set_close_response("cancel")
+        q.connect("response", lambda _q, r: r == "ok" and self.app.bookmarks.set_note(self._account_id(), self.server, b, entry.get_text()))
+        q.present(self)
 
     def play_spoken(self, show, index, kind):
         """An episode alone (podcasts) or the book from this chapter on – at the kept place."""
@@ -368,6 +489,15 @@ def rate_text(v):
     """„1×“, „1,25×“ – the decimal comma in German (like the Android app's speedLabel)."""
     text = f"{v:g}×"
     return text.replace(".", ",") if _("Geschwindigkeit") == "Geschwindigkeit" else text
+
+
+def bookmark_button(on_click, css=("flat",), size=16):
+    """Card fa7c0a73: „Lesezeichen setzen“ – the ribbon; one click sets a bookmark at the place playing."""
+    b = Gtk.Button(css_classes=list(css), valign=Gtk.Align.CENTER, tooltip_text=_("Lesezeichen setzen"))
+    b.set_child(Gtk.Image(icon_name="bookmark-new-symbolic", pixel_size=size))
+    b.update_property([Gtk.AccessibleProperty.LABEL], [_("Lesezeichen setzen")])
+    b.connect("clicked", lambda *_a: on_click())
+    return b
 
 
 def current_chapter_end(player):

@@ -707,6 +707,25 @@ class MediaBrowser:
         j = self._get(f"/Users/{self.user_id}/Items/{track.id}", Fields="Chapters")
         return [(c.get("Name") or "", (c.get("StartPositionTicks") or 0) / 10_000_000) for c in j.get("Chapters") or []]
 
+    # Card fa7c0a73: the bookmarks per user on the server (DisplayPreferences „lidio-lesezeichen“, shared with Android).
+    BOOKMARKS = "/DisplayPreferences/lidio-lesezeichen"
+
+    def bookmarks(self):
+        """{title id: JSON list} as the server keeps them – None when it does not answer."""
+        try:
+            j = self._get(self.BOOKMARKS, userId=self.user_id, client="lidio") or {}
+        except ServerError:
+            return None
+        return {k: v for k, v in (j.get("CustomPrefs") or {}).items() if isinstance(v, str)}
+
+    def save_bookmarks(self, all_marks):
+        body = {"Id": "lidio-lesezeichen", "Client": "lidio", "SortOrder": "Ascending", "CustomPrefs": dict(all_marks)}
+        try:
+            _request(f"{self.base}{self.BOOKMARKS}?userId={self.user_id}&client=lidio", self._auth(), body)
+            return True
+        except ServerError:
+            return False
+
     def set_played(self, track, played):
         url = f"{self.base}/Users/{self.user_id}/PlayedItems/{track.id}"
         _request(url, self._auth(), {} if played else None, method="POST" if played else "DELETE")

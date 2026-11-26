@@ -241,7 +241,10 @@ class NowPlaying(Gtk.Overlay):
         # Card 02e36a5c: the chapters, like Apple Books.
         from .spokenui import ChapterButton
         self.chapter_btn = ChapterButton(self.player, css=("flat", "circular", "np-extra"), size=20)
-        for b in (self.speed_btn, self.sleep_btn, self.chapter_btn, self.star, self.lyrics_btn, self.big_btn, out, self.to_server, queue, more):
+        # Card fa7c0a73: the bookmark at the place playing.
+        from .spokenui import bookmark_button
+        self.bookmark_btn = bookmark_button(lambda: (lambda t: t and self._flash(t))(window.set_bookmark()), css=("flat", "circular", "np-extra"), size=20)
+        for b in (self.speed_btn, self.sleep_btn, self.chapter_btn, self.bookmark_btn, self.star, self.lyrics_btn, self.big_btn, out, self.to_server, queue, more):
             extras.append(b)
         left.append(extras)
         body.append(left)
@@ -286,7 +289,7 @@ class NowPlaying(Gtk.Overlay):
             w.set_visible(not spoken)
         if spoken and self.lyrics_scroll.get_visible():
             self.lyrics_btn.set_active(False)
-        self.speed_btn.set_visible(spoken); self.sleep_btn.set_visible(spoken)
+        self.speed_btn.set_visible(spoken); self.sleep_btn.set_visible(spoken); self.bookmark_btn.set_visible(spoken)
         self.speed_btn.refresh(); self.sleep_btn.refresh(); self.chapter_btn.refresh()
 
     def _flash(self, text):

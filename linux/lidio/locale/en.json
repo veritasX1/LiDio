@@ -1913,5 +1913,21 @@
  "Wird gerade gehört": "Now listening",
  "{chapter} · noch {left}": "{chapter} · {left} left",
  "Am Ende des Kapitels": "When Current Chapter Ends",
- "Schlaf-Timer: am Ende des Kapitels": "Sleep timer: when the chapter ends"
+ "Schlaf-Timer: am Ende des Kapitels": "Sleep timer: when the chapter ends",
+ "Lesezeichen": "Bookmarks",
+ "Lesezeichen setzen": "Add Bookmark",
+ "Lesezeichen bei {at}": "Bookmark at {at}",
+ "{what} gesetzt": "{what} added",
+ "Keine Lesezeichen": "No Bookmarks",
+ "Im Player setzt das Lesezeichen-Symbol eins an der Stelle, die gerade läuft.": "In the player, the bookmark symbol adds one at the place that is playing.",
+ "Ab hier hören": "Listen from Here",
+ "Notiz bearbeiten": "Edit Note",
+ "Was hier passiert …": "What happens here …",
+ "Nach links wischen entfernt, lange drücken schreibt eine Notiz.": "Swipe left to remove, press and hold to write a note.",
+ "Bei Hörbüchern und Podcasts": "For audiobooks and podcasts",
+ "{n} s": "{n} s",
+ "{n} Sekunden vor": "Forward {n} Seconds",
+ "{n} Sekunden zurück": "Back {n} Seconds",
+ "Vorspringen": "Skip Forward",
+ "Zurückspringen": "Skip Back"
 }

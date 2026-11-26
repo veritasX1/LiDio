@@ -80,6 +80,9 @@ class Application(Adw.Application):
         from .spoken import SleepTimer
         self.player.is_spoken = self.spoken.is_spoken
         self.sleep = SleepTimer(self.player)
+        # Card fa7c0a73: bookmarks in audio books, kept on the server per user (the same as on the phone).
+        from .bookmarks import Bookmarks
+        self.bookmarks = Bookmarks()
         self.window = None
         self.settings_file = os.path.join(accounts.FOLDER, "einstellungen.json")
         try:

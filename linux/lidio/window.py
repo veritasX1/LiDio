@@ -191,7 +191,11 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, Adw.ApplicationWindow):
         # Card 02e36a5c: the chapters (Apple Books) beside the moon – the file's own or a part every 15 minutes.
         from .spokenui import ChapterButton
         self.chapter_btn = ChapterButton(self.player)
-        for b in (self.shuffle_btn, self.prev_btn, self.play_btn, self.next_btn, self.speed_slot, self.sleep_btn, self.chapter_btn, self.repeat_btn):   # speed after next: no gap in the middle
+        # Card fa7c0a73: a bookmark at the place playing, at once (only for spoken word).
+        from .spokenui import bookmark_button
+        self.bookmark_btn = bookmark_button(lambda: self.toast(self.set_bookmark() or ""))
+        self.bookmark_btn.set_visible(False)
+        for b in (self.shuffle_btn, self.prev_btn, self.play_btn, self.next_btn, self.speed_slot, self.sleep_btn, self.chapter_btn, self.bookmark_btn, self.repeat_btn):   # speed after next: no gap in the middle
             transport.append(b)
         # Card fb44cb2d: the pages have no header bar of their own (the toolbar is the player), so Adw's back button never
         # showed and an album was a dead end. Like the ‹ in Music on the Mac: a back button at the very left of the toolbar,
@@ -2569,6 +2573,7 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, Adw.ApplicationWindow):
             show_jump(self.prev_btn, back); show_jump(self.next_btn, ahead)
             self.sleep_btn.set_visible(self.player.spoken()); self.sleep_btn.refresh()
             self.chapter_btn.refresh()
+            self.bookmark_btn.set_visible(self.player.spoken())
             if what == "spoken":
                 return
         t = self.player.current

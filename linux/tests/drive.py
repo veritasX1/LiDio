@@ -571,6 +571,15 @@ def step(i=0):
         elif arg == "dark":
             from gi.repository import Adw
             Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+    elif s == "marks":
+        # Card fa7c0a73: two bookmarks in the folder's longest title (one with a note) – kept locally, the test folder has no server.
+        t = max(w.server.tracks(), key=lambda x: x.duration or 0)
+        acc = w._account_id()
+        if not app.bookmarks.of(acc, [t.id]):
+            app.bookmarks.add(acc, None, t.id, 31 * 60_000, "Der Brief")
+            app.bookmarks.add(acc, None, t.id, 7 * 60_000 + 12_000)
+    elif s == "booktab:marks":
+        w.book_switch[1].set_active(True)
     elif s == "quit":
         app.player.stop(); app.quit(); return False
     else:
