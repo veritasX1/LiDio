@@ -73,7 +73,10 @@ class SpokenTest {
 
     @Test fun podcastsNewestFirstAndGoOn() {
         val state = state()
-        compose.setContent { LiDioTheme(dark = false) { SpokenScreen(state, server, SpokenKind.Podcasts) } }
+        val page = androidx.compose.runtime.mutableStateOf(0)
+        compose.setContent { LiDioTheme(dark = page.value == 1) {
+            if (page.value == 0) SpokenScreen(state, server, SpokenKind.Podcasts)
+            else ShowScreen(state, server, Route.ShowPage("s1", "Testfunk", SpokenKind.Podcasts)) } }
         compose.waitUntil(3000) { compose.onAllNodesWithText("Testfunk").fetchSemanticsNodes().isNotEmpty() }
         // Begun: under „Weiterhören“ with what is left (25 min, heard to 10 → 15 left).
         compose.onNodeWithText("Weiterhören").assertExists()
@@ -82,7 +85,7 @@ class SpokenTest {
         shot("b9812a3d-podcasts-tab")
 
         state.open(Route.ShowPage("s1", "Testfunk", SpokenKind.Podcasts))
-        compose.setContent { LiDioTheme(dark = true) { ShowScreen(state, server, Route.ShowPage("s1", "Testfunk", SpokenKind.Podcasts)) } }
+        page.value = 1
         compose.waitUntil(3000) { compose.onAllNodesWithText("Fortsetzen").fetchSemanticsNodes().isNotEmpty() }
         val titles = compose.onAllNodesWithText("Folge", substring = true).fetchSemanticsNodes().map {
             it.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString() }
