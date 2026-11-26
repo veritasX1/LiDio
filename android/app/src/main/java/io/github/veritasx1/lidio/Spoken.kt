@@ -378,6 +378,13 @@ fun ShowScreen(state: AppState, server: MusicServer, route: Route.ShowPage) {
     val trailing: (@Composable () -> Unit)? = show?.let { s -> { TopGroup { DownloadButton(state, server, s.episodes.map { it.track }, s.title) } } }
     // The downloads are spoken word too (not the music's „Geladen“).
     androidx.compose.runtime.LaunchedEffect(show?.id) { show?.let { s -> Spoken.mark(context, s.episodes.map { it.track }) } }
+    var bookTab by androidx.compose.runtime.saveable.rememberSaveable(route.id) { androidx.compose.runtime.mutableIntStateOf(0) }
+    // Card fa7c0a73: the bookmarks as the server has them now (once per opening).
+    val account = state.account?.id ?: ""
+    androidx.compose.runtime.LaunchedEffect(route.id, account) {
+        Bookmarks.load(context, account)
+        if (route.kind == SpokenKind.Books) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Bookmarks.sync(context, account, server) }
+    }
     Column(Modifier.fillMaxSize()) {
         NavBar(state, trailing = trailing)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
@@ -403,7 +410,12 @@ fun ShowScreen(state: AppState, server: MusicServer, route: Route.ShowPage) {
                 // Card 675bbc17 (Olaf 26.11.: „damit man nicht ewig scrollen muss“): a book in one file shows its contents – the
                 // file's chapters or parts every 15 minutes; a tap plays from there.
                 val single = show.episodes.singleOrNull()?.takeIf { route.kind == SpokenKind.Books }
-                if (single != null) item { BookContents(state, server, show, single) }
+                // Card fa7c0a73: a book has „Inhalt“ and „Lesezeichen“ side by side.
+                if (route.kind == SpokenKind.Books) item {
+                    Segmented(listOf(tr("Inhalt"), tr("Lesezeichen")), bookTab, Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { bookTab = it }
+                }
+                if (route.kind == SpokenKind.Books && bookTab == 1) item { BookmarkList(state, server, show) }
+                else if (single != null) item { BookContents(state, server, show, single) }
                 else items(show.episodes.size, key = { "e" + show.episodes[it].track.id }) { i ->
                     EpisodeRow(state, server, show, i, show.episodes[i], route.kind, showName = false)
                 }
@@ -452,7 +464,6 @@ private fun BookContents(state: AppState, server: MusicServer, show: Show, e: Ep
     val now = if (place > 0 || playing) Spoken.chapterAt(chapters, place) else -1
     if (chapters.isEmpty()) { EpisodeRow(state, server, show, 0, e, SpokenKind.Books, showName = false); return }
     Column {
-        SectionHeader(tr("Inhalt"))
         chapters.forEachIndexed { i, c ->
             val end = chapters.getOrNull(i + 1)?.startMs ?: length
             Row(Modifier.fillMaxWidth().clickable(role = Role.Button) {
@@ -465,6 +476,53 @@ private fun BookContents(state: AppState, server: MusicServer, show: Show, e: Ep
                 Label(Spoken.minutes(end - c.startMs), 15f, color = ink.secondary, tabular = true)
             }
             Box(Modifier.fillMaxWidth().padding(start = 38.dp).height(0.5.dp).background(ink.separator))
+        }
+    }
+}
+
+/** Card fa7c0a73: the book's bookmarks – where (and in which chapter), the note, the day; a tap plays from there, swiping left removes,
+ *  a long press writes the note. Set in the player with the ribbon. */
+@Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun BookmarkList(state: AppState, server: MusicServer, show: Show) {
+    val ink = Ink
+    val context = LocalContext.current
+    val account = state.account?.id ?: ""
+    val ids = show.episodes.map { it.track.id }
+    val marks = Bookmarks.of(ids)
+    val single = show.episodes.singleOrNull()
+    val chapters = rememberChapters(server, single?.track, (single?.track?.duration ?: 0) * 1000L)
+    var editing by remember { mutableStateOf<Bookmark?>(null) }
+    if (marks.isEmpty()) {
+        EmptyState(Symbol.Bookmark, tr("Keine Lesezeichen"), tr("Im Player setzt das Lesezeichen-Symbol eins an der Stelle, die gerade läuft."))
+        return
+    }
+    Column {
+        marks.forEachIndexed { n, b ->
+            val i = ids.indexOf(b.track)
+            val where = if (single != null) chapters.getOrNull(Spoken.chapterAt(chapters, b.at))?.title else show.episodes.getOrNull(i)?.track?.title
+            SwipeToRemove(true, onRemove = { Bookmarks.remove(context, account, server, b) }) {
+                Row(Modifier.fillMaxWidth().combinedClickable(role = Role.Button, onClickLabel = tr("Ab hier hören"), onClick = {
+                        if (state.playback.current?.id == b.track) state.playback.seek(b.at)
+                        else if (i >= 0) { val list = show.episodes.drop(i).map { it.track }; Spoken.mark(context, list); state.playback.play(server, list, 0, at = b.at) }
+                    }, onLongClickLabel = tr("Notiz bearbeiten"), onLongClick = { editing = b })
+                    .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(Bookmarks.said(b), where, b.note.ifBlank { null }).joinToString(", ") }
+                    .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SymbolIcon(Symbol.Bookmark, ink.tint, 18.dp, filled = true)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Label(listOfNotNull(Bookmarks.place(b.at), where).joinToString(" · "), 17f, 600, lines = 2)
+                        if (b.note.isNotBlank()) Label(b.note, 15f, color = ink.label, lines = 3)
+                        Label(Bookmarks.day(b.made), 13f, color = ink.secondary)
+                    }
+                }
+            }
+            if (n < marks.lastIndex) Box(Modifier.fillMaxWidth().padding(start = 46.dp).height(0.5.dp).background(ink.separator))
+        }
+        Label(tr("Nach links wischen entfernt, lange drücken schreibt eine Notiz."), 13f, color = ink.secondary, lines = 2, modifier = Modifier.padding(16.dp))
+    }
+    editing?.let { b ->
+        NameDialog(tr("Notiz"), b.note, tr("Sichern"), { editing = null }, hint = tr("Was hier passiert …")) { text ->
+            Bookmarks.setNote(context, account, server, b, text); editing = null
         }
     }
 }

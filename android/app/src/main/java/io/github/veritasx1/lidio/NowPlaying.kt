@@ -237,7 +237,12 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
         // Like iOS's bottom row (lyrics · AirPlay · queue): lyrics · order · Winamp · queue. The music video is in "•••".
         // Card c16e4957: a podcast episode or audio book has Apple Podcasts' row – speed · sleep timer · queue; lyrics, order,
         // the sound knobs and Winamp belong to the music.
-        if (playback.spoken) SpokenRow(playback, server, white, soft, showQueue, { choosingSpeed = true }) { showQueue = !showQueue; showLyrics = false }
+        if (playback.spoken) SpokenRow(playback, server, white, soft, showQueue, onBookmark = {
+            // Card fa7c0a73: a bookmark at this very place, at once – the note can follow in the book's list.
+            val t = playback.current; val account = state.account?.id
+            if (t != null && account != null) { val b = Bookmark(t.id, playback.position)
+                Bookmarks.add(state.accounts.context, account, server, b); state.notice = tr("{what} gesetzt", "what" to Bookmarks.said(b)) }
+        }, { choosingSpeed = true }) { showQueue = !showQueue; showLyrics = false }
         else Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             // No text found: the button stays dim and does nothing – the listener is never disturbed (card 7ac89c11).
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(if (showLyrics) white.copy(alpha = 0.25f) else Color.Transparent)
@@ -372,7 +377,7 @@ private fun JumpButton(playback: Playback, forward: Boolean) {
 
 /** The bottom row for spoken word: the speed („1,5×“), the sleep timer (moon, lit while on, the minutes left beside it), the queue. */
 @Composable
-private fun SpokenRow(playback: Playback, server: MusicServer, white: Color, soft: Color, showQueue: Boolean, onSpeed: () -> Unit, onQueue: () -> Unit) {
+private fun SpokenRow(playback: Playback, server: MusicServer, white: Color, soft: Color, showQueue: Boolean, onBookmark: () -> Unit, onSpeed: () -> Unit, onQueue: () -> Unit) {
     var sleepMenu by remember { mutableStateOf(false) }
     // Card 02e36a5c: the file's chapters (asked once per title) or parts every 15 minutes.
     val track = playback.current
@@ -397,6 +402,8 @@ private fun SpokenRow(playback: Playback, server: MusicServer, white: Color, sof
             SymbolIcon(Symbol.Moon, if (on) white else soft, 22.dp)
             if (left > 0) Label(tr("{n} Min.", "n" to left), 13f, 600, white, Modifier.padding(start = 4.dp), tabular = true)
         }
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClickLabel = tr("Lesezeichen setzen")) { onBookmark() }
+            .semantics { contentDescription = tr("Lesezeichen setzen") }, contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Bookmark, soft, 22.dp) }
         val chapterSaid = chapters.getOrNull(chapterNow)?.let { tr("Kapitel: {name}", "name" to it.title) } ?: tr("Keine Kapitel")
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
             .clickable(role = Role.Button, enabled = chapters.isNotEmpty(), onClickLabel = tr("Kapitel")) { chapterMenu = true }

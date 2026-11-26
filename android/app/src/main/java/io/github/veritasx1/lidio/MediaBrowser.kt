@@ -499,6 +499,19 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     override fun chapters(track: Track): List<TrackChapter> = get("/Users/$userId/Items/${track.id}", "Fields" to "Chapters")
         .arr("Chapters").objects().map { TrackChapter(it.str("Name") ?: "", it.optLong("StartPositionTicks") / 10_000L) }
 
+    /** Card fa7c0a73: Emby and Jellyfin keep a small record per user and app („DisplayPreferences“) – there the bookmarks live, the
+     *  same for the phone and Ubuntu, nothing else on the server needed. */
+    private fun bookmarkPath() = "$base/DisplayPreferences/lidio-lesezeichen?userId=$userId&client=lidio"
+    override fun bookmarks(): Map<String, String>? = runCatching {
+        val prefs = JSONObject(Http.get(bookmarkPath(), headers)).optJSONObject("CustomPrefs") ?: JSONObject()
+        prefs.keys().asSequence().associateWith { prefs.optString(it) }
+    }.getOrNull()
+    override fun saveBookmarks(all: Map<String, String>): Boolean = runCatching {
+        val body = JSONObject().put("Id", "lidio-lesezeichen").put("Client", "lidio").put("SortOrder", "Ascending")
+            .put("CustomPrefs", JSONObject().apply { all.forEach { (k, v) -> put(k, v) } })
+        Http.post(bookmarkPath(), body.toString(), headers)
+    }.isSuccess
+
     private fun artist(j: JSONObject) = Artist(j.id(), j.str("Name") ?: tr("Unbekannt"), (j.int("ChildCount") ?: 0),
         if (j.obj("ImageTags")?.has("Primary") == true && !mistaken(j)) j.id() else null)
 

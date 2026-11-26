@@ -47,6 +47,8 @@ class SpokenTest {
         context.getSharedPreferences("konten", 0).edit().clear().commit()
         context.getSharedPreferences("lidio-gesprochen", 0).edit().clear().commit()
         context.getSharedPreferences("lidio-gesprochen-offen", 0).edit().clear().commit()
+        context.getSharedPreferences("lidio-lesezeichen", 0).edit().clear().commit()
+        Bookmarks.byTrack.clear(); Bookmarks.load(context, "-")
         SleepTimer.off()
         Spoken.places.clear(); Spoken.heard.clear(); LoadCache.clear()
         java.io.File(context.cacheDir, "gesprochen").deleteRecursively()
@@ -305,5 +307,36 @@ class SpokenTest {
         compose.onNodeWithText("Teil 3").performClick()
         compose.waitForIdle()
         assertTrue(Spoken.isSpoken(context, "lang"))
+    }
+
+    /** Card fa7c0a73: bookmarks live on the server; set away from it, they reach it later – and one removed here stays removed. */
+    @Test fun bookmarksReachTheServerLater() {
+        val other = Bookmark("lang", 60_000L, "vom Rechner", made = 1L)
+        server.bookmarksOnServer["lang"] = Bookmarks.encodeList(listOf(other))
+        Bookmarks.load(context, "test")
+        Bookmarks.sync(context, "test", server)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        assertEquals(listOf(other), Bookmarks.byTrack["lang"])
+        server.reachable = false
+        val mine = Bookmark("lang", 1_234_000L, made = 2L)
+        Bookmarks.add(context, "test", server, mine)
+        Bookmarks.sync(context, "test", server)
+        assertEquals(1, Bookmarks.decodeList(server.bookmarksOnServer["lang"]).size)    // not there yet
+        server.reachable = true
+        Bookmarks.remove(context, "test", server, other)
+        Bookmarks.sync(context, "test", server)
+        assertEquals(listOf(mine), Bookmarks.decodeList(server.bookmarksOnServer["lang"]))
+    }
+
+    @Test fun bookmarkListOnTheBookPage() {
+        server.longBook = true
+        server.bookmarksOnServer["lang"] = Bookmarks.encodeList(listOf(Bookmark("lang", 31 * 60_000L, "Der Brief", made = 5L)))
+        val state = state()
+        compose.setContent { LiDioTheme(dark = false) { ShowScreen(state, server, Route.ShowPage("b2", "Das lange Buch", SpokenKind.Books)) } }
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Lesezeichen").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Lesezeichen").performClick()
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Der Brief").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("31:00 · Teil 3").assertExists()
+        shot("fa7-lesezeichen")
     }
 }

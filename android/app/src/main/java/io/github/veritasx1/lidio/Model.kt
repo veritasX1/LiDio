@@ -337,6 +337,9 @@ interface MusicServer {
     fun savePosition(track: Track, positionMs: Long): Boolean = false
     /** Card 02e36a5c: the chapters the file carries (m4b), as the server read them; none when it has none. */
     fun chapters(track: Track): List<TrackChapter> = emptyList()
+    /** Card fa7c0a73: the user's bookmarks as kept on the server (title id → list as JSON); null where the server cannot keep them. */
+    fun bookmarks(): Map<String, String>? = null
+    fun saveBookmarks(all: Map<String, String>): Boolean = false
 }
 
 /** Card b9812a3d: podcasts or audio books. */

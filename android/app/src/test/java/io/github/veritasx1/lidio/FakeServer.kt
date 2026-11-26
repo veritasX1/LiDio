@@ -78,6 +78,10 @@ class FakeServer(private val more: List<Pair<Artist, List<Album>>> = emptyList()
             Episode(Track("k$n", "Kapitel $n", "Erika Muster", "Das Testbuch", duration = 900, number = n)) })) +
             (if (longBook) listOf(Show("b2", "Das lange Buch", "Max Muster", "a3", listOf(Episode(Track("lang", "Das lange Buch", "Max Muster", "Das lange Buch", duration = 47 * 60))))) else emptyList())
     }
+    /** Card fa7c0a73: the bookmarks the server keeps (as Emby's DisplayPreferences). */
+    val bookmarksOnServer = mutableMapOf<String, String>()
+    override fun bookmarks(): Map<String, String>? = if (!reachable) null else bookmarksOnServer.toMap()
+    override fun saveBookmarks(all: Map<String, String>): Boolean { if (!reachable) return false; bookmarksOnServer.clear(); bookmarksOnServer.putAll(all); return true }
     /** Card 675bbc17: a book that is one file of 47 minutes (as the new audio books come). */
     var longBook = false
     override fun setPlayed(track: Track, played: Boolean): Boolean { if (!reachable) return false; heardOnServer[track.id] = played; return true }

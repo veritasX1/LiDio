@@ -30,6 +30,8 @@ enum class Symbol {
     GoBackward15, GoForward15, Moon,
     /** Card 02e36a5c: the chapters (SF list.bullet). */
     Chapters,
+    /** Card fa7c0a73: a bookmark (SF bookmark) – a ribbon with a notch. */
+    Bookmark,
 }
 
 @Composable
@@ -101,6 +103,7 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
             drawCircle(color, 1.4f * u, p(4.5f, y))
             shape { m(9f, y); l(21f, y) }
         }
+        Symbol.Bookmark -> shape(filled) { m(6.5f, 3.5f); l(17.5f, 3.5f); l(17.5f, 20.5f); l(12f, 16.5f); l(6.5f, 20.5f); close() }
         Symbol.Moon -> {
             // A crescent: the full disc less one moved up and right; with two small z beside it.
             val disc = Path().apply { addOval(androidx.compose.ui.geometry.Rect(p(3f, 6f), Size(15f * u, 15f * u))) }

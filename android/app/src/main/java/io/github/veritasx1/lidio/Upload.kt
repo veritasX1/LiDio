@@ -275,7 +275,7 @@ fun UploadScreen(state: AppState, server: MusicServer) {
 /** iOS-like: swipe a row to the left → a red "Entfernen" behind it; swipe all the way → gone at once. The row itself looks as before;
  *  TalkBack gets "Entfernen" as an action of the row. */
 @Composable
-private fun SwipeToRemove(enabled: Boolean, onRemove: () -> Unit, content: @Composable () -> Unit) {
+internal fun SwipeToRemove(enabled: Boolean, onRemove: () -> Unit, content: @Composable () -> Unit) {
     val ink = Ink
     val density = androidx.compose.ui.platform.LocalDensity.current
     val label = tr("Entfernen")
