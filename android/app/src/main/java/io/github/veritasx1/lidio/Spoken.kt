@@ -1,6 +1,7 @@
 package io.github.veritasx1.lidio
 
 import io.github.veritasx1.lidio.i18n.tr
+import io.github.veritasx1.lidio.i18n.trn
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
