@@ -467,7 +467,9 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         val albums = if (library.kind != SpokenKind.Books) emptyMap() else runCatching {
             get("/Users/$userId/Items", "ParentId" to library.id, "Recursive" to true, "IncludeItemTypes" to "MusicAlbum", "Fields" to "Tags",
                 "EnableUserData" to false, "EnableImages" to false, "Limit" to 5000).arr("Items").objects()
-                .associate { a -> (a.str("Id") ?: "") to (a.arr("Tags")?.let { t -> (0 until t.length()).map { t.optString(it) } } ?: emptyList()) }
+                // Michelle 26.11.: Emby keeps them as „TagItems“ ({Name}), Jellyfin as „Tags“ (strings) – both are read.
+                .associate { a -> (a.str("Id") ?: "") to ((a.arr("TagItems")?.let { t -> (0 until t.length()).mapNotNull { t.optJSONObject(it)?.optString("Name") } } ?: emptyList()) +
+                    (a.arr("Tags")?.let { t -> (0 until t.length()).map { t.optString(it) } } ?: emptyList())) }
         }.getOrDefault(emptyMap())
         val folders = groups.keys.filter { it.isNotEmpty() }.chunked(100).flatMap { ids ->
             runCatching { get("/Users/$userId/Items", "Ids" to ids.joinToString(","), "Fields" to "SortName", "EnableUserData" to false).arr("Items").objects() }
@@ -504,6 +506,17 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         runCatching { Http.post("$base/Sessions/Playing", body, headers) }
         return runCatching { Http.post("$base/Sessions/Playing/Stopped", body, headers) }.isSuccess
     }
+
+    /** Michelle 26.11. („Reckoning“ found only music): titles of the spoken-word libraries by name, each as its book or show
+     *  (the folder it lies in) – one question per library. */
+    override fun searchSpoken(query: String): List<SpokenHit> = spokenLibraries().flatMap { lib ->
+        runCatching { get("/Users/$userId/Items", "ParentId" to lib.id, "Recursive" to true, "IncludeItemTypes" to "Audio", "SearchTerm" to query,
+            "Fields" to "$FIELDS,ParentId", "Limit" to 30).arr("Items").objects() }.getOrDefault(emptyList()).mapNotNull { j ->
+            val folder = j.str("ParentId") ?: return@mapNotNull null
+            val t = track(j)
+            SpokenHit(folder, if (lib.kind == SpokenKind.Books) t.album.ifBlank { t.title } else Spoken.cleanTitle(t.album.ifBlank { t.title }), t.artist, t.coverId, lib.kind)
+        }
+    }.distinctBy { it.id }.take(12)
 
     /** Card 02e36a5c: Emby/Jellyfin read the chapters of an m4b; „StartPositionTicks“ are 100 ns. */
     override fun chapters(track: Track): List<TrackChapter> = get("/Users/$userId/Items/${track.id}", "Fields" to "Chapters")

@@ -156,6 +156,9 @@ fun plainText(html: String?): String? = html?.replace(Regex("(?is)<a\\b[^>]*>.*?
 data class Genre(val id: String, val name: String, val color: Long? = null, val same: List<Genre> = emptyList())
 
 /** The search results, in Apple Music's order. */
+/** Michelle 26.11.: an audio book or podcast found by the search – it opens the book's or show's page. */
+data class SpokenHit(val id: String, val title: String, val author: String, val coverId: String?, val kind: SpokenKind)
+
 data class SearchResult(val artists: List<Artist> = emptyList(), val albums: List<Album> = emptyList(), val tracks: List<Track> = emptyList())
 
 /** How albums are listed (Apple Music: "Zuletzt hinzugefügt", alphabetical; plus "Zuletzt gespielt"). */
@@ -339,6 +342,8 @@ interface MusicServer {
     fun chapters(track: Track): List<TrackChapter> = emptyList()
     /** Card fa7c0a73: the user's bookmarks as kept on the server (title id → list as JSON); null where the server cannot keep them. */
     fun bookmarks(): Map<String, String>? = null
+    /** Michelle 26.11.: the search finds audio books and podcasts too (they are kept out of the music). */
+    fun searchSpoken(query: String): List<SpokenHit> = emptyList()
     fun saveBookmarks(all: Map<String, String>): Boolean = false
 }
 

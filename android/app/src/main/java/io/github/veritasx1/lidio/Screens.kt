@@ -1553,6 +1553,7 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     }
     val own = ownLoad
     val (ownLists, _) = rememberCachedLoad("suche:${state.account?.id}:5:${server.kind}:${asked}:${ownAsked}", server, asked, ownAsked) { if (!ownAsked) emptyList() else runCatching { server.searchPlaylists(asked) }.getOrDefault(emptyList()) }
+    val (spokenHits, _) = rememberCachedLoad("suche:${state.account?.id}:8:${server.kind}:${asked}:${ownAsked}", server, asked, ownAsked) { if (!ownAsked) emptyList() else runCatching { server.searchSpoken(asked) }.getOrDefault(emptyList()) }
     val (lists, _) = rememberCachedLoad("suche:${state.account?.id}:6:${searchServer.kind}:${asked}:${web}:${musicSearch}", searchServer, asked, web, musicSearch) {
         if (asked.isEmpty() || (web && !musicSearch)) emptyList() else searchServer.searchPlaylists(asked)
     }
@@ -1679,6 +1680,16 @@ fun SearchScreen(state: AppState, server: MusicServer) {
                 val shown = if (top) mine.tracks.take(4) else mine.tracks
                 item { SectionHeader(tr("In deiner Mediathek")) }
                 itemsIndexed(shown, key = { _, t -> "mt" + t.id }) { i, track -> TrackRow(state, server, track) { state.playback.play(server, shown, i) } }
+            }
+            // Michelle 26.11.: audio books and podcasts have a section of their own (they are kept out of the music).
+            val spokenFound = spokenHits.value.orEmpty()
+            if (spokenFound.isNotEmpty() && top) {
+                item { SectionHeader(tr("Hörbücher und Podcasts")) }
+                items(spokenFound.take(6), key = { "sp" + it.id }) { h ->
+                    ListRow(h.title, listOf(if (h.kind == SpokenKind.Books) tr("Hörbuch") else tr("Podcast"), h.author).filter { it.isNotBlank() }.joinToString(" · "),
+                        onClick = { state.open(Route.ShowPage(h.id, h.title, h.kind)) }, height = 68.dp,
+                        leading = { Cover(h.coverId?.let { server.cover(it, 160) }, Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
+                }
             }
             if (mine.albums.isNotEmpty() && (top || scope == SearchScope.Alben)) {
                 if (mine.tracks.isEmpty()) item { SectionHeader(tr("In deiner Mediathek")) }

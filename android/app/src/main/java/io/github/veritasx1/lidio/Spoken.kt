@@ -217,8 +217,9 @@ object Spoken {
     const val PART_MS = 15 * 60_000L
     /** What the server said per title, asked once per title while the app runs (Emby is spared). */
     private val realChapters = java.util.concurrent.ConcurrentHashMap<String, List<TrackChapter>>()
-    fun realChapters(server: MusicServer, track: Track): List<TrackChapter> = realChapters[track.id]
-        ?: runCatching { server.chapters(track) }.getOrNull()?.also { realChapters[track.id] = it } ?: emptyList()
+    /** Null when the server did not answer (asked again later – Michelle 26.11.: a failed question kept „Teil 1“ until a restart). */
+    fun realChapters(server: MusicServer, track: Track): List<TrackChapter>? = realChapters[track.id]
+        ?: runCatching { server.chapters(track) }.getOrNull()?.also { realChapters[track.id] = it }
     /** The file's own chapters when there are at least two; else parts every 15 minutes („Teil 1“ at 0:00, „Teil 2“ at 15:00 …) –
      *  a file shorter than that has none. */
     fun chapters(real: List<TrackChapter>, lengthMs: Long): List<TrackChapter> {
@@ -298,7 +299,14 @@ object Spoken {
 fun rememberChapters(server: MusicServer, track: Track?, lengthMs: Long): List<TrackChapter> {
     var real by remember(track?.id) { mutableStateOf<List<TrackChapter>>(emptyList()) }
     androidx.compose.runtime.LaunchedEffect(track?.id) {
-        real = track?.let { t -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Spoken.realChapters(server, t) } } ?: emptyList()
+        val t = track ?: run { real = emptyList(); return@LaunchedEffect }
+        // Not answered: the parts meanwhile, asked again after 15 s, 30 s, 60 s … (at most every 2 minutes).
+        var wait = 15_000L
+        while (true) {
+            val got = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Spoken.realChapters(server, t) }
+            if (got != null) { real = got; break }
+            real = emptyList(); kotlinx.coroutines.delay(wait); wait = (wait * 2).coerceAtMost(120_000L)
+        }
     }
     return remember(real, lengthMs) { Spoken.chapters(real, lengthMs) }
 }

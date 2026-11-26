@@ -680,7 +680,7 @@ class MediaBrowser:
             try:
                 for a in self._get(f"/Users/{self.user_id}/Items", ParentId=library.id, Recursive="true", IncludeItemTypes="MusicAlbum",
                                    Fields="Tags", EnableUserData="false", EnableImages="false", Limit=5000).get("Items", []):
-                    albums[a.get("Id")] = a.get("Tags") or []
+                    albums[a.get("Id")] = sorted(t for t in _tags_of(a) if t)   # Emby: TagItems, Jellyfin: Tags (Michelle 26.11.)
             except Exception:       # noqa: BLE001 – no series then
                 pass
         folders = {}
