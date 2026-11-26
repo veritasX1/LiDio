@@ -373,7 +373,7 @@ fun ModernChrome(state: AppState, server: MusicServer, modifier: Modifier = Modi
                 if (tabsAlpha > 0f) Row(Modifier.requiredWidth(w - 62.dp - 12.dp).fillMaxHeight().padding(4.dp)
                     .graphicsLayer { alpha = tabsAlpha }.then(if (small) Modifier.clearAndSetSemantics {} else Modifier),
                     horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    Tab.entries.filter { it != Tab.Search }.forEach { tab -> ModernTab(state, tab, Modifier.weight(1f).tourAnchor(when (tab) { Tab.Start -> "start"; Tab.New -> "neu"; else -> "mediathek" })) }
+                    state.tabs().filter { it != Tab.Search }.forEach { tab -> ModernTab(state, tab, Modifier.weight(1f).tourAnchor(tab.anchor)) }
                 }
                 // Small: only the current tab as a circle; a tap brings the whole bar back.
                 val iconAlpha = (2f * p - 1f).coerceIn(0f, 1f)

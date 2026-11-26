@@ -93,6 +93,8 @@ class PlaybackService : MediaSessionService() {
         // Card 483109af: Music Haptics follows the playing when it is switched on (it stops itself when switched off).
         MusicHaptics.follow(this) { player.isPlaying }
         player.addListener(object : Player.Listener {
+            /** The title playing until the last change (card b9812a3d). */
+            var before: MediaItem? = player.currentMediaItem
             // „Lautstärke anpassen“: the processor learns what plays now and what comes next (the next one gapless, at its first sample).
             override fun onEvents(p: Player, events: Player.Events) {
                 val next = p.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET }?.let { p.getMediaItemAt(it) }
@@ -100,9 +102,13 @@ class PlaybackService : MediaSessionService() {
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) MusicHaptics.follow(this@PlaybackService) { player.isPlaying }
-                else { Resume.save(this@PlaybackService, player); Loudness.save(this@PlaybackService) }   // paused: the place to come back to
+                else { Resume.save(this@PlaybackService, player); Loudness.save(this@PlaybackService)   // paused: the place to come back to
+                    Spoken.paused(this@PlaybackService, player.currentMediaItem, player.currentPosition) }
             }
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
+                // Card b9812a3d: the episode before ran to its end by itself – heard.
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) Spoken.ended(this@PlaybackService, before)
+                before = item
                 item?.let { Played.note(this@PlaybackService, it); Offline.keep(this@PlaybackService, it) }
                 Resume.save(this@PlaybackService, player)
                 Loudness.save(this@PlaybackService)
@@ -145,6 +151,8 @@ object Played {
         // The cache key "s:<account>:<id>:…" / "d:<account>:<id>" names the user who is listening. (How long a copy stays on the
         // phone counts from the last hearing – that is housekeeping on the phone, not a history, so it stays with „Hörverlauf“ off.)
         item.localConfiguration?.customCacheKey?.split(":")?.getOrNull(1)?.let { Keep.heard(context, it, track.id) }
+        // Card b9812a3d: an episode or chapter is not music – not in „Zuletzt gehört“, and heard only once it ran to its end.
+        if (Spoken.isSpoken(context, track.id)) return
         if (!Settings(context).useHistory) return
         val who = item.localConfiguration?.customCacheKey?.split(":")?.takeIf { it.size > 2 && it[0] in setOf("s", "d") }?.get(1) ?: account
         History.note(context, who, track)
@@ -342,6 +350,7 @@ class Playback(private val context: Context) {
             if (loading != null) { NetLog.firstSound(page); loading = null; loadFailed = null; prefetchNext(c) }
             sounded = now.id
         } else if (loading != now.id && sounded != now.id && c.playWhenReady && c.playbackState == Player.STATE_BUFFERING) expectSound(c)
+        Spoken.follow(context, current, position, length, playing)
         autoplayIfNeeded()
     }
 
@@ -416,7 +425,8 @@ class Playback(private val context: Context) {
     var started by androidx.compose.runtime.mutableIntStateOf(0)
         private set
 
-    fun play(server: MusicServer, all: List<Track>, start: Int = 0, shuffled: Boolean = false) {
+    /** at: where the first title starts (ms) – card b9812a3d, an episode goes on where it stopped. */
+    fun play(server: MusicServer, all: List<Track>, start: Int = 0, shuffled: Boolean = false, at: Long = 0L) {
         started++
         beforeFirstPlay?.invoke(); beforeFirstPlay = null
         val c = controller ?: return
@@ -430,7 +440,7 @@ class Playback(private val context: Context) {
         list.forEach { tracks[it.id] = it }
         val kbit = settings.bitrate()
         autoplayed.clear(); autoplayFor = null
-        c.setMediaItems(list.map { item(server, it, kbit) }, if (shuffled) 0 else start, 0L)
+        c.setMediaItems(list.map { item(server, it, kbit) }, if (shuffled) 0 else start, at.coerceAtLeast(0L))
         c.shuffleModeEnabled = shuffled
         c.prepare()
         c.play()

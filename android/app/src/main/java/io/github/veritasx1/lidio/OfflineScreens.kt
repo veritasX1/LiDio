@@ -121,7 +121,7 @@ fun DownloadedScreen(state: AppState, server: MusicServer) {
     var version by remember { mutableIntStateOf(0) }
     val titles = remember(account, kind, version) {
         if (kind == 1) History.titles(context, account)
-        else Offline.titles(context, account).filter { it.second == Index.DOWNLOADED }.map { it.first }
+        else Offline.titles(context, account).filter { it.second == Index.DOWNLOADED }.map { it.first }.filterNot { Spoken.isSpoken(context, it.id) }   // b9812a3d: episodes are in their own tabs
     }
     LaunchedEffect(Unit) { while (true) { delay(2000); version++ } }
     // "Geladen": albums in the order they came in, their titles by number (disc, then track); a heading only for albums with

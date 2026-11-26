@@ -1,0 +1,173 @@
+package io.github.veritasx1.lidio
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Card b9812a3d (Olaf 26.11.): podcasts and audio books in tabs of their own, out of the music. Pictures with -Pshots=<folder>. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w393dp-h852dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class SpokenTest {
+    @get:Rule val compose = createComposeRule()
+    private val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+    private val out = System.getProperty("lidio.shots")
+    private val server = FakeServer().apply { hasSpoken = true }
+
+    private fun shot(name: String) {
+        compose.waitForIdle()
+        if (out != null) compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst().captureRoboImage("$out/$name.png")
+    }
+
+    private fun state(modern: Boolean = false): AppState {
+        val accounts = Accounts(context)
+        accounts.save(Account("test", ServerKind.Navidrome, "http://test", "test", "geheim", "Navidrome (Test)"))
+        return AppState(accounts, Playback(context)) { server }.apply { probe = { _, _ -> true }; this.modern = modern }
+    }
+
+    @Before @After
+    fun clean() {
+        context.getSharedPreferences("konten", 0).edit().clear().commit()
+        context.getSharedPreferences("lidio-gesprochen", 0).edit().clear().commit()
+        Spoken.places.clear(); Spoken.heard.clear(); LoadCache.clear()
+        java.io.File(context.cacheDir, "gesprochen").deleteRecursively()
+    }
+
+    @Test fun tabsOnlyWhereTheServerHasThem() {
+        val state = state()
+        assertEquals(listOf(Tab.Start, Tab.New, Tab.Library, Tab.Search), state.tabs())
+        state.spokenKinds = setOf(SpokenKind.Podcasts, SpokenKind.Books)
+        assertEquals(listOf(Tab.Start, Tab.New, Tab.Library, Tab.Podcasts, Tab.Books, Tab.Search), state.tabs())
+        // Kept per account: the next start has them at once (and away from home).
+        Spoken.keepKinds(context, "test", setOf(SpokenKind.Books))
+        assertEquals(setOf(SpokenKind.Books), Spoken.kinds(context, "test"))
+    }
+
+    @Test fun theAppFindsTheTabs() {
+        val state = state()
+        compose.setContent { LiDioTheme(dark = false) { LiDioApp(state) } }
+        compose.waitUntil(5000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); state.spokenKinds.size == 2 }
+        compose.waitUntil(3000) { compose.onAllNodesWithContentDescription("Podcasts").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(compose.onAllNodesWithContentDescription("Hörbücher").fetchSemanticsNodes().isNotEmpty())
+        shot("b9812a3d-reiter-klassisch")
+        compose.onAllNodesWithContentDescription("Podcasts").onFirst().performClick()
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Testfunk").fetchSemanticsNodes().isNotEmpty() }
+        shot("b9812a3d-podcasts")
+    }
+
+    @Test fun podcastsNewestFirstAndGoOn() {
+        val state = state()
+        compose.setContent { LiDioTheme(dark = false) { SpokenScreen(state, server, SpokenKind.Podcasts) } }
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Testfunk").fetchSemanticsNodes().isNotEmpty() }
+        // Begun: under „Weiterhören“ with what is left (25 min, heard to 10 → 15 left).
+        compose.onNodeWithText("Weiterhören").assertExists()
+        assertTrue(compose.onAllNodesWithText("noch 15 Min.").fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithText("2 ungespielt").assertExists()
+        shot("b9812a3d-podcasts-tab")
+
+        state.open(Route.ShowPage("s1", "Testfunk", SpokenKind.Podcasts))
+        compose.setContent { LiDioTheme(dark = true) { ShowScreen(state, server, Route.ShowPage("s1", "Testfunk", SpokenKind.Podcasts)) } }
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Fortsetzen").fetchSemanticsNodes().isNotEmpty() }
+        val titles = compose.onAllNodesWithText("Folge", substring = true).fetchSemanticsNodes().map {
+            it.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString() }
+        assertEquals(listOf("#2 Die zweite Folge", "#1 Die erste Folge"), titles.filter { it.startsWith("#") })
+        shot("b9812a3d-sendung-dunkel")
+        compose.onNodeWithText("Fortsetzen").performClick()
+        compose.waitForIdle()
+        // Played: the episode is spoken word now (out of the music's history and downloads).
+        assertTrue(Spoken.isSpoken(context, "e1"))
+    }
+
+    @Test fun booksInOrderAndMarking() {
+        val state = state()
+        compose.setContent { LiDioTheme(dark = false) { ShowScreen(state, server, Route.ShowPage("b1", "Das Testbuch", SpokenKind.Books)) } }
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Kapitel 1").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Wiedergabe").assertExists()
+        shot("b9812a3d-hoerbuch")
+        val show = server.spoken(SpokenLibrary("hb", "Hörbücher", SpokenKind.Books)).single()
+        Spoken.setHeard(context, server, show.episodes[0], true)
+        compose.waitForIdle()
+        // Heard: „Fortsetzen“ goes to the first chapter not heard; the server learns it too.
+        assertEquals(1, Spoken.next(context, show))
+        val deadline = System.currentTimeMillis() + 3000
+        while (server.heardOnServer["k1"] != true && System.currentTimeMillis() < deadline) Thread.sleep(20)
+        assertEquals(true, server.heardOnServer["k1"])
+    }
+
+    @Test fun placesAndTitles() {
+        val e = Episode(Track("x", "Folge", "A", "B", duration = 600), position = 120_000L)
+        assertEquals(120_000L, Spoken.resumeAt(context, e))
+        assertEquals(0L, Spoken.resumeAt(context, e.copy(position = 595_000L)))   // the last 15 s: from the start
+        assertEquals(0L, Spoken.resumeAt(context, e.copy(played = true)))
+        Spoken.keepPlace(context, "x", 300_000L)
+        assertEquals(300_000L, Spoken.resumeAt(context, e))   // the phone's newer place wins
+        assertEquals("#1 Dieser Fall", Spoken.cleanTitle("2026-11-21 - #1 Dieser Fall"))
+        assertEquals("Ohne Datum", Spoken.cleanTitle("Ohne Datum"))
+        val day = Spoken.date(null, "/Podcasts/Test/2026-11-21 - Folge.mp3", "2026-11-25T10:00:00Z")
+        assertEquals(java.time.LocalDate.of(2026, 11, 21), java.time.Instant.ofEpochMilli(day!!).atZone(java.time.ZoneOffset.UTC).toLocalDate())
+        val chapters = listOf(3, 1, 2).map { Episode(Track("c$it", "K$it", "", "", number = it)) }
+        assertEquals(listOf("c1", "c2", "c3"), Spoken.order(SpokenKind.Books, chapters).map { it.track.id })
+    }
+
+    /** Following the player: kept on the phone, heard once it ran to its last 30 s; spoken titles stay out of „Zuletzt gehört“. */
+    @Test fun followingThePlayer() {
+        val t = Track("f1", "Folge", "A", "B", duration = 600)
+        Spoken.mark(context, listOf(t))
+        Spoken.follow(context, t, 100_000L, 600_000L, true)
+        assertEquals(100_000L, Spoken.localPlace(context, "f1"))
+        Spoken.follow(context, t, 590_000L, 600_000L, true)
+        Spoken.follow(context, null, 0L, 0L, false)
+        assertEquals(true, Spoken.localHeard(context, "f1"))
+        assertFalse(Spoken.isSpoken(context, "musik1"))
+    }
+
+    /** The music stays in the music library: every music question names it, the podcasts come apart, grouped by their folder. */
+    @Test fun embyKeepsMusicApart() {
+        val views = """{"Items":[{"Id":"m1","Name":"Musik","CollectionType":"music"},{"Id":"p1","Name":"Podcasts","CollectionType":"audiobooks"},
+            {"Id":"h1","Name":"Hörbücher","CollectionType":"audiobooks"},{"Id":"pl","Name":"Wiedergabelisten","CollectionType":"playlists"}]}"""
+        val episodes = """{"Items":[
+            {"Id":"e1","Name":"2026-11-20 - Erste","ParentId":"f1","Path":"/Podcasts/Testfunk/2026-11-20 - Erste.mp3","RunTimeTicks":6000000000,"Artists":["Redaktion"],
+             "UserData":{"Played":true,"PlaybackPositionTicks":0}},
+            {"Id":"e2","Name":"Zweite","ParentId":"f1","Path":"/Podcasts/Testfunk/2026-11-21 - Zweite.mp3","RunTimeTicks":6000000000,"Artists":["Redaktion"],
+             "UserData":{"Played":false,"PlaybackPositionTicks":1200000000}}],"TotalRecordCount":2}"""
+        val seenItems = mutableListOf<String>()
+        val http2 = TinyHttp { path -> if (path.endsWith("/Views")) views else """{"Items":[],"TotalRecordCount":0}""" }
+        try {
+            val server = MediaBrowserServer(ServerKind.Emby, "http://127.0.0.1:${http2.port}", "u1", "tok")
+            server.tracks(50, 0); server.albums(AlbumOrder.Newest, 20); server.search("Test"); server.discover(10); server.playlists()
+            seenItems += http2.seen.map { it.first }.filter { it.contains("/Users/u1/Items") }
+            val music = seenItems.filter { !it.contains("Playlist") && !it.contains("ParentId=p") }
+            assertTrue(music.isNotEmpty())
+            music.filter { "IncludeItemTypes=Audio" in it || "IncludeItemTypes=MusicAlbum" in it }.forEach { assertTrue(it, it.contains("ParentId=m1")) }
+            assertEquals(listOf(SpokenKind.Podcasts, SpokenKind.Books), server.spokenLibraries().map { it.kind })
+        } finally { http2.close() }
+
+        val http3 = TinyHttp { path -> when {
+            path.endsWith("/Views") -> views
+            else -> episodes
+        } }
+        try {
+            val server = MediaBrowserServer(ServerKind.Emby, "http://127.0.0.1:${http3.port}", "u1", "tok")
+            val show = server.spoken(SpokenLibrary("p1", "Podcasts", SpokenKind.Podcasts)).single()
+            assertEquals(listOf("Zweite", "Erste"), show.episodes.map { it.track.title })   // newest first, the date out of the title
+            assertTrue(show.episodes[1].played); assertEquals(120_000L, show.episodes[0].position)
+            assertTrue(http3.seen.any { it.first.contains("ParentId=p1") && it.first.contains("Recursive=true") })
+        } finally { http3.close() }
+    }
+}

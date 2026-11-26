@@ -133,6 +133,7 @@ fun titleOf(route: Route): String = when (route) {
     Route.Playlists -> tr("Playlists"); Route.Servers -> tr("Einstellungen"); Route.Downloaded -> tr("Geladen"); Route.Import -> tr("Importieren"); Route.Upload -> tr("Hochladen"); Route.Cd -> tr("Audio-CD"); Route.Mixtapes -> tr("Mixtapes"); is Route.AddMusic -> route.name; is Route.CoverCrop -> tr("Cover"); Route.Skins -> tr("Skins"); Route.Web -> tr("Aus dem Netz"); Route.Favorites -> tr("Lieblingstitel"); is Route.GenrePage -> GenreNames.local(route.genre.name); is Route.MixPage -> if (route.kind == "favoriten") tr("Lieblings-Mix") else tr("Neu entdecken"); Route.Guide -> tr("Anleitung"); Route.Licenses -> tr("Lizenzen")
     is Route.RemotePage -> route.list.name; is Route.ImportWith -> tr("Importieren")
     is Route.ArtistPage -> route.name; is Route.AlbumPage -> tr("Album"); is Route.PlaylistPage -> route.name
+    is Route.ShowPage -> route.title
 }
 
 fun LazyListScope.largeTitle(text: String, trailing: (@Composable () -> Unit)? = null, topInset: Boolean = true) {

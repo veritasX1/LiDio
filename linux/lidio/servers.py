@@ -230,7 +230,44 @@ class MediaBrowser:
             h["X-Emby-Token"] = self.token
         return h
 
+    # Card b9812a3d: params that already name what is asked for – no library on top.
+    NARROWED = {"ParentId", "Ids", "AlbumIds", "ArtistIds", "AlbumArtistIds"}
+    _libraries = {}         # (base, user) → the music library's id ("" = not narrowed)
+    _missed = {}            # (base, user) → when Views last failed
+
+    def music_library(self):
+        """Card b9812a3d (Olaf 26.11.: „das ist aber eine musik app“, like Android): podcasts and audio books are libraries of their
+        own (type audiobooks), their episodes are Audio like songs – every music question stays inside the music library. Several
+        music libraries (or none): not narrowed. Asked once per server and user; a failure is asked again after a minute."""
+        key = (self.base, self.user_id)
+        if key in MediaBrowser._libraries:
+            return MediaBrowser._libraries[key] or None
+        import time as _t
+        if _t.time() - MediaBrowser._missed.get(key, 0) < 60:
+            return None
+        try:
+            music = [v["Id"] for v in self._views() if v.get("CollectionType") == "music" and v.get("Id")]
+        except Exception:       # noqa: BLE001 – offline: asked again later
+            MediaBrowser._missed[key] = _t.time()
+            return None
+        MediaBrowser._libraries[key] = music[0] if len(music) == 1 else ""
+        return MediaBrowser._libraries[key] or None
+
+    def _views(self):
+        return _request(f"{self.base}/Users/{self.user_id}/Views", self._auth()).get("Items", [])
+
+    def _in_music(self, path, params):
+        music = path == f"/Users/{self.user_id}/Items" or (path.startswith("/Artists") and "/Similar" not in path) or path in ("/Genres", "/MusicGenres")
+        if not music or any(k in params for k in self.NARROWED):
+            return params
+        types = str(params.get("IncludeItemTypes") or "")
+        if "Playlist" in types or "Folder" in types or str(params.get("Recursive", "true")).lower() == "false":
+            return params
+        lib = self.music_library()
+        return {**params, "ParentId": lib} if lib else params
+
     def _get(self, path, **params):
+        params = self._in_music(path, params)
         q = urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})
         return _request(f"{self.base}{path}{'?' + q if q else ''}", self._auth())
 
@@ -623,7 +660,76 @@ class MediaBrowser:
         return [self._album(j) for j in self._items(IncludeItemTypes="MusicAlbum", Filters="IsFavorite", Fields=self.ALBUM_FIELDS,
                                                     SortBy=sort[0], SortOrder=sort[1])]
 
+    def spoken_libraries(self):
+        """Card b9812a3d: the libraries of type audiobooks – with „Podcast“ in the name podcasts, else audio books."""
+        from .spoken import Library
+        return [Library(v["Id"], v.get("Name") or "", "podcasts" if "podcast" in (v.get("Name") or "").lower() else "books")
+                for v in self._views() if v.get("CollectionType") == "audiobooks" and v.get("Id")]
+
+    def spoken(self, library):
+        """All episodes of a library in one question, grouped by their folder (a show, a book); a second asks the folders."""
+        from . import spoken as S
+        items = self._get(f"/Users/{self.user_id}/Items", ParentId=library.id, Recursive="true", IncludeItemTypes="Audio",
+                          Fields=self.TRACK_FIELDS + ",Path,ParentId,PremiereDate,DateCreated,SortName", SortBy="SortName", Limit=5000).get("Items", [])
+        groups = {}
+        for j in items:
+            groups.setdefault(j.get("ParentId") or j.get("AlbumId") or "", []).append(j)
+        folders = {}
+        ids = [i for i in groups if i]
+        for n in range(0, len(ids), 100):
+            try:
+                for f in self._get(f"/Users/{self.user_id}/Items", Ids=",".join(ids[n:n + 100]), EnableUserData="false").get("Items", []):
+                    folders[f["Id"]] = f
+            except Exception:       # noqa: BLE001 – names then come from the titles' album
+                pass
+        shows = []
+        for fid, js in groups.items():
+            eps = []
+            for j in js:
+                t = self._track(j)
+                t.path = j.get("Path")
+                if library.kind == "podcasts":
+                    t.title = S.clean_title(t.title)
+                ud = j.get("UserData") or {}
+                eps.append(S.Episode(t, bool(ud.get("Played")), int((ud.get("PlaybackPositionTicks") or 0) / 10_000_000),
+                                     S.date_of(j.get("PremiereDate"), j.get("Path"), j.get("DateCreated"))))
+            folder = folders.get(fid) or {}
+            artists = [e.track.artist for e in eps if e.track.artist and e.track.artist != _("Unbekannt")]
+            author = max(set(artists), key=artists.count) if artists else ""
+            cover = _primary(folder, fallback=False) if folder else None
+            cover = cover or next((e.track.cover_id for e in eps if e.track.cover_id), None)
+            title = folder.get("Name") or next((j.get("Album") for j in js if j.get("Album")), None) or _("Unbekannt")
+            shows.append(S.Show(fid, title, author, cover, S.order(library.kind, eps)))
+        return sorted(shows, key=(lambda s: -s.newest) if library.kind == "podcasts" else (lambda s: s.title.lower()))
+
+    def set_played(self, track, played):
+        url = f"{self.base}/Users/{self.user_id}/PlayedItems/{track.id}"
+        _request(url, self._auth(), {} if played else None, method="POST" if played else "DELETE")
+
+    def save_position(self, track, seconds):
+        """Like any Emby player: „playing“ and „stopped“ at this place – the server keeps it for every device."""
+        body = {"ItemId": track.id, "PositionTicks": int(seconds * 10_000_000), "CanSeek": True, "PlayMethod": "DirectStream",
+                "PlaySessionId": f"lidio-spoken-{track.id}"}
+        for path in ("/Sessions/Playing", "/Sessions/Playing/Stopped"):
+            try:
+                _request(f"{self.base}{path}", self._auth(), body)
+            except Exception:       # noqa: BLE001 – best effort
+                pass
+
     def similar(self, track, count=30):
+        mix = self._similar(track, count)
+        # Card b9812a3d: the mix may reach into podcasts and audio books – only the music library's titles go on.
+        lib = self.music_library()
+        if not lib or not mix:
+            return mix
+        try:
+            ok = {j["Id"] for j in self._get(f"/Users/{self.user_id}/Items", Ids=",".join(t.id for t in mix), ParentId=lib, Recursive="true",
+                                             Fields="", EnableImages="false", EnableUserData="false").get("Items", [])}
+        except Exception:       # noqa: BLE001
+            return mix
+        return [t for t in mix if t.id in ok]
+
+    def _similar(self, track, count=30):
         return [self._track(j) for j in self._get(f"/Items/{track.id}/InstantMix", UserId=self.user_id, Limit=count, Fields=self.TRACK_FIELDS)
                 .get("Items", []) if j["Id"] != track.id]
 

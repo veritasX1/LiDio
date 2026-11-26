@@ -15,6 +15,7 @@ from .player import REPEAT_OFF, REPEAT_ONE
 from .widgets import Where, Places, place_icon, DownloadButton, LevelMeter, VolumeScale, show_play_state, GlassBox, follow_scroll
 from .more import MoreMixin
 from .importui import ImportMixin
+from .spokenui import SpokenMixin
 from .i18n import _, ngettext, pgettext
 
 try:       # optional extension package – not part of the published source
@@ -149,7 +150,7 @@ def alpha_sections(items, name):
         out[-1][1].append(it)
     return out
 
-class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
+class Window(MoreMixin, ImportMixin, SpokenMixin, Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title=__import__("lidio.application", fromlist=["APP_NAME"]).APP_NAME)
         self.app, self.player = app, app.player
@@ -554,6 +555,7 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             GLib.timeout_add_seconds(20, lambda: (self.sync_auto_pins() if self.server is server else None, False)[1])
         self._fill_sidebar([])
         run(server.playlists, self._fill_sidebar, lambda m: self.toast(m))
+        self.find_spoken(server)
         self.show_page("start")
         # Card 76af351b: the artist list for shared credits once in the background, so "A & B" answers at once.
         from .credits import library
@@ -579,6 +581,11 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
         self._sel_guard = True
         for key, text, icon in self.TOP:
             self._side_row(key, text, icon, "LiDio")
+        # Card b9812a3d: podcasts and audio books apart from the music – only where the server has them.
+        kinds = self.spoken_kinds()
+        for key, text, icon in self.SPOKEN:
+            if key in kinds:
+                self._side_row(key, text, icon, "LiDio")
         # Like Music: what is pinned stands at the top of the library.
         for kind, pid, name in self.pins():
             prow = self._side_row(("pin", kind, pid, name), name, "view-pin-symbolic", _("Angeheftet"))
@@ -780,6 +787,8 @@ class Window(MoreMixin, ImportMixin, Adw.ApplicationWindow):
             page = self.start_page()
         elif key == "new":
             page = self.new_page()
+        elif key in ("podcasts", "books"):
+            page = self.spoken_page(key)
         elif key == "mixtapes":
             page = self.mixtapes_page()
         elif key == "playlists":

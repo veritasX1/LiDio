@@ -85,13 +85,21 @@ sealed interface Route {
     data class ArtistPage(val id: String, val name: String, val web: Boolean = false) : Route
     data class AlbumPage(val id: String, val web: Boolean = false) : Route
     data class PlaylistPage(val id: String, val name: String, val web: Boolean = false) : Route
+    /** Card b9812a3d: a podcast show or an audio book with its episodes or chapters. */
+    data class ShowPage(val id: String, val title: String, val kind: SpokenKind) : Route
 }
 
 enum class Tab(val symbol: Symbol, val root: Route?) {
-    Start(Symbol.Home, null), New(Symbol.Sparkle, null), Library(Symbol.Library, Route.Library), Search(Symbol.Search, null);
+    Start(Symbol.Home, null), New(Symbol.Sparkle, null), Library(Symbol.Library, Route.Library),
+    /** Card b9812a3d (Olaf 26.11.): spoken word in tabs of its own – only where the server has such a library. */
+    Podcasts(Symbol.Podcast, null), Books(Symbol.Book, null),
+    Search(Symbol.Search, null);
 
     /** Card 0ab5d7de: translated when shown – an enum's arguments are made once, before the app has chosen its language. */
-    val label: String get() = when (this) { Start -> tr("Start"); New -> tr("Neu"); Library -> tr("Mediathek"); Search -> tr("Suchen") }
+    val label: String get() = when (this) { Start -> tr("Start"); New -> tr("Neu"); Library -> tr("Mediathek"); Podcasts -> tr("Podcasts")
+        Books -> tr("Hörbücher"); Search -> tr("Suchen") }
+    /** The tour's anchor names. */
+    val anchor: String get() = when (this) { Start -> "start"; New -> "neu"; Library -> "mediathek"; Podcasts -> "podcasts"; Books -> "hoerbuecher"; Search -> "suchen" }
 }
 
 /** The app's state: accounts, the server in use, the player and the way through each tab. */
@@ -112,6 +120,12 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
     /** The address in use right now (WLAN or away). */
     var address by mutableStateOf(account?.address ?: "")
     var tab by mutableStateOf(Tab.Start)
+    /** Card b9812a3d: which spoken-word libraries the server has – their tabs show (kept per account, so they are there at
+     *  once and away from home too). */
+    var spokenKinds by mutableStateOf(Spoken.kinds(accounts.context, account?.id ?: ""))
+    /** The tabs shown: Podcasts and Hörbücher only where the server has them. */
+    fun tabs(): List<Tab> = Tab.entries.filter { t -> when (t) {
+        Tab.Podcasts -> SpokenKind.Podcasts in spokenKinds; Tab.Books -> SpokenKind.Books in spokenKinds; else -> true } }
     val stacks = mutableStateMapOf<Tab, List<Route>>()
     var nowPlaying by mutableStateOf(false)
     /** Winamp mode (card f11d52ad): when on, "Now Playing" is Winamp's windows – and the app opens with them. */
@@ -152,7 +166,7 @@ class AppState(val accounts: Accounts, val playback: Playback, val serverFor: (A
     /** Card 2cb73d7c: Start, Neu and Suchen have no root route – one page pushed there is already a level to go back from. */
     fun canGoBack(): Boolean { val s = stack(); return s.size > 1 || (tab.root == null && s.isNotEmpty()) }
     fun back(): Boolean { if (!canGoBack()) return false; stacks[tab] = stack().dropLast(1); return true }
-    fun use(account: Account) { accounts.save(account); this.account = account; address = account.address; playback.accountId = account.id; stacks.clear(); generation++ }
+    fun use(account: Account) { accounts.save(account); this.account = account; address = account.address; playback.accountId = account.id; stacks.clear(); spokenKinds = Spoken.kinds(accounts.context, account.id); generation++ }
 
     /** A short note at the top (e.g. a shared title that isn't here). */
     var notice by mutableStateOf<String?>(null)
@@ -422,6 +436,14 @@ fun LiDioApp(state: AppState) {
             if (state.fallback) Variant.webServer(context) ?: state.serverFor(account)
             else state.serverFor(account.copy(address = state.address.ifEmpty { account.address }))
         }
+        // Card b9812a3d: whether the server has podcasts or audio books (one small question); on the fallback the tabs stay as they were.
+        LaunchedEffect(server, account.id) {
+            if (server.kind == ServerKind.Web) return@LaunchedEffect
+            val kinds = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { server.spokenLibraries().map { it.kind }.toSet() }.getOrNull() }
+                ?: return@LaunchedEffect
+            state.spokenKinds = kinds; Spoken.keepKinds(context, account.id, kinds)
+            if (state.tab !in state.tabs()) state.tab = Tab.Start
+        }
         // While on the fallback: look for the own server again every minute.
         LaunchedEffect(state.fallback) { while (state.fallback) { delay(60_000); state.resolve() } }
         // Card 76af351b: the artist list for shared credits is fetched once in the background, so a tap on "A & B" answers at once.
@@ -557,7 +579,9 @@ private fun webOr(web: Boolean, server: MusicServer): MusicServer {
 @Composable
 private fun Screen(state: AppState, server: MusicServer, route: Route?) {
     when (route) {
-        null -> when (state.tab) { Tab.Search -> SearchScreen(state, server); Tab.New -> NewScreen(state, server); else -> StartScreen(state, server) }
+        null -> when (state.tab) { Tab.Search -> SearchScreen(state, server); Tab.New -> NewScreen(state, server)
+            Tab.Podcasts -> SpokenScreen(state, server, SpokenKind.Podcasts); Tab.Books -> SpokenScreen(state, server, SpokenKind.Books)
+            else -> StartScreen(state, server) }
         Route.Library -> LibraryScreen(state, server)
         Route.Artists -> ArtistsScreen(state, server)
         Route.Albums -> AlbumsScreen(state, server)
@@ -583,6 +607,7 @@ private fun Screen(state: AppState, server: MusicServer, route: Route?) {
         is Route.ArtistPage -> ArtistScreen(state, webOr(route.web, server), route)
         is Route.AlbumPage -> AlbumScreen(state, webOr(route.web, server), route)
         is Route.PlaylistPage -> PlaylistScreen(state, webOr(route.web, server), route)
+        is Route.ShowPage -> ShowScreen(state, server, route)
     }
 }
 
@@ -593,9 +618,9 @@ private fun TabBar(state: AppState) {
     Column(Modifier.fillMaxWidth().background(ink.bar)) {
         Box(Modifier.fillMaxWidth().height(0.5.dp).background(ink.separator))
         Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).height(54.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            Tab.entries.forEach { tab ->
+            state.tabs().forEach { tab ->
                 val on = tab == state.tab
-                Column(Modifier.weight(1f).tourAnchor(when (tab) { Tab.Start -> "start"; Tab.New -> "neu"; Tab.Library -> "mediathek"; Tab.Search -> "suchen" }).clickable(role = Role.Tab) {
+                Column(Modifier.weight(1f).tourAnchor(tab.anchor).clickable(role = Role.Tab) {
                     // Tapping the tab you're on goes back to its start (iOS).
                     if (on) state.stacks.remove(tab) else state.tab = tab
                 }.padding(top = 6.dp).semantics { contentDescription = tab.label }, horizontalAlignment = Alignment.CenterHorizontally) {

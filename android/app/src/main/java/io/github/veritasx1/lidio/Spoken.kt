@@ -1,0 +1,388 @@
+package io.github.veritasx1.lidio
+
+import io.github.veritasx1.lidio.i18n.tr
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Card b9812a3d (Olaf 26.11.: „lidio listet die podcasts auf. das ist aber eine musik app … ein podcast reiter … hörbücher auch
+ *  in einen eigenen reiter“): podcasts and audio books apart from the music. What is kept on the phone: which titles are spoken
+ *  word (they stay out of the music's history and downloads), where listening stopped and what was heard – so „Fortsetzen“
+ *  works away from home and without the network; the server gets the place too (every device goes on from there). */
+object Spoken {
+    private fun prefs(context: Context) = context.getSharedPreferences("lidio-gesprochen", Context.MODE_PRIVATE)
+
+    /** What the screens show at once: places and heard marks changed on this phone since the last answer. */
+    val places = mutableStateMapOf<String, Long>()
+    val heard = mutableStateMapOf<String, Boolean>()
+
+    // ---- the tabs ----
+
+    fun kinds(context: Context, account: String): Set<SpokenKind> =
+        prefs(context).getStringSet("arten:$account", emptySet()).orEmpty().mapNotNull { n -> SpokenKind.entries.firstOrNull { it.name == n } }.toSet()
+
+    fun keepKinds(context: Context, account: String, kinds: Set<SpokenKind>) {
+        prefs(context).edit().putStringSet("arten:$account", kinds.map { it.name }.toSet()).apply()
+    }
+
+    // ---- which titles are spoken word ----
+
+    @Volatile private var known: MutableSet<String>? = null
+    @Synchronized private fun ids(context: Context): MutableSet<String> =
+        known ?: prefs(context).getStringSet("ids", emptySet()).orEmpty().toMutableSet().also { known = it }
+
+    fun isSpoken(context: Context, id: String): Boolean = id in ids(context)
+
+    @Synchronized fun mark(context: Context, tracks: List<Track>) {
+        val all = ids(context)
+        if (all.addAll(tracks.map { it.id })) prefs(context).edit().putStringSet("ids", all.toSet()).apply()
+    }
+
+    // ---- where it stopped, what was heard ----
+
+    /** The place kept on this phone (ms) – null: none here. */
+    fun localPlace(context: Context, id: String): Long? = places[id] ?: prefs(context).getLong("p:$id", -1L).takeIf { it >= 0 }
+
+    fun localHeard(context: Context, id: String): Boolean? = heard[id] ?: if (prefs(context).contains("h:$id")) prefs(context).getBoolean("h:$id", false) else null
+
+    fun keepPlace(context: Context, id: String, ms: Long) {
+        places[id] = ms; prefs(context).edit().putLong("p:$id", ms).apply()
+    }
+
+    fun keepHeard(context: Context, id: String, on: Boolean) {
+        heard[id] = on; places[id] = 0L
+        prefs(context).edit().putBoolean("h:$id", on).putLong("p:$id", 0L).apply()
+    }
+
+    fun isHeard(context: Context, e: Episode): Boolean = localHeard(context, e.track.id) ?: e.played
+
+    fun place(context: Context, e: Episode): Long = localPlace(context, e.track.id) ?: e.position
+
+    /** Where „Wiedergabe“ starts: the kept place – from the start when heard, or when only the last 15 s were left. */
+    fun resumeAt(context: Context, e: Episode): Long {
+        if (isHeard(context, e)) return 0L
+        val at = place(context, e)
+        val length = e.track.duration * 1000L
+        return if (at < 5_000L || (length > 0 && at > length - 15_000L)) 0L else at
+    }
+
+    /** In progress: begun and not heard to the end. */
+    fun started(context: Context, e: Episode): Boolean = !isHeard(context, e) && resumeAt(context, e) > 0L
+
+    /** Marks heard or not heard – here at once, on the server in the background. */
+    fun setHeard(context: Context, server: MusicServer, e: Episode, on: Boolean) {
+        keepHeard(context, e.track.id, on)
+        Thread { runCatching { server.setPlayed(e.track, on) } }.start()
+    }
+
+    // ---- playing ----
+
+    /** Plays an episode (podcasts: that one) or a book from this chapter on – at the kept place. */
+    fun play(state: AppState, server: MusicServer, show: Show, index: Int, kind: SpokenKind) {
+        val context = state.accounts.context
+        val e = show.episodes.getOrNull(index) ?: return
+        val list = if (kind == SpokenKind.Books) show.episodes.drop(index) else listOf(e)
+        mark(context, list.map { it.track })
+        state.playback.play(server, list.map { it.track }, 0, at = resumeAt(context, e))
+    }
+
+    /** „Fortsetzen“: the episode or chapter begun last – else the newest not heard (podcasts) or the first not heard (books). */
+    fun next(context: Context, show: Show): Int? {
+        val begun = show.episodes.indexOfFirst { started(context, it) }
+        if (begun >= 0) return begun
+        return show.episodes.indexOfFirst { !isHeard(context, it) }.takeIf { it >= 0 }
+    }
+
+    // ---- following what plays (from the player's refresh and the service) ----
+
+    private var current: String? = null
+    private var currentPlace = 0L
+    private var currentLength = 0L
+    private var sent = 0L
+    private var savedAt = 0L
+    private var wasPlaying = false
+
+    /** Every refresh of the player (half a second while the app is open): kept on the phone every 5 s, sent every minute, at
+     *  a pause and when the title changes; heard when it ran to its last 30 s. */
+    fun follow(context: Context, track: Track?, position: Long, length: Long, playing: Boolean) {
+        val now = System.currentTimeMillis()
+        val id = track?.id
+        val before = current
+        if (before != null && before != id) leave(context, before)
+        if (id == null || !isSpoken(context, id)) { current = null; wasPlaying = false; return }
+        if (before != id) { current = id; sent = now; savedAt = 0L }
+        currentPlace = position; currentLength = length
+        if (now - savedAt > 5_000L && position > 0) { keepPlace(context, id, position); savedAt = now }
+        if ((playing && now - sent > 60_000L) || (wasPlaying && !playing)) { send(track, position); sent = now }
+        wasPlaying = playing
+    }
+
+    /** The service saw a pause (also with the app closed). */
+    fun paused(context: Context, item: androidx.media3.common.MediaItem?, position: Long) {
+        val id = item?.mediaId ?: return
+        if (!isSpoken(context, id)) return
+        keepPlace(context, id, position)
+        Played.server?.let { s -> trackOf(item)?.let { t -> Thread { runCatching { s.savePosition(t, position) } }.start() } }
+    }
+
+    /** The service moved on to the next title by itself: the one before ran to its end – heard. */
+    fun ended(context: Context, before: androidx.media3.common.MediaItem?) {
+        val id = before?.mediaId ?: return
+        if (!isSpoken(context, id)) return
+        keepHeard(context, id, true)
+        Played.server?.let { s -> trackOf(before)?.let { t -> Thread { runCatching { s.setPlayed(t, true) } }.start() } }
+    }
+
+    private fun leave(context: Context, id: String) {
+        current = null
+        if (!isSpoken(context, id)) return
+        if (currentLength > 0 && currentPlace > currentLength - 30_000L) keepHeard(context, id, true)
+        else if (currentPlace > 0) keepPlace(context, id, currentPlace)
+    }
+
+    private fun send(track: Track, position: Long) {
+        val server = Played.server ?: return
+        Thread { runCatching { server.savePosition(track, position) } }.start()
+    }
+
+    // ---- what the server gives, made readable ----
+
+    /** „2026-11-21 - #1 Dieser Fall“ → „#1 Dieser Fall“ (the date stands above the title). */
+    fun cleanTitle(title: String): String = title.replace(Regex("""^\d{4}-\d{2}-\d{2}\s*[-–_]\s*"""), "").ifBlank { title }
+
+    /** The episode's date: the server's premiere date, else the date in the file name, else when it came on the server. */
+    fun date(premiere: String?, path: String?, created: String?): Long? {
+        fun day(text: String?): Long? = text?.let { Regex("""(\d{4})-(\d{2})-(\d{2})""").find(it) }?.let { m ->
+            runCatching { java.time.LocalDate.of(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())
+                .atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli() }.getOrNull() }
+        return day(premiere) ?: day(path?.substringAfterLast('/')) ?: day(created)
+    }
+
+    /** Podcasts newest first; books by part, chapter number, then name. */
+    fun order(kind: SpokenKind, episodes: List<Episode>): List<Episode> =
+        if (kind == SpokenKind.Podcasts) episodes.sortedWith(compareByDescending<Episode> { it.date ?: 0L }.thenBy { it.track.title })
+        else episodes.sortedWith(compareBy<Episode>({ it.track.disc ?: 1 }, { it.track.number ?: Int.MAX_VALUE }, { it.track.path ?: it.track.title }))
+
+    fun minutes(ms: Long): String = (ms / 60_000L).coerceAtLeast(1).let { tr("{n} Min.", "n" to it) }
+
+    fun day(ms: Long): String = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).apply {
+        timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(ms))
+}
+
+/** The last list of shows or books, so the tab shows at once and away from home (Android may clear the cache – then it loads again). */
+object SpokenDisk : DiskCache<List<Show>> {
+    private fun file(context: Context, key: String) =
+        java.io.File(java.io.File(context.cacheDir, "gesprochen").apply { mkdirs() }, SubsonicServer.md5(key) + ".json")
+    override fun read(context: Context, key: String): List<Show>? = runCatching {
+        JSONArray(file(context, key).readText()).objects().map { s ->
+            Show(s.getString("id"), s.optString("title"), s.optString("author"), s.str("cover"), s.getJSONArray("episodes").objects().map { e ->
+                Episode(Index.decode(e.getJSONObject("track")), e.optBoolean("played"), e.optLong("position"), e.optLong("date", -1L).takeIf { it >= 0 })
+            })
+        }
+    }.getOrNull()
+    override fun write(context: Context, key: String, value: List<Show>) {
+        runCatching {
+            file(context, key).writeText(JSONArray(value.map { s -> JSONObject().put("id", s.id).put("title", s.title).put("author", s.author)
+                .put("cover", s.coverId).put("episodes", JSONArray(s.episodes.map { e ->
+                    JSONObject().put("track", Index.encode(e.track).put("path", e.track.path)).put("played", e.played)
+                        .put("position", e.position).put("date", e.date ?: -1L) })) }).toString())
+        }
+    }
+}
+
+/** All shows or books of the server's libraries of this kind – shown at once from the last time, the fresh answer follows. */
+@Composable
+private fun rememberShows(state: AppState, server: MusicServer, kind: SpokenKind) =
+    rememberCachedLoad("${state.account?.id}:gesprochen:$kind", server, state.generation, kind, disk = SpokenDisk) {
+        if (server.kind == ServerKind.Web) throw ServerError(tr("Der eigene Server ist gerade nicht erreichbar."))
+        server.spokenLibraries().filter { it.kind == kind }.flatMap { server.spoken(it) }
+    }
+
+/** The tab „Podcasts“ or „Hörbücher“ (Apple Podcasts, Apple Books): what was begun on top, then the shows or books as tiles,
+ *  for podcasts the newest episodes below. */
+@Composable
+fun SpokenScreen(state: AppState, server: MusicServer, kind: SpokenKind) {
+    val context = LocalContext.current
+    val (load, retry) = rememberShows(state, server, kind)
+    val podcasts = kind == SpokenKind.Podcasts
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
+        largeTitle(if (podcasts) tr("Podcasts") else tr("Hörbücher"))
+        loading(load, retry) { shows ->
+            if (shows.isEmpty()) {
+                item { EmptyState(if (podcasts) Symbol.Podcast else Symbol.Book, if (podcasts) tr("Keine Podcasts") else tr("Keine Hörbücher"),
+                    if (podcasts) tr("Auf dem Server liegen noch keine Podcast-Folgen.") else tr("Auf dem Server liegen noch keine Hörbücher.")) }
+                return@loading
+            }
+            val begun = shows.flatMap { s -> s.episodes.mapIndexedNotNull { i, e -> if (Spoken.started(context, e)) Triple(s, i, e) else null } }
+                .sortedByDescending { it.third.date ?: 0L }.take(5)
+            if (begun.isNotEmpty()) {
+                item { SectionHeader(tr("Weiterhören")) }
+                items(begun, key = { "w" + it.third.track.id }) { (show, i, e) ->
+                    EpisodeRow(state, server, show, i, e, kind, showName = true)
+                }
+            }
+            item { SectionHeader(if (podcasts) tr("Sendungen") else tr("Bücher")) }
+            items(shows.chunked(2), key = { row -> "sz-" + row.first().id }) { row ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    row.forEach { show -> Box(Modifier.weight(1f)) { ShowTile(state, server, show, kind) } }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            if (podcasts) {
+                val newest = shows.flatMap { s -> s.episodes.mapIndexed { i, e -> Triple(s, i, e) } }.sortedByDescending { it.third.date ?: 0L }.take(20)
+                item { SectionHeader(tr("Neueste Folgen")) }
+                items(newest, key = { "n" + it.third.track.id }) { (show, i, e) -> EpisodeRow(state, server, show, i, e, kind, showName = true) }
+            }
+            item { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun ShowTile(state: AppState, server: MusicServer, show: Show, kind: SpokenKind) {
+    val context = LocalContext.current
+    val open = show.episodes.count { !Spoken.isHeard(context, it) }
+    val line = if (kind == SpokenKind.Podcasts) (if (open > 0) tr("{n} ungespielt", "n" to open) else tr("Alles gehört"))
+        else tr("{done} von {total} Kapiteln", "done" to (show.episodes.size - open), "total" to show.episodes.size)
+    Column(Modifier.clickable(role = Role.Button) { state.open(Route.ShowPage(show.id, show.title, kind)) }
+        .semantics(mergeDescendants = true) { contentDescription = "${show.title}, $line" }) {
+        Cover(show.coverId?.let { server.cover(it, 400) } ?: show.episodes.firstOrNull()?.let { server.cover(it.track, 400) },
+            Modifier.fillMaxWidth().aspectRatio(1f), 10.dp)
+        Label(show.title, 13f, 500, modifier = Modifier.padding(top = 6.dp), lines = 2)
+        Label(line, 13f, color = Ink.secondary)
+    }
+}
+
+/** A show's or book's page: cover, name, author, „Fortsetzen“ and the download, then the episodes or chapters. */
+@Composable
+fun ShowScreen(state: AppState, server: MusicServer, route: Route.ShowPage) {
+    val ink = Ink
+    val context = LocalContext.current
+    val (load, retry) = rememberShows(state, server, route.kind)
+    val show = load.value?.firstOrNull { it.id == route.id }
+    val trailing: (@Composable () -> Unit)? = show?.let { s -> { TopGroup { DownloadButton(state, server, s.episodes.map { it.track }, s.title) } } }
+    // The downloads are spoken word too (not the music's „Geladen“).
+    androidx.compose.runtime.LaunchedEffect(show?.id) { show?.let { s -> Spoken.mark(context, s.episodes.map { it.track }) } }
+    Column(Modifier.fillMaxSize()) {
+        NavBar(state, trailing = trailing)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
+            loading(load, retry) { _ ->
+                if (show == null) { item { EmptyState(Symbol.Missing, tr("Nicht mehr da"), tr("Diese Sendung liegt nicht mehr auf dem Server.")) }; return@loading }
+                item {
+                    Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Cover(show.coverId?.let { server.cover(it, 600) } ?: show.episodes.firstOrNull()?.let { server.cover(it.track, 600) }, Modifier.size(220.dp), 12.dp)
+                        Label(show.title, 22f, 700, modifier = Modifier.padding(top = 16.dp, start = 24.dp, end = 24.dp), lines = 3, align = TextAlign.Center)
+                        if (show.author.isNotBlank()) Label(show.author, 17f, 400, ink.secondary, Modifier.padding(horizontal = 24.dp), lines = 2, align = TextAlign.Center)
+                    }
+                }
+                item {
+                    val next = Spoken.next(context, show)
+                    val begun = next != null && Spoken.started(context, show.episodes[next])
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Capsule(Symbol.Play, if (begun) tr("Fortsetzen") else tr("Wiedergabe"), Modifier.weight(1f), enabled = show.episodes.isNotEmpty()) {
+                            Spoken.play(state, server, show, next ?: 0, route.kind)
+                        }
+                    }
+                }
+                item { Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(0.5.dp).background(ink.separator)) }
+                items(show.episodes.size, key = { "e" + show.episodes[it].track.id }) { i ->
+                    EpisodeRow(state, server, show, i, show.episodes[i], route.kind, showName = false)
+                }
+                item { Label(summary(show.episodes.size, show.episodes.sumOf { it.track.duration }), 13f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
+            }
+        }
+    }
+}
+
+/** One episode or chapter (Apple Podcasts): the date above (podcasts), the title in two lines, below the length or what is left
+ *  – or „Gespielt“; a dot for not heard; ↓ when it is on the phone. A tap plays, a long press marks or loads it. */
+@Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+fun EpisodeRow(state: AppState, server: MusicServer, show: Show, index: Int, e: Episode, kind: SpokenKind, showName: Boolean) {
+    val ink = Ink
+    val context = LocalContext.current
+    val account = state.account?.id ?: ""
+    val heard = Spoken.isHeard(context, e)
+    val at = Spoken.resumeAt(context, e)
+    val length = e.track.duration * 1000L
+    val stored = Offline.stored(context, account, e.track) != null
+    // Away from the own server only what is on the phone plays (like the music).
+    val playable = !state.fallback || stored
+    val playing = state.playback.current?.id == e.track.id
+    var menu by remember { mutableStateOf(false) }
+    if (menu) MenuSheet(e.track.title, show.title, { menu = false }) {
+        ListRow(if (heard) tr("Als ungespielt markieren") else tr("Als gespielt markieren"), separator = true,
+            onClick = { Spoken.setHeard(context, server, e, !heard); menu = false })
+        if (!stored) ListRow(tr("Laden"), separator = false, onClick = {
+            Spoken.mark(context, listOf(e.track)); Offline.download(context, account, server, listOf(e.track)); menu = false })
+    }
+    val status = when {
+        heard -> tr("Gespielt")
+        at > 0 && length > 0 -> tr("noch {left}", "left" to Spoken.minutes(length - at))
+        length > 0 -> Spoken.minutes(length)
+        else -> ""
+    }
+    val top = listOfNotNull(if (kind == SpokenKind.Podcasts) e.date?.let { Spoken.day(it) } else e.track.number?.takeIf { "$it" !in e.track.title }?.let { tr("Kapitel {n}", "n" to it) },
+        show.title.takeIf { showName }).joinToString(" · ")
+    Row(Modifier.fillMaxWidth().combinedClickable(enabled = playable, role = Role.Button, onClick = { Spoken.play(state, server, show, index, kind) },
+            onLongClick = { menu = true }, onLongClickLabel = tr("Mehr"))
+        .semantics { stateDescription = status }
+        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Not heard yet: Apple's tint dot in front.
+        Box(Modifier.width(14.dp), contentAlignment = Alignment.CenterStart) {
+            if (!heard && kind == SpokenKind.Podcasts) Box(Modifier.size(8.dp).clip(CircleShape).background(ink.tint))
+        }
+        if (showName) Cover(show.coverId?.let { server.cover(it, 120) } ?: server.cover(e.track, 120), Modifier.size(52.dp).padding(end = 12.dp), 8.dp)
+        Column(Modifier.weight(1f)) {
+            if (top.isNotEmpty()) Label(top.uppercase(), 12f, 600, ink.secondary)
+            Label(e.track.title, 17f, 600, if (!playable) ink.tertiary else if (playing) ink.tint else ink.label, lines = 2)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                if (at > 0 && length > 0 && !heard) Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(ink.fill)) {
+                    Box(Modifier.fillMaxWidth((at.toFloat() / length).coerceIn(0.05f, 1f)).height(4.dp).background(ink.tint))
+                }
+                Label(status, 13f, 500, if (heard) ink.secondary else ink.tint, Modifier.padding(start = if (at > 0 && !heard) 8.dp else 0.dp))
+                if (stored) SymbolIcon(Symbol.Downloaded, ink.secondary, 14.dp, modifier = Modifier.padding(start = 6.dp))
+            }
+        }
+        Box(Modifier.size(36.dp).clip(CircleShape).clickable(enabled = playable, role = Role.Button) { Spoken.play(state, server, show, index, kind) }
+            .semantics { contentDescription = tr("Wiedergabe") }, contentAlignment = Alignment.Center) {
+            SymbolIcon(Symbol.Play, if (playable) ink.tint else ink.tertiary, 18.dp, filled = true)
+        }
+    }
+    Box(Modifier.fillMaxWidth().padding(start = 30.dp).height(0.5.dp).background(ink.separator))
+}

@@ -1151,6 +1151,8 @@ class RecentByTitlesTest(unittest.TestCase):
                 b = json.dumps(obj).encode(); self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
 
             def do_GET(self):
+                if urllib.parse.urlparse(self.path).path.endswith("/Views"):     # card b9812a3d: the music library is asked first
+                    return self._send({"Items": []})
                 q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
                 asked.append(q)
                 if q.get("IncludeItemTypes") == ["Audio"]:

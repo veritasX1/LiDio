@@ -63,4 +63,20 @@ class FakeServer(private val more: List<Pair<Artist, List<Album>>> = emptyList()
     override fun createPlaylist(name: String, tracks: List<Track>) = Playlist("neu${created.size}", name, tracks.size).also { created += name to tracks }
     // Size is left out on purpose: every size of a cover is the same test picture.
     override fun coverUrl(coverId: String, size: Int) = "fake://cover/$coverId"
+
+    // Card b9812a3d: made-up podcasts and audio books (test data only).
+    var hasSpoken = false
+    val heardOnServer = mutableMapOf<String, Boolean>()
+    val placesOnServer = mutableMapOf<String, Long>()
+    override fun spokenLibraries() = if (!hasSpoken) emptyList() else
+        listOf(SpokenLibrary("pod", "Podcasts", SpokenKind.Podcasts), SpokenLibrary("hb", "Hörbücher", SpokenKind.Books))
+    override fun spoken(library: SpokenLibrary): List<Show> = when (library.kind) {
+        SpokenKind.Podcasts -> listOf(Show("s1", "Testfunk", "Redaktion Test", "a1", listOf(
+            Episode(Track("e2", "#2 Die zweite Folge", "Redaktion Test", "Testfunk", duration = 1800), date = 1795600000000L),
+            Episode(Track("e1", "#1 Die erste Folge", "Redaktion Test", "Testfunk", duration = 1500), played = false, position = 600_000L, date = 1795000000000L))))
+        SpokenKind.Books -> listOf(Show("b1", "Das Testbuch", "Erika Muster", "a2", (1..3).map { n ->
+            Episode(Track("k$n", "Kapitel $n", "Erika Muster", "Das Testbuch", duration = 900, number = n)) }))
+    }
+    override fun setPlayed(track: Track, played: Boolean): Boolean { heardOnServer[track.id] = played; return true }
+    override fun savePosition(track: Track, positionMs: Long) { placesOnServer[track.id] = positionMs }
 }

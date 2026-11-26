@@ -325,6 +325,29 @@ interface MusicServer {
 
     /** Tells the server a track was played (its "zuletzt gespielt" and play counts). Best effort. */
     fun played(track: Track) {}
+
+    /** Card b9812a3d (Olaf 26.11.): the server's libraries of spoken word – podcasts and audio books get tabs of their own and
+     *  stay out of the music. None by default. */
+    fun spokenLibraries(): List<SpokenLibrary> = emptyList()
+    /** All shows (podcasts) or books of a library with their episodes or chapters – one question for the whole library. */
+    fun spoken(library: SpokenLibrary): List<Show> = emptyList()
+    /** Marks an episode heard or not heard. */
+    fun setPlayed(track: Track, played: Boolean): Boolean = false
+    /** Where listening stopped – the server keeps it for every device (Fortsetzen). Best effort. */
+    fun savePosition(track: Track, positionMs: Long) {}
+}
+
+/** Card b9812a3d: podcasts or audio books. */
+enum class SpokenKind { Podcasts, Books }
+
+data class SpokenLibrary(val id: String, val name: String, val kind: SpokenKind)
+
+/** One episode or chapter: its title, whether it was heard, where it stopped (ms) and its date (podcasts; epoch ms). */
+data class Episode(val track: Track, val played: Boolean = false, val position: Long = 0, val date: Long? = null)
+
+/** A podcast show or an audio book: its episodes newest first (podcasts) or chapters in order (books). */
+data class Show(val id: String, val title: String, val author: String, val coverId: String? = null, val episodes: List<Episode> = emptyList()) {
+    val newest: Long get() = episodes.maxOfOrNull { it.date ?: 0L } ?: 0L
 }
 
 enum class ServerKind(val label: String) { Navidrome("Navidrome"), Jellyfin("Jellyfin"), Emby("Emby"), Local(tr("Auf diesem Gerät")),

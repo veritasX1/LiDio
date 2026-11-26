@@ -232,3 +232,6 @@ toastoverlay.over-capsule > toast { margin-bottom: 7.8rem; }   /* until measured
 
 /* Michelle 12.11.: a name as a link under a title starts where the title starts. */
 button.flush-link { padding-left: 0; padding-right: 0; margin-left: 0; min-height: 0; }
+
+/* Card b9812a3d: an episode not heard yet – Apple Podcasts' tint dot. */
+.unplayed-dot { background: @lidio_red; border-radius: 999px; min-width: 8px; min-height: 8px; }

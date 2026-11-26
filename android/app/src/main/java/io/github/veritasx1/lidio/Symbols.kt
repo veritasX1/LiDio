@@ -23,6 +23,8 @@ enum class Symbol {
     Play, Pause, Forward, Backward, Shuffle, Repeat, RepeatOne, Queue, Search, Note, Playlists, Artists, Albums,
     Home, Sparkle, Library, Downloaded, Ellipsis, ChevronLeft, ChevronRight, ChevronDown, Gear, SpeakerLow, SpeakerHigh, Plus,
     Server, Close, Check, Import, Duplicate, Missing, Share, PlayNext, PlayLast, Bolt, Trash, Globe, Video, Quote, Infinity, Grip, Star, Pin, People, Sparkles, Phone, Cloud, CloudOff, ServerDown, PhoneUpload, Cassette, CassetteAdd, Bass, Treble, Pencil, Photo,
+    /** Card b9812a3d: the tabs „Podcasts“ (SF podcasts) and „Hörbücher“ (SF book). */
+    Podcast, Book,
 }
 
 @Composable
@@ -78,6 +80,17 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
             shape { m(5.6f, 10.8f); q(5.6f, 17.6f, 12f, 17.6f); q(18.4f, 17.6f, 18.4f, 10.8f); m(12f, 17.6f); l(12f, 21f); m(8.6f, 21f); l(15.4f, 21f) }
         }
         // "photo" (Michelle 12.11.: „Bild wählen …“ read like Copy with the two squares): a frame, a hill and a sun.
+        Symbol.Podcast -> {
+            // SF "podcasts": a head, two open rings around it (open below), the stem.
+            drawCircle(color, 2.4f * u, p(12f, 10f), style = if (filled) Fill else stroke)
+            for (r in listOf(5.4f, 8.8f)) drawArc(color, 140f, 260f, false, p(12f - r, 10f - r), Size(2 * r * u, 2 * r * u), style = stroke)
+            shape { m(12f, 14f); l(12f, 21f) }
+        }
+        Symbol.Book -> {
+            // An open book: two pages bending to the spine.
+            shape(filled) { m(12f, 6.5f); q(8f, 4.2f, 3f, 4.8f); l(3f, 18.2f); q(8f, 17.6f, 12f, 20f); close() }
+            shape(filled) { m(12f, 6.5f); q(16f, 4.2f, 21f, 4.8f); l(21f, 18.2f); q(16f, 17.6f, 12f, 20f); close() }
+        }
         Symbol.Photo -> {
             box(3f, 5f, 18f, 14f, 2.5f, fill = false)
             shape { m(3.5f, 17f); l(9f, 11.5f); l(13f, 15.5f); l(15.5f, 13f); l(20.5f, 18f) }

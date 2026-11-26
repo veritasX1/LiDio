@@ -1259,7 +1259,7 @@ class MoreMixin:
         heard_tab.connect("toggled", lambda b: b.get_active() and self.nav.replace([self.downloaded_page(True)]))
         if heard:
             return self._heard_page(box)
-        tracks = off.tracks()
+        tracks = [t for t in off.tracks() if not self.app.spoken.is_spoken(t.id)]   # b9812a3d: episodes are in their own pages
         size = off.size()
         box.append(Gtk.Label(label=(_("{count} Titel auf diesem Computer · {value:.1f} GB", count=len(tracks), value=size / 1e9) if size > 1e9 else
                                     _("{count} Titel auf diesem Computer · {value:.0f} MB", count=len(tracks), value=size / 1e6)) if tracks else "",

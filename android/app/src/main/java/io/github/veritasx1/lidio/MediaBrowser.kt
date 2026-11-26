@@ -14,7 +14,32 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     /** The token in an address (stream, cover): Emby takes api_key; Jellyfin 12 refuses it (401) and wants ApiKey. */
     private val keyParam = if (kind == ServerKind.Emby) "api_key" else "ApiKey"
 
-    private fun get(path: String, vararg params: Pair<String, Any?>): JSONObject {
+    /** Card b9812a3d (Olaf 26.11.: "das ist aber eine musik app"): podcasts and audio books are libraries of their own on the
+     *  server ("Podcasts", "Hörbücher", type audiobooks), their episodes are Audio like songs – every music query is kept inside
+     *  the music library. Several music libraries (or none): not narrowed, as before. Asked once per server and user. */
+    private fun musicLibrary(): String? {
+        val key = "$base|$userId"
+        LIBRARIES[key]?.let { return it.ifEmpty { null } }
+        // Not answered (offline, busy): not kept, asked again after a minute – not before every question (that would double each wait).
+        if (System.currentTimeMillis() - (MISSED[key] ?: 0L) < 60_000L) return null
+        val music = runCatching { views().filter { it.str("CollectionType") == "music" }.mapNotNull { it.str("Id") } }.getOrNull()
+            ?: run { MISSED[key] = System.currentTimeMillis(); return null }
+        return music.singleOrNull().orEmpty().also { LIBRARIES[key] = it }.ifEmpty { null }
+    }
+
+    private fun views(): List<JSONObject> = get("/Users/$userId/Views").arr("Items").objects()
+
+    private fun inMusic(path: String, params: Array<out Pair<String, Any?>>): Array<out Pair<String, Any?>> {
+        val music = path == "/Users/$userId/Items" || path.startsWith("/Artists") && !path.contains("/Similar") || path == "/Genres" || path == "/MusicGenres"
+        if (!music || params.any { it.first in NARROWED }) return params
+        val types = params.firstOrNull { it.first == "IncludeItemTypes" }?.second?.toString().orEmpty()
+        if (types.contains("Playlist") || types.contains("Folder") || params.any { it.first == "Recursive" && it.second == false }) return params
+        val lib = musicLibrary() ?: return params
+        return arrayOf(*params, "ParentId" to lib)
+    }
+
+    private fun get(path: String, vararg given: Pair<String, Any?>): JSONObject {
+        val params = inMusic(path, given)
         val query = params.filter { it.second != null }.joinToString("&") { (k, v) -> "$k=${Http.encode(v.toString())}" }
         return JSONObject(Http.get("$base$path${if (query.isEmpty()) "" else "?$query"}", headers))
     }
@@ -422,6 +447,54 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
 
     override fun played(track: Track) { runCatching { Http.post("$base/Users/$userId/PlayedItems/${track.id}", "{}", headers) } }
 
+    // ---- Card b9812a3d: podcasts and audio books ----
+
+    /** Emby's and Jellyfin's libraries of type "audiobooks": a name with "Podcast" holds podcasts, the others audio books. */
+    override fun spokenLibraries(): List<SpokenLibrary> = views().filter { it.str("CollectionType") == "audiobooks" }.mapNotNull { o ->
+        val id = o.str("Id") ?: return@mapNotNull null
+        val name = o.str("Name") ?: ""
+        SpokenLibrary(id, name, if (name.contains("podcast", ignoreCase = true)) SpokenKind.Podcasts else SpokenKind.Books)
+    }
+
+    /** One question for all episodes of the library (Olaf's: 50 and 104), grouped by their folder – a show or a book is a
+     *  folder ("Podcasts/<Sendung>/2026-11-21 - Titel.mp3", "Hörbücher/<Autor>/<Buch>/01 - 1. Kapitel.mp3"). A second
+     *  question asks the folders' names and pictures. */
+    override fun spoken(library: SpokenLibrary): List<Show> {
+        val items = get("/Users/$userId/Items", "ParentId" to library.id, "Recursive" to true, "IncludeItemTypes" to "Audio",
+            "Fields" to "$FIELDS,ParentId,PremiereDate,SortName", "SortBy" to "SortName", "Limit" to 5000).arr("Items").objects()
+        val groups = items.groupBy { it.str("ParentId") ?: it.str("AlbumId") ?: "" }
+        val folders = groups.keys.filter { it.isNotEmpty() }.chunked(100).flatMap { ids ->
+            runCatching { get("/Users/$userId/Items", "Ids" to ids.joinToString(","), "Fields" to "SortName", "EnableUserData" to false).arr("Items").objects() }
+                .getOrDefault(emptyList()) }.associateBy { it.str("Id") ?: "" }
+        return groups.map { (id, list) ->
+            val episodes = list.map { j ->
+                val user = j.obj("UserData")
+                val track = track(j).let { t -> if (library.kind == SpokenKind.Podcasts) t.copy(title = Spoken.cleanTitle(t.title)) else t }
+                Episode(track, user?.optBoolean("Played") == true, (user?.optLong("PlaybackPositionTicks") ?: 0L) / 10_000L,
+                    Spoken.date(j.str("PremiereDate"), j.str("Path"), j.str("DateCreated")))
+            }
+            val folder = folders[id]
+            val title = folder?.str("Name") ?: list.firstNotNullOfOrNull { it.str("Album") } ?: tr("Unbekannt")
+            val author = episodes.map { it.track.artist }.filter { it.isNotBlank() && it != tr("Unbekannt") }.groupingBy { it }.eachCount()
+                .maxByOrNull { it.value }?.key ?: ""
+            val cover = if (folder?.obj("ImageTags")?.has("Primary") == true) id else episodes.firstNotNullOfOrNull { it.track.coverId }
+            Show(id, title, author, cover, Spoken.order(library.kind, episodes))
+        }.let { shows -> if (library.kind == SpokenKind.Podcasts) shows.sortedByDescending { it.newest } else shows.sortedBy { it.title.lowercase() } }
+    }
+
+    override fun setPlayed(track: Track, played: Boolean): Boolean = runCatching {
+        Http.send(if (played) "POST" else "DELETE", "$base/Users/$userId/PlayedItems/${track.id}", if (played) "" else null, "application/json", headers)
+    }.isSuccess
+
+    /** Like any Emby player: "playing" and "stopped" at this place – the server keeps it as the place to go on from (and past
+     *  90 % counts it as heard). */
+    override fun savePosition(track: Track, positionMs: Long) {
+        val body = JSONObject().put("ItemId", track.id).put("PositionTicks", positionMs * 10_000L).put("CanSeek", true)
+            .put("PlayMethod", "DirectStream").put("PlaySessionId", "lidio-spoken-${track.id}").toString()
+        runCatching { Http.post("$base/Sessions/Playing", body, headers) }
+        runCatching { Http.post("$base/Sessions/Playing/Stopped", body, headers) }
+    }
+
     private fun artist(j: JSONObject) = Artist(j.id(), j.str("Name") ?: tr("Unbekannt"), (j.int("ChildCount") ?: 0),
         if (j.obj("ImageTags")?.has("Primary") == true && !mistaken(j)) j.id() else null)
 
@@ -479,9 +552,16 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         items("IncludeItemTypes" to "Audio", "Filters" to "IsFavorite", "SortBy" to "DatePlayed,SortName", "SortOrder" to "Descending").map(::track)
 
     /** Emby's and Jellyfin's "Instant Mix": similar titles from the own library. */
-    override fun similar(track: Track, count: Int): List<Track> =
-        get("/Items/${track.id}/InstantMix", "UserId" to userId, "Limit" to count, "Fields" to FIELDS).arr("Items").objects().map(::track)
+    override fun similar(track: Track, count: Int): List<Track> {
+        val mix = get("/Items/${track.id}/InstantMix", "UserId" to userId, "Limit" to count, "Fields" to FIELDS).arr("Items").objects().map(::track)
             .filter { it.id != track.id }
+        // Card b9812a3d: the mix may reach into podcasts and audio books – only what lies in the music library goes on.
+        val lib = musicLibrary() ?: return mix
+        if (mix.isEmpty()) return mix
+        val inMusic = runCatching { get("/Users/$userId/Items", "Ids" to mix.joinToString(",") { it.id }, "ParentId" to lib, "Recursive" to true,
+            "Fields" to "", "EnableImages" to false, "EnableUserData" to false).arr("Items").objects().mapNotNull { it.str("Id") }.toSet() }.getOrNull() ?: return mix
+        return mix.filter { it.id in inMusic }
+    }
 
     private fun playlist(j: JSONObject) = Playlist(j.id(), j.str("Name") ?: "Playlist", (j.int("ChildCount") ?: 0), ticks(j),
         j.obj("ImageTags")?.str("Primary")?.let { tag -> "${j.id()}#$tag" }, MissingNote.read(j.str("Overview")),
@@ -642,6 +722,11 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         /** Album lists need no title counts, paths or media data – with them Emby took 6.7 s for 826 albums, without 0.2 s (05.10.2026). */
         /** Which counting question guesses best – set after Michelle's measurement on Olaf's Emby (11.11.). */
         const val GUESS_PARAM = "NameLessThan"
+        /** Card b9812a3d: the music library per server and user ("" = not narrowed). */
+        val LIBRARIES = java.util.concurrent.ConcurrentHashMap<String, String>()
+        private val MISSED = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        /** These already name what is asked for – no library on top. */
+        val NARROWED = setOf("ParentId", "Ids", "AlbumIds", "ArtistIds", "AlbumArtistIds")
         const val ALBUM_FIELDS = "ProductionYear,Genres,AlbumArtist,AlbumArtists,DateCreated,SortName"
         private val DISC_FOLDER = Regex("(?i)(cd|disc|disk|teil|part)[ ._-]*\\d+")
         const val FIELDS = "ChildCount,Genres,ProductionYear,Path,MediaSources,DateCreated,AlbumArtist,AlbumArtists,Artists"

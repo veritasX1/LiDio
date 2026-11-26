@@ -73,6 +73,9 @@ class Application(Adw.Application):
         self._pending_share = None
         self.player = Player()
         self.offline = Offline(); self.player.offline = self.offline
+        # Card b9812a3d: places and heard marks of podcasts and audio books, followed while they play.
+        from .spoken import Store, Follow
+        self.spoken = Store(); self.spoken_follow = Follow(self.spoken, self.player)
         self.window = None
         self.settings_file = os.path.join(accounts.FOLDER, "einstellungen.json")
         self._apply_offline()
@@ -338,7 +341,8 @@ class Application(Adw.Application):
         if what == "track" and self.player.current is not None:
             self.offline.heard_now(self.player.current)
         # Olaf 12.11. („Zuletzt gehört“, like Android): every title as it starts, from every source.
-        if what == "track" and self.player.current is not None and self._setting("hoerverlauf", True):
+        # Card b9812a3d: an episode or chapter is not music – not in „Zuletzt gehört“.
+        if what == "track" and self.player.current is not None and self._setting("hoerverlauf", True) and not self.spoken.is_spoken(self.player.current.id):
             from . import history
             acc = (self.window.account or {}).get("id", "") if self.window else ""
             threading.Thread(target=history.note, args=(acc, self.player.current), daemon=True).start()
