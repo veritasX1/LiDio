@@ -472,6 +472,8 @@ fun ShowScreen(state: AppState, server: MusicServer, route: Route.ShowPage) {
                         }
                     }
                 }
+                // Card 7884e0cc (Olaf 26.11.): the blurb under the buttons, a few lines first – „Mehr“ shows all (Apple Books).
+                show.about?.let { text -> item { Blurb(text) } }
                 // Card 444f277b: the booklet / the book to read along, when the book's folder has one.
                 if (route.kind == SpokenKind.Books) item { Companions(state, show) }
                 item { Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(0.5.dp).background(ink.separator)) }
@@ -492,6 +494,20 @@ fun ShowScreen(state: AppState, server: MusicServer, route: Route.ShowPage) {
                     else summary(show.episodes.size, show.episodes.sumOf { it.track.duration }), 13f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
             }
         }
+    }
+}
+
+/** Card 7884e0cc: the book's blurb – four lines, „Mehr“ only when there is more; a tap opens and closes it. */
+@Composable
+private fun Blurb(text: String) {
+    val ink = Ink
+    var open by androidx.compose.runtime.saveable.rememberSaveable(text) { mutableStateOf(false) }
+    var cut by remember(text) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().then(if (cut || open) Modifier.clickable(role = Role.Button,
+            onClickLabel = if (open) tr("Weniger") else tr("Mehr")) { open = !open } else Modifier)
+        .padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Label(text, 15f, color = ink.secondary, lines = if (open) Int.MAX_VALUE else 4, onOverflow = { if (!open) cut = it })
+        if (cut || open) Label(if (open) tr("Weniger") else tr("Mehr"), 15f, 600, ink.tint, Modifier.padding(top = 2.dp))
     }
 }
 

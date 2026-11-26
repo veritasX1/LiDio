@@ -76,10 +76,12 @@ class FakeServer(private val more: List<Pair<Artist, List<Album>>> = emptyList()
             Episode(Track("e1", "#1 Die erste Folge", "Redaktion Test", "Testfunk", duration = 1500), played = false, position = 600_000L, date = 1795000000000L))))
         SpokenKind.Books -> listOf(Show("b1", "Das Testbuch", "Erika Muster", "a2", (1..3).map { n ->
             Episode(Track("k$n", "Kapitel $n", "Erika Muster", "Das Testbuch", duration = 900, number = n)) },
-            series = if (seriesForTests) "Testreihe" else null, volume = if (seriesForTests) 1 else null)) +
+            series = if (seriesForTests) "Testreihe" else null, volume = if (seriesForTests) 1 else null, about = blurbForTests)) +
             (if (longBook) listOf(Show("b2", "Das lange Buch", "Max Muster", "a3", listOf(Episode(Track("lang", "Das lange Buch", "Max Muster", "Das lange Buch", duration = 47 * 60))),
                 series = if (seriesForTests) "Testreihe" else null, volume = if (seriesForTests) 2 else null, wanted = wantedForTests)) else emptyList())
     }
+    /** Card 7884e0cc: the blurb of „Das Testbuch“ (null: none). */
+    var blurbForTests: String? = null
     /** Card fa7c0a73: the bookmarks the server keeps (as Emby's DisplayPreferences). */
     val bookmarksOnServer = mutableMapOf<String, String>()
     override fun bookmarks(): Map<String, String>? = if (!reachable) null else bookmarksOnServer.toMap()

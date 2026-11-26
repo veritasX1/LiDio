@@ -40,6 +40,8 @@ class Show:
     volume: int | None = None
     # Card 444f277b: on „Möchte ich hören“ (the server's favourite mark on the book's folder).
     wanted: bool = False
+    # Card 7884e0cc: the blurb – the server's description of the book's folder (the LiDio-Lader fills it in).
+    about: str | None = None
 
     @property
     def newest(self):
@@ -54,6 +56,16 @@ class SpokenHit:
     author: str
     cover_id: str | None
     kind: str
+
+
+def plain_text(text):
+    """Card 7884e0cc: a server description as plain text – HTML tags and entities out, paragraphs kept."""
+    import html
+    if not text:
+        return None
+    t = re.sub(r"(?i)<br\s*/?>|</p>", "\n", text)
+    t = html.unescape(re.sub(r"<[^>]+>", "", t))
+    return re.sub(r"\n{3,}", "\n\n", t).strip() or None
 
 
 def clean_title(title):

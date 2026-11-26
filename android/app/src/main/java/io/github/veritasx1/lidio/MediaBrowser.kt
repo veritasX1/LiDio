@@ -472,7 +472,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
                     (a.arr("Tags")?.let { t -> (0 until t.length()).map { t.optString(it) } } ?: emptyList())) }
         }.getOrDefault(emptyMap())
         val folders = groups.keys.filter { it.isNotEmpty() }.chunked(100).flatMap { ids ->
-            runCatching { get("/Users/$userId/Items", "Ids" to ids.joinToString(","), "Fields" to "SortName", "EnableUserData" to false).arr("Items").objects() }
+            runCatching { get("/Users/$userId/Items", "Ids" to ids.joinToString(","), "Fields" to "SortName,Overview", "EnableUserData" to false).arr("Items").objects() }
                 .getOrDefault(emptyList()) }.associateBy { it.str("Id") ?: "" }
         return groups.map { (id, list) ->
             val episodes = list.map { j ->
@@ -490,7 +490,8 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
             Show(id, title, author, cover, Spoken.order(library.kind, episodes),
                 series = tags.firstOrNull { it.startsWith("Reihe: ") }?.removePrefix("Reihe: ")?.trim()?.ifEmpty { null },
                 volume = tags.firstOrNull { it.startsWith("Band: ") }?.removePrefix("Band: ")?.trim()?.toIntOrNull(),
-                wanted = folder?.obj("UserData")?.optBoolean("IsFavorite") == true)
+                wanted = folder?.obj("UserData")?.optBoolean("IsFavorite") == true,
+                about = plainText(folder?.str("Overview")))
         }.let { shows -> if (library.kind == SpokenKind.Podcasts) shows.sortedByDescending { it.newest } else Spoken.bookOrder(shows) }
     }
 

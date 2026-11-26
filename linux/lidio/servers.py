@@ -688,7 +688,7 @@ class MediaBrowser:
         for n in range(0, len(ids), 100):
             try:
                 # UserData for „Möchte ich hören“ (card 444f277b: the favourite mark on the book's folder).
-                for f in self._get(f"/Users/{self.user_id}/Items", Ids=",".join(ids[n:n + 100])).get("Items", []):
+                for f in self._get(f"/Users/{self.user_id}/Items", Ids=",".join(ids[n:n + 100]), Fields="Overview").get("Items", []):
                     folders[f["Id"]] = f
             except Exception:       # noqa: BLE001 – names then come from the titles' album
                 pass
@@ -712,7 +712,8 @@ class MediaBrowser:
             tags = next((albums[e.track.album_id] for e in eps if e.track.album_id in albums), [])
             series, volume = S.series_of(tags)
             wanted = bool((folder.get("UserData") or {}).get("IsFavorite"))
-            shows.append(S.Show(fid, title, author, cover, S.order(library.kind, eps), series, volume, wanted))
+            about = S.plain_text(folder.get("Overview"))
+            shows.append(S.Show(fid, title, author, cover, S.order(library.kind, eps), series, volume, wanted, about))
         return sorted(shows, key=lambda s: -s.newest) if library.kind == "podcasts" else S.book_order(shows)
 
     def search_spoken(self, query):

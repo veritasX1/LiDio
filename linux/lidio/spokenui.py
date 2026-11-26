@@ -6,7 +6,7 @@ import os
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, Gtk, Gdk
+from gi.repository import Adw, Gio, GLib, Gtk, Gdk, Pango
 
 from .covers import Cover
 from .i18n import _
@@ -207,6 +207,26 @@ class SpokenMixin:
         more.set_popover(pop)
         return more
 
+    def _blurb(self, text):
+        """Card 7884e0cc (Olaf 26.11.): the blurb under the head – four lines, „Mehr“ shows all, „Weniger“ folds it again."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin_start=28, margin_end=28, margin_top=18)
+        text_label = Gtk.Label(label=text, xalign=0, wrap=True, css_classes=["dim"], selectable=True)
+        long = len(text) > 320 or text.count("\n") >= 4
+        if long:
+            text_label.set_lines(4); text_label.set_ellipsize(Pango.EllipsizeMode.END)
+        box.append(text_label)
+        if long:
+            more = Gtk.Button(label=_("Mehr"), css_classes=["flat", "series-link"], halign=Gtk.Align.START)
+
+            def toggle(*_a):
+                closed = text_label.get_lines() == 4
+                text_label.set_lines(-1 if closed else 4)
+                text_label.set_ellipsize(Pango.EllipsizeMode.NONE if closed else Pango.EllipsizeMode.END)
+                more.set_label(_("Weniger") if closed else _("Mehr"))
+            more.connect("clicked", toggle)
+            box.append(more)
+        return box
+
     def _companions(self, show):
         """Card 444f277b (Apple Books „PDF ansehen“): the PDFs and EPUBs beside the book on the server (through the LiDio-Lader) –
         a click fetches one and opens it in the computer's viewer. Nothing shows when there are none or the Lader cannot tell."""
@@ -295,6 +315,8 @@ class SpokenMixin:
             if kind == "books":
                 row.append(self._book_more(show))
             col.append(row); head.append(col); box.append(head)
+            if show.about:
+                box.append(self._blurb(show.about))
             if kind == "books":
                 # Card 444f277b: the booklet / the book to read along, when the book's folder has one.
                 box.append(self._companions(show))

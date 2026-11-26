@@ -142,6 +142,29 @@ class SpokenTest {
         assertEquals(true, server.heardOnServer["k1"])
     }
 
+    @Test fun blurbFoldsAndOpens() {
+        // Card 7884e0cc: the blurb under the buttons – four lines first, „Mehr“ shows all, „Weniger“ folds it again.
+        server.blurbForTests = (1..12).joinToString(" ") { "Satz $it des Klappentexts, der lang genug ist, um umzubrechen." }
+        val state = state()
+        compose.setContent { LiDioTheme(dark = false) { ShowScreen(state, server, Route.ShowPage("b1", "Das Testbuch", SpokenKind.Books)) } }
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Mehr").fetchSemanticsNodes().isNotEmpty() }
+        shot("7884e0cc-klappentext-zu")
+        compose.onNodeWithText("Mehr").performClick()
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Weniger").fetchSemanticsNodes().isNotEmpty() }
+        shot("7884e0cc-klappentext-offen")
+        compose.onNodeWithText("Weniger").performClick()
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Mehr").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun shortBlurbHasNoMore() {
+        server.blurbForTests = "Ein kurzer Klappentext."
+        val state = state()
+        compose.setContent { LiDioTheme(dark = false) { ShowScreen(state, server, Route.ShowPage("b1", "Das Testbuch", SpokenKind.Books)) } }
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Ein kurzer Klappentext.").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodesWithText("Mehr").fetchSemanticsNodes().isEmpty())
+    }
+
     @Test fun placesAndTitles() {
         val e = Episode(Track("x", "Folge", "A", "B", duration = 600), position = 120_000L)
         assertEquals(120_000L, Spoken.resumeAt(context, e))

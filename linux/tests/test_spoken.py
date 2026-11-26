@@ -28,7 +28,7 @@ class Spoken(unittest.TestCase):
             if url.endswith("/Views"):
                 return VIEWS
             if "Ids=f1" in url:
-                return {"Items": [{"Id": "f1", "Name": "Testfunk", "ImageTags": {"Primary": "x"}}]}
+                return {"Items": [{"Id": "f1", "Name": "Testfunk", "ImageTags": {"Primary": "x"}, "Overview": "<p>Die Sendung &amp; ihr Text.</p>"}]}
             if "ParentId=p1" in url:
                 return EPISODES
             return {"Items": [], "TotalRecordCount": 0}
@@ -52,6 +52,7 @@ class Spoken(unittest.TestCase):
             m = MediaBrowser("emby", "x:8096", "u", "tok", "dev")
             show = m.spoken(S.Library("p1", "Podcasts", "podcasts"))[0]
         self.assertEqual(("Testfunk", "Redaktion", "f1#x"), (show.title, show.author, show.cover_id))
+        self.assertEqual("Die Sendung & ihr Text.", show.about)      # card 7884e0cc: the folder's description, plain
         self.assertEqual(["Zweite", "Erste"], [e.track.title for e in show.episodes])   # newest first, the date out of the title
         self.assertTrue(show.episodes[1].played); self.assertEqual(120, show.episodes[0].position)
 

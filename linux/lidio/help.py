@@ -33,13 +33,16 @@ PRIVAT_CHAPTER = (_("Aus dem Netz (LiDio privat)"), _("Suchen → „Im Netz“ 
 # Michelle 12.11. (card ac77686d, like Android's Variant.text("datenschutz")): what LiDio privat connects to besides.
 PRIVAT_PRIVACY = _("LiDio privat verbindet sich zusätzlich mit YouTube Music (music.youtube.com), YouTube, SoundCloud und den Seiten von Links, die du öffnest – zum Suchen, Abspielen und Laden; die Bilder dazu kommen von i.ytimg.com. Dafür lädt es einmal am Tag eine neue Fassung von yt-dlp von github.com. Auf Wunsch spricht es mit dem LiDio-Lader auf deinem Server.")
 
+# Card 7884e0cc: who is asked for the audio books' blurbs (the Pi, never the app).
+PRIVAT_BLURBS = _("Die Klappentexte der Hörbücher holt der LiDio-Lader auf deinem Server, einmal je Buch: aus den Dateien des Buchs, sonst mit Titel und Autor bei Audible und Audnexus (api.audible.de, api.audible.com, api.audnex.us) und Open Library (openlibrary.org), ohne Konto. LiDio selbst fragt dafür niemanden.")
+
 
 def chapters():
     from .window import PRIVAT
     if not PRIVAT:
         return CHAPTERS
     title, text = CHAPTERS[-1]
-    return CHAPTERS[:-1] + [PRIVAT_CHAPTER, (title, text + "\n\n" + PRIVAT_PRIVACY)]
+    return CHAPTERS[:-1] + [PRIVAT_CHAPTER, (title, text + "\n\n" + PRIVAT_PRIVACY + " " + PRIVAT_BLURBS)]
 
 
 def save_pdf(path):

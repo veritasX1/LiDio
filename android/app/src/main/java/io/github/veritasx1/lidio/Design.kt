@@ -118,13 +118,13 @@ val OnArt = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.75f),
 @Composable
 fun Label(text: String, size: Float = 17f, weight: Int = 400, color: Color = Ink.label, modifier: Modifier = Modifier,
           lines: Int = 1, tabular: Boolean = false, align: androidx.compose.ui.text.style.TextAlign? = null,
-          shadow: androidx.compose.ui.graphics.Shadow? = null) {
+          shadow: androidx.compose.ui.graphics.Shadow? = null, onOverflow: ((Boolean) -> Unit)? = null) {
     // Michelle 6a4d3294 (200 % Schrift): a word too long for its line was cut anywhere ("Visu|alisierung", "…" alone) – where
     // there is more than one line, words are hyphenated as in the language (Android's hyphenator).
     BasicText(text, modifier, style = style(size, weight, color, tabular).let { if (align != null) it.copy(textAlign = align) else it }
         .let { if (shadow != null) it.copy(shadow = shadow) else it }
         .let { if (lines > 1) it.copy(hyphens = androidx.compose.ui.text.style.Hyphens.Auto, lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph) else it },
-        maxLines = lines, overflow = TextOverflow.Ellipsis)
+        maxLines = lines, overflow = TextOverflow.Ellipsis, onTextLayout = { r -> onOverflow?.invoke(r.hasVisualOverflow) })
 }
 
 /** A row in an iOS list: optional leading view, title (and subtitle), trailing view; hairline below from the text on. */
