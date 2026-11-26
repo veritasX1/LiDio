@@ -93,6 +93,20 @@ class PlaybackService : MediaSessionService() {
         }
         SleepTimer.player = player
         session = MediaSession.Builder(this, shown).setSessionActivity(open).setCallback(object : MediaSession.Callback {
+            // Michelle 26.11. (c16e4957): with one episode in the queue there is no „next“ – the session dropped the headphones'
+            // NEXT (also the double press). For spoken word both keys are taken here before that check: 15 s ahead / back.
+            override fun onMediaButtonEvent(session: MediaSession, controller: MediaSession.ControllerInfo, intent: Intent): Boolean {
+                val key = androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, android.view.KeyEvent::class.java)
+                    ?: return false
+                if (!spoken()) return false
+                val forward = when (key.keyCode) {
+                    android.view.KeyEvent.KEYCODE_MEDIA_NEXT, android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> true
+                    android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> false
+                    else -> return false
+                }
+                if (key.action == android.view.KeyEvent.ACTION_DOWN && key.repeatCount == 0) { if (forward) player.seekForward() else player.seekBack() }
+                return true
+            }
             override fun onPlaybackResumption(mediaSession: MediaSession, controller: MediaSession.ControllerInfo) =
                 com.google.common.util.concurrent.Futures.immediateFuture(Resume.load(this@PlaybackService)
                     ?: MediaSession.MediaItemsWithStartPosition(emptyList(), 0, 0L))
