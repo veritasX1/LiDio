@@ -90,6 +90,8 @@ sealed interface Route {
     data class PlaylistPage(val id: String, val name: String, val web: Boolean = false) : Route
     /** Card b9812a3d: a podcast show or an audio book with its episodes or chapters. */
     data class ShowPage(val id: String, val title: String, val kind: SpokenKind) : Route
+    /** Card 444f277b: the books of a series in their order. */
+    data class SeriesPage(val name: String) : Route
 }
 
 enum class Tab(val symbol: Symbol, val root: Route?) {
@@ -612,6 +614,7 @@ private fun Screen(state: AppState, server: MusicServer, route: Route?) {
         is Route.AlbumPage -> AlbumScreen(state, webOr(route.web, server), route)
         is Route.PlaylistPage -> PlaylistScreen(state, webOr(route.web, server), route)
         is Route.ShowPage -> ShowScreen(state, server, route)
+        is Route.SeriesPage -> SeriesScreen(state, server, route)
     }
 }
 

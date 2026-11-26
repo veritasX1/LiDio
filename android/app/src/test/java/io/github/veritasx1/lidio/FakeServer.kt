@@ -75,8 +75,10 @@ class FakeServer(private val more: List<Pair<Artist, List<Album>>> = emptyList()
             Episode(Track("e2", "#2 Die zweite Folge", "Redaktion Test", "Testfunk", duration = 1800), date = 1795600000000L),
             Episode(Track("e1", "#1 Die erste Folge", "Redaktion Test", "Testfunk", duration = 1500), played = false, position = 600_000L, date = 1795000000000L))))
         SpokenKind.Books -> listOf(Show("b1", "Das Testbuch", "Erika Muster", "a2", (1..3).map { n ->
-            Episode(Track("k$n", "Kapitel $n", "Erika Muster", "Das Testbuch", duration = 900, number = n)) })) +
-            (if (longBook) listOf(Show("b2", "Das lange Buch", "Max Muster", "a3", listOf(Episode(Track("lang", "Das lange Buch", "Max Muster", "Das lange Buch", duration = 47 * 60))))) else emptyList())
+            Episode(Track("k$n", "Kapitel $n", "Erika Muster", "Das Testbuch", duration = 900, number = n)) },
+            series = if (seriesForTests) "Testreihe" else null, volume = if (seriesForTests) 1 else null)) +
+            (if (longBook) listOf(Show("b2", "Das lange Buch", "Max Muster", "a3", listOf(Episode(Track("lang", "Das lange Buch", "Max Muster", "Das lange Buch", duration = 47 * 60))),
+                series = if (seriesForTests) "Testreihe" else null, volume = if (seriesForTests) 2 else null)) else emptyList())
     }
     /** Card fa7c0a73: the bookmarks the server keeps (as Emby's DisplayPreferences). */
     val bookmarksOnServer = mutableMapOf<String, String>()
@@ -84,6 +86,8 @@ class FakeServer(private val more: List<Pair<Artist, List<Album>>> = emptyList()
     override fun saveBookmarks(all: Map<String, String>): Boolean { if (!reachable) return false; bookmarksOnServer.clear(); bookmarksOnServer.putAll(all); return true }
     /** Card 675bbc17: a book that is one file of 47 minutes (as the new audio books come). */
     var longBook = false
+    /** Card 444f277b: both books in the series „Testreihe“ (1, 2). */
+    var seriesForTests = false
     override fun setPlayed(track: Track, played: Boolean): Boolean { if (!reachable) return false; heardOnServer[track.id] = played; return true }
     /** Card b9812a3d: false while „offline“, like Emby out of reach. */
     var reachable = true

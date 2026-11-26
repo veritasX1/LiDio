@@ -237,6 +237,13 @@ object Spoken {
         return day(premiere) ?: day(path?.substringAfterLast('/')) ?: day(created)
     }
 
+    /** Card 444f277b: books of a series together and in their order, the others by title among them. */
+    fun bookOrder(shows: List<Show>): List<Show> = shows.sortedWith(compareBy<Show>({ (it.series ?: it.title).lowercase() }, { it.volume ?: 0 }, { it.title.lowercase() }))
+    /** The series and how many books each, by name. */
+    fun series(shows: List<Show>): List<Pair<String, List<Show>>> = shows.filter { it.series != null }.groupBy { it.series!! }
+        .map { (name, books) -> name to books.sortedWith(compareBy<Show>({ it.volume ?: Int.MAX_VALUE }, { it.title.lowercase() })) }.sortedBy { it.first.lowercase() }
+    fun seriesLine(show: Show): String? = show.series?.let { s -> show.volume?.let { tr("{series}, Band {n}", "series" to s, "n" to it) } ?: s }
+
     /** Podcasts newest first; books by part, chapter number, then name. */
     fun order(kind: SpokenKind, episodes: List<Episode>): List<Episode> =
         if (kind == SpokenKind.Podcasts) episodes.sortedWith(compareByDescending<Episode> { it.date ?: 0L }.thenBy { it.track.title })
@@ -285,12 +292,13 @@ object SpokenDisk : DiskCache<List<Show>> {
         JSONArray(file(context, key).readText()).objects().map { s ->
             Show(s.getString("id"), s.optString("title"), s.optString("author"), s.str("cover"), s.getJSONArray("episodes").objects().map { e ->
                 Episode(Index.decode(e.getJSONObject("track")), e.optBoolean("played"), e.optLong("position"), e.optLong("date", -1L).takeIf { it >= 0 })
-            })
+            }, s.str("series"), s.optInt("volume", -1).takeIf { it >= 0 })
         }
     }.getOrNull()
     override fun write(context: Context, key: String, value: List<Show>) {
         runCatching {
             file(context, key).writeText(JSONArray(value.map { s -> JSONObject().put("id", s.id).put("title", s.title).put("author", s.author)
+                .put("series", s.series).put("volume", s.volume ?: -1)
                 .put("cover", s.coverId).put("episodes", JSONArray(s.episodes.map { e ->
                     JSONObject().put("track", Index.encode(e.track).put("path", e.track.path)).put("played", e.played)
                         .put("position", e.position).put("date", e.date ?: -1L) })) }).toString())
@@ -331,6 +339,12 @@ fun SpokenScreen(state: AppState, server: MusicServer, kind: SpokenKind) {
                     EpisodeRow(state, server, show, i, e, kind, showName = true)
                 } else items(begun.distinctBy { it.first.id }, key = { "w" + it.first.id }) { (show, i, _) -> BookRow(state, server, show, i) }
             }
+            // Card 444f277b (Apple Books „Reihen“): each series once, its books in order behind a tap.
+            val series = if (podcasts) emptyList() else Spoken.series(shows)
+            if (series.isNotEmpty()) {
+                item { SectionHeader(tr("Reihen")) }
+                items(series, key = { "r" + it.first }) { (name, books) -> SeriesRow(state, server, name, books) }
+            }
             item { SectionHeader(if (podcasts) tr("Sendungen") else tr("Bücher")) }
             items(shows.chunked(2), key = { row -> "sz-" + row.first().id }) { row ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -364,6 +378,7 @@ private fun ShowTile(state: AppState, server: MusicServer, show: Show, kind: Spo
             Box(Modifier.fillMaxWidth((heard.toFloat() / total).coerceIn(0.02f, 1f)).height(3.dp).background(Ink.tint))
         }
         Label(show.title, 13f, 500, modifier = Modifier.padding(top = 6.dp), lines = 2)
+        Spoken.seriesLine(show)?.let { Label(it, 12f, color = Ink.secondary, lines = 1) }
         Label(line, 13f, color = Ink.secondary)
     }
 }
@@ -395,6 +410,9 @@ fun ShowScreen(state: AppState, server: MusicServer, route: Route.ShowPage) {
                         Cover(show.coverId?.let { server.cover(it, 600) } ?: show.episodes.firstOrNull()?.let { server.cover(it.track, 600) }, Modifier.size(220.dp), 12.dp)
                         Label(show.title, 22f, 700, modifier = Modifier.padding(top = 16.dp, start = 24.dp, end = 24.dp), lines = 3, align = TextAlign.Center)
                         if (show.author.isNotBlank()) Label(show.author, 17f, 400, ink.secondary, Modifier.padding(horizontal = 24.dp), lines = 2, align = TextAlign.Center)
+                        // Card 444f277b: the series, a tap shows its books in order.
+                        Spoken.seriesLine(show)?.let { line -> Label(line, 15f, 500, ink.tint, Modifier.padding(top = 4.dp, start = 24.dp, end = 24.dp)
+                            .clickable(role = Role.Button, onClickLabel = tr("Reihe zeigen")) { state.open(Route.SeriesPage(show.series!!)) }, lines = 2, align = TextAlign.Center) }
                     }
                 }
                 item {
@@ -476,6 +494,53 @@ private fun BookContents(state: AppState, server: MusicServer, show: Show, e: Ep
                 Label(Spoken.minutes(end - c.startMs), 15f, color = ink.secondary, tabular = true)
             }
             Box(Modifier.fillMaxWidth().padding(start = 38.dp).height(0.5.dp).background(ink.separator))
+        }
+    }
+}
+
+/** Card 444f277b: a series in the list – the first book's cover, the name, how many books. */
+@Composable
+private fun SeriesRow(state: AppState, server: MusicServer, name: String, books: List<Show>) {
+    val ink = Ink
+    val count = if (books.size == 1) tr("1 Buch") else tr("{n} Bücher", "n" to books.size)
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { state.open(Route.SeriesPage(name)) }
+        .semantics(mergeDescendants = true) { contentDescription = "$name, $count" }
+        .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        val first = books.first()
+        Cover(first.coverId?.let { server.cover(it, 160) } ?: first.episodes.firstOrNull()?.let { server.cover(it.track, 160) }, Modifier.size(56.dp), 8.dp)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Label(name, 17f, 600, lines = 2)
+            Label(count, 15f, color = ink.secondary)
+        }
+        SymbolIcon(Symbol.ChevronRight, ink.tertiary, 14.dp)
+    }
+}
+
+/** Card 444f277b (Apple Books „Reihen“): the books of a series in their order – „Band 1“ … with cover and how far. */
+@Composable
+fun SeriesScreen(state: AppState, server: MusicServer, route: Route.SeriesPage) {
+    val ink = Ink
+    val context = LocalContext.current
+    val (load, retry) = rememberShows(state, server, SpokenKind.Books)
+    Column(Modifier.fillMaxSize()) {
+        NavBar(state)
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
+            largeTitle(route.name)
+            loading(load, retry) { shows ->
+                val books = Spoken.series(shows).firstOrNull { it.first == route.name }?.second.orEmpty()
+                if (books.isEmpty()) { item { EmptyState(Symbol.Missing, tr("Nicht mehr da"), tr("Diese Reihe liegt nicht mehr auf dem Server.")) }; return@loading }
+                items(books, key = { it.id }) { show ->
+                    Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { state.open(Route.ShowPage(show.id, show.title, SpokenKind.Books)) }
+                        .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Cover(show.coverId?.let { server.cover(it, 200) } ?: show.episodes.firstOrNull()?.let { server.cover(it.track, 200) }, Modifier.size(72.dp), 8.dp)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            show.volume?.let { Label(tr("Band {n}", "n" to it).uppercase(), 12f, 600, ink.secondary) }
+                            Label(show.title, 17f, 600, lines = 2)
+                            Label(listOf(show.author, Spoken.progressText(context, show)).filter { it.isNotBlank() }.joinToString(" · "), 15f, color = ink.secondary)
+                        }
+                    }
+                }
+            }
         }
     }
 }

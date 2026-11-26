@@ -463,6 +463,12 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
         val items = get("/Users/$userId/Items", "ParentId" to library.id, "Recursive" to true, "IncludeItemTypes" to "Audio",
             "Fields" to "$FIELDS,ParentId,PremiereDate,SortName", "SortBy" to "SortName", "Limit" to 5000).arr("Items").objects()
         val groups = items.groupBy { it.str("ParentId") ?: it.str("AlbumId") ?: "" }
+        // Card 444f277b: the albums' tags („Reihe: Gentle Giants“, „Band: 2“) – one question for the whole library.
+        val albums = if (library.kind != SpokenKind.Books) emptyMap() else runCatching {
+            get("/Users/$userId/Items", "ParentId" to library.id, "Recursive" to true, "IncludeItemTypes" to "MusicAlbum", "Fields" to "Tags",
+                "EnableUserData" to false, "EnableImages" to false, "Limit" to 5000).arr("Items").objects()
+                .associate { a -> (a.str("Id") ?: "") to a.arr("Tags").let { t -> (0 until t.length()).map { t.optString(it) } } }
+        }.getOrDefault(emptyMap())
         val folders = groups.keys.filter { it.isNotEmpty() }.chunked(100).flatMap { ids ->
             runCatching { get("/Users/$userId/Items", "Ids" to ids.joinToString(","), "Fields" to "SortName", "EnableUserData" to false).arr("Items").objects() }
                 .getOrDefault(emptyList()) }.associateBy { it.str("Id") ?: "" }
@@ -478,8 +484,11 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
             val author = episodes.map { it.track.artist }.filter { it.isNotBlank() && it != tr("Unbekannt") }.groupingBy { it }.eachCount()
                 .maxByOrNull { it.value }?.key ?: ""
             val cover = if (folder?.obj("ImageTags")?.has("Primary") == true) id else episodes.firstNotNullOfOrNull { it.track.coverId }
-            Show(id, title, author, cover, Spoken.order(library.kind, episodes))
-        }.let { shows -> if (library.kind == SpokenKind.Podcasts) shows.sortedByDescending { it.newest } else shows.sortedBy { it.title.lowercase() } }
+            val tags = episodes.firstNotNullOfOrNull { e -> e.track.albumId?.let { albums[it] } }.orEmpty()
+            Show(id, title, author, cover, Spoken.order(library.kind, episodes),
+                series = tags.firstOrNull { it.startsWith("Reihe: ") }?.removePrefix("Reihe: ")?.trim()?.ifEmpty { null },
+                volume = tags.firstOrNull { it.startsWith("Band: ") }?.removePrefix("Band: ")?.trim()?.toIntOrNull())
+        }.let { shows -> if (library.kind == SpokenKind.Podcasts) shows.sortedByDescending { it.newest } else Spoken.bookOrder(shows) }
     }
 
     override fun setPlayed(track: Track, played: Boolean): Boolean = runCatching {

@@ -357,4 +357,21 @@ class SpokenTest {
             shot("444-sprung-30-45")
         } finally { state.playback.changeSkip(back = 15, forward = 15) }
     }
+
+    /** Card 444f277b (Apple Books „Reihen“): the books of a series together and in their order. */
+    @Test fun seriesInOrder() {
+        fun book(id: String, title: String, series: String? = null, volume: Int? = null) = Show(id, title, "A", null, emptyList(), series, volume)
+        val shows = listOf(book("3", "Heart of a Hero", "Gentle Giants", 2), book("1", "Erika"), book("2", "Silent Hero", "Gentle Giants", 1), book("4", "Zorro"))
+        assertEquals(listOf("Erika", "Silent Hero", "Heart of a Hero", "Zorro"), Spoken.bookOrder(shows).map { it.title })
+        val series = Spoken.series(shows).single()
+        assertEquals("Gentle Giants", series.first)
+        assertEquals(listOf("Silent Hero", "Heart of a Hero"), series.second.map { it.title })
+        assertEquals("Gentle Giants, Band 2", Spoken.seriesLine(shows[0]))
+        val state = state()
+        server.longBook = true; server.seriesForTests = true
+        compose.setContent { LiDioTheme(dark = false) { SeriesScreen(state, server, Route.SeriesPage("Testreihe")) } }
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Das lange Buch").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("BAND 1").assertExists(); compose.onNodeWithText("BAND 2").assertExists()
+        shot("444-reihe")
+    }
 }

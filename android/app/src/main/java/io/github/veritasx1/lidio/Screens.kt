@@ -136,6 +136,7 @@ fun titleOf(route: Route): String = when (route) {
     is Route.RemotePage -> route.list.name; is Route.ImportWith -> tr("Importieren")
     is Route.ArtistPage -> route.name; is Route.AlbumPage -> tr("Album"); is Route.PlaylistPage -> route.name
     is Route.ShowPage -> route.title
+    is Route.SeriesPage -> route.name
 }
 
 fun LazyListScope.largeTitle(text: String, trailing: (@Composable () -> Unit)? = null, topInset: Boolean = true) {

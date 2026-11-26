@@ -354,7 +354,9 @@ data class SpokenLibrary(val id: String, val name: String, val kind: SpokenKind)
 data class Episode(val track: Track, val played: Boolean = false, val position: Long = 0, val date: Long? = null)
 
 /** A podcast show or an audio book: its episodes newest first (podcasts) or chapters in order (books). */
-data class Show(val id: String, val title: String, val author: String, val coverId: String? = null, val episodes: List<Episode> = emptyList()) {
+data class Show(val id: String, val title: String, val author: String, val coverId: String? = null, val episodes: List<Episode> = emptyList(),
+                /** Card 444f277b: the series and the volume (server tags „Reihe: …“, „Band: n“). */
+                val series: String? = null, val volume: Int? = null) {
     val newest: Long get() = episodes.maxOfOrNull { it.date ?: 0L } ?: 0L
 }
 
