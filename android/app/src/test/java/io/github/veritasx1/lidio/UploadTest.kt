@@ -106,5 +106,8 @@ class UploadTest {
         assertEquals("2Pac - Changes", Uploads.batchName("2Pac - Changes.mp3"))
         assertEquals("1999", Uploads.batchName("1999.mp3"))
         assertEquals("(320)", Uploads.batchName("(320).mp3"))
+        // A Lader from before 26.11. only takes letters, digits, "-", "." and " " as the folder.
+        assertEquals("Test _320__ Mix _ Co _ Don_t", Lader.oldBatch("Test (320), Mix & Co – Don't"))
+        assertEquals("Größte Hits 2", Lader.oldBatch("Größte Hits 2"))
     }
 }

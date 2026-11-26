@@ -161,19 +161,25 @@ object Lader {
 
 
     /** Card 9ce60f07 (Olaf 26.11.): login and name are checked before the first byte – a refusal in the middle of a file
-     *  reached the app only as "Verbindung zum Server abgebrochen". A Lader from before (404) is not asked. Blocking. */
-    fun checkUpload(account: Account, address: String, batch: String) {
+     *  reached the app only as "Verbindung zum Server abgebrochen". Returns the folder name to send: the Lader's own, or – for a
+     *  Lader from before (404), which refuses anything but letters, digits, "-", "." and " " – the name with "_" for the rest
+     *  (the playlist keeps the real name). Blocking. */
+    fun checkUpload(account: Account, address: String, batch: String): String {
         val b = base(account, address) ?: throw ServerError(tr("Nur mit Emby oder Jellyfin."))
         val c = URL("$b/hochladen/pruefen?batch=${Http.encode(batch)}").openConnection() as HttpURLConnection
         c.connectTimeout = 5000; c.readTimeout = 15000
         c.setRequestProperty("X-Emby-Token", account.secret); c.setRequestProperty("X-LiDio-User", account.userId)
         try {
             val code = c.responseCode
-            if (code == 404 || code in 200..299) return
+            if (code == 404) return oldBatch(batch)
+            if (code in 200..299) return runCatching { JSONObject(c.inputStream.bufferedReader().readText()).optString("batch") }.getOrNull()?.ifEmpty { null } ?: batch
             throw ServerError(runCatching { JSONObject(c.errorStream.bufferedReader().readText()).optString("error").ifEmpty { null } }.getOrNull()
                 ?.let(::localize) ?: tr("Lader: Fehler {responseCode}", "responseCode" to code))
         } finally { c.disconnect() }
     }
+
+    /** What a Lader from before 26.11. takes as a batch name. */
+    fun oldBatch(batch: String): String = batch.replace(Regex("""[^\p{L}\p{N}_\-. ]"""), "_").take(80).trim().ifEmpty { "Upload" }
 
     /** Card e1f44cfb: one file (a song, a cover picture or a ZIP) into the shared upload folder "Hochgeladen/<batch>" on the
      *  server – streamed, with progress 0..1. Blocking. */
@@ -208,9 +214,9 @@ object Lader {
 
     /** The batch is complete: the server reads it in and, with a name, makes a playlist of it. Returns the job id. */
     /** albums: the album folders that should become playlists ("" = the loose files, named after the batch) – none by default. */
-    fun finishUpload(account: Account, address: String, batch: String, albums: List<String>): String {
+    fun finishUpload(account: Account, address: String, batch: String, albums: List<String>, playlist: String = batch): String {
         val b = base(account, address) ?: throw ServerError(tr("Nur mit Emby oder Jellyfin."))
-        val body = JSONObject().put("batch", batch).put("playlist", batch).put("albums", org.json.JSONArray(albums))
+        val body = JSONObject().put("batch", batch).put("playlist", playlist).put("albums", org.json.JSONArray(albums))
         return JSONObject(request("$b/hochladen/fertig", account, body.toString())).getString("id")
     }
 

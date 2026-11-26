@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from lidio.privat import batch_name  # noqa: E402
+from lidio.privat import batch_name, old_batch  # noqa: E402
 
 
 class BatchNameTest(unittest.TestCase):
@@ -20,6 +20,10 @@ class BatchNameTest(unittest.TestCase):
                            ("1999.mp3", "1999"),
                            ("(320).mp3", "(320)")]:
             self.assertEqual(batch_name(file), want, file)
+
+    def test_old_lader(self):
+        self.assertEqual(old_batch("Test (320), Mix & Co – Don't"), "Test _320__ Mix _ Co _ Don_t")
+        self.assertEqual(old_batch("Größte Hits 2"), "Größte Hits 2")
 
 
 if __name__ == "__main__":

@@ -151,14 +151,14 @@ object Uploads {
             val error = withContext(Dispatchers.IO) {
                 runCatching {
                     if (!Lader.available(account, state.address)) throw ServerError(tr("Braucht den LiDio-Lader auf dem Server."))
-                    Lader.checkUpload(account, state.address, batch.trim())
+                    val folder = Lader.checkUpload(account, state.address, batch.trim())
                     val several = items.count { it.name.endsWith(".zip", ignoreCase = true) } > 1
                     // Card 14927785: one file that does not go through does not stop the others; the failed ones stay in the list.
                     val failed = mutableListOf<String>()
                     for (item in items.filter { !it.done }) {
                         val error = runCatching {
                             val input = context.contentResolver.openInputStream(item.uri) ?: throw ServerError(tr("„{name}“ ließ sich nicht lesen.", "name" to item.name))
-                            Lader.upload(account, state.address, batch.trim(), item.name, item.size, input, item.sub, several) { p -> scope.launch { item.progress = p } }
+                            Lader.upload(account, state.address, folder, item.name, item.size, input, item.sub, several) { p -> scope.launch { item.progress = p } }
                         }.exceptionOrNull()
                         if (error == null) withContext(Dispatchers.Main) { item.progress = 1f; item.done = true }
                         else { failed += error.message ?: item.name; withContext(Dispatchers.Main) { item.progress = 0f } }
@@ -167,7 +167,7 @@ object Uploads {
                         if (items.none { it.done }) throw ServerError(failed.first())
                         withContext(Dispatchers.Main) { skipped = failed.joinToString("\n") }
                     }
-                    val job = Lader.finishUpload(account, state.address, batch.trim(), albums().filter { asPlaylist[it] == true })
+                    val job = Lader.finishUpload(account, state.address, folder, albums().filter { asPlaylist[it] == true }, playlist = batch.trim())
                     withContext(Dispatchers.Main) { message = tr("Hochgeladen – der Server liest ein …") }
                     // The server reads the files in (and makes the playlist); follow it a while.
                     repeat(120) {
