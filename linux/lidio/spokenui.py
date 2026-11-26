@@ -9,7 +9,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk, Gdk, Pango
 
 from .covers import Cover
-from .i18n import _
+from .i18n import _, ngettext
 from . import spoken as S
 
 
@@ -390,11 +390,16 @@ class SpokenMixin:
             inner = Gtk.Box(spacing=6)
             inner.append(Gtk.Label(label=g or _("Alle"))); inner.append(Gtk.Label(label=str(n), css_classes=["dim", "numeric"]))
             b.set_child(inner)
-            b.update_property([Gtk.AccessibleProperty.LABEL], [_("{genre}, {n} Bücher", genre=g or _("Alle"), n=n)])
+            b.update_property([Gtk.AccessibleProperty.LABEL], [ngettext("{genre}, {n} Buch", "{genre}, {n} Bücher", n, genre=g or _("Alle"))])
             b.connect("clicked", lambda _b, g=g, on=on: choose(None if on else g))
             bar.append(b)
+            if on:
+                chosen_button = b
         scroller = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER, hscrollbar_policy=Gtk.PolicyType.AUTOMATIC, propagate_natural_height=True)
         scroller.set_child(bar)
+        # Michelle 26.11.: the chosen capsule fully in view (once it is laid out).
+        if chosen is not None:
+            GLib.timeout_add(60, lambda: (scroller.get_child().scroll_to(chosen_button, None) if scroller.get_root() else None, False)[1])
         return scroller
 
     def show_author(self, name):

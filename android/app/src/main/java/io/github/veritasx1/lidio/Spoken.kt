@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.graphics.Color
@@ -688,9 +689,12 @@ private fun GenreBar(genres: List<Pair<String, Int>>, all: Int, chosen: String?,
         .selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         (listOf<Pair<String?, Int>>(null to all) + genres).forEach { (g, n) ->
             val on = g == chosen
-            Row(Modifier.clip(RoundedCornerShape(16.dp)).background(if (on) ink.tint else ink.fill.copy(alpha = if (ink.dark) 0.5f else 0.25f))
+            // Michelle 26.11.: the chosen capsule half out of sight – it is scrolled fully into view.
+            val seen = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+            androidx.compose.runtime.LaunchedEffect(on) { if (on) seen.bringIntoView() }
+            Row(Modifier.bringIntoViewRequester(seen).clip(RoundedCornerShape(16.dp)).background(if (on) ink.tint else ink.fill.copy(alpha = if (ink.dark) 0.5f else 0.25f))
                 .selectable(selected = on, role = Role.Tab) { onChoose(if (on) null else g) }
-                .semantics(mergeDescendants = true) { contentDescription = tr("{genre}, {n} Bücher", "genre" to (g ?: tr("Alle")), "n" to n) }
+                .semantics(mergeDescendants = true) { contentDescription = trn("{genre}, {n} Buch", "{genre}, {n} Bücher", n, "genre" to (g ?: tr("Alle"))) }
                 .padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Label(g ?: tr("Alle"), 15f, 600, if (on) Color.White else ink.label)
                 Label(n.toString(), 15f, 400, if (on) Color.White.copy(alpha = 0.8f) else ink.secondary, Modifier.padding(start = 6.dp), tabular = true)

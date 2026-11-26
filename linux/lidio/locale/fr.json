@@ -1962,6 +1962,10 @@
  "Die Klappentexte der Hörbücher holt der LiDio-Lader auf deinem Server, einmal je Buch: aus den Dateien des Buchs, sonst mit Titel und Autor bei Audible und Audnexus (api.audible.de, api.audible.com, api.audnex.us) und Open Library (openlibrary.org), ohne Konto. LiDio selbst fragt dafür niemanden.": "Les résumés des livres audio sont récupérés par le LiDio-Lader sur ton serveur, une fois par livre : depuis les fichiers du livre, sinon avec le titre et l’auteur auprès d’Audible et d’Audnexus (api.audible.de, api.audible.com, api.audnex.us) et d’Open Library (openlibrary.org), sans compte. LiDio lui-même ne demande rien à personne pour cela.",
  "Autoren": "Auteurs",
  "Keine Reihen": "Aucune série",
- "{genre}, {n} Bücher": "{genre}, {n} livres",
- "Von diesem Autor liegt nichts mehr auf dem Server.": "Plus rien de cet auteur sur le serveur."
+ "{genre}, {n} Bücher": {
+  "one": "{genre}, {n} livre",
+  "other": "{genre}, {n} livres"
+ },
+ "Von diesem Autor liegt nichts mehr auf dem Server.": "Plus rien de cet auteur sur le serveur.",
+ "{genre}, {n} Buch": "{genre}, {n} livre"
 }

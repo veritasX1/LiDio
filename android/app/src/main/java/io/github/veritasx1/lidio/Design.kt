@@ -379,9 +379,11 @@ fun Modifier.tabItem(label: String, chosen: Boolean, onLarge: (Boolean) -> Unit,
     val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
     val select by androidx.compose.runtime.rememberUpdatedState(onSelect)
     this.pointerInput(large) {
+        var shown = false
         detectTapGestures(
-            onPress = { tryAwaitRelease(); onLarge(false) },
-            onLongPress = { if (large) onLarge(true) },
+            // Michelle 26.11. (iOS): letting go on the tab after the large view chooses it.
+            onPress = { shown = false; val up = tryAwaitRelease(); if (shown) { onLarge(false); if (up) select() } },
+            onLongPress = { if (large) { shown = true; onLarge(true) } },
             onTap = { select() })
     }.semantics(mergeDescendants = true) {
         role = Role.Tab; selected = chosen; contentDescription = label
