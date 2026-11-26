@@ -401,7 +401,8 @@ private fun SpokenRow(playback: Playback, server: MusicServer, white: Color, sof
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
             .clickable(role = Role.Button, enabled = chapters.isNotEmpty(), onClickLabel = tr("Kapitel")) { chapterMenu = true }
             .semantics { contentDescription = chapterSaid }, contentAlignment = Alignment.Center) {
-            SymbolIcon(Symbol.Chapters, if (chapters.isNotEmpty()) soft else white.copy(alpha = 0.2f), 22.dp)
+            // The open book – the queue beside it is a list already (Michelle would mix them up).
+            SymbolIcon(Symbol.Book, if (chapters.isNotEmpty()) soft else white.copy(alpha = 0.2f), 22.dp)
         }
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(if (showQueue) white.copy(alpha = 0.25f) else Color.Transparent)
             .clickable(role = Role.Button, onClickLabel = tr("Als Nächstes")) { onQueue() }.semantics { contentDescription = tr("Als Nächstes") },

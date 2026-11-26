@@ -407,7 +407,9 @@ fun ShowScreen(state: AppState, server: MusicServer, route: Route.ShowPage) {
                 else items(show.episodes.size, key = { "e" + show.episodes[it].track.id }) { i ->
                     EpisodeRow(state, server, show, i, show.episodes[i], route.kind, showName = false)
                 }
-                item { Label(summary(show.episodes.size, show.episodes.sumOf { it.track.duration }), 13f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
+                // Card 675bbc17: a book says its length („8 Std. 59 Min.“), not „1 Titel, 539 Minuten“.
+                item { Label(if (route.kind == SpokenKind.Books) Spoken.minutes(show.episodes.sumOf { it.track.duration } * 1000L)
+                    else summary(show.episodes.size, show.episodes.sumOf { it.track.duration }), 13f, color = ink.secondary, modifier = Modifier.padding(16.dp)) }
             }
         }
     }
