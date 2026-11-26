@@ -222,7 +222,7 @@ class SpokenTest {
         assertTrue(SleepTimer.endOfEpisode)
         compose.onNodeWithContentDescription("Schlaf-Timer: am Ende der Folge").assertExists()
         compose.onNodeWithContentDescription("Geschwindigkeit: 1×").performClick()
-        compose.onNodeWithText("0,5×").assertExists()
+        compose.onNodeWithText(speedLabel(0.5f)).assertExists()
         shot("c16-geschwindigkeit")
     }
 
