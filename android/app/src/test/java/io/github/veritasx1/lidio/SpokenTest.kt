@@ -51,12 +51,34 @@ class SpokenTest {
 
     @Test fun tabsOnlyWhereTheServerHasThem() {
         val state = state()
-        assertEquals(listOf(Tab.Start, Tab.New, Tab.Library, Tab.Search), state.tabs())
+        assertEquals(listOf(Tab.Start, Tab.Library, Tab.Search), state.tabs())
         state.spokenKinds = setOf(SpokenKind.Podcasts, SpokenKind.Books)
-        assertEquals(listOf(Tab.Start, Tab.New, Tab.Library, Tab.Podcasts, Tab.Books, Tab.Search), state.tabs())
+        assertEquals(listOf(Tab.Start, Tab.Library, Tab.Podcasts, Tab.Books, Tab.Search), state.tabs())
         // Kept per account: the next start has them at once (and away from home).
         Spoken.keepKinds(context, "test", setOf(SpokenKind.Books))
         assertEquals(setOf(SpokenKind.Books), Spoken.kinds(context, "test"))
+    }
+
+    /** Michelle and Claude 26.11. (HIG: at most five): "Neu" is folded into Start – five tabs with podcasts and audio books,
+     *  "Neu erschienen" on Start, "Alle anzeigen" opens the page in Start's stack, back leads to Start. */
+    @Test fun fiveTabsAndNewInsideStart() {
+        val state = state()
+        compose.setContent { LiDioTheme(dark = false) { LiDioApp(state) } }
+        compose.waitUntil(5000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); state.spokenKinds.size == 2 }
+        assertEquals(5, state.tabs().size)
+        assertTrue(Tab.entries.none { it.label == "Neu" })
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Neu erschienen").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(3000) { compose.onAllNodesWithContentDescription("Zweite Welle von Die Testtöne").fetchSemanticsNodes().isNotEmpty() }
+        shot("b9812a3d-start-neu-erschienen")
+        compose.onAllNodesWithText("Alle anzeigen").onFirst().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf<Route>(Route.New), state.stacks[Tab.Start])
+        assertEquals(Tab.Start, state.tab)
+        shot("b9812a3d-neu-seite")
+        state.back()
+        compose.waitForIdle()
+        assertTrue(state.stacks[Tab.Start].isNullOrEmpty())
+        compose.onAllNodesWithText("Neu erschienen").onFirst().assertExists()
     }
 
     @Test fun theAppFindsTheTabs() {

@@ -815,7 +815,7 @@ class ScreensTest {
         compose.onNodeWithContentDescription("Start – Leiste zeigen").performClick()
         compose.waitForIdle()
         assert(!state.chromeSmall)
-        compose.onNodeWithContentDescription("Neu").assertExists()
+        compose.onNodeWithContentDescription("Mediathek").assertExists()
         compose.onAllNodesWithContentDescription("Start – Leiste zeigen").assertCountEquals(0)
     }
 

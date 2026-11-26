@@ -1,4 +1,6 @@
 {
+ "Neu erschienen": "Nouveautés",
+ "Noch nichts Neues.": "Rien de nouveau pour l’instant.",
  "Echte Albumcover (Deezer)": "Vraies pochettes (Deezer)",
  "Für Titel aus dem Netz: Interpret und Titel gehen an Deezer": "Pour les titres d’Internet : l’artiste et le titre vont à Deezer",
  "LiDio privat verbindet sich zusätzlich mit YouTube Music, YouTube, SoundCloud und den Seiten von Links, die du öffnest – zum Suchen, Abspielen und Laden; dafür lädt es einmal am Tag eine neue Fassung von yt-dlp von github.com. Die Tonadresse eines YouTube-Titels holt es mit NewPipeExtractor in der App selbst – bei denselben Stellen wie yt-dlp (www.youtube.com, youtubei.googleapis.com, googlevideo.com), ohne Anmeldung und ohne etwas zu speichern außer der Tonadresse, bis sie abläuft. Für einen Titel aus dem Netz fragt es Deezer (api.deezer.com, ohne Konto, unabhängig vom Schalter „Deezer-Suche“; abschaltbar mit „Echte Albumcover (Deezer)“) nach Interpret und Titel, um das echte Albumcover zu bekommen – nicht nach deinen Suchbegriffen. Auf Wunsch spricht es mit dem LiDio-Lader auf deinem Server.": "LiDio privat se connecte en plus à YouTube Music, YouTube, SoundCloud et aux sites des liens que vous ouvrez – pour chercher, lire et télécharger ; pour cela il récupère une fois par jour une nouvelle version de yt-dlp depuis github.com. Il obtient l’adresse audio d’un titre YouTube avec NewPipeExtractor dans l’app elle-même – auprès des mêmes adresses que yt-dlp (www.youtube.com, youtubei.googleapis.com, googlevideo.com), sans connexion et sans rien enregistrer d’autre que l’adresse audio jusqu’à son expiration. Pour un titre venu d’Internet, il demande à Deezer (api.deezer.com, sans compte, indépendamment du réglage « Recherche Deezer » ; désactivable avec « Vraies pochettes (Deezer) ») l’artiste et le titre afin d’obtenir la vraie pochette – pas vos termes de recherche. Sur demande, il parle au téléchargeur LiDio sur votre serveur.",
@@ -479,7 +481,7 @@
  "Unerwartete Antwort vom Server.": "Réponse inattendue du serveur.",
  "Unsicher": "Incertain",
  "Unten links die Sprechblase: der Liedtext, falls es einen gibt. In der Mitte der Blitz: die Winamp-Ansicht. Rechts: die Warteschlange mit Zufall, ": "En bas à gauche, la bulle : les paroles, s’il y en a. Au milieu, l’éclair : la vue Winamp. À droite : la file d’attente avec Aléatoire, ",
- "Unten schwebt die Leiste: Start (Zuletzt gespielt, Neu hinzugefügt, Mixe für dich), Mediathek (Playlists, Interpreten, Alben, Titel, Lieblingstitel) ": "En bas flotte la barre : Accueil (Écoutés récemment, Ajouts récents, Pour vous), Bibliothèque (Playlists, Artistes, Albums, Titres, Titres favoris) ",
+ "Unten schwebt die Leiste: Start (Neu erschienen, Zuletzt gespielt, Neu hinzugefügt, Mixe für dich), Mediathek (Playlists, Interpreten, Alben, Titel, Lieblingstitel) ": "En bas flotte la barre : Accueil (Nouveautés, Écoutés récemment, Ajouts récents, Pour vous), Bibliothèque (Playlists, Artistes, Albums, Titres, Titres favoris) ",
  "Unterwegs (optional, z. B. musik.example.de)": "En déplacement (facultatif, p. ex. musique.example.org)",
  "VERBUNDEN": "CONNECTÉ",
  "Verbinde …": "Connexion…",

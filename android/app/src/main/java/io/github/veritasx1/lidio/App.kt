@@ -65,6 +65,9 @@ sealed interface Route {
     /** Card 3ea010a2: the audio CD in a USB drive. */
     data object Cd : Route
     data object Mixtapes : Route
+    /** Card b9812a3d (Michelle and Claude 26.11., HIG: at most five tabs): "Neu" is no tab any more – a page inside Start,
+     *  opened from its "Neu erschienen" row. */
+    data object New : Route
     data class AddMusic(val playlistId: String, val name: String, val mixtape: Boolean = false) : Route
     data class CoverCrop(val playlistId: String, val name: String) : Route
     data object Skins : Route
@@ -90,16 +93,16 @@ sealed interface Route {
 }
 
 enum class Tab(val symbol: Symbol, val root: Route?) {
-    Start(Symbol.Home, null), New(Symbol.Sparkle, null), Library(Symbol.Library, Route.Library),
+    Start(Symbol.Home, null), Library(Symbol.Library, Route.Library),
     /** Card b9812a3d (Olaf 26.11.): spoken word in tabs of its own – only where the server has such a library. */
     Podcasts(Symbol.Podcast, null), Books(Symbol.Book, null),
     Search(Symbol.Search, null);
 
     /** Card 0ab5d7de: translated when shown – an enum's arguments are made once, before the app has chosen its language. */
-    val label: String get() = when (this) { Start -> tr("Start"); New -> tr("Neu"); Library -> tr("Mediathek"); Podcasts -> tr("Podcasts")
+    val label: String get() = when (this) { Start -> tr("Start"); Library -> tr("Mediathek"); Podcasts -> tr("Podcasts")
         Books -> tr("Hörbücher"); Search -> tr("Suchen") }
     /** The tour's anchor names. */
-    val anchor: String get() = when (this) { Start -> "start"; New -> "neu"; Library -> "mediathek"; Podcasts -> "podcasts"; Books -> "hoerbuecher"; Search -> "suchen" }
+    val anchor: String get() = when (this) { Start -> "start"; Library -> "mediathek"; Podcasts -> "podcasts"; Books -> "hoerbuecher"; Search -> "suchen" }
 }
 
 /** The app's state: accounts, the server in use, the player and the way through each tab. */
@@ -579,10 +582,11 @@ private fun webOr(web: Boolean, server: MusicServer): MusicServer {
 @Composable
 private fun Screen(state: AppState, server: MusicServer, route: Route?) {
     when (route) {
-        null -> when (state.tab) { Tab.Search -> SearchScreen(state, server); Tab.New -> NewScreen(state, server)
+        null -> when (state.tab) { Tab.Search -> SearchScreen(state, server)
             Tab.Podcasts -> SpokenScreen(state, server, SpokenKind.Podcasts); Tab.Books -> SpokenScreen(state, server, SpokenKind.Books)
             else -> StartScreen(state, server) }
         Route.Library -> LibraryScreen(state, server)
+        Route.New -> NewScreen(state, server)
         Route.Artists -> ArtistsScreen(state, server)
         Route.Albums -> AlbumsScreen(state, server)
         Route.Tracks -> TracksScreen(state, server)

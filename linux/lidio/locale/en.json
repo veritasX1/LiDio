@@ -1,4 +1,6 @@
 {
+ "Neu erschienen": "New Releases",
+ "Noch nichts Neues.": "Nothing new yet.",
  "Echte Albumcover (Deezer)": "Real album covers (Deezer)",
  "Für Titel aus dem Netz: Interpret und Titel gehen an Deezer": "For songs from the internet: artist and title go to Deezer",
  "LiDio privat verbindet sich zusätzlich mit YouTube Music, YouTube, SoundCloud und den Seiten von Links, die du öffnest – zum Suchen, Abspielen und Laden; dafür lädt es einmal am Tag eine neue Fassung von yt-dlp von github.com. Die Tonadresse eines YouTube-Titels holt es mit NewPipeExtractor in der App selbst – bei denselben Stellen wie yt-dlp (www.youtube.com, youtubei.googleapis.com, googlevideo.com), ohne Anmeldung und ohne etwas zu speichern außer der Tonadresse, bis sie abläuft. Für einen Titel aus dem Netz fragt es Deezer (api.deezer.com, ohne Konto, unabhängig vom Schalter „Deezer-Suche“; abschaltbar mit „Echte Albumcover (Deezer)“) nach Interpret und Titel, um das echte Albumcover zu bekommen – nicht nach deinen Suchbegriffen. Auf Wunsch spricht es mit dem LiDio-Lader auf deinem Server.": "LiDio privat also connects to YouTube Music, YouTube, SoundCloud and the sites of links you open – to search, play and download; for this it fetches a new version of yt-dlp from github.com once a day. It gets the audio address of a YouTube song with NewPipeExtractor inside the app – from the same places as yt-dlp (www.youtube.com, youtubei.googleapis.com, googlevideo.com), without signing in and without storing anything but the audio address until it expires. For a song from the internet it asks Deezer (api.deezer.com, no account, regardless of the “Deezer search” switch; can be turned off with “Real album covers (Deezer)”) for artist and title to get the real album cover – not your search terms. On request it talks to the LiDio loader on your server.",
@@ -479,7 +481,7 @@
  "Unerwartete Antwort vom Server.": "Unexpected answer from the server.",
  "Unsicher": "Unsure",
  "Unten links die Sprechblase: der Liedtext, falls es einen gibt. In der Mitte der Blitz: die Winamp-Ansicht. Rechts: die Warteschlange mit Zufall, ": "Bottom left the speech bubble: the lyrics, if there are any. In the middle the lightning bolt: the Winamp view. Right: the queue with Shuffle, ",
- "Unten schwebt die Leiste: Start (Zuletzt gespielt, Neu hinzugefügt, Mixe für dich), Mediathek (Playlists, Interpreten, Alben, Titel, Lieblingstitel) ": "At the bottom floats the bar: Home (Recently Played, Recently Added, Made for You), Library (Playlists, Artists, Albums, Songs, Favourite Songs) ",
+ "Unten schwebt die Leiste: Start (Neu erschienen, Zuletzt gespielt, Neu hinzugefügt, Mixe für dich), Mediathek (Playlists, Interpreten, Alben, Titel, Lieblingstitel) ": "At the bottom floats the bar: Home (New Releases, Recently Played, Recently Added, Made for You), Library (Playlists, Artists, Albums, Songs, Favourite Songs) ",
  "Unterwegs (optional, z. B. musik.example.de)": "On the go (optional, e.g. music.example.org)",
  "VERBUNDEN": "CONNECTED",
  "Verbinde …": "Connecting…",

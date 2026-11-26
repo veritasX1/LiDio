@@ -72,7 +72,7 @@ object Guide {
             tr("„Unterwegs“ ist eine zweite Adresse für außer Haus (zum Beispiel deine lisoftware.de-Adresse). Im WLAN nimmt LiDio die schnelle Adresse, sonst die zweite – von selbst."),
             tr("Weitere Server oder Ordner auf dem Handy fügst du unter Mediathek → Einstellungen (⚙︎ oben rechts) hinzu."))))
         add(Chapter(tr("Start, Mediathek, Suchen"), listOf(
-            tr("Unten schwebt die Leiste: Start (Zuletzt gespielt, Neu hinzugefügt, Mixe für dich), Mediathek (Playlists, Interpreten, Alben, Titel, Lieblingstitel) ") +
+            tr("Unten schwebt die Leiste: Start (Neu erschienen, Zuletzt gespielt, Neu hinzugefügt, Mixe für dich), Mediathek (Playlists, Interpreten, Alben, Titel, Lieblingstitel) ") +
                 tr("und rechts die Lupe für die Suche. Beim Herunterscrollen wird die Leiste klein; hochscrollen holt sie zurück."),
             tr("Halte ein Album oder eine Playlist gedrückt: Wiedergabe, Zufall, Als Nächstes, Zur Playlist hinzufügen oder Anheften. Angeheftetes steht oben in der Mediathek."),
             tr("Einen Titel nach rechts wischen spielt ihn als Nächstes, nach links kommt er ans Ende der Warteschlange. Gedrückt halten öffnet sein Menü."))))

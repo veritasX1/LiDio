@@ -314,6 +314,7 @@ fun StartScreen(state: AppState, server: MusicServer) {
     val (lists, retryLists) = rememberLoad(server, state.generation) { if (server.kind == ServerKind.Web) server.playlists() else emptyList() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
         largeTitle(tr("Start"))
+        newReleases(state, server)
         item { SectionHeader(tr("Top-Auswahl für dich")) }
         item { TopPicks(state, server, recent.value.orEmpty()) }
         if (recent.value?.isNotEmpty() == true) { item { SectionHeader(tr("Zuletzt gespielt")) }; item { AlbumRow(state, server, recent.value) } }
@@ -332,6 +333,46 @@ fun StartScreen(state: AppState, server: MusicServer) {
                 state.tab = Tab.Library; state.stacks[Tab.Library] = listOf(Route.Library, Route.Downloaded) }.padding(8.dp), align = TextAlign.Center)
         }
         item { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+/** Card b9812a3d (Michelle and Claude 26.11.: five tabs, as the HIG wants): what was the "Neu" tab is a row at the top of
+ *  Start – the newest albums of the same source as the "Neu" page (same cache, so the page opens filled), "Alle anzeigen" opens
+ *  it. While it loads, tiles stand there breathing – never an empty gap. */
+fun LazyListScope.newReleases(state: AppState, server: MusicServer) {
+    item(key = "neu-erschienen") {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        // Under Robolectric the own (made-up) server: the web source would ask the internet from every Start test.
+        val source = remember(server) { if (server.kind == ServerKind.Web || UnderTest) server else Variant.webServer(context) ?: server }
+        val (albums, retry) = rememberCachedLoad("neu:alben:${source.kind}", source, state.generation) { source.albums(AlbumOrder.Newest, 30) }
+        Column {
+            SectionHeader(tr("Neu erschienen"), tr("Alle anzeigen")) { state.open(Route.New) }
+            when {
+                albums.value != null -> if (albums.value.isNotEmpty()) AlbumStrip(state, source, albums.value.take(12))
+                    else Label(tr("Noch nichts Neues."), 15f, color = Ink.secondary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                albums.error != null -> Failed(albums.error, retry)
+                else -> TilesWaiting()
+            }
+        }
+    }
+}
+
+/** Squares that breathe while a row of albums loads (Olaf 25.10.: waiting is never a still picture). */
+@Composable
+fun TilesWaiting(count: Int = 4) {
+    val ink = Ink
+    val glow = if (UnderTest) remember { androidx.compose.runtime.mutableFloatStateOf(0.5f) }
+        else androidx.compose.animation.core.rememberInfiniteTransition(label = "Kacheln").animateFloat(0.35f, 0.8f,
+            androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse), label = "Atem")
+    val label = tr("Wird geladen")
+    Row(Modifier.padding(horizontal = 16.dp).semantics { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        repeat(count) {
+            Column(Modifier.width(160.dp)) {
+                Box(Modifier.fillMaxWidth().aspectRatio(1f).graphicsLayer { alpha = glow.value }.background(ink.fill, RoundedCornerShape(8.dp)))
+                Box(Modifier.padding(top = 8.dp).width(110.dp).height(10.dp).graphicsLayer { alpha = glow.value }.background(ink.fill, RoundedCornerShape(5.dp)))
+                Box(Modifier.padding(top = 6.dp).width(70.dp).height(10.dp).graphicsLayer { alpha = glow.value * 0.7f }.background(ink.fill, RoundedCornerShape(5.dp)))
+            }
+        }
     }
 }
 
