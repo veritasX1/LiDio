@@ -521,6 +521,13 @@ def step(i=0):
     elif s == "artist:first":
         a = w.server.artists()[0]
         w.push(w.artist_page(a.id))
+    elif s == "spoken":
+        # Card c16e4957: the playing title counts as a podcast episode (⟲15 / 15⟳, speed, sleep timer).
+        if app.player.current is None:      # no sound here (play:first does not start without audio) – the queue alone
+            app.player.play(w.server, w.server.tracks()[:2]); app.player.pause()
+        app.spoken.mark([app.player.current]); app.player._changed("state")
+    elif s.startswith("sleep:"):
+        app.sleep.at_end() if arg == "end" else app.sleep.minutes(int(arg))
     elif s == "quit":
         app.player.stop(); app.quit(); return False
     else:
