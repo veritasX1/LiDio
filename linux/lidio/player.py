@@ -118,7 +118,10 @@ class Player:
         # Card c16e4957: podcasts and audio books (the application sets is_spoken) jump ±15 s instead of a title, keep their own
         # speed apart from the music's, and the sleep timer can stop at the end of the episode.
         self.is_spoken = lambda track_id: False
+        self.is_book = lambda track_id: False     # card 675bbc17: the sleep timer says „Buch“ for audio books
         self.music_rate, self.spoken_rate = 1.0, 1.0
+        # Card 444f277b: how far ⟲ / ⟳ jump (seconds), as set (the application reads the settings).
+        self.skip_back, self.skip_forward = 15, 15
         self.pause_at_end = False
         self._was_spoken = False
         tempo_conv = Gst.ElementFactory.make("audioconvert", "tempo-wandler")
@@ -192,14 +195,12 @@ class Player:
             self.seek(skip_to(self.position(), self.length(), seconds))
 
     def forward(self):
-        """⏭ / 15⟳: the next title for music, 15 s ahead for spoken word."""
-        from .spoken import SKIP
-        self.skip(SKIP) if self.spoken() else self.next()
+        """⏭ / N⟳: the next title for music, as far ahead as set for spoken word."""
+        self.skip(getattr(self, "skip_forward", 15)) if self.spoken() else self.next()
 
     def backward(self):
-        """⏮ / ⟲15: the title before (or its start) for music, 15 s back for spoken word."""
-        from .spoken import SKIP
-        self.skip(-SKIP) if self.spoken() else self.previous()
+        """⏮ / ⟲N: the title before (or its start) for music, as far back as set for spoken word."""
+        self.skip(-getattr(self, "skip_back", 15)) if self.spoken() else self.previous()
 
     # ---------- playing ----------
     def play(self, server, tracks, start=0, shuffled=False):

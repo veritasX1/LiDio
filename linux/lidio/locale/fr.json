@@ -1939,5 +1939,10 @@
  "Reihen": "Séries",
  "Reihe zeigen": "Afficher la série",
  "Schlaf-Timer: {when}": "Minuteur de veille : {when}",
- "{series}, Band {n}": "{series}, tome {n}"
+ "{series}, Band {n}": "{series}, tome {n}",
+ "Möchte ich hören": "À écouter",
+ "Aus „Möchte ich hören“ entfernen": "Retirer de « À écouter »",
+ "Zu „Möchte ich hören“ hinzufügen": "Ajouter à « À écouter »",
+ "Als beendet markieren": "Marquer comme terminé",
+ "Als nicht beendet markieren": "Marquer comme non terminé"
 }

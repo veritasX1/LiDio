@@ -339,3 +339,73 @@ class Books(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Card444f277b(unittest.TestCase):
+    """Series in their order, the jump as set, the sleep timer's words for books."""
+
+    def test_series_from_tags_and_order(self):
+        from lidio import spoken as S
+        self.assertEqual(("Gentle Giants", 2), S.series_of(["Englisch", "Reihe: Gentle Giants", "Band: 2"]))
+        self.assertEqual((None, None), S.series_of(["Deutsch"]))
+        b = lambda i, t, s=None, v=None: S.Show(i, t, "A", None, [], s, v)
+        shows = [b("3", "Heart of a Hero", "Gentle Giants", 2), b("1", "Erika"), b("2", "Silent Hero", "Gentle Giants", 1), b("4", "Zorro")]
+        self.assertEqual(["Erika", "Silent Hero", "Heart of a Hero", "Zorro"], [s.title for s in S.book_order(shows)])
+        name, books = S.series_list(shows)[0]
+        self.assertEqual("Gentle Giants", name)
+        self.assertEqual(["Silent Hero", "Heart of a Hero"], [x.title for x in books])
+        self.assertEqual("Gentle Giants, Band 2", S.series_line(shows[0]))
+        self.assertIsNone(S.series_line(shows[1]))
+
+    def test_jump_as_set(self):
+        from lidio import spoken as S
+        self.assertEqual(30, S.skip_seconds(30)); self.assertEqual(15, S.skip_seconds(7)); self.assertEqual(15, S.skip_seconds("x"))
+
+        class P:
+            def __init__(self): self.at, self.skip_back, self.skip_forward, self.current = 100.0, 30, 45, object()
+            def spoken(self): return True
+            def position(self): return self.at
+            def length(self): return 1000.0
+            def seek(self, s): self.at = s
+            def skip(self, d): self.seek(S.skip_to(self.at, 1000.0, d))
+        from lidio.player import Player
+        p = P()
+        Player.forward(p); self.assertEqual(145.0, p.at)
+        Player.backward(p); self.assertEqual(115.0, p.at)
+        import os
+        icons = os.path.join(os.path.dirname(__file__), "..", "data", "icons", "hicolor", "symbolic", "apps")
+        for n in S.SKIPS:
+            for way in ("back", "forward"):
+                self.assertTrue(os.path.exists(os.path.join(icons, f"lidio-skip-{way}-{n}-symbolic.svg")), (way, n))
+
+    def test_sleep_words_for_books(self):
+        from lidio import spoken as S, spokenui as U
+        from lidio.servers import Track
+        t = Track("buch", "Buch", "A"); t.duration = 3600
+
+        class P:
+            current, queue = t, [t]
+            def __init__(self, book): self.is_book = lambda i: book
+            def length(self): return 3600
+        self.assertEqual(("Am Ende der Folge", "Am Ende des Teils"), U.end_words(P(False)))
+        self.assertEqual("Am Ende des Buchs", U.end_words(P(True))[0])
+        t2 = Track("buch2", "Teil 2", "A"); t2.duration = 3600
+        many = P(True); many.queue = [t, t2]
+        self.assertEqual("Am Ende des Kapitels", U.end_words(many)[0])
+        music = P(True); music.queue = [t, t2]; music.is_book = lambda i: i == "buch"     # autoplay's music behind the book
+        self.assertEqual("Am Ende des Buchs", U.end_words(music)[0])
+        S.CHAPTERS.known["buch"] = [("Eins", 0), ("Zwei", 600)]
+        try:
+            self.assertEqual("Am Ende des Kapitels", U.end_words(P(True))[1])
+        finally:
+            S.CHAPTERS.known.pop("buch", None)
+
+        class Timer:
+            end_of_episode, chapter_end, until = True, 0, 0
+            player = P(True)
+            def left_minutes(self): return 0
+        self.assertEqual("Schlaf-Timer: am Ende des Buchs", U.sleep_said(Timer()))
+        store = S.Store(path=os.path.join(tempfile.mkdtemp(), "g.json"))
+        store.mark([t], book=True)
+        self.assertTrue(S.Store(path=store.path).is_book("buch"))
+

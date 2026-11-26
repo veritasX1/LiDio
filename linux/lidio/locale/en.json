@@ -1939,5 +1939,10 @@
  "Reihen": "Series",
  "Reihe zeigen": "Show Series",
  "Schlaf-Timer: {when}": "Sleep timer: {when}",
- "{series}, Band {n}": "{series}, Book {n}"
+ "{series}, Band {n}": "{series}, Book {n}",
+ "Möchte ich hören": "Want to Listen",
+ "Aus „Möchte ich hören“ entfernen": "Remove from “Want to Listen”",
+ "Zu „Möchte ich hören“ hinzufügen": "Add to “Want to Listen”",
+ "Als beendet markieren": "Mark as Finished",
+ "Als nicht beendet markieren": "Mark as Not Finished"
 }

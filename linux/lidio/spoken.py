@@ -35,6 +35,9 @@ class Show:
     author: str
     cover_id: str | None = None
     episodes: list = field(default_factory=list)
+    # Card 444f277b: the series and the volume (server tags „Reihe: …“, „Band: n“).
+    series: str | None = None
+    volume: int | None = None
 
     @property
     def newest(self):
@@ -66,6 +69,43 @@ def order(kind, episodes):
                                            getattr(e.track, "path", None) or e.track.title))
 
 
+def series_of(tags):
+    """Card 444f277b: („Gentle Giants“, 2) from an album's tags „Reihe: Gentle Giants“, „Band: 2“ – (None, None) without."""
+    series = volume = None
+    for t in tags or []:
+        if t.startswith("Reihe: ") and series is None:
+            series = t[len("Reihe: "):].strip() or None
+        elif t.startswith("Band: ") and volume is None:
+            try:
+                volume = int(t[len("Band: "):].strip())
+            except ValueError:
+                pass
+    return series, volume
+
+
+def book_order(shows):
+    """Books of a series together and in their order, the others by title among them."""
+    return sorted(shows, key=lambda s: ((s.series or s.title).lower(), s.volume or 0, s.title.lower()))
+
+
+def series_list(shows):
+    """[(name, books in volume order)] by name – the series of these books."""
+    groups = {}
+    for s in shows:
+        if s.series:
+            groups.setdefault(s.series, []).append(s)
+    return sorted(((name, sorted(books, key=lambda b: (b.volume if b.volume is not None else 1 << 30, b.title.lower())))
+                   for name, books in groups.items()), key=lambda x: x[0].lower())
+
+
+def series_line(show):
+    """„Gentle Giants, Band 2“ (or the series alone), None outside a series."""
+    from .i18n import _
+    if not show.series:
+        return None
+    return _("{series}, Band {n}", series=show.series, n=show.volume) if show.volume is not None else show.series
+
+
 def minutes(seconds):
     """Card 675bbc17 (Apple Books): „45 Min.“, „1 Std.“, „8 Std. 59 Min.“ – a book of 9 hours is not „539 Min.“."""
     from .i18n import _
@@ -87,6 +127,8 @@ class Store:
         except (OSError, ValueError):
             d = {}
         self.ids = set(d.get("ids", []))
+        # Michelle 26.11. (675bbc17): which of them belong to an audio book – the sleep timer says „Buch“, not „Folge“.
+        self.books = set(d.get("buecher", []))
         self.places = dict(d.get("orte", {}))
         self.heard = dict(d.get("gehoert", {}))
         self.kinds = {k: set(v) for k, v in d.get("arten", {}).items()}
@@ -96,7 +138,7 @@ class Store:
 
     def save(self):
         with self._lock:
-            d = {"ids": sorted(self.ids), "orte": self.places, "gehoert": self.heard, "arten": {k: sorted(v) for k, v in self.kinds.items()},
+            d = {"ids": sorted(self.ids), "buecher": sorted(self.books), "orte": self.places, "gehoert": self.heard, "arten": {k: sorted(v) for k, v in self.kinds.items()},
                  "offen": self.owed}
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
             tmp = self.path + ".neu"
@@ -104,14 +146,19 @@ class Store:
                 json.dump(d, f)
             os.replace(tmp, self.path)
 
-    def mark(self, tracks):
-        new = {t.id for t in tracks} - self.ids
-        if new:
+    def mark(self, tracks, book=False):
+        ids = {t.id for t in tracks}
+        new, new_books = ids - self.ids, (ids - self.books if book else set())
+        if new or new_books:
             self.ids |= new
+            self.books |= new_books
             self.save()
 
     def is_spoken(self, track_id):
         return track_id in self.ids
+
+    def is_book(self, track_id):
+        return track_id in self.books
 
     def is_heard(self, e):
         return self.heard.get(e.track.id, e.played)
@@ -268,6 +315,19 @@ def _tried(f, *a):
 # ---- card c16e4957 (Olaf 26.11.: „für hörbücher und podcasts die buttons mit 15 sekunden vor oder zurück“) ----
 
 SKIP = 15
+# Card 444f277b (Apple: Einstellungen → Bücher): how far ⟲ / ⟳ jump, set apart for back and ahead.
+SKIPS = (10, 15, 30, 45, 60)
+
+
+def skip_seconds(value):
+    """A kept setting as one of SKIPS (15 for anything else)."""
+    try:
+        v = int(value)
+    except (TypeError, ValueError):
+        return SKIP
+    return v if v in SKIPS else SKIP
+
+
 SPOKEN_RATES = (0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0)
 MUSIC_RATES = (1.0, 1.25, 1.5, 2.0)
 
@@ -287,6 +347,7 @@ PART = 15 * 60      # seconds: the made-up parts of a file without chapters
 class Chapter:
     title: str
     start: float        # seconds
+    part: bool = False  # made up every 15 minutes, not the file's own
 
 
 def chapter_list(real, length):
@@ -301,7 +362,7 @@ def chapter_list(real, length):
     n = int((length - 1) // PART) + 1
     if n > 1 and length - (n - 1) * PART < 120:    # a rest under 2 min belongs to the part before (30:01 → 2 parts, not 3)
         n -= 1
-    return [Chapter(_("Teil {n}", n=i + 1), float(i * PART)) for i in range(n)]
+    return [Chapter(_("Teil {n}", n=i + 1), float(i * PART), part=True) for i in range(n)]
 
 
 def chapter_at(chapters, position):

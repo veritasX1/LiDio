@@ -246,3 +246,5 @@ button.flush-link { padding-left: 0; padding-right: 0; margin-left: 0; min-heigh
 
 /* Card b9812a3d: an episode not heard yet – Apple Podcasts' tint dot. */
 .unplayed-dot { background: @lidio_red; border-radius: 999px; min-width: 8px; min-height: 8px; }
+/* Card 444f277b: the series under the author on a book's page – a link in LiDio's red, flush with the text. */
+button.series-link { color: @lidio_red; padding: 0 2px; min-height: 0; font-weight: 500; }

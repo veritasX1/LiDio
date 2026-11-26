@@ -79,6 +79,7 @@ class Application(Adw.Application):
         # Card c16e4957: ±15 s, its own speed and the sleep timer for spoken word.
         from .spoken import SleepTimer
         self.player.is_spoken = self.spoken.is_spoken
+        self.player.is_book = self.spoken.is_book
         self.sleep = SleepTimer(self.player)
         # Card fa7c0a73: bookmarks in audio books, kept on the server per user (the same as on the phone).
         from .bookmarks import Bookmarks
@@ -197,6 +198,10 @@ class Application(Adw.Application):
         self.player.set_sound_check(self._setting("lautstaerkeAnpassen", False))
         self.player.blender.set(self._setting("ueberblenden", False), self._setting("ueberblendenSekunden", 6))
         self.player.set_treble(self._setting("hoehen", 0))
+        # Card 444f277b: how far ⟲ / ⟳ jump in audio books and podcasts.
+        from .spoken import skip_seconds
+        self.player.skip_back = skip_seconds(self._setting("sprungZurueck", 15))
+        self.player.skip_forward = skip_seconds(self._setting("sprungVor", 15))
 
     def do_activate(self):
         self.present_window()
@@ -589,6 +594,23 @@ class Application(Adw.Application):
                                     active=self._setting("hoerverlauf", True))
         history_row.connect("notify::active", lambda r, _a: (self._set("hoerverlauf", r.get_active()), self._apply_offline()))
         play.add(history_row)
+        # Card 444f277b (Apple: Einstellungen → Bücher): how far ⟲ / ⟳ jump in audio books and podcasts, back and ahead apart.
+        from .spoken import SKIPS
+        for forward in (False, True):
+            row = Adw.ComboRow(title=_("Vorspringen") if forward else _("Zurückspringen"), subtitle=_("Bei Hörbüchern und Podcasts"),
+                               model=Gtk.StringList.new([_("{n} s", n=n) for n in SKIPS]))
+            now = self.player.skip_forward if forward else self.player.skip_back
+            row.set_selected(SKIPS.index(now) if now in SKIPS else 1)
+
+            def chosen(r, _p, forward=forward):
+                v = SKIPS[r.get_selected()]
+                if forward:
+                    self.player.skip_forward = v; self._set("sprungVor", v)
+                else:
+                    self.player.skip_back = v; self._set("sprungZurueck", v)
+                self.player._changed("spoken")     # the buttons show the new number at once
+            row.connect("notify::selected", chosen)
+            play.add(row)
         # Michelle 12.11. (gap 59, like Android): Autoplay as a setting that stays.
         auto_row = Adw.SwitchRow(title=_("Autoplay"), subtitle=_("Am Ende der Warteschlange geht es mit ähnlicher Musik weiter"),
                                  active=self._setting("autoplay", True))

@@ -571,6 +571,30 @@ def step(i=0):
         elif arg == "dark":
             from gi.repository import Adw
             Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+    elif s.startswith("series:"):
+        # Card 444f277b: the folder's titles as three books, two of them the series „Testreihe“ (Band 1, 2); „tab“, „page“ (series), „book“.
+        from lidio import spoken as S
+        ts = sorted(w.server.tracks(), key=lambda x: -(x.duration or 0))
+        shows = [S.Show("buch1", "Das lange Buch", "Max Muster", None, [S.Episode(ts[0])], "Testreihe", 2),
+                 S.Show("buch2", "Der Anfang", "Max Muster", None, [S.Episode(ts[1])], "Testreihe", 1),
+                 S.Show("buch3", "Ganz allein", "Erika Muster", None, [S.Episode(ts[2])] if len(ts) > 2 else [])]
+        w.server.spoken_libraries = lambda: [S.Library("hb", "Hörbücher", "books")]
+        w.server.spoken = lambda lib: S.book_order(shows)
+        app.spoken.mark([ts[0], ts[1]], book=True); app.spoken.keep_place(ts[0].id, int((ts[0].duration or 0) * 0.55))
+        if arg == "tab":
+            w.push(w.spoken_page("books"))
+        elif arg == "page":
+            w.push(w.show_series("Testreihe"))
+        elif arg == "book":
+            w.push(w.show_spoken("buch1", "Das lange Buch", "books"))
+    elif s.startswith("skip:"):
+        # Card 444f277b: the jump as set („30,45“), the buttons follow.
+        b, f = (int(x) for x in arg.split(","))
+        app.player.skip_back, app.player.skip_forward = b, f; app.player._changed("spoken")
+    elif s == "playbook":
+        # Card 675bbc17: the longest title plays (paused) as an audio book of one file – the sleep timer says „des Buchs“.
+        t = max(w.server.tracks(), key=lambda x: x.duration or 0)
+        app.spoken.mark([t], book=True); app.player.play(w.server, [t]); app.player.pause(); app.player._changed("state")
     elif s == "marks":
         # Card fa7c0a73: two bookmarks in the folder's longest title (one with a note) – kept locally, the test folder has no server.
         t = max(w.server.tracks(), key=lambda x: x.duration or 0)

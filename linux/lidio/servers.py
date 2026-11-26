@@ -674,6 +674,15 @@ class MediaBrowser:
         groups = {}
         for j in items:
             groups.setdefault(j.get("ParentId") or j.get("AlbumId") or "", []).append(j)
+        # Card 444f277b: the albums' tags („Reihe: Gentle Giants“, „Band: 2“) – one question for the whole library.
+        albums = {}
+        if library.kind == "books":
+            try:
+                for a in self._get(f"/Users/{self.user_id}/Items", ParentId=library.id, Recursive="true", IncludeItemTypes="MusicAlbum",
+                                   Fields="Tags", EnableUserData="false", EnableImages="false", Limit=5000).get("Items", []):
+                    albums[a.get("Id")] = a.get("Tags") or []
+            except Exception:       # noqa: BLE001 – no series then
+                pass
         folders = {}
         ids = [i for i in groups if i]
         for n in range(0, len(ids), 100):
@@ -699,8 +708,10 @@ class MediaBrowser:
             cover = _primary(folder, fallback=False) if folder else None
             cover = cover or next((e.track.cover_id for e in eps if e.track.cover_id), None)
             title = folder.get("Name") or next((j.get("Album") for j in js if j.get("Album")), None) or _("Unbekannt")
-            shows.append(S.Show(fid, title, author, cover, S.order(library.kind, eps)))
-        return sorted(shows, key=(lambda s: -s.newest) if library.kind == "podcasts" else (lambda s: s.title.lower()))
+            tags = next((albums[e.track.album_id] for e in eps if e.track.album_id in albums), [])
+            series, volume = S.series_of(tags)
+            shows.append(S.Show(fid, title, author, cover, S.order(library.kind, eps), series, volume))
+        return sorted(shows, key=lambda s: -s.newest) if library.kind == "podcasts" else S.book_order(shows)
 
     def chapters(self, track):
         """Card 02e36a5c: the chapters the file brings (m4b), as (name, start in seconds) – Emby/Jellyfin read them themselves."""
