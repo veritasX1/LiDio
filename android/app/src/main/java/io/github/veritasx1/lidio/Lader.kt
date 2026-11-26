@@ -178,6 +178,37 @@ object Lader {
         } finally { c.disconnect() }
     }
 
+    /** Card 444f277b (Apple „View Included PDF“): the booklets and books to read along (PDF/EPUB) beside an audio book's files –
+     *  the Lader lists them for the book's folder (Emby id). Empty when there are none or the Lader is older (404). Blocking. */
+    fun companions(account: Account, address: String, folderId: String): List<Pair<String, Long>> {
+        val b = base(account, address) ?: return emptyList()
+        val c = URL("$b/beilagen?id=${Http.encode(folderId)}").openConnection() as HttpURLConnection
+        c.connectTimeout = 5000; c.readTimeout = 15000
+        c.setRequestProperty("X-Emby-Token", account.secret); c.setRequestProperty("X-LiDio-User", account.userId)
+        return try {
+            if (c.responseCode !in 200..299) emptyList()
+            else JSONObject(c.inputStream.bufferedReader().readText()).optJSONArray("files")?.let { a ->
+                (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { it.optString("name") to it.optLong("size") }.filter { it.first.isNotEmpty() }
+            }.orEmpty()
+        } catch (e: Exception) { emptyList() } finally { c.disconnect() }
+    }
+
+    /** One of them into [target]. Blocking; false when it did not come whole. */
+    fun fetchCompanion(account: Account, address: String, folderId: String, name: String, target: java.io.File): Boolean {
+        val b = base(account, address) ?: return false
+        val c = URL("$b/beilagen/datei?id=${Http.encode(folderId)}&name=${Http.encode(name)}").openConnection() as HttpURLConnection
+        c.connectTimeout = 5000; c.readTimeout = 30000
+        c.setRequestProperty("X-Emby-Token", account.secret); c.setRequestProperty("X-LiDio-User", account.userId)
+        return try {
+            if (c.responseCode !in 200..299) return false
+            val part = java.io.File(target.path + ".teil")
+            c.inputStream.use { i -> part.outputStream().use { o -> i.copyTo(o) } }
+            val whole = c.contentLengthLong.let { it < 0 || it == part.length() }
+            if (whole) part.renameTo(target) else part.delete()
+            whole
+        } catch (e: Exception) { false } finally { c.disconnect() }
+    }
+
     /** What a Lader from before 26.11. takes as a batch name. */
     fun oldBatch(batch: String): String = batch.replace(Regex("""[^\p{L}\p{N}_\-. ]"""), "_").take(80).trim().ifEmpty { "Upload" }
 

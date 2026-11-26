@@ -388,7 +388,7 @@ private fun SpokenRow(playback: Playback, server: MusicServer, white: Color, sof
     // Michelle 26.11.: a book ends as a book – one file: „des Buchs“, a book in many files: each file is a chapter.
     val context = androidx.compose.ui.platform.LocalContext.current
     val book = track?.id?.let { Spoken.isBook(context, it) } == true
-    val fileEnd = when { !book -> tr("Am Ende der Folge"); playback.queue.size <= 1 -> tr("Am Ende des Buchs"); else -> tr("Am Ende des Kapitels") }
+    val fileEnd = when { !book -> tr("Am Ende der Folge"); playback.queue.count { Spoken.isBook(context, it.id) } <= 1 -> tr("Am Ende des Buchs"); else -> tr("Am Ende des Kapitels") }
     val partEnd = if (chapters.firstOrNull()?.part == true) tr("Am Ende des Teils") else tr("Am Ende des Kapitels")
     Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.height(40.dp).widthIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).background(if (playback.speed != 1f) white.copy(alpha = 0.25f) else Color.Transparent)

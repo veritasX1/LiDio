@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /** Card b9812a3d (Olaf 26.11.: „lidio listet die podcasts auf. das ist aber eine musik app … ein podcast reiter … hörbücher auch
@@ -463,6 +464,8 @@ fun ShowScreen(state: AppState, server: MusicServer, route: Route.ShowPage) {
                         }
                     }
                 }
+                // Card 444f277b: the booklet / the book to read along, when the book's folder has one.
+                if (route.kind == SpokenKind.Books) item { Companions(state, show) }
                 item { Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(0.5.dp).background(ink.separator)) }
                 // Card 675bbc17 (Olaf 26.11.: „damit man nicht ewig scrollen muss“): a book in one file shows its contents – the
                 // file's chapters or parts every 15 minutes; a tap plays from there.
@@ -533,6 +536,45 @@ private fun BookContents(state: AppState, server: MusicServer, show: Show, e: Ep
                 Label(Spoken.minutes(end - c.startMs), 15f, color = ink.secondary, tabular = true)
             }
             Box(Modifier.fillMaxWidth().padding(start = 38.dp).height(0.5.dp).background(ink.separator))
+        }
+    }
+}
+
+/** Card 444f277b (Apple Books „PDF ansehen“): the PDFs and EPUBs beside the book on the server – a tap fetches one and hands it to
+ *  the phone's reader (PDF viewer, e-book app). Nothing shows when there are none or the Lader cannot tell. */
+@Composable
+private fun Companions(state: AppState, show: Show) {
+    val ink = Ink
+    val context = LocalContext.current
+    val account = state.account ?: return
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var files by remember(show.id) { mutableStateOf<List<Pair<String, Long>>>(emptyList()) }
+    androidx.compose.runtime.LaunchedEffect(show.id, account.id) {
+        files = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Lader.companions(account, state.address.ifEmpty { account.address }, show.id) }
+    }
+    if (files.isEmpty()) return
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
+        files.forEachIndexed { i, (name, size) ->
+            val pdf = name.endsWith(".pdf", ignoreCase = true)
+            val kind = if (pdf) tr("Begleitheft") else tr("Buch zum Mitlesen")
+            ListRow(name.substringBeforeLast('.'), "$kind · ${if (pdf) "PDF" else "EPUB"} · ${android.text.format.Formatter.formatShortFileSize(context, size)}",
+                height = 60.dp, separator = i < files.lastIndex, leading = { SymbolIcon(Symbol.Book, ink.tint, 22.dp) },
+                onClick = {
+                    scope.launch {
+                        state.notice = tr("Wird geöffnet …")
+                        val dir = java.io.File(context.cacheDir, "teilen/beilagen").apply { mkdirs() }
+                        val file = java.io.File(dir, name.replace('/', '_'))
+                        val ok = (file.exists() && file.length() == size) || kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            Lader.fetchCompanion(account, state.address.ifEmpty { account.address }, show.id, name, file) }
+                        if (!ok) { state.notice = tr("Die Datei ließ sich nicht holen."); return@launch }
+                        state.notice = null
+                        val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".teilen", file)
+                        val view = android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, if (pdf) "application/pdf" else "application/epub+zip")
+                            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        runCatching { context.startActivity(android.content.Intent.createChooser(view, kind).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            .onFailure { state.notice = if (pdf) tr("Auf dem Handy ist keine App für PDFs.") else tr("Auf dem Handy ist keine App für E-Books.") }
+                    }
+                })
         }
     }
 }
