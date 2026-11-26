@@ -688,7 +688,7 @@ class MediaBrowser:
         for n in range(0, len(ids), 100):
             try:
                 # UserData for „Möchte ich hören“ (card 444f277b: the favourite mark on the book's folder).
-                for f in self._get(f"/Users/{self.user_id}/Items", Ids=",".join(ids[n:n + 100]), Fields="Overview,Genres,Path").get("Items", []):
+                for f in self._get(f"/Users/{self.user_id}/Items", Ids=",".join(ids[n:n + 100]), Fields="Overview,Tags,Path").get("Items", []):
                     folders[f["Id"]] = f
             except Exception:       # noqa: BLE001 – names then come from the titles' album
                 pass
@@ -715,7 +715,8 @@ class MediaBrowser:
             series, volume = S.series_of(tags)
             wanted = bool((folder.get("UserData") or {}).get("IsFavorite"))
             about = S.plain_text(folder.get("Overview"))
-            genres = [g for g in folder.get("Genres") or [] if g]
+            # Emby keeps no genres on a plain folder – the LiDio-Lader sets them as its tags „Genre: …“ (Emby TagItems, Jellyfin Tags).
+            genres = S.genre_tags([t.get("Name", "") for t in folder.get("TagItems") or []] + [t for t in folder.get("Tags") or [] if isinstance(t, str)])
             shows.append(S.Show(fid, title, author, cover, S.order(library.kind, eps), series, volume, wanted, about, genres))
         return sorted(shows, key=lambda s: -s.newest) if library.kind == "podcasts" else S.book_order(shows)
 

@@ -189,6 +189,7 @@ class SpokenTest {
         assertEquals("Mary Shelley", Spoken.authorFolder("/media/x/Hörbücher/Mary Shelley/Frankenstein", "Hörbücher"))
         assertEquals("Leo Tolstoi", Spoken.authorFolder("/media/x/Hörbücher/Leo_Tolstoi/Herr und Knecht", "Hörbücher"))
         assertEquals(null, Spoken.authorFolder("/media/x/Hörbücher/Einzelbuch", "Hörbücher"))
+        assertEquals(listOf("Fantasy", "Klassiker"), Spoken.genreTags(listOf("Reihe: X", "Genre: Fantasy", "Genre: Klassiker", "Genre: Fantasy")))
         assertEquals(listOf("Fantasy" to 2, "Krimi" to 1), Spoken.genres(listOf(Show("a", "A", "", genres = listOf("Fantasy", "Krimi")), Show("b", "B", "", genres = listOf("Fantasy")))))
     }
 

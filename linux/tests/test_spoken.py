@@ -486,7 +486,8 @@ class Collections(unittest.TestCase):
         views = {"Items": [{"Id": "hb", "Name": "Hörbücher", "CollectionType": "audiobooks"}]}
         chapters = {"Items": [{"Id": "k1", "Name": "Kapitel 1", "Album": "Frankenstein", "AlbumArtist": "Thomas Leutzbach", "Artists": ["Thomas Leutzbach"],
                                "ParentId": "f1", "Type": "Audio", "Path": "/m/Hörbücher/Mary Shelley/Frankenstein/01.mp3"}]}
-        folder = {"Items": [{"Id": "f1", "Name": "Frankenstein", "Path": "/m/Hörbücher/Mary Shelley/Frankenstein", "Genres": ["Klassiker", "Horror"]}]}
+        folder = {"Items": [{"Id": "f1", "Name": "Frankenstein", "Path": "/m/Hörbücher/Mary Shelley/Frankenstein",
+                             "TagItems": [{"Name": "Genre: Klassiker"}, {"Name": "Lieblingsbuch"}, {"Name": "Genre: Horror"}]}]}
         answer = lambda url, *a, **k: views if "/Views" in url else (folder if "Ids=" in url else (chapters if "IncludeItemTypes=Audio" in url else {"Items": []}))
         with mock.patch.object(servers, "_request", side_effect=answer):
             book = MediaBrowser("emby", "http://test", "u1", "token", "dev").spoken(S.Library("hb", "Hörbücher", "books"))[0]

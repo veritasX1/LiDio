@@ -274,6 +274,8 @@ object Spoken {
         val above = parts[parts.size - 2]
         return above.takeUnless { it.equals(library, ignoreCase = true) || it.equals("Hörbücher", ignoreCase = true) }?.replace('_', ' ')
     }
+    /** Card 0ff92dca: „Genre: Fantasy“ → „Fantasy“ (the folder's tags set by the LiDio-Lader). */
+    fun genreTags(tags: List<String>): List<String> = tags.filter { it.startsWith("Genre: ") }.map { it.removePrefix("Genre: ").trim() }.filter { it.isNotEmpty() }.distinct()
     /** Card 0ff92dca: the genres with how many books, most first. */
     fun genres(shows: List<Show>): List<Pair<String, Int>> =
         shows.flatMap { it.genres.distinct() }.groupingBy { it }.eachCount().toList().sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })

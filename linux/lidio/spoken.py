@@ -124,6 +124,11 @@ def author_folder(path, library="Hörbücher"):
     return None if above.lower() in (library.lower(), "hörbücher") else above.replace("_", " ")
 
 
+def genre_tags(tags):
+    """Card 0ff92dca: „Genre: Fantasy“ → „Fantasy“ (the folder's tags set by the LiDio-Lader)."""
+    return list(dict.fromkeys(t[7:].strip() for t in tags if t.startswith("Genre: ") and t[7:].strip()))
+
+
 def genre_list(shows):
     """Card 0ff92dca: [(genre, how many books)], most first."""
     counts = {}
