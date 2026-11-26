@@ -409,3 +409,61 @@ class Card444f277b(unittest.TestCase):
         store.mark([t], book=True)
         self.assertTrue(S.Store(path=store.path).is_book("buch"))
 
+
+
+class Collections(unittest.TestCase):
+    """Card 444f277b (Apple Books, like Android): „Möchte ich hören“, „Beendet“, the search for books, chapters asked again."""
+
+    def book(self, wanted=False):
+        return S.Show("f1", "Buch", "A", None, [S.Episode(Track(f"k{n}", f"K{n}", "A", "Buch", duration=600)) for n in (1, 2)], wanted=wanted)
+
+    def test_wanted_at_once_and_back_when_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            store = S.Store(os.path.join(d, "g.json"))
+            book = self.book(wanted=True)
+            self.assertTrue(store.is_wanted(book))
+            calls = []
+            ok = mock.Mock(set_favorite_item=lambda kind, i, on: calls.append((kind, i, on)))
+            store.set_wanted(ok, book, False, run=lambda w: w(), later=lambda f: f())
+            self.assertFalse(store.is_wanted(book)); self.assertEqual([("album", "f1", False)], calls)
+            refused = mock.Mock(set_favorite_item=mock.Mock(side_effect=OSError("weg")))
+            store.set_wanted(refused, book, True, run=lambda w: w(), later=lambda f: f())
+            self.assertFalse(store.is_wanted(book))      # back as it was
+
+    def test_finished_marks_every_chapter_and_owes_offline(self):
+        with tempfile.TemporaryDirectory() as d:
+            store = S.Store(os.path.join(d, "g.json"))
+            book = self.book()
+            self.assertFalse(store.is_finished(book))
+            away = mock.Mock(set_played=mock.Mock(side_effect=OSError("weg")))
+            store.set_finished(away, book, True, run=lambda w: w())
+            self.assertTrue(store.is_finished(book)); self.assertEqual({"h:k1", "h:k2"}, set(store.owed))
+            here = mock.Mock(set_played=mock.Mock(return_value=True))
+            store.set_finished(here, book, False, run=lambda w: w())
+            self.assertFalse(store.is_finished(book))
+
+    def test_chapters_asked_again_after_no_answer(self):
+        waits, answers = [], [OSError("weg"), OSError("weg"), [("Prolog", 0), ("Eins", 600)]]
+
+        def ask(_t):
+            a = answers.pop(0)
+            if isinstance(a, Exception):
+                raise a
+            return a
+        c = S.Chapters(run=lambda f: f(), later=lambda f: f(), after=lambda s, f: (waits.append(s), f()))
+        server = mock.Mock(chapters=ask)
+        got = c.of(server, Track("t1", "Buch", "A", "B"))
+        self.assertEqual([15, 30], waits)
+        self.assertEqual([("Prolog", 0), ("Eins", 600)], c.of(server, Track("t1", "Buch", "A", "B")))
+
+    def test_search_finds_books_by_folder(self):
+        mb = MediaBrowser("emby", "http://test", "u1", "token", "dev")
+        views = {"Items": [{"Id": "hb", "Name": "Hörbücher", "CollectionType": "audiobooks"}, {"Id": "m", "Name": "Musik", "CollectionType": "music"}]}
+        hits = {"Items": [{"Id": "a1", "Name": "The Liar's Reckoning", "Album": "The Liar's Reckoning", "AlbumArtist": "August Jones", "ParentId": "f9", "Type": "Audio"},
+                          {"Id": "a2", "Name": "Teil 2", "Album": "The Liar's Reckoning", "ParentId": "f9", "Type": "Audio"}]}
+        with mock.patch.object(servers, "_request", side_effect=lambda url, *a, **k: views if "/Views" in url else hits) as r:
+            got = mb.search_spoken("Reckoning")
+        self.assertEqual(1, len(got))
+        self.assertEqual(("f9", "The Liar's Reckoning", "books"), (got[0].id, got[0].title, got[0].kind))
+        asked = [c[0][0] for c in r.call_args_list if "SearchTerm" in c[0][0]][0]
+        self.assertIn("ParentId=hb", asked); self.assertIn("IncludeItemTypes=Audio", asked)

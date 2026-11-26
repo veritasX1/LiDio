@@ -1,11 +1,12 @@
 """Card b9812a3d (like Android's SpokenScreen/ShowScreen): the pages „Podcasts“ and „Hörbücher“ in the sidebar – what was begun on
 top, the shows or books as tiles, for podcasts the newest episodes; a show's page with „Fortsetzen“, the download and its episodes."""
 import datetime
+import os
 
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, GLib, Gtk, Gdk
+from gi.repository import Adw, Gio, GLib, Gtk, Gdk
 
 from .covers import Cover
 from .i18n import _
@@ -60,6 +61,7 @@ class SpokenMixin:
             while (c := body.get_first_child()) is not None:
                 body.remove(c)
             store = self.app.spoken
+            self._spoken_redraw = lambda: body.get_root() is not None and show(shows)
             if not shows:
                 body.append(Adw.StatusPage(icon_name="audio-input-microphone-symbolic" if podcasts else "accessories-dictionary-symbolic",
                                            title=_("Keine Podcasts") if podcasts else _("Keine Hörbücher"),
@@ -79,6 +81,14 @@ class SpokenMixin:
                         if s.id not in seen:
                             seen.add(s.id); lst.append(self._book_row(s, i))
                 body.append(lst)
+            # Card 444f277b (Apple Books „Möchte ich lesen“): what one wants to hear next, not finished yet.
+            wanted = [] if podcasts else [s for s in shows if store.is_wanted(s) and not store.is_finished(s)]
+            if wanted:
+                body.append(self._spoken_heading(_("Möchte ich hören")))
+                lst = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, selection_mode=Gtk.SelectionMode.NONE)
+                for s in wanted:
+                    lst.append(self._book_row(s, store.next(s) or 0))
+                body.append(lst)
             # Card 444f277b (Apple Books „Reihen“): each series once, its books in order behind a click.
             series = [] if podcasts else S.series_list(shows)
             if series:
@@ -94,6 +104,14 @@ class SpokenMixin:
             for s in shows:
                 grid.append(self._show_tile(s, kind))
             body.append(grid)
+            # Card 444f277b (Apple Books „Beendet“): the books heard to the end, at the bottom.
+            finished = [] if podcasts else [s for s in shows if store.is_finished(s)]
+            if finished:
+                body.append(self._spoken_heading(_("Beendet")))
+                lst = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, margin_bottom=28, selection_mode=Gtk.SelectionMode.NONE)
+                for s in finished:
+                    lst.append(self._book_row(s, 0))
+                body.append(lst)
             if podcasts:
                 newest = sorted([(s, i, e) for s in shows for i, e in enumerate(s.episodes)], key=lambda x: -(x[2].date or 0))[:20]
                 body.append(self._spoken_heading(_("Neueste Folgen")))
@@ -139,8 +157,98 @@ class SpokenMixin:
             l = label(text, css); l.set_max_width_chars(1); l.set_hexpand(True); box.append(l)
         click = Gtk.GestureClick(); click.connect("released", lambda *_a: self.push(self.show_spoken(show.id, show.title, kind)))
         box.add_controller(click)
+        if kind == "books":
+            # Card 444f277b: right click – „Möchte ich hören“, „Beendet“ (Apple Books' menu on a book).
+            right = Gtk.GestureClick(button=3)
+            right.connect("pressed", lambda g, n, x, y: self._book_popup(box, show, x, y))
+            box.add_controller(right)
         box.set_cursor(Gdk.Cursor.new_from_name("pointer"))
         return box
+
+    # ---- card 444f277b (Apple Books): „Möchte ich hören“, „Beendet“, booklets ----
+
+    def _book_actions(self, show, close):
+        """The two actions on a book, as flat buttons in a column; close() after one is chosen."""
+        store = self.app.spoken
+        wanted, finished = store.is_wanted(show), store.is_finished(show)
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+
+        def redraw():
+            f = getattr(self, "_spoken_redraw", None)
+            if f:
+                f()
+            g = getattr(self, "_book_redraw", None)
+            if g:
+                g()
+
+        def want():
+            close(); store.set_wanted(self.server, show, not wanted)
+            self.toast(_("Zu „Möchte ich hören“ hinzugefügt") if not wanted else _("Aus „Möchte ich hören“ entfernt")); redraw()
+
+        def finish():
+            close(); store.set_finished(self.server, show, not finished); redraw()
+        for text, act in ((_("Aus „Möchte ich hören“ entfernen") if wanted else _("Zu „Möchte ich hören“ hinzufügen"), want),
+                          (_("Als nicht beendet markieren") if finished else _("Als beendet markieren"), finish)):
+            b = Gtk.Button(label=text, css_classes=["flat"]); b.get_child().set_xalign(0)
+            b.connect("clicked", lambda *_a, act=act: act()); col.append(b)
+        return col
+
+    def _book_popup(self, widget, show, x, y):
+        pop = Gtk.Popover(has_arrow=True)
+        pop.set_child(self._book_actions(show, pop.popdown)); pop.set_parent(widget)
+        rect = Gdk.Rectangle(); rect.x, rect.y, rect.width, rect.height = int(x), int(y), 1, 1
+        pop.set_pointing_to(rect); pop.popup()
+
+    def _book_more(self, show):
+        """„•••“ on the book's page – the same actions."""
+        more = Gtk.MenuButton(icon_name="view-more-symbolic", css_classes=["flat", "circular"], valign=Gtk.Align.CENTER, tooltip_text=_("Mehr"))
+        pop = Gtk.Popover()
+        pop.connect("show", lambda p: p.set_child(self._book_actions(show, p.popdown)))
+        more.set_popover(pop)
+        return more
+
+    def _companions(self, show):
+        """Card 444f277b (Apple Books „PDF ansehen“): the PDFs and EPUBs beside the book on the server (through the LiDio-Lader) –
+        a click fetches one and opens it in the computer's viewer. Nothing shows when there are none or the Lader cannot tell."""
+        from .window import run, PRIVAT
+        holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        account = getattr(self, "account", None)
+        if PRIVAT is None or not account or getattr(self.server, "kind", "") not in ("emby", "jellyfin"):
+            return holder
+
+        def show_list(files):
+            if not files or holder.get_root() is None:
+                return
+            lst = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, margin_top=16, selection_mode=Gtk.SelectionMode.NONE)
+            for name, size in files:
+                pdf = name.lower().endswith(".pdf")
+                kind = _("Begleitheft") if pdf else _("Buch zum Mitlesen")
+                row = Adw.ActionRow(title=GLib.markup_escape_text(os.path.splitext(name)[0]), activatable=True,
+                                    subtitle=" · ".join((kind, "PDF" if pdf else "EPUB", GLib.format_size(size))))
+                row.add_prefix(Gtk.Image(icon_name="accessories-dictionary-symbolic"))
+                row.connect("activated", lambda _r, name=name, size=size: self._open_companion(show, name, size))
+                lst.append(row)
+            holder.append(lst)
+        run(lambda: PRIVAT.companions(account, show.id), show_list, lambda _m: None)
+        return holder
+
+    def _open_companion(self, show, name, size):
+        from .window import run, PRIVAT
+        folder = os.path.join(GLib.get_user_cache_dir(), "lidio", "beilagen", show.id)
+        os.makedirs(folder, exist_ok=True)
+        target = os.path.join(folder, name.replace("/", "_"))
+
+        def fetch():
+            if os.path.isfile(target) and os.path.getsize(target) == size:
+                return True
+            return PRIVAT.fetch_companion(self.account, show.id, name, target)
+
+        def opened(ok):
+            if not ok:
+                self.toast(_("Die Datei ließ sich nicht holen.")); return
+            Gtk.FileLauncher.new(Gio.File.new_for_path(target)).launch(self, None, None, None)
+        self.toast(_("Wird geöffnet …"))
+        run(fetch, opened, lambda _m: self.toast(_("Die Datei ließ sich nicht holen.")))
 
     def show_spoken(self, show_id, title, kind):
         from .window import run, label, summary
@@ -151,6 +259,7 @@ class SpokenMixin:
         def fill(shows):
             while (c := box.get_first_child()) is not None:
                 box.remove(c)
+            self._book_redraw = lambda: box.get_root() is not None and fill(shows)
             show = next((s for s in shows or [] if s.id == show_id), None)
             if show is None:
                 box.append(Adw.StatusPage(icon_name="dialog-question-symbolic", title=_("Nicht mehr da"),
@@ -183,7 +292,12 @@ class SpokenMixin:
             row.append(play); row.append(Gtk.Box(hexpand=True))
             if getattr(self.server, "kind", "") != "local":
                 d = DownloadButton(self, [e.track for e in show.episodes]); self._downloads.append(d); row.append(d)
+            if kind == "books":
+                row.append(self._book_more(show))
             col.append(row); head.append(col); box.append(head)
+            if kind == "books":
+                # Card 444f277b: the booklet / the book to read along, when the book's folder has one.
+                box.append(self._companions(show))
             single = show.episodes[0] if kind == "books" and len(show.episodes) == 1 else None
             if single is not None:
                 # Card 675bbc17 (Olaf 26.11.: „damit man nicht ewig scrollen muss“): a book in one file shows its contents.

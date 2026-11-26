@@ -38,10 +38,22 @@ class Show:
     # Card 444f277b: the series and the volume (server tags „Reihe: …“, „Band: n“).
     series: str | None = None
     volume: int | None = None
+    # Card 444f277b: on „Möchte ich hören“ (the server's favourite mark on the book's folder).
+    wanted: bool = False
 
     @property
     def newest(self):
         return max((e.date or 0 for e in self.episodes), default=0)
+
+
+@dataclass
+class SpokenHit:
+    """Michelle 26.11.: an audio book or podcast found by the search – it opens the book's or show's page."""
+    id: str
+    title: str
+    author: str
+    cover_id: str | None
+    kind: str
 
 
 def clean_title(title):
@@ -134,6 +146,8 @@ class Store:
         self.kinds = {k: set(v) for k, v in d.get("arten", {}).items()}
         # Michelle 26.11. (c16e4957): what did not reach the server while it was out of reach – „p:<id>“ place, „h:<id>“ heard.
         self.owed = dict(d.get("offen", {}))
+        # Card 444f277b: „Möchte ich hören“ changed here, shown at once – the server's mark follows (back when it fails).
+        self.wanted = {}
         self._lock = threading.Lock()
 
     def save(self):
@@ -211,6 +225,38 @@ class Store:
                     if self.owed.get(key) is not None:
                         self.owed.pop(key, None)
             self.save()
+
+    # ---- card 444f277b (Apple Books): the collections „Möchte ich hören“ and „Beendet“ ----
+
+    def is_wanted(self, show):
+        return self.wanted.get(show.id, show.wanted)
+
+    def set_wanted(self, server, show, on, run=None, later=None):
+        """At once here; then the favourite mark on the book's folder on the server – taken back when the server refuses."""
+        self.wanted[show.id] = bool(on)
+        f = getattr(server, "set_favorite_item", None)
+
+        def work():
+            if not _tried(f, "album", show.id, bool(on)):
+                (later or GLib.idle_add)(lambda: (self.wanted.__setitem__(show.id, not on), False)[1])
+        (run or (lambda w: threading.Thread(target=w, daemon=True).start()))(work)
+
+    def is_finished(self, show):
+        """Beendet: every chapter heard (Apple Books puts a book there by itself at its end, or by hand)."""
+        return bool(show.episodes) and all(self.is_heard(e) for e in show.episodes)
+
+    def set_finished(self, server, show, on, run=None):
+        for e in show.episodes:
+            self.heard[e.track.id] = bool(on)
+            self.places[e.track.id] = 0
+        self.save()
+        f = getattr(server, "set_played", None)
+
+        def work():
+            for e in show.episodes:
+                if not _tried(f, e.track, bool(on)) and on:
+                    self.owe(f"h:{e.track.id}", 1)
+        (run or (lambda w: threading.Thread(target=w, daemon=True).start()))(work)
 
     def progress(self, show):
         """Card 675bbc17: how far a book is – heard chapters whole, the begun one to its place – as (heard, length) in seconds."""
@@ -404,10 +450,16 @@ def clock(seconds):
 class Chapters:
     """What the server says about a title's chapters – asked once per title, in the background (Emby is spared)."""
 
-    def __init__(self, run=None, later=None):
+    RETRY_FIRST, RETRY_MOST = 15, 120
+
+    def __init__(self, run=None, later=None, after=None):
         self.known, self.asking = {}, set()
+        # Michelle 26.11.: a question the server did not answer is asked again after 15 s, 30 s, 60 s … (at most every 2 minutes) –
+        # meanwhile the 15-min parts stand in; only an answer is kept.
+        self.failed = {}
         self.run = run or (lambda f: threading.Thread(target=f, daemon=True).start())
         self.later = later or GLib.idle_add
+        self.after = after or (lambda seconds, f: GLib.timeout_add_seconds(seconds, f))
         self.listeners = []
 
     def of(self, server, track):
@@ -420,23 +472,36 @@ class Chapters:
         if ask is None:
             self.known[track.id] = []
             return []
-        if track.id not in self.asking:
-            self.asking.add(track.id)
-
-            def fetch():
-                try:
-                    got = ask(track)
-                except Exception:       # noqa: BLE001 – no chapters then (the 15-min parts stand in)
-                    got = []
-
-                def done():
-                    self.asking.discard(track.id); self.known[track.id] = got
-                    for f in list(self.listeners):
-                        f(track.id)
-                    return False
-                self.later(done)
-            self.run(fetch)
+        if track.id in self.failed:
+            return []                   # the parts, until the next try answers
+        self._ask(ask, track)
         return None
+
+    def _ask(self, ask, track):
+        if track.id in self.asking:
+            return
+        self.asking.add(track.id)
+
+        def fetch():
+            try:
+                got = ask(track)
+            except Exception:       # noqa: BLE001 – not answered: asked again later
+                got = None
+
+            def done():
+                self.asking.discard(track.id)
+                if got is not None:
+                    self.known[track.id] = got; self.failed.pop(track.id, None)
+                else:
+                    wait = self.failed.get(track.id, 0)
+                    wait = self.RETRY_FIRST if not wait else min(wait * 2, self.RETRY_MOST)
+                    self.failed[track.id] = wait
+                    self.after(wait, lambda: (self._ask(ask, track), False)[1])
+                for f in list(self.listeners):
+                    f(track.id)
+                return False
+            self.later(done)
+        self.run(fetch)
 
 
 CHAPTERS = Chapters()

@@ -587,6 +587,30 @@ def step(i=0):
             w.push(w.show_series("Testreihe"))
         elif arg == "book":
             w.push(w.show_spoken("buch1", "Das lange Buch", "books"))
+    elif s.startswith("coll:"):
+        # Card 444f277b: three books – one begun, one on „Möchte ich hören“, one finished; „tab“, „book“ (with two booklets), „search“.
+        from lidio import spoken as S
+        import types, lidio.window as W
+        ts = sorted(w.server.tracks(), key=lambda x: -(x.duration or 0))
+        shows = [S.Show("buch1", "Das lange Buch", "Max Muster", None, [S.Episode(ts[0])]),
+                 S.Show("buch2", "Frankenstein", "Mary Shelley", None, [S.Episode(ts[1])], wanted=True),
+                 S.Show("buch3", "Ganz allein", "Erika Muster", None, [S.Episode(ts[2])] if len(ts) > 2 else [S.Episode(ts[1])])]
+        w.server.spoken_libraries = lambda: [S.Library("hb", "Hörbücher", "books")]
+        w.server.spoken = lambda lib: S.book_order(shows)
+        w.server.set_favorite_item = lambda kind, i, on: True
+        w.server.search_spoken = lambda q: [S.SpokenHit("buch2", "Frankenstein", "Mary Shelley", None, "books")]
+        app.spoken.mark([e.track for x in shows for e in x.episodes], book=True)
+        app.spoken.keep_place(ts[0].id, int((ts[0].duration or 0) * 0.55))
+        app.spoken.heard[shows[2].episodes[0].track.id] = True
+        w.account = w.account or {"id": "test"}
+        if arg == "tab":
+            w.push(w.spoken_page("books"))
+        elif arg == "book":
+            W.PRIVAT = types.SimpleNamespace(companions=lambda acc, fid: [("Begleitheft zu Frankenstein.pdf", 2_400_000), ("Frankenstein.epub", 480_000)],
+                                             fetch_companion=lambda *a: False)
+            w.server.kind = "emby"; w.push(w.show_spoken("buch2", "Frankenstein", "books"))
+        elif arg == "search":
+            w._search("Frankenstein")
     elif s.startswith("skip:"):
         # Card 444f277b: the jump as set („30,45“), the buttons follow.
         b, f = (int(x) for x in arg.split(","))

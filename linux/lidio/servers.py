@@ -687,7 +687,8 @@ class MediaBrowser:
         ids = [i for i in groups if i]
         for n in range(0, len(ids), 100):
             try:
-                for f in self._get(f"/Users/{self.user_id}/Items", Ids=",".join(ids[n:n + 100]), EnableUserData="false").get("Items", []):
+                # UserData for „Möchte ich hören“ (card 444f277b: the favourite mark on the book's folder).
+                for f in self._get(f"/Users/{self.user_id}/Items", Ids=",".join(ids[n:n + 100])).get("Items", []):
                     folders[f["Id"]] = f
             except Exception:       # noqa: BLE001 – names then come from the titles' album
                 pass
@@ -710,8 +711,30 @@ class MediaBrowser:
             title = folder.get("Name") or next((j.get("Album") for j in js if j.get("Album")), None) or _("Unbekannt")
             tags = next((albums[e.track.album_id] for e in eps if e.track.album_id in albums), [])
             series, volume = S.series_of(tags)
-            shows.append(S.Show(fid, title, author, cover, S.order(library.kind, eps), series, volume))
+            wanted = bool((folder.get("UserData") or {}).get("IsFavorite"))
+            shows.append(S.Show(fid, title, author, cover, S.order(library.kind, eps), series, volume, wanted))
         return sorted(shows, key=lambda s: -s.newest) if library.kind == "podcasts" else S.book_order(shows)
+
+    def search_spoken(self, query):
+        """Michelle 26.11. („Reckoning“ found only music): titles of the spoken-word libraries by name, each as its book or show
+        (the folder it lies in) – one question per library; as (folder id, title, author, cover id, kind)."""
+        from . import spoken as S
+        hits, seen = [], set()
+        for lib in self.spoken_libraries():
+            try:
+                items = self._get(f"/Users/{self.user_id}/Items", ParentId=lib.id, Recursive="true", IncludeItemTypes="Audio", SearchTerm=query,
+                                  Fields=self.TRACK_FIELDS + ",ParentId", Limit=30).get("Items", [])
+            except ServerError:
+                continue
+            for j in items:
+                folder = j.get("ParentId")
+                if not folder or folder in seen:
+                    continue
+                seen.add(folder)
+                t = self._track(j)
+                title = (t.album or t.title) if lib.kind == "books" else S.clean_title(t.album or t.title)
+                hits.append(S.SpokenHit(folder, title, t.artist or "", t.cover_id, lib.kind))
+        return hits[:12]
 
     def chapters(self, track):
         """Card 02e36a5c: the chapters the file brings (m4b), as (name, start in seconds) – Emby/Jellyfin read them themselves."""

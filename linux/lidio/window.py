@@ -2303,6 +2303,7 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, Adw.ApplicationWindow):
                 col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
                 col.append(label(top.name, "title")); col.append(label(_("Interpret"), "dim caption")); row.append(col)
                 hit.set_child(row); hit.connect("clicked", lambda w, a=top: self.push(self.artist_page(a.id))); box.append(hit)
+            nothing = []        # the „nothing found“ line – it goes when audio books or podcasts are found
             if not (r.artists or r.albums or r.tracks or r.playlists):
                 # Michelle 11.11.: a magnifier like the other empty pages (Music too); a folder is not „dein Server“.
                 where = (_("In deinen Ordnern nichts zu „{q}“.", q=q) if getattr(self.server, "kind", "") == "local"
@@ -2310,9 +2311,10 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, Adw.ApplicationWindow):
                 if PRIVAT:
                     # Michelle 12.11. (gap 28/29): with the internet's hits below, the big status page was squeezed to a cut-off
                     # magnifier – one quiet line instead, like Music above its other sections.
-                    box.append(Gtk.Label(label=where, xalign=0, wrap=True, css_classes=["dim"], margin_start=28, margin_end=28, margin_top=6, margin_bottom=10))
+                    nothing.append(Gtk.Label(label=where, xalign=0, wrap=True, css_classes=["dim"], margin_start=28, margin_end=28, margin_top=6, margin_bottom=10))
                 else:
-                    box.append(Adw.StatusPage(icon_name="system-search-symbolic", title=_("Keine Treffer"), description=GLib.markup_escape_text(where)))
+                    nothing.append(Adw.StatusPage(icon_name="system-search-symbolic", title=_("Keine Treffer"), description=GLib.markup_escape_text(where)))
+                box.append(nothing[0])
             # Michelle 11.11. (card bc1257a8): in Music the artists come first, round, then albums, then titles.
             from .widgets import shelf
             if r.artists:
@@ -2335,6 +2337,27 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, Adw.ApplicationWindow):
                         holder.remove(holder.get_first_child()); holder.append(self.track_list(tracks, show_art=True))
                     every.connect("clicked", show_all); head.append(every)
                 box.append(head); box.append(holder)
+            # Michelle 26.11. (like Android): audio books and podcasts have a section of their own – they are kept out of the music.
+            if hasattr(self.server, "search_spoken"):
+                spokenbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); box.append(spokenbox)
+                server = self.server
+
+                def spoken_show(hits):
+                    if token != self._search_token or spokenbox.get_parent() is None or not hits:
+                        return
+                    for n in nothing:
+                        if n.get_parent() is box:
+                            box.remove(n)
+                    spokenbox.append(Gtk.Label(label=_("Hörbücher und Podcasts"), xalign=0, css_classes=["section-title"], margin_start=28, margin_top=18, margin_bottom=6))
+                    lst = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, selection_mode=Gtk.SelectionMode.NONE)
+                    for h in hits[:6]:
+                        row = Adw.ActionRow(title=GLib.markup_escape_text(h.title), activatable=True,
+                                            subtitle=GLib.markup_escape_text(" · ".join(x for x in (_("Hörbuch") if h.kind == "books" else _("Podcast"), h.author) if x)))
+                        c = Cover(48, 6); c.show(server.cover_url(h.cover_id, 96) if h.cover_id else None); row.add_prefix(c)
+                        row.connect("activated", lambda _r, h=h: self.push(self.show_spoken(h.id, h.title, h.kind)))
+                        lst.append(row)
+                    spokenbox.append(lst)
+                run(lambda: server.search_spoken(q), spoken_show, lambda _m: None)
             if PRIVAT and getattr(self.server, "kind", "") != "local":
                 # Gap 29 (like Android's one list): below the own hits what the net has and the server not – one click plays,
                 # ↓ loads it; „Alle anzeigen“ leads to „Im Netz“.
