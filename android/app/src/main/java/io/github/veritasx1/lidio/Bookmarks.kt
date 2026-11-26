@@ -37,7 +37,7 @@ object Bookmarks {
         byTrack[b.track] = byTrack[b.track].orEmpty().filter { it.made != b.made }
         if (byTrack[b.track].isNullOrEmpty()) byTrack.remove(b.track)
         val gone = prefs(context).getStringSet("g:$account", emptySet()).orEmpty() + b.made.toString()
-        prefs(context).edit().putStringSet("g:$account", gone).apply()
+        prefs(context).edit().putStringSet("g:$account", gone).commit()
     }
 
     fun setNote(context: Context, account: String, server: MusicServer, b: Bookmark, note: String) = change(context, account, server) {
@@ -47,7 +47,9 @@ object Bookmarks {
     private fun change(context: Context, account: String, server: MusicServer, block: () -> Unit) {
         load(context, account)
         block()
-        prefs(context).edit().putString("l:$account", encode(byTrack)).putBoolean("d:$account", true).apply()
+        val p = prefs(context)
+        // Every change counts up: a sync that read before it must not mark it as sent.
+        p.edit().putString("l:$account", encode(byTrack)).putBoolean("d:$account", true).putLong("v:$account", p.getLong("v:$account", 0) + 1).commit()
         Thread { sync(context, account, server) }.start()
     }
 
@@ -56,6 +58,7 @@ object Bookmarks {
     @Synchronized fun sync(context: Context, account: String, server: MusicServer) {
         val there = runCatching { server.bookmarks() }.getOrNull() ?: return
         val p = prefs(context)
+        val version = p.getLong("v:$account", 0)
         val serverList = there.mapValues { (_, v) -> decodeList(v) }
         val result: Map<String, List<Bookmark>> = if (!p.getBoolean("d:$account", false)) serverList else {
             val gone = p.getStringSet("g:$account", emptySet()).orEmpty()
@@ -66,10 +69,12 @@ object Bookmarks {
             }.filterValues { it.isNotEmpty() }
             .also { merged ->
                 if (!runCatching { server.saveBookmarks(merged.mapValues { (_, v) -> encodeList(v) }) }.getOrDefault(false)) return
-                p.edit().putBoolean("d:$account", false).remove("g:$account").apply()
+                // Changed meanwhile (another tap while this was on its way): stays „to send“, the next sync takes it along.
+                if (p.getLong("v:$account", 0) == version) p.edit().putBoolean("d:$account", false).remove("g:$account").commit()
             }
         }
-        p.edit().putString("l:$account", encode(result)).apply()
+        if (p.getLong("v:$account", 0) != version) return
+        p.edit().putString("l:$account", encode(result)).commit()
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             if (this.account == account) { byTrack.clear(); byTrack.putAll(result) }
         }
