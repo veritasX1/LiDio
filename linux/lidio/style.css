@@ -199,6 +199,8 @@ window.modern .player-capsule .transport button { min-width: 42px; min-height: 4
 
 /* Card eea4ee65: "Musik hinzufügen" in the accent colour, like Music's row. */
 button.add-music { color: @accent_color; font-weight: 600; }
+/* Card 675bbc17: the chapter playing in the book's contents in LiDio's red like „Fortsetzen“ (libadwaita's accent follows the system). */
+.boxed-list label.accent, .boxed-list image.accent, label.accent.caption { color: @lidio_red; }
 /* Card 4521aad4: the title being heard in "Musik hinzufügen" – a pause sign on its cover */
 .sample-sign { color: white; background: alpha(black, 0.45); border-radius: 4px; -gtk-icon-size: 16px; }
 /* Card 437eb092: the value over the volume slider while it moves – red past 100 % (boost) */
