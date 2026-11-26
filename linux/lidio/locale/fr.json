@@ -1929,5 +1929,15 @@
  "{n} Sekunden vor": "Avancer de {n} secondes",
  "{n} Sekunden zurück": "Reculer de {n} secondes",
  "Vorspringen": "Avancer",
- "Zurückspringen": "Reculer"
+ "Zurückspringen": "Reculer",
+ "1 Buch": "1 livre",
+ "Am Ende des Buchs": "À la fin du livre",
+ "Am Ende des Teils": "À la fin de la partie",
+ "Band {n}": "Tome {n}",
+ "Diese Reihe liegt nicht mehr auf dem Server.": "Cette série n’est plus sur le serveur.",
+ "{n} Bücher": "{n} livres",
+ "Reihen": "Séries",
+ "Reihe zeigen": "Afficher la série",
+ "Schlaf-Timer: {when}": "Minuteur de veille : {when}",
+ "{series}, Band {n}": "{series}, tome {n}"
 }

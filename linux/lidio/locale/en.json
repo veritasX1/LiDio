@@ -1929,5 +1929,15 @@
  "{n} Sekunden vor": "Forward {n} Seconds",
  "{n} Sekunden zurück": "Back {n} Seconds",
  "Vorspringen": "Skip Forward",
- "Zurückspringen": "Skip Back"
+ "Zurückspringen": "Skip Back",
+ "1 Buch": "1 Book",
+ "Am Ende des Buchs": "When Book Ends",
+ "Am Ende des Teils": "When Part Ends",
+ "Band {n}": "Book {n}",
+ "Diese Reihe liegt nicht mehr auf dem Server.": "This series is no longer on the server.",
+ "{n} Bücher": "{n} Books",
+ "Reihen": "Series",
+ "Reihe zeigen": "Show Series",
+ "Schlaf-Timer: {when}": "Sleep timer: {when}",
+ "{series}, Band {n}": "{series}, Book {n}"
 }
