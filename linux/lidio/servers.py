@@ -826,7 +826,7 @@ class MediaBrowser:
     def stream_url(self, track):
         # The universal stream: the original file when GStreamer can play it, else the server converts.
         q = urllib.parse.urlencode({"UserId": self.user_id, "DeviceId": self.device, "api_key" if self.kind == "emby" else "ApiKey": self.token,
-                                    "Container": "opus,webm|opus,mp3,aac,m4a|aac,m4a|alac,m4b|aac,flac,webma,webm|webma,wav,ogg",
+                                    "Container": "opus,webm|opus,mp3,aac,m4a|aac,m4a|alac,m4b|aac,mp4|aac,flac,webma,webm|webma,wav,ogg",
                                     "TranscodingContainer": "mp3", "TranscodingProtocol": "http", "AudioCodec": "mp3",
                                     # Michelle 12.11. (gap 4, like Android): the chosen quality – 0 is the original file.
                                     "MaxStreamingBitrate": MAX_KBIT[0] * 1000 if MAX_KBIT[0] else 140000000})

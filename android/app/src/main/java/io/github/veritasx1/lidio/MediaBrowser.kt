@@ -370,7 +370,7 @@ class MediaBrowserServer(override val kind: ServerKind, address: String, private
     /** The "universal" stream: the original file when the phone plays it, else the server converts (e.g. WMA → MP3). */
     override fun streamUrl(track: Track, maxBitrate: Int): String {
         val params = listOf("UserId" to userId, "DeviceId" to deviceId, keyParam to token,
-            "Container" to "mp3,aac,m4a|aac,m4b|aac,flac,alac,m4a|alac,ogg,oga,opus,webm|opus,wav,mka",
+            "Container" to "mp3,aac,m4a|aac,m4b|aac,mp4|aac,flac,alac,m4a|alac,ogg,oga,opus,webm|opus,wav,mka",
             "TranscodingContainer" to "mp3", "TranscodingProtocol" to "http", "AudioCodec" to "mp3",
             "MaxStreamingBitrate" to (if (maxBitrate > 0) maxBitrate * 1000 else 140_000_000))
         return "$base/Audio/${track.id}/universal?" + params.joinToString("&") { (k, v) -> "$k=${Http.encode(v.toString())}" }
