@@ -4,6 +4,7 @@ import io.github.veritasx1.lidio.i18n.tr
 import io.github.veritasx1.lidio.i18n.trn
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -55,6 +56,24 @@ import org.json.JSONObject
  *  word (they stay out of the music's history and downloads), where listening stopped and what was heard – so „Fortsetzen“
  *  works away from home and without the network; the server gets the place too (every device goes on from there). */
 object Spoken {
+    /** Card 5b566a07 (Michelle: the old series line stayed 5.4 s): a series set by hand shows at once, everywhere – the server
+     *  learns it behind; when it says no, the mark goes and the page is as before. id → (series, volume). */
+    val handSeries = androidx.compose.runtime.mutableStateMapOf<String, Pair<String?, Int?>>()
+    private val behind = kotlinx.coroutines.MainScope()
+    fun withHand(show: Show): Show = handSeries[show.id]?.let { (s, v) -> show.copy(series = s, volume = if (s == null) null else v) } ?: show
+    fun setSeries(state: AppState, server: MusicServer, show: Show, name: String?, volume: Int?) {
+        handSeries[show.id] = name to volume
+        behind.launch {
+            val done = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { server.setSeries(show.id, name, volume) }
+            if (done != Saved.Ok) handSeries.remove(show.id)
+            state.notice = when (done) {
+                Saved.Ok -> if (name == null) tr("„{book}“ gehört zu keiner Reihe mehr.", "book" to show.title)
+                    else tr("„{book}“ steht jetzt in der Reihe „{series}“.", "book" to show.title, "series" to name)
+                Saved.NotAllowed -> tr("Reihen kann nur ein Verwalter des Servers ändern.")
+                Saved.Failed -> tr("Die Reihe ließ sich nicht sichern. Ist der Server erreichbar?")
+            }
+        }
+    }
     private fun prefs(context: Context) = context.getSharedPreferences("lidio-gesprochen", Context.MODE_PRIVATE)
 
     /** What the screens show at once: places and heard marks changed on this phone since the last answer. */
@@ -344,13 +363,16 @@ object SpokenDisk : DiskCache<List<Show>> {
         JSONArray(file(context, key).readText()).objects().map { s ->
             Show(s.getString("id"), s.optString("title"), s.optString("author"), s.str("cover"), s.getJSONArray("episodes").objects().map { e ->
                 Episode(Index.decode(e.getJSONObject("track")), e.optBoolean("played"), e.optLong("position"), e.optLong("date", -1L).takeIf { it >= 0 })
-            }, s.str("series"), s.optInt("volume", -1).takeIf { it >= 0 }, s.optBoolean("wanted"))
+            }, s.str("series"), s.optInt("volume", -1).takeIf { it >= 0 }, s.optBoolean("wanted"),
+                // Michelle 26.11.: the blurb and the genres are kept too – reloading showed the page without them for a moment.
+                about = s.str("about"), genres = s.optJSONArray("genres")?.let { g -> (0 until g.length()).map { g.optString(it) } }.orEmpty())
         }
     }.getOrNull()
     override fun write(context: Context, key: String, value: List<Show>) {
         runCatching {
             file(context, key).writeText(JSONArray(value.map { s -> JSONObject().put("id", s.id).put("title", s.title).put("author", s.author)
                 .put("series", s.series).put("volume", s.volume ?: -1).put("wanted", s.wanted)
+                .put("about", s.about).put("genres", JSONArray(s.genres))
                 .put("cover", s.coverId).put("episodes", JSONArray(s.episodes.map { e ->
                     JSONObject().put("track", Index.encode(e.track).put("path", e.track.path)).put("played", e.played)
                         .put("position", e.position).put("date", e.date ?: -1L) })) }).toString())
@@ -360,12 +382,17 @@ object SpokenDisk : DiskCache<List<Show>> {
 
 /** All shows or books of the server's libraries of this kind – shown at once from the last time, the fresh answer follows. */
 @Composable
-private fun rememberShows(state: AppState, server: MusicServer, kind: SpokenKind) =
-    rememberCachedLoad("${state.account?.id}:gesprochen:$kind", server, state.generation, kind, disk = SpokenDisk) {
+private fun rememberShows(state: AppState, server: MusicServer, kind: SpokenKind): Pair<Load<List<Show>>, () -> Unit> {
+    val (load, retry) = rememberCachedLoad("${state.account?.id}:gesprochen:$kind", server, state.generation, kind, disk = SpokenDisk) {
         if (server.kind == ServerKind.Web) throw ServerError(tr("Der eigene Server ist gerade nicht erreichbar."))
         Spoken.flush(state.accounts.context, server)
         server.spokenLibraries().filter { it.kind == kind }.flatMap { server.spoken(it) }
     }
+    // Card 5b566a07: a series set by hand counts at once (reading the map here recomposes when it changes).
+    val hand = Spoken.handSeries.toMap()
+    return if (hand.isEmpty() || load.value == null) load to retry
+        else Load(load.value.map { Spoken.withHand(it) }, load.error, load.loading) to retry
+}
 
 /** The tab „Podcasts“ or „Hörbücher“ (Apple Podcasts, Apple Books): what was begun on top, then the shows or books as tiles,
  *  for podcasts the newest episodes below. */
@@ -694,24 +721,11 @@ private fun SeriesRow(state: AppState, server: MusicServer, name: String, books:
 @Composable
 fun SeriesDialog(state: AppState, server: MusicServer, show: Show, known: List<String>, onClose: () -> Unit) {
     val ink = Ink
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var name by remember { mutableStateOf(show.series ?: "") }
     var volume by remember { mutableStateOf(show.volume?.toString() ?: "") }
-    var busy by remember { mutableStateOf(false) }
-    fun save(newName: String?, newVolume: Int?) {
-        busy = true
-        scope.launch {
-            val done = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { server.setSeries(show.id, newName, newVolume) }
-            busy = false
-            state.notice = when (done) {
-                Saved.Ok -> if (newName == null) tr("„{book}“ gehört zu keiner Reihe mehr.", "book" to show.title)
-                    else tr("„{book}“ steht jetzt in der Reihe „{series}“.", "book" to show.title, "series" to newName)
-                Saved.NotAllowed -> tr("Reihen kann nur ein Verwalter des Servers ändern.")
-                Saved.Failed -> tr("Die Reihe ließ sich nicht sichern. Ist der Server erreichbar?")
-            }
-            if (done == Saved.Ok) { LoadCache.clear(); state.generation++; onClose() }
-        }
-    }
+    val busy = false
+    // Michelle 26.11.: at once – the page shows the new series as the dialog closes; the server follows behind.
+    fun save(newName: String?, newVolume: Int?) { Spoken.setSeries(state, server, show, newName, newVolume); onClose() }
     val ok = name.isNotBlank() && !busy
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
         Column(Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(14.dp)).background(ink.elevated), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -744,7 +758,10 @@ fun SeriesDialog(state: AppState, server: MusicServer, show: Show, known: List<S
 @Composable
 private fun SeriesField(value: String, hint: String, digits: Boolean = false, onChange: (String) -> Unit) {
     val ink = Ink
-    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(ink.grouped).padding(10.dp)) {
+    // Michelle 26.11. (HIG): a field one sees – white (dark: #1C1C1E), rounded, a hairline around it, as iOS's alert fields.
+    Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp))
+        .background(if (ink.dark) androidx.compose.ui.graphics.Color(0xFF1C1C1E) else androidx.compose.ui.graphics.Color.White)
+        .border(0.5.dp, ink.separator, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 9.dp)) {
         if (value.isEmpty()) Label(hint, 17f, color = ink.tertiary)
         androidx.compose.foundation.text.BasicTextField(value, onChange, singleLine = true, textStyle = style(17f, color = ink.label),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(ink.tint),

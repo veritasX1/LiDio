@@ -44,8 +44,16 @@ class SpokenMixin:
         def work():
             shows = [s for lib in server.spoken_libraries() if lib.kind == kind for s in server.spoken(lib)]
             cache[kind] = shows
+            return self._with_hand(shows)
+        return work, self._with_hand(cache.get(kind))
+
+    def _with_hand(self, shows):
+        """Card 5b566a07 (Michelle: the old series line stayed 5.4 s): a series set by hand counts at once; the server follows."""
+        hand = getattr(self, "_hand_series", None)
+        if not hand or shows is None:
             return shows
-        return work, cache.get(kind)
+        import dataclasses
+        return [dataclasses.replace(s, series=hand[s.id][0], volume=hand[s.id][1] if hand[s.id][0] else None) if s.id in hand else s for s in shows]
 
     def spoken_page(self, kind):
         from .window import run, label
@@ -267,19 +275,25 @@ class SpokenMixin:
             new = name.get_text().strip() if response == "save" else None
             vol = int(volume.get_value()) or None if new else None
 
+            # At once (Michelle 26.11.): the page shows the new series from what is kept here; the server learns it behind.
+            if getattr(self, "_hand_series", None) is None:
+                self._hand_series = {}
+            self._hand_series[show.id] = (new, vol)
+
+            def again():
+                # the book page anew from what is kept – only the top page, the way back stays
+                self.nav.pop(); self.push(self.show_spoken(show.id, show.title, "books"))
+            again()
+
             def done(result):
                 if result == "ok":
                     self.toast(_("„{book}“ steht jetzt in der Reihe „{series}“.", book=show.title, series=new) if new
                                else _("„{book}“ gehört zu keiner Reihe mehr.", book=show.title))
-                    if getattr(self, "_spoken_cache", None) is not None:
-                        self._spoken_cache.pop("books", None)
-                    # the book page anew (its series line, the series list) – only the top page, the way back stays
-                    self.nav.pop(); self.push(self.show_spoken(show.id, show.title, "books"))
-                elif result == "not allowed":
-                    self.toast(_("Reihen kann nur ein Verwalter des Servers ändern."))
-                else:
-                    self.toast(_("Die Reihe ließ sich nicht sichern. Ist der Server erreichbar?"))
-            run(lambda: self.server.set_series(show.id, new, vol), done, lambda m: self.toast(m))
+                    return
+                self._hand_series.pop(show.id, None); again()
+                self.toast(_("Reihen kann nur ein Verwalter des Servers ändern.") if result == "not allowed"
+                           else _("Die Reihe ließ sich nicht sichern. Ist der Server erreichbar?"))
+            run(lambda: self.server.set_series(show.id, new, vol), done, lambda m: (self._hand_series.pop(show.id, None), again(), self.toast(m)))
         dlg.connect("response", answered)
         dlg.present(self)
 

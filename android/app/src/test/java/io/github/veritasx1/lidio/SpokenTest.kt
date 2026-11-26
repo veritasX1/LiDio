@@ -47,6 +47,7 @@ class SpokenTest {
     fun clean() {
         context.getSharedPreferences("konten", 0).edit().clear().commit()
         context.getSharedPreferences("lidio-gesprochen", 0).edit().clear().commit()
+        Spoken.handSeries.clear()
         context.getSharedPreferences("lidio-gesprochen-offen", 0).edit().clear().commit()
         context.getSharedPreferences("lidio-lesezeichen", 0).edit().clear().commit()
         Bookmarks.byTrack.clear(); Bookmarks.load(context, "-"); Spoken.wanted.clear()
@@ -200,6 +201,8 @@ class SpokenTest {
         compose.onNodeWithContentDescription("Band").performTextReplacement("1")
         shot("5b566a07-reihe-bearbeiten")
         compose.onNodeWithText("Sichern").performClick()
+        // Michelle 26.11.: at once – the page says „Odyssee, Band 1“ as the dialog closes, before any reload.
+        compose.waitUntil(3000) { compose.onAllNodesWithText("Odyssee, Band 1").fetchSemanticsNodes().isNotEmpty() }
         compose.waitUntil(3000) { server.seriesSet.isNotEmpty() }
         assertEquals(Triple("b1", "Odyssee", 1), server.seriesSet.single())
         compose.waitUntil(3000) { state.notice != null }
@@ -215,6 +218,15 @@ class SpokenTest {
         compose.waitUntil(3000) { state.notice != null }
         assertEquals("Reihen kann nur ein Verwalter des Servers ändern.", state.notice)
         assertEquals("Testreihe", server.seriesSet.single().second)
+        assertTrue(Spoken.handSeries.isEmpty())                                      // refused: taken back
+    }
+
+    @Test fun theKeptListHasBlurbAndGenres() {
+        // Michelle 26.11.: reloading showed the page without its blurb – the list kept on the phone has it (and the genres).
+        val show = Show("b9", "Buch", "A", about = "Ein Klappentext.", genres = listOf("Fantasy"))
+        SpokenDisk.write(context, "test:gesprochen", listOf(show))
+        val back = SpokenDisk.read(context, "test:gesprochen")!!.single()
+        assertEquals("Ein Klappentext." to listOf("Fantasy"), back.about to back.genres)
     }
 
     @Test fun authorIsTheFolderAbove() {
