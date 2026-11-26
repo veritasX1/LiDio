@@ -187,7 +187,10 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, Adw.ApplicationWindow):
         # Card c16e4957: the sleep timer (moon) beside the speed, only for spoken word.
         from .spokenui import SleepButton
         self.sleep_btn = SleepButton(app.sleep); self.sleep_btn.set_visible(False)
-        for b in (self.shuffle_btn, self.prev_btn, self.play_btn, self.next_btn, self.speed_slot, self.sleep_btn, self.repeat_btn):   # speed after next: no gap in the middle
+        # Card 02e36a5c: the chapters (Apple Books) beside the moon – the file's own or a part every 15 minutes.
+        from .spokenui import ChapterButton
+        self.chapter_btn = ChapterButton(self.player)
+        for b in (self.shuffle_btn, self.prev_btn, self.play_btn, self.next_btn, self.speed_slot, self.sleep_btn, self.chapter_btn, self.repeat_btn):   # speed after next: no gap in the middle
             transport.append(b)
         # Card fb44cb2d: the pages have no header bar of their own (the toolbar is the player), so Adw's back button never
         # showed and an album was a dead end. Like the ‹ in Music on the Mac: a back button at the very left of the toolbar,
@@ -2564,6 +2567,7 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, Adw.ApplicationWindow):
             back, ahead = jump_look(self.player)
             show_jump(self.prev_btn, back); show_jump(self.next_btn, ahead)
             self.sleep_btn.set_visible(self.player.spoken()); self.sleep_btn.refresh()
+            self.chapter_btn.refresh()
             if what == "spoken":
                 return
         t = self.player.current
@@ -2689,6 +2693,8 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, Adw.ApplicationWindow):
         p = self.player
         if self.now and self.top.get_visible_child_name() == "now":
             self.now.tick()
+            self.now.chapter_btn.tick()
+        self.chapter_btn.tick()
         if p.current:
             pos, length = p.position(), p.length()
             if not getattr(self, "_dragging", False):

@@ -92,6 +92,10 @@ image.missing-x { color: #ff3b30; }
 .now-playing scale slider { opacity: 0; min-width: 10px; min-height: 10px; margin: -3px; }   /* Michelle 12.11.: Adwaita's -8px margin left GTK a min width of -6 */
 .now-playing scale:hover slider { opacity: 1; background: white; }
 .now-playing image { color: white; }
+/* Card 02e36a5c: a popover opened from Now Playing (chapters, speed, sleep timer) is a light/dark card of its own – the white
+   above made its text invisible on it. */
+.now-playing popover label, .now-playing popover image { color: @popover_fg_color; }
+.now-playing popover label.accent { color: @accent_color; }
 .np-button { min-width: 44px; min-height: 44px; }
 .np-button image { opacity: 0.85; }   /* sizes set in nowplaying.py (28 px, play 44) */
 .np-button.np-on image { opacity: 1; color: white; }

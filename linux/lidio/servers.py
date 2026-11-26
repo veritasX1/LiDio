@@ -702,6 +702,11 @@ class MediaBrowser:
             shows.append(S.Show(fid, title, author, cover, S.order(library.kind, eps)))
         return sorted(shows, key=(lambda s: -s.newest) if library.kind == "podcasts" else (lambda s: s.title.lower()))
 
+    def chapters(self, track):
+        """Card 02e36a5c: the chapters the file brings (m4b), as (name, start in seconds) – Emby/Jellyfin read them themselves."""
+        j = self._get(f"/Users/{self.user_id}/Items/{track.id}", Fields="Chapters")
+        return [(c.get("Name") or "", (c.get("StartPositionTicks") or 0) / 10_000_000) for c in j.get("Chapters") or []]
+
     def set_played(self, track, played):
         url = f"{self.base}/Users/{self.user_id}/PlayedItems/{track.id}"
         _request(url, self._auth(), {} if played else None, method="POST" if played else "DELETE")

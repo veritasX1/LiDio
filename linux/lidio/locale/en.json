@@ -1902,5 +1902,9 @@
  "„{name}“ abmelden?": "Sign out of “{name}”?",
  "Das ist dein einziger eigener Server. Danach spielt LiDio nur noch aus dem Netz – deine Mediathek, Playlists, Podcasts und Hörbücher sind weg, bis du den Server mit Benutzername und Passwort wieder hinzufügst.": "This is your only own server. Afterwards LiDio plays only from the internet – your library, playlists, podcasts and audiobooks are gone until you add the server again with user name and password.",
  "Du kannst ihn jederzeit mit Benutzername und Passwort wieder hinzufügen.": "You can add it again at any time with user name and password.",
- "Abmelden": "Sign Out"
+ "Abmelden": "Sign Out",
+ "Kapitel": "Chapters",
+ "Teil {n}": "Part {n}",
+ "Kapitel: {name}": "Chapter: {name}",
+ "Keine Kapitel": "No Chapters"
 }

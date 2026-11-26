@@ -521,13 +521,36 @@ def step(i=0):
     elif s == "artist:first":
         a = w.server.artists()[0]
         w.push(w.artist_page(a.id))
-    elif s == "spoken":
+    elif s == "spoken" or s.startswith("spoken:"):
         # Card c16e4957: the playing title counts as a podcast episode (⟲15 / 15⟳, speed, sleep timer).
         if app.player.current is None:      # no sound here (play:first does not start without audio) – the queue alone
-            app.player.play(w.server, w.server.tracks()[:2]); app.player.pause()
+            ts = w.server.tracks()
+            if arg == "long":       # Card 02e36a5c: the longest title (a file without chapters → 15-min parts)
+                ts = sorted(ts, key=lambda t: -(t.duration or 0))
+            app.player.play(w.server, ts[:2]); app.player.pause()
         app.spoken.mark([app.player.current]); app.player._changed("state")
     elif s.startswith("sleep:"):
         app.sleep.at_end() if arg == "end" else app.sleep.minutes(int(arg))
+    elif s == "chapters":
+        # Card 02e36a5c: the chapter list of Now Playing (or the bar) opened.
+        b = w.now.chapter_btn if (w.now and w.top.get_visible_child_name() == "now") else w.chapter_btn
+        b.popup()
+        globals()["_pop"] = b.pop
+    elif s.startswith("popshot:"):
+        # The open popover is a surface of its own – not in the window's picture; drawn alone (its child, on the card colour).
+        pop = globals().get("_pop")
+        kid = pop.get_child() if pop else None
+        if kid is not None and kid.get_width() > 0:
+            pt = Gtk.WidgetPaintable.new(kid); snap = Gtk.Snapshot()
+            wd, ht = kid.get_width(), kid.get_height()
+            from gi.repository import Gdk
+            rgba = Gdk.RGBA(); from gi.repository import Adw; rgba.parse("#383838" if Adw.StyleManager.get_default().get_dark() else "#ffffff")
+            snap.append_color(rgba, Graphene.Rect().init(0, 0, wd, ht)); pt.snapshot(snap, wd, ht)
+            node = snap.to_node(); r = app.window.get_renderer()
+            tex = r.render_texture(node, Graphene.Rect().init(0, 0, wd, ht)); tex.save_to_png(os.path.join(out, arg + ".png"))
+            print("Bild:", arg, flush=True)
+    elif s.startswith("seek:"):
+        app.player.seek(float(arg))
     elif s == "quit":
         app.player.stop(); app.quit(); return False
     else:

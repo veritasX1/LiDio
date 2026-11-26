@@ -355,3 +355,82 @@ class SpeedButton(Gtk.MenuButton):
         said = _("Geschwindigkeit: {v}", v=rate_text(r))
         self.update_property([Gtk.AccessibleProperty.LABEL], [said])
         (self.add_css_class if r != 1.0 else self.remove_css_class)("np-on")
+
+
+class ChapterButton(Gtk.MenuButton):
+    """Card 02e36a5c (Apple Books „Kapitel“): the list of the episode's or book's chapters – the file's own, else a part every
+    15 minutes; the one playing is marked, a click jumps there (the speed stays). Only for spoken word, only with chapters."""
+
+    def __init__(self, player, css=("flat",), size=16):
+        super().__init__(css_classes=list(css), valign=Gtk.Align.CENTER, visible=False)
+        self.player = player
+        self.set_child(Gtk.Image(icon_name="view-list-ordered-symbolic", pixel_size=size))   # numbered – the queue has the bullets
+        self.pop = Gtk.Popover()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=6, margin_bottom=6, margin_start=6, margin_end=6)
+        box.append(Gtk.Label(label=_("Kapitel"), css_classes=["dim", "caption"], margin_bottom=4))
+        self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True, max_content_height=420,
+                                         min_content_width=300)
+        self.rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.scroll.set_child(self.rows)
+        box.append(self.scroll)
+        self.pop.set_child(box); self.set_popover(self.pop)
+        self.pop.connect("show", lambda *_a: self._mark(scroll=True))
+        self.chapters, self.buttons, self._for = [], [], None
+        S.CHAPTERS.listeners.append(lambda _id: self.refresh())
+        self.refresh()
+
+    def refresh(self):
+        """A new title (or its chapters arrived): the list anew; else only the mark."""
+        p, t = self.player, self.player.current
+        if t is None or not p.spoken():
+            self.set_visible(False); self._for = None; return
+        real = S.CHAPTERS.of(getattr(p, "server", None), t)
+        key = (t.id, real is None)
+        if key != self._for:
+            self._for = key
+            self.chapters = S.chapter_list(real or [], p.length() or t.duration)
+            child = self.rows.get_first_child()
+            while child:
+                nxt = child.get_next_sibling(); self.rows.remove(child); child = nxt
+            self.buttons = []
+            for c in self.chapters:
+                b = Gtk.Button(css_classes=["flat"]); r = Gtk.Box(spacing=8)
+                mark = Gtk.Image(icon_name="object-select-symbolic", opacity=0)
+                name = Gtk.Label(label=c.title, xalign=0, hexpand=True, ellipsize=3, width_chars=22, max_width_chars=34)
+                r.append(mark); r.append(name); r.append(Gtk.Label(label=S.clock(c.start), css_classes=["dim", "numeric"]))
+                b.set_child(r)
+                b.connect("clicked", lambda _b, c=c: (self.player.seek(c.start), self.pop.popdown(), GLib.timeout_add(300, self._later)))
+                self.rows.append(b); self.buttons.append((b, mark, name))
+        self.set_visible(bool(self.chapters))
+        self._mark()
+
+    def _later(self):
+        self._mark(); return False
+
+    def tick(self):
+        """Twice a second from the window: the mark follows the playing (only when the chapter changed)."""
+        if self.chapters and self.get_visible():
+            at = S.chapter_at(self.chapters, self.player.position())
+            if at != getattr(self, "_at", None):
+                self._at = at; self._mark()
+
+    def _mark(self, scroll=False):
+        if not self.chapters:
+            return
+        at = S.chapter_at(self.chapters, self.player.position())
+        for i, (b, mark, name) in enumerate(self.buttons):
+            on = i == at
+            mark.set_opacity(1 if on else 0)
+            (name.add_css_class if on else name.remove_css_class)("accent")
+        said = _("Kapitel: {name}", name=self.chapters[at].title) if at >= 0 else _("Kapitel")
+        self.set_tooltip_text(said); self.update_property([Gtk.AccessibleProperty.LABEL], [said])
+        if scroll and at >= 0:
+            b = self.buttons[at][0]
+
+            def place():
+                ok, rect = b.compute_bounds(self.rows)
+                if ok:
+                    adj = self.scroll.get_vadjustment()
+                    adj.set_value(max(0, rect.get_y() - adj.get_page_size() / 2 + rect.get_height() / 2))
+                return False
+            GLib.idle_add(place)

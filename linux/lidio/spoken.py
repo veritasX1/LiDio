@@ -257,6 +257,88 @@ def skip_to(position, length, delta):
     return min(max(0.0, position + delta), end)
 
 
+# ---- Card 02e36a5c (Olaf 26.11.: long single files): chapters like Apple Books ----
+
+PART = 15 * 60      # seconds: the made-up parts of a file without chapters
+
+
+@dataclass
+class Chapter:
+    title: str
+    start: float        # seconds
+
+
+def chapter_list(real, length):
+    """The file's own chapters when it has at least two (by start, an empty name → „Kapitel n“), else a part every 15 minutes
+    („Teil n“ at 0:00, 15:00 …) – none for a file shorter than that."""
+    from .i18n import _
+    real = sorted(real or [], key=lambda c: c[1])
+    if len(real) >= 2:
+        return [Chapter(name.strip() or _("Kapitel {n}", n=i + 1), max(0.0, float(start))) for i, (name, start) in enumerate(real)]
+    if not length or length <= PART:
+        return []
+    return [Chapter(_("Teil {n}", n=i + 1), float(i * PART)) for i in range(int((length - 1) // PART) + 1)]
+
+
+def chapter_at(chapters, position):
+    """The index of the chapter playing at this place (-1 without chapters)."""
+    at = -1
+    for i, c in enumerate(chapters):
+        if c.start <= position + 0.5:
+            at = i
+        else:
+            break
+    return at
+
+
+def clock(seconds):
+    """1:02:03 or 15:00."""
+    seconds = int(max(0, seconds))
+    h, m, s = seconds // 3600, seconds // 60 % 60, seconds % 60
+    return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+
+
+class Chapters:
+    """What the server says about a title's chapters – asked once per title, in the background (Emby is spared)."""
+
+    def __init__(self, run=None, later=None):
+        self.known, self.asking = {}, set()
+        self.run = run or (lambda f: threading.Thread(target=f, daemon=True).start())
+        self.later = later or GLib.idle_add
+        self.listeners = []
+
+    def of(self, server, track):
+        """The server's chapters as (name, start) – None while still asked."""
+        if track is None:
+            return []
+        if track.id in self.known:
+            return self.known[track.id]
+        ask = getattr(server, "chapters", None)
+        if ask is None:
+            self.known[track.id] = []
+            return []
+        if track.id not in self.asking:
+            self.asking.add(track.id)
+
+            def fetch():
+                try:
+                    got = ask(track)
+                except Exception:       # noqa: BLE001 – no chapters then (the 15-min parts stand in)
+                    got = []
+
+                def done():
+                    self.asking.discard(track.id); self.known[track.id] = got
+                    for f in list(self.listeners):
+                        f(track.id)
+                    return False
+                self.later(done)
+            self.run(fetch)
+        return None
+
+
+CHAPTERS = Chapters()
+
+
 class SleepTimer:
     """Apple Podcasts' sleep timer: pauses after some minutes, or at the end of the episode (the player stops there instead
     of going on)."""

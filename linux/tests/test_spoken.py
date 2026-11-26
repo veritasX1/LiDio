@@ -215,5 +215,63 @@ class FifteenSeconds(unittest.TestCase):
             self.assertEqual(160, server.places["f1"]); self.assertIn("f1", server.heard)
 
 
+
+class Chapters(unittest.TestCase):
+    """Card 02e36a5c (Olaf 26.11.): chapters like Apple Books – the file's own, else a part every 15 minutes."""
+
+    def test_real_chapters_sorted_and_named(self):
+        got = S.chapter_list([("Prolog", 0), ("", 1800.0), ("Opening credit", 0.0)], 7200)
+        # Two at 0 keep their order of the sort; the empty name becomes „Kapitel n“.
+        self.assertEqual(["Prolog", "Opening credit", "Kapitel 3"], [c.title for c in got])
+        self.assertEqual([0.0, 0.0, 1800.0], [c.start for c in got])
+
+    def test_parts_every_fifteen_minutes(self):
+        got = S.chapter_list([], 47 * 60)
+        self.assertEqual(["Teil 1", "Teil 2", "Teil 3", "Teil 4"], [c.title for c in got])
+        self.assertEqual([0, 900, 1800, 2700], [int(c.start) for c in got])
+        # One chapter only (a whole MP3 as one) counts as none.
+        self.assertEqual(4, len(S.chapter_list([("Alles", 0)], 47 * 60)))
+        self.assertEqual(3, len(S.chapter_list([], 30 * 60 + 1)))   # 0, 15:00, 30:00 – as on Android (start < length)
+
+    def test_short_or_unknown_without_chapters(self):
+        self.assertEqual([], S.chapter_list([], 14 * 60))
+        self.assertEqual([], S.chapter_list([], 15 * 60))
+        self.assertEqual([], S.chapter_list(None, 0))
+
+    def test_chapter_at_position(self):
+        got = S.chapter_list([], 47 * 60)
+        self.assertEqual(0, S.chapter_at(got, 0))
+        self.assertEqual(0, S.chapter_at(got, 899))
+        self.assertEqual(1, S.chapter_at(got, 900))
+        self.assertEqual(3, S.chapter_at(got, 46 * 60))
+        self.assertEqual(-1, S.chapter_at([], 100))
+        self.assertEqual("15:00", S.clock(900)); self.assertEqual("1:02:03", S.clock(3723))
+
+    def test_server_asked_once_per_title(self):
+        asked = []
+
+        class Server:
+            def chapters(self, track):
+                asked.append(track.id); return [("A", 0), ("B", 60)]
+        later = []
+        c = S.Chapters(run=lambda f: f(), later=lambda f: later.append(f))
+        t = Track("x1", "Buch", "A", "B")
+        self.assertIsNone(c.of(Server(), t))       # being asked
+        self.assertIsNone(c.of(Server(), t))       # not asked twice meanwhile
+        later.pop(0)()
+        self.assertEqual([("A", 0), ("B", 60)], c.of(Server(), t))
+        self.assertEqual(["x1"], asked)
+        # A server without chapters (Navidrome, folders): none, no question.
+        self.assertEqual([], S.Chapters().of(object(), Track("x2", "T", "A", "B")))
+
+    def test_emby_reads_chapters(self):
+        mb = MediaBrowser("emby", "http://test", "u1", "token", "dev")
+        with mock.patch.object(servers, "_request", return_value={"Chapters": [{"Name": "Prologue", "StartPositionTicks": 0},
+                                                                           {"Name": "One", "StartPositionTicks": 6_000_000_000}]}) as r:
+            got = mb.chapters(Track("b1", "Buch", "A", "B"))
+        self.assertEqual([("Prologue", 0.0), ("One", 600.0)], got)
+        self.assertIn("/Users/u1/Items/b1", r.call_args[0][0]); self.assertIn("Fields=Chapters", r.call_args[0][0])
+
+
 if __name__ == "__main__":
     unittest.main()

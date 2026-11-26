@@ -1902,5 +1902,9 @@
  "„{name}“ abmelden?": "Se déconnecter de « {name} » ?",
  "Das ist dein einziger eigener Server. Danach spielt LiDio nur noch aus dem Netz – deine Mediathek, Playlists, Podcasts und Hörbücher sind weg, bis du den Server mit Benutzername und Passwort wieder hinzufügst.": "C’est votre seul serveur personnel. Ensuite, LiDio ne jouera plus que depuis Internet – votre bibliothèque, vos playlists, podcasts et livres audio disparaissent jusqu’à ce que vous ajoutiez à nouveau le serveur avec votre nom d’utilisateur et votre mot de passe.",
  "Du kannst ihn jederzeit mit Benutzername und Passwort wieder hinzufügen.": "Vous pouvez le rajouter à tout moment avec votre nom d’utilisateur et votre mot de passe.",
- "Abmelden": "Se déconnecter"
+ "Abmelden": "Se déconnecter",
+ "Kapitel": "Chapitres",
+ "Teil {n}": "Partie {n}",
+ "Kapitel: {name}": "Chapitre : {name}",
+ "Keine Kapitel": "Aucun chapitre"
 }
