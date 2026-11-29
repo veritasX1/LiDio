@@ -60,8 +60,9 @@ class MainActivity : ComponentActivity() {
     private fun handle(intent: android.content.Intent?) {
         // Card 0c46e9ed: another app (LiCut) picks a song – tapping a title returns it as a file, nothing plays
         if (intent?.action == android.content.Intent.ACTION_GET_CONTENT) {
-            state.notice = tr("Titel antippen, um ihn einzufügen")
+            android.util.Log.i("LiDio", "Auswahlmodus für ${callingPackage ?: "eine App"} (GET_CONTENT)")
             Picking.choose = { server, track ->
+                android.util.Log.i("LiDio", "Auswahl: ${track.artist} – ${track.title}")
                 kotlinx.coroutines.MainScope().launch {
                     val file = Picking.file(this@MainActivity, state, server, track) ?: return@launch
                     val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, packageName + ".teilen", file)

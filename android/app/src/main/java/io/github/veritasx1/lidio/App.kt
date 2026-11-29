@@ -561,6 +561,17 @@ fun LiDioApp(state: AppState) {
         state.tour?.let { i ->
             TourOverlay(i, anchors, onNext = { state.tour = if (i < Tour.steps().lastIndex) i + 1 else null }, onSkip = { state.tour = null })
         }
+        // Card 0c46e9ed: picking for another app – a lasting bar, a tap on a title hands it back instead of playing
+        if (Picking.aktiv) {
+            val act = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+            Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(start = 12.dp, end = 12.dp, bottom = 96.dp).clip(RoundedCornerShape(16.dp)).background(ink.tint)
+                .padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Label(tr("Titel antippen, um ihn einzufügen"), 15f, 600, androidx.compose.ui.graphics.Color.White, Modifier.weight(1f))
+                Label(tr("Abbrechen"), 15f, 600, androidx.compose.ui.graphics.Color.White,
+                    Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) { Picking.choose = null; act?.finish() }.padding(start = 12.dp))
+            }
+        }
         (playback.error ?: state.notice)?.let { text ->
             Box(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 8.dp, start = 16.dp, end = 16.dp)
                 .clip(RoundedCornerShape(14.dp)).background(ink.elevated).clickable { playback.error = null; state.notice = null }.padding(horizontal = 16.dp, vertical = 12.dp)) {

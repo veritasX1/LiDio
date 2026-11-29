@@ -231,7 +231,10 @@ fun TrackInfo(state: AppState, server: MusicServer, track: Track, onClose: () ->
 
 /** Picking mode (ACTION_GET_CONTENT from another app, card 0c46e9ed): a tapped title is handed back instead of played. */
 object Picking {
+    /** Shown as a lasting bar (Michelle: a 3-s notice was missed, the start page looked like normal LiDio). */
+    var aktiv by androidx.compose.runtime.mutableStateOf(false)
     var choose: ((MusicServer, Track) -> Unit)? = null
+        set(v) { field = v; aktiv = v != null }
 
     /** The title as a file in the cache for the calling app; null when it cannot be fetched (the notice says so). */
     suspend fun file(context: Context, state: AppState, server: MusicServer, track: Track): java.io.File? {
