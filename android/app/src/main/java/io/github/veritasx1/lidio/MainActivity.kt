@@ -61,6 +61,8 @@ class MainActivity : ComponentActivity() {
         // Card 0c46e9ed: another app (LiCut) picks a song – tapping a title returns it as a file, nothing plays
         if (intent?.action == android.content.Intent.ACTION_GET_CONTENT) {
             android.util.Log.i("LiDio", "Auswahlmodus für ${callingPackage ?: "eine App"} (GET_CONTENT)")
+            // Michelle: gleich die Suche mit Feld statt der Startseite mit Alben (spart 2 Tipps)
+            state.nowPlaying = false; state.tab = Tab.Search; state.stacks[Tab.Search] = emptyList()
             Picking.choose = { server, track ->
                 android.util.Log.i("LiDio", "Auswahl: ${track.artist} – ${track.title}")
                 kotlinx.coroutines.MainScope().launch {
