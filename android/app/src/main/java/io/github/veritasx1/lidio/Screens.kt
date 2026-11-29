@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -1481,6 +1482,7 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     // whole page (all its loads and the list) because the page itself read it here. The page follows the text through a flow
     // and asks with it 300 ms after the last letter; whether the field is empty is a derived state that changes rarely.
     val queryState = remember { mutableStateOf(state.searchFor ?: state.searchQuery) }
+    val suchFokus = remember { androidx.compose.ui.focus.FocusRequester() }
     var query by queryState
     var asked by remember { mutableStateOf(queryState.value.trim()) }
     val queryEmpty by remember { androidx.compose.runtime.derivedStateOf { queryState.value.isEmpty() } }
@@ -1641,7 +1643,9 @@ fun SearchScreen(state: AppState, server: MusicServer) {
                     BasicTextField(query, { query = it }, singleLine = true, textStyle = style(17f, color = ink.label), cursorBrush = SolidColor(ink.tint),
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { asked = query.trim(); keep(asked); keyboard?.hide() }),
-                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("Suchbegriff") })
+                        modifier = Modifier.fillMaxWidth().focusRequester(suchFokus).semantics { contentDescription = tr("Suchbegriff") })
+                    // Card 0c46e9ed (Michelle): picking for another app – the keyboard opens at once
+                    if (Picking.aktiv) LaunchedEffect(Unit) { delay(250); runCatching { suchFokus.requestFocus() }; keyboard?.show() }
                 }
                 if (query.isNotEmpty()) Box(Modifier.clickable(role = Role.Button, onClickLabel = tr("Löschen")) { query = "" }) { SymbolIcon(Symbol.Close, ink.secondary, 16.dp) }
             }
