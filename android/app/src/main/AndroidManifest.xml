@@ -79,6 +79,13 @@
                 <!-- Card ad6de1a3: Spotify's answer after signing in (PKCE, redirect lidio://spotify). -->
                 <data android:scheme="lidio" android:host="spotify" />
             </intent-filter>
+            <!-- Card 0c46e9ed: LiCut (or another app) picks a song from LiDio – tapping a title hands its file back. -->
+            <intent-filter>
+                <action android:name="android.intent.action.GET_CONTENT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.OPENABLE" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
         </activity>
         <service
             android:name=".PlaybackService"

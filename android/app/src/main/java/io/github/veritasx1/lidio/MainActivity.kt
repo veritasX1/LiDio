@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private lateinit var playback: Playback
@@ -57,6 +58,21 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handle(intent: android.content.Intent?) {
+        // Card 0c46e9ed: another app (LiCut) picks a song – tapping a title returns it as a file, nothing plays
+        if (intent?.action == android.content.Intent.ACTION_GET_CONTENT) {
+            state.notice = tr("Titel antippen, um ihn einzufügen")
+            Picking.choose = { server, track ->
+                kotlinx.coroutines.MainScope().launch {
+                    val file = Picking.file(this@MainActivity, state, server, track) ?: return@launch
+                    val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, packageName + ".teilen", file)
+                    setResult(RESULT_OK, android.content.Intent().setDataAndType(uri, if (file.extension == "mp3") "audio/mpeg" else "audio/*")
+                        .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                    Picking.choose = null
+                    finish()
+                }
+            }
+            return
+        }
         // Card ad6de1a3: back from signing in at Spotify – the code is exchanged in the background.
         intent?.data?.takeIf { SpotifyLogin.isAnswer(it) }?.let { uri ->
             Thread {
@@ -90,6 +106,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (intent?.action == android.content.Intent.ACTION_GET_CONTENT) Picking.choose = null
         runCatching { unregisterReceiver(cdUsb) }
         playback.release()
         super.onDestroy()

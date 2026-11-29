@@ -227,3 +227,20 @@ fun TrackInfo(state: AppState, server: MusicServer, track: Track, onClose: () ->
         Spacer(Modifier.height(8.dp))
     }
 }
+
+
+/** Picking mode (ACTION_GET_CONTENT from another app, card 0c46e9ed): a tapped title is handed back instead of played. */
+object Picking {
+    var choose: ((MusicServer, Track) -> Unit)? = null
+
+    /** The title as a file in the cache for the calling app; null when it cannot be fetched (the notice says so). */
+    suspend fun file(context: Context, state: AppState, server: MusicServer, track: Track): java.io.File? {
+        val name = "${track.artist} - ${track.title}".replace(Regex("""[\\/:*?"<>|]+"""), "_").trim().take(120)
+        val dir = java.io.File(context.cacheDir, "teilen").apply { mkdirs(); listFiles()?.filter { it.isFile }?.forEach { it.delete() } }
+        state.notice = tr("Wird vorbereitet …")
+        val f = titleFile(context, state, server, track, dir, name)
+        if (f == null || f.length() == 0L) { state.notice = tr("Die Datei ließ sich nicht holen."); return null }
+        state.notice = null
+        return f
+    }
+}

@@ -552,6 +552,8 @@ class Playback(private val context: Context) {
 
     /** at: where the first title starts (ms) – card b9812a3d, an episode goes on where it stopped. */
     fun play(server: MusicServer, all: List<Track>, start: Int = 0, shuffled: Boolean = false, at: Long = 0L) {
+        // Another app picks a title (card 0c46e9ed): hand the tapped one back, play nothing
+        Picking.choose?.let { choose -> all.getOrNull(if (shuffled) 0 else start)?.let { choose(server, it) }; return }
         started++
         beforeFirstPlay?.invoke(); beforeFirstPlay = null
         val c = controller ?: return
