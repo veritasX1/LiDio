@@ -65,7 +65,7 @@ object Radio {
     private val FALLBACK = listOf("de1.api.radio-browser.info", "de2.api.radio-browser.info", "fi1.api.radio-browser.info")
     @Volatile private var mirrors: List<String>? = null
     @Volatile var userAgent = "LiDio"
-        private set
+        internal set
 
     /** How old a kept list may be before it is fetched anew behind the shown one. */
     private const val FRESH_MS = 24 * 3600_000L
