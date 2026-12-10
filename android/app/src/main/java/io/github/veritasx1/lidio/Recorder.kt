@@ -42,6 +42,8 @@ class Recording(val stationId: String, val station: String, val url: String, var
     @Volatile var size = 0L
     @Volatile var done = false
     internal val stop = AtomicBoolean(false)
+    /** Stopped by the listener (not by its planned end or a lost station). */
+    @Volatile var byHand = false
     fun seconds() = ((System.currentTimeMillis() - started) / 1000).toInt()
     fun sidecar(): File = File(file.parentFile, file.nameWithoutExtension + ".titel.json")
     fun saveTitles() = runCatching {
@@ -217,7 +219,30 @@ object RadioRecorder {
         Thread({ run(app, rec, s.codec, s.hls) }, "Aufnahme ${s.name}").start()
     }
 
-    fun stop(stationId: String) { running[stationId]?.stop?.set(true) }
+    fun stop(stationId: String) { running[stationId]?.let { it.byHand = true; it.stop.set(true) } }
+
+    /** Card 37c2cccc: a planned recording that ended early (the station was gone for three minutes) – what to tell, or null. */
+    fun failure(rec: Recording, now: Long = System.currentTimeMillis()): Pair<String, String>? {
+        if (rec.endsAt <= 0 || rec.byHand || now >= rec.endsAt - 30_000) return null
+        val show = rec.file.nameWithoutExtension.substringAfter(" - ", rec.station).substringBefore(" (")
+        val minutes = ((now - rec.started) / 60_000).toInt()
+        return if (rec.size <= 0 && rec.snippets.isEmpty())
+            tr("Aufnahme „{show}“ fehlgeschlagen", "show" to show) to tr("{station} war nicht erreichbar.", "station" to rec.station)
+        else tr("Aufnahme „{show}“ unvollständig", "show" to show) to
+            tr("{station} war nicht mehr erreichbar – gespeichert sind die ersten {min} Min.", "station" to rec.station, "min" to minutes)
+    }
+
+    private fun tellFailure(context: Context, title: String, text: String) {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(FAILED) == null)
+            manager.createNotificationChannel(NotificationChannel(FAILED, tr("Fehlgeschlagene Aufnahmen"), NotificationManager.IMPORTANCE_DEFAULT))
+        val open = PendingIntent.getActivity(context, 1, context.packageManager.getLaunchIntentForPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE)
+        val n = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, FAILED) else Notification.Builder(context))
+            .setSmallIcon(R.drawable.media3_notification_small_icon).setAutoCancel(true).setContentIntent(open)
+            .setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).build()
+        runCatching { manager.notify(("fehler" + title).hashCode(), n) }
+    }
+    private const val FAILED = "aufnahme-fehler"
 
     /** Where songs cut one by one go (set at start; tests set it themselves). */
     @Volatile internal var snippetRoot: File? = null
@@ -272,8 +297,10 @@ object RadioRecorder {
                 if (rec.file.renameTo(final)) rec.file = final
                 rec.saveTitles()
             } else rec.file.delete()
+            val failed = failure(rec)
             rec.done = true
             running.remove(rec.stationId)
+            if (failed != null) context?.let { runCatching { tellFailure(it, failed.first, failed.second) } }
             revision.intValue++
             if (running.isEmpty()) context?.let { runCatching { it.stopService(Intent(it, RecordService::class.java)) } }
         }

@@ -102,3 +102,21 @@ class SplitterTest {
         assertEquals("Band A" to "Eins", RadioRecorder.splitSong("Band A - Eins"))
     }
 }
+
+/** Card 37c2cccc: a planned recording that ended early is told; one stopped by hand or at its end is not. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class FailureTest {
+    @Test fun onlyAnEarlyEndOfAPlanIsTold() {
+        val f = File(Files.createTempDirectory("lidio-f").toFile(), "2026-12-10 20.00 - Nachtclub.part")
+        val now = System.currentTimeMillis()
+        val plan = Recording("s", "NDR Info", "http://x", f, endsAt = now + 3_600_000)
+        assertEquals("Aufnahme „Nachtclub“ fehlgeschlagen", RadioRecorder.failure(plan, now)?.first)
+        plan.size = 1000
+        assertTrue(RadioRecorder.failure(plan, now)!!.first.contains("unvollständig"))
+        assertEquals(null, RadioRecorder.failure(plan, now + 3_600_000))          // at its end
+        plan.byHand = true
+        assertEquals(null, RadioRecorder.failure(plan, now))                      // stopped by hand
+        assertEquals(null, RadioRecorder.failure(Recording("s", "X", "u", f), now))   // not planned
+    }
+}

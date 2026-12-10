@@ -2092,5 +2092,10 @@
  "Donnerstag": "Thursday",
  "Freitag": "Friday",
  "Samstag": "Saturday",
- "Sonntag": "Sunday"
+ "Sonntag": "Sunday",
+ "Aufnahme „{show}“ fehlgeschlagen": "Recording “{show}” Failed",
+ "{station} war nicht erreichbar.": "{station} couldn’t be reached.",
+ "Aufnahme „{show}“ unvollständig": "Recording “{show}” Incomplete",
+ "{station} war nicht mehr erreichbar – gespeichert sind die ersten {min} Min.": "{station} stopped responding – the first {min} min were saved.",
+ "Fehlgeschlagene Aufnahmen": "Failed Recordings"
 }

@@ -2092,5 +2092,10 @@
  "Donnerstag": "jeudi",
  "Freitag": "vendredi",
  "Samstag": "samedi",
- "Sonntag": "dimanche"
+ "Sonntag": "dimanche",
+ "Aufnahme „{show}“ fehlgeschlagen": "Échec de l’enregistrement « {show} »",
+ "{station} war nicht erreichbar.": "{station} était injoignable.",
+ "Aufnahme „{show}“ unvollständig": "Enregistrement « {show} » incomplet",
+ "{station} war nicht mehr erreichbar – gespeichert sind die ersten {min} Min.": "{station} ne répondait plus – les {min} premières minutes sont enregistrées.",
+ "Fehlgeschlagene Aufnahmen": "Enregistrements échoués"
 }
