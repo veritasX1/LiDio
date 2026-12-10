@@ -9,6 +9,8 @@ import time
 import uuid
 from pathlib import Path
 
+from .i18n import _
+
 
 def config_file():
     base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
@@ -55,7 +57,7 @@ def next_start(p, now=None):
 WEEKDAYS = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 
 
-def rhythm(p, _=lambda s, **k: s.format(**k) if k else s):
+def rhythm(p, _unused=None):
     tage = p.get("tage") or []
     if not tage:
         try:

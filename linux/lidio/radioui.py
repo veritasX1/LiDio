@@ -99,7 +99,7 @@ class RadioMixin:
             for p in plans:
                 nxt = time.strftime("%a %d.%m. %H:%M", time.localtime(p["naechster"])) if p.get("naechster") else (_("Pausiert") if p.get("pausiert") else _("Nichts mehr geplant"))
                 row = Adw.ActionRow(title=GLib.markup_escape_text(p.get("sendung") or p["sender"]) + (" · " + _("pausiert") if p.get("pausiert") else ""),
-                                    subtitle=GLib.markup_escape_text(" · ".join((p["sender"], rhythm(p, _), _("Nächste: {tag} {zeit}", tag=nxt, zeit="").strip()))),
+                                    subtitle=GLib.markup_escape_text(" · ".join((p["sender"], rhythm(p), _("Nächste: {tag} {zeit}", tag=nxt, zeit="").strip()))),
                                     activatable=True)
                 row.add_prefix(Gtk.Image(icon_name="computer-symbolic" if p.get("hier") else "network-server-symbolic",
                                          tooltip_text=_("Auf diesem Rechner") if p.get("hier") else _("Auf dem Server")))
