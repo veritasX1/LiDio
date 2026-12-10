@@ -227,19 +227,38 @@ class RadioMixin:
         s = self._playing_station()
         return recorder(self.app).running.get(s.id) if s else None
 
-    def toggle_recording(self):
+    def toggle_recording(self, split=None):
+        """● in the bar: stops a recording; otherwise asks how (card ab24312a: the whole show or one file per song)."""
         s = self._playing_station()
         if s is None:
             return
         rec = recorder(self.app)
         if rec.is_recording(s.id):
             rec.stop(s.id)
+        elif split is None:
+            return self._record_choice(s)
         else:
-            rec.start(s.id, s.name, s.url, s.codec, s.hls)
+            rec.start(s.id, s.name, s.url, s.codec, s.hls, split=split)
             if not getattr(self, "_rec_listening", False):
                 self._rec_listening = True
                 rec.listeners.append(lambda: GLib.idle_add(lambda: (self.sync_rec_button(), False)[1]))
         self.sync_rec_button()
+
+    def _record_choice(self, s):
+        names_songs = getattr(self.player, "live_song", None) is not None
+        pop = Gtk.Popover(); pop.set_parent(self.lcd_rec)
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, margin_top=4, margin_bottom=4)
+        for text, go, on in ((_("Ganze Sendung aufnehmen"), lambda: self.toggle_recording(False), True),
+                             (_("Titel einzeln mitschneiden"), lambda: self.toggle_recording(True), names_songs),
+                             (_("Aufnahme planen …"), lambda: self._plan_dialog(s), True)):
+            b = Gtk.Button(label=text, css_classes=["flat"], sensitive=on); b.get_child().set_xalign(0)
+            b.connect("clicked", lambda *_a, go=go: (pop.popdown(), go()))
+            col.append(b)
+        if not names_songs:
+            hint = Gtk.Label(label=_("Dieser Sender meldet keine Titel – nur ganze Aufnahme möglich."), wrap=True, max_width_chars=34,
+                             xalign=0, css_classes=["dim-label", "caption"], margin_start=10, margin_end=10, margin_top=4)
+            col.append(hint)
+        pop.set_child(col); pop.popup()
 
     def sync_rec_button(self):
         on = self.recording_now() is not None
@@ -247,12 +266,36 @@ class RadioMixin:
         self.lcd_rec.set_tooltip_text(_("Aufnahme beenden") if on else _("Aufnehmen"))
         (self.lcd_rec.add_css_class if on else self.lcd_rec.remove_css_class)("recording")
 
+    def _snippets_section(self, into):
+        """Card ab24312a: the collection „Radio-Mitschnitte“ – the newest songs, a click plays them."""
+        from .recorder import snippets_folder, Source, track_of, split_song
+        root = snippets_folder()
+        files = sorted((f for f in root.glob("*/*") if f.is_file() and f.suffix != ".part"), key=lambda f: f.stat().st_mtime, reverse=True) if root.exists() else []
+        if not files:
+            return
+        head = Gtk.Box(); head.append(self._spoken_heading(_("Radio-Mitschnitte"))); head.get_first_child().set_hexpand(True)
+        head.append(Gtk.Label(label=_("{n} Titel", n=len(files)), css_classes=["dim-label"], margin_end=28, valign=Gtk.Align.END))
+        into.append(head)
+        shown = files[:8]
+        lst = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, selection_mode=Gtk.SelectionMode.NONE)
+        tracks = []
+        for f in shown:
+            artist, title = split_song(f.stem)
+            t = track_of(f, artist or f.parent.name); t.title = title
+            tracks.append(t)
+            row = Adw.ActionRow(title=GLib.markup_escape_text(title), subtitle=GLib.markup_escape_text(artist), activatable=True)
+            row.add_prefix(Gtk.Image(icon_name="audio-x-generic-symbolic"))
+            row.connect("activated", lambda _r, i=len(tracks) - 1: self.player.play(Source(shown), tracks, i))
+            lst.append(row)
+        into.append(lst)
+
     def _recordings_section(self, into):
         from .recorder import recordings, Source, track_of
         from .window import label
         rec = recorder(self.app)
         found = recordings(rec.folder)[:6]
         if not found and not rec.running:
+            self._snippets_section(into)
             return
         into.append(self._spoken_heading(_("Aufnahmen")))
         lst = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, selection_mode=Gtk.SelectionMode.NONE)
@@ -275,6 +318,7 @@ class RadioMixin:
                 Source(paths), [track_of(p, s, t) for p, s, t in found], i))
             lst.append(row)
         into.append(lst)
+        self._snippets_section(into)
         where = label(_("Gespeichert in {ordner} – so, wie der Sender sendet (ohne Umwandlung).", ordner=str(rec.folder)),
                       "dim caption", wrap=True, lines=2)
         where.set_margin_start(28); where.set_margin_end(28); where.set_margin_top(6)

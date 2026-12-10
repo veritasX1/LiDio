@@ -2074,5 +2074,9 @@
  "Tage": "Days",
  "Bis (Datum JJJJ-MM-TT oder Anzahl)": "Until (date YYYY-MM-DD or count)",
  "Nimmt auf diesem Rechner auf – LiDio muss dann laufen und im Netz sein.": "Records on this computer – LiDio has to be running and online then.",
- "Auf diesem Rechner": "On This Computer"
+ "Auf diesem Rechner": "On This Computer",
+ "Ganze Sendung aufnehmen": "Record Whole Show",
+ "Titel einzeln mitschneiden": "Record Songs One by One",
+ "Dieser Sender meldet keine Titel – nur ganze Aufnahme möglich.": "This station doesn’t name its songs – only whole recordings are possible.",
+ "Radio-Mitschnitte": "Radio Captures"
 }

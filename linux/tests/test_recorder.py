@@ -46,6 +46,20 @@ class Station(BaseHTTPRequestHandler):
         # then the connection breaks – the recorder has to come back
 
 
+class Songs(BaseHTTPRequestHandler):
+    """Card ab24312a: a station that names its songs – a song already running, A, B, an advert, C (cut by the end)."""
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        self.send_response(200); self.send_header("Content-Type", "audio/mpeg"); self.send_header("icy-metaint", str(METAINT)); self.end_headers()
+        try:
+            for title in ["Band A - Eins"] * 4 + ["Band B - Zwei"] * 4 + ["Werbung"] * 2 + ["Band C - Drei"] * 3:
+                self.wfile.write(b"A" * METAINT); self.wfile.write(meta(title)); self.wfile.flush(); time.sleep(0.05)
+        except OSError:
+            pass
+
+
 class RecorderTest(unittest.TestCase):
     def setUp(self):
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Station)
@@ -87,6 +101,30 @@ class RecorderTest(unittest.TestCase):
         while not r.done and time.time() < deadline:
             time.sleep(0.05)
         self.assertEqual([], list(Path(self.dir).glob("*/*")))
+
+    def test_songs_one_by_one(self):
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), Songs); threading.Thread(target=srv.serve_forever, daemon=True).start()
+        os.environ["XDG_MUSIC_DIR"] = self.dir
+        R.Splitter.MIN = 0.1
+        try:
+            for run in range(2):
+                rec = R.Recorder("LiDio/test", folder=self.dir)
+                r = rec.start(f"s{run}", "Testwelle", f"http://127.0.0.1:{srv.server_port}/", split=True)
+                time.sleep(1.2); rec.stop(f"s{run}")
+                deadline = time.time() + 10
+                while not r.done and time.time() < deadline:
+                    time.sleep(0.05)
+                if run == 0:
+                    self.assertEqual(["Band A - Eins.mp3", "Band B - Zwei.mp3"], sorted(p.name for p in r.snippets))
+                    data = r.snippets[0].read_bytes()
+                    self.assertTrue(data.startswith(b"ID3")); self.assertIn("Band A".encode("utf-16-le"), data)
+                    self.assertEqual("Band A", r.snippets[0].parent.name)
+                else:
+                    self.assertEqual([], r.snippets)          # the same songs are not saved twice
+            self.assertEqual([], [p for p in Path(self.dir).rglob("*.part")])
+            self.assertEqual([], list((Path(self.dir) / "LiDio Radio-Aufnahmen").rglob("*.mp3")))   # no whole recording beside
+        finally:
+            R.Splitter.MIN = 60; srv.shutdown(); os.environ.pop("XDG_MUSIC_DIR", None)
 
     def test_kinds(self):
         self.assertEqual("aac", R.kind_of("audio/aacp", "http://x/y"))

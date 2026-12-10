@@ -79,6 +79,115 @@ def read_icy(stream, metaint, write, on_title, stop):
                 on_title(t)
 
 
+def id3(artist, title, album, comment=""):
+    """An ID3v2.3 tag (UTF-16 text frames) – put before MP3 or AAC (ADTS) frames, which players read like a file's own tags."""
+    def text(fid, value):
+        body = b"\x01" + value.encode("utf-16")
+        return fid.encode() + len(body).to_bytes(4, "big") + b"\0\0" + body
+    frames = text("TPE1", artist) + text("TIT2", title) + text("TALB", album) + text("TCON", "Radio")
+    if comment:
+        body = b"\x01" + b"deu" + "".encode("utf-16") + comment.encode("utf-16")
+        frames += b"COMM" + len(body).to_bytes(4, "big") + b"\0\0" + body
+    n = len(frames)
+    size = bytes([(n >> 21) & 0x7F, (n >> 14) & 0x7F, (n >> 7) & 0x7F, n & 0x7F])
+    return b"ID3\x03\x00\x00" + size + frames
+
+
+def split_song(song):
+    """„Interpret - Titel“ → (Interpret, Titel); without a dash the whole is the title."""
+    for sep in (" - ", " – ", " — ", " / "):
+        if sep in song:
+            a, t = song.split(sep, 1)
+            return a.strip(), t.strip()
+    return "", song.strip()
+
+
+def snippets_folder():
+    return default_folder().parent / "LiDio Radio-Mitschnitte"
+
+
+def song_key(artist, title):
+    norm = lambda x: re.sub(r"\W+", " ", (x or "").lower()).strip()
+    return norm(artist) + "|" + norm(title)
+
+
+class Splitter:
+    """Card ab24312a (R3): cuts the stream at the station's title changes into one file per song, in the collection
+    „Radio-Mitschnitte“. Cut pieces are left out (Claude 10.12.): the first (the song had begun), the last (stopped in it),
+    anything under MIN seconds (jingles, adverts) and pieces without a real title (talk, adverts – see radio.song_of).
+    A song that is there already (artist + title) is not saved again."""
+    MIN = 60
+
+    def __init__(self, rec, kind, root=None, clock=time.time):
+        self.rec, self.kind, self.clock = rec, kind, clock
+        self.root = Path(root) if root else snippets_folder()
+        self.piece = None            # [file object, path, song, began, complete-start]
+        self.saved, self.dropped = [], 0
+        self.n = 0
+
+    def known(self):
+        keys = set()
+        if self.root.exists():
+            for f in self.root.glob("*/*"):
+                a, t = split_song(f.stem)
+                keys.add(song_key(a, t))
+        return keys
+
+    def _open(self, song, whole):
+        self.n += 1
+        tmp = self.rec.path.with_name(f"{self.rec.path.stem}.stueck{self.n}.part")
+        self.piece = [open(tmp, "wb"), tmp, song, self.clock(), whole]
+
+    def write(self, b):
+        if self.piece is None:
+            self._open(None, False)          # before the first title: a song already running
+        self.piece[0].write(b)
+
+    def title(self, raw):
+        from .radio import song_of
+        song = song_of(raw, self.rec.station)
+        if self.piece is not None and song == self.piece[2]:
+            return
+        self._finish(complete=True)
+        self._open(song, True)
+
+    def _finish(self, complete):
+        if self.piece is None:
+            return
+        f, tmp, song, began, whole = self.piece
+        self.piece = None
+        f.close()
+        keep = complete and whole and song and self.clock() - began >= self.MIN
+        if keep:
+            artist, title = split_song(song)
+            if song_key(artist, title) in self.known():
+                keep = False
+        if not keep:
+            self.dropped += 1
+            tmp.unlink(missing_ok=True)
+            return
+        folder = self.root / clean(artist or _unknown())
+        folder.mkdir(parents=True, exist_ok=True)
+        ext = self.kind if self.kind in ("mp3", "aac") else self.kind
+        dest = folder / f"{clean(((artist + ' - ') if artist else '') + title, 150)}.{ext}"
+        with open(dest, "wb") as out:
+            if self.kind in ("mp3", "aac"):
+                out.write(id3(artist, title, "Radio-Mitschnitte", self.rec.station))
+            with open(tmp, "rb") as src:
+                while chunk := src.read(1 << 16):
+                    out.write(chunk)
+        tmp.unlink(missing_ok=True)
+        self.saved.append(dest)
+
+    def close(self):
+        self._finish(complete=False)         # the last one was cut by the stop
+
+
+def _unknown():
+    from .i18n import _
+    return _("Unbekannt")
+
+
 @dataclass
 class Recording:
     station_id: str
@@ -92,6 +201,8 @@ class Recording:
     error: str = ""
     done: bool = False
     ends_at: float = 0
+    split: bool = False             # card ab24312a: one file per song instead of the whole stream
+    snippets: list = field(default_factory=list)
 
     def seconds(self):
         return int(time.time() - self.started)
@@ -130,7 +241,7 @@ class Recorder:
     def is_recording(self, station_id):
         return station_id in self.running
 
-    def start(self, station_id, station_name, url, codec="", hls=False, show=None, ends_at=0, keep=0):
+    def start(self, station_id, station_name, url, codec="", hls=False, show=None, ends_at=0, keep=0, split=False):
         """show: the folder and name (a planned show); ends_at: Unix seconds it stops by itself; keep: only the last N stay."""
         if station_id in self.running:
             return self.running[station_id]
@@ -143,7 +254,7 @@ class Recorder:
             for f in old[keep - 1:]:
                 f.unlink(missing_ok=True); f.with_name(f.stem + ".titel.json").unlink(missing_ok=True)
         rec = Recording(station_id, station_name, url, folder / f"{time.strftime('%Y-%m-%d %H.%M', when)} - {clean(show)}.part")
-        rec.ends_at = ends_at
+        rec.ends_at = ends_at; rec.split = split
         stop = threading.Event()
         self.running[station_id] = rec; self._stops[station_id] = stop
         if ends_at:
@@ -161,6 +272,7 @@ class Recorder:
         kind = None
         out = None
         lost = None
+        splitter = None
         try:
             while not stop.is_set():
                 try:
@@ -175,11 +287,18 @@ class Recorder:
                             out = out or open(rec.path, "ab")
                             if lost is not None:
                                 rec.gaps.append({"s": int(lost - rec.started), "dauer": round(time.time() - lost, 1)}); lost = None
+                                if splitter:
+                                    splitter._finish(complete=False)     # a gap cuts the song
+
+                            if rec.split and splitter is None:
+                                splitter = Splitter(rec, kind)
 
                             def write(b):
-                                out.write(b); rec.size += len(b)
+                                (splitter.write if splitter else out.write)(b); rec.size += len(b)
 
                             def title(t):
+                                if splitter:
+                                    splitter.title(t)
                                 if t and (not rec.titles or rec.titles[-1]["t"] != t):
                                     rec.titles.append({"s": rec.seconds(), "t": t}); rec.save_titles()      # pages redraw only at start and end
                             metaint = int(r.headers.get("icy-metaint") or 0)
@@ -202,6 +321,10 @@ class Recorder:
         finally:
             if out:
                 out.close()
+            if splitter:
+                splitter.close()
+                rec.snippets = list(splitter.saved)
+                rec.size = 0                    # no whole recording – the songs are in the collection
             rec.done = True
             self.running.pop(rec.station_id, None); self._stops.pop(rec.station_id, None)
             if rec.size > 0:

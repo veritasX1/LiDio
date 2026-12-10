@@ -2074,5 +2074,9 @@
  "Tage": "Jours",
  "Bis (Datum JJJJ-MM-TT oder Anzahl)": "Jusqu’à (date AAAA-MM-JJ ou nombre)",
  "Nimmt auf diesem Rechner auf – LiDio muss dann laufen und im Netz sein.": "Enregistre sur cet ordinateur – LiDio doit alors être ouvert et connecté.",
- "Auf diesem Rechner": "Sur cet ordinateur"
+ "Auf diesem Rechner": "Sur cet ordinateur",
+ "Ganze Sendung aufnehmen": "Enregistrer toute l’émission",
+ "Titel einzeln mitschneiden": "Enregistrer titre par titre",
+ "Dieser Sender meldet keine Titel – nur ganze Aufnahme möglich.": "Cette station n’indique pas ses titres – seul l’enregistrement complet est possible.",
+ "Radio-Mitschnitte": "Captures radio"
 }
