@@ -264,6 +264,8 @@ object Played {
     fun note(context: Context, item: MediaItem) {
         // Card af556d77: a station is no title – „Zuletzt gehört“ of the radio has it, the server is not told.
         if (Radio.isRadio(item)) { Radio.stationOf(item)?.let { Radio.heard(context, it) }; return }
+        // Card 37c2cccc: a recording of the radio is the phone's own file – no server to tell.
+        if (item.mediaId.startsWith(RadioRecorder.PREFIX)) return
         val track = trackOf(item) ?: return
         // The cache key "s:<account>:<id>:…" / "d:<account>:<id>" names the user who is listening. (How long a copy stays on the
         // phone counts from the last hearing – that is housekeeping on the phone, not a history, so it stays with „Hörverlauf“ off.)
@@ -622,6 +624,25 @@ class Playback(private val context: Context) {
         c.prepare(); c.play()
         refresh()
     }
+    /** Card 37c2cccc: plays the radio's recordings on the phone (files; they can be wound like titles). */
+    fun playRecordings(list: List<RecordedFile>, start: Int = 0) {
+        val c = controller ?: return
+        if (list.isEmpty()) return
+        started++
+        beforeFirstPlay?.invoke(); beforeFirstPlay = null
+        val shown = list.map { it.track() }
+        shown.forEach { tracks[it.id] = it }
+        autoplayed.clear(); autoplayFor = null; error = null
+        current = shown.getOrNull(start); liveSong = null
+        c.setMediaItems(shown.map { t -> MediaItem.Builder().setMediaId(t.id).setUri(Uri.parse(t.path)).setCustomCacheKey(t.id).setTag(t)
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist).setAlbumTitle(t.album)
+                .setIsPlayable(true).setIsBrowsable(false)
+                .setExtras(Bundle().apply { putString("track", Index.encode(t).put("path", t.path).toString()) }).build()).build() }, start, 0L)
+        c.shuffleModeEnabled = false
+        c.prepare(); c.play()
+        refresh()
+    }
+
     /** The station playing (card af556d77), from the player's item. */
     fun station(): Station? = Radio.stationOf(controller?.currentMediaItem)
     /** A station plays (card af556d77): LIVE instead of the time bar, no ±/seek, ⏮ / ⏭ change the station. */

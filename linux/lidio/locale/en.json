@@ -2021,5 +2021,6 @@
  "Gespeichert in {ordner} – so, wie der Sender sendet (ohne Umwandlung).": "Saved in {ordner} – exactly as the station sends it (no conversion).",
  "Aufnahme beenden": "Stop Recording",
  "Aufnahmen": "Recordings",
- "Nimmt auf – seit {zeit}": "Recording – for {zeit}"
+ "Nimmt auf – seit {zeit}": "Recording – for {zeit}",
+ "Nimmt auf": "Recording"
 }

@@ -79,6 +79,31 @@ fun RadioScreen(state: AppState) {
             item { SectionHeader(tr("Zuletzt gehört"), tr("Löschen")) { Radio.forgetRecent(context) } }
             items(recent, key = { "z" + it.id }) { s -> StationRow(state, s, recent) }
         }
+        // Card 37c2cccc: the recordings on the phone (running ones first) – a tap plays, a long press deletes.
+        val recRevision = RadioRecorder.revision.intValue
+        val recorded = remember(recRevision) { RadioRecorder.recordings(context).take(10) }
+        val running = RadioRecorder.running.values.toList()
+        if (recorded.isNotEmpty() || running.isNotEmpty()) {
+            item { SectionHeader(tr("Aufnahmen")) }
+            items(running, key = { "r" + it.stationId }) { r ->
+                ListRow(r.station, tr("Nimmt auf"), leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(12.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0xFFFF3B30))) } },
+                    height = 60.dp, trailing = { Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { RadioRecorder.stop(r.stationId) }
+                        .semantics { contentDescription = tr("Aufnahme beenden") }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(14.dp).clip(RoundedCornerShape(3.dp)).background(Ink.label)) } })
+            }
+            items(recorded, key = { "f" + it.file.path }) { f ->
+                var asking by remember { mutableStateOf(false) }
+                if (asking) MenuSheet(f.station, f.file.nameWithoutExtension, { asking = false }) {
+                    MenuRow(tr("Abspielen"), Symbol.Play) { asking = false; state.playback.playRecordings(recorded, recorded.indexOf(f)) }
+                    MenuRow(tr("Löschen"), Symbol.Trash, last = true, color = Red) { asking = false; RadioRecorder.delete(f) }
+                }
+                ListRow(f.station, listOfNotNull(f.file.nameWithoutExtension.substringBefore(" - "), "%.0f MB".format(f.file.length() / 1e6),
+                    f.titles.size.takeIf { it > 0 }?.let { tr("{n} Titel", "n" to it) }).joinToString(" · "),
+                    onClick = { state.playback.playRecordings(recorded, recorded.indexOf(f)) }, onLongClick = { asking = true },
+                    leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Radio, Ink.tint, 24.dp) } }, height = 60.dp)
+            }
+        }
         if (favorites.isEmpty() && recent.isEmpty()) item {
             Label(tr("Tippe auf einen Sender, um ihn live zu hören. Mit dem Herz kommt er zu „Meine Sender“."), 15f,
                 color = Ink.secondary, lines = 4, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))

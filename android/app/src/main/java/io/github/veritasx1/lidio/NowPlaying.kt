@@ -170,7 +170,9 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                     val station = remember(track.id) { Radio.find(context, track.id.removePrefix(Radio.PREFIX)) ?: playback.station() }
                     val revision = Radio.revision.intValue
                     val mine = remember(revision, track.id) { Radio.isFavorite(context, track.id.removePrefix(Radio.PREFIX)) }
-                    if (station != null) Box(Modifier.size(32.dp).clip(CircleShape).background(white.copy(alpha = 0.15f))
+                    // Card 37c2cccc: record the station – a red dot; while it records the time and a square to stop.
+                    if (station != null) RecordButton(station, white)
+                    if (station != null) Box(Modifier.padding(start = 10.dp).size(32.dp).clip(CircleShape).background(white.copy(alpha = 0.15f))
                         .clickable(role = Role.Switch) { Radio.toggleFavorite(context, station) }
                         .semantics { contentDescription = tr("Meine Sender"); stateDescription = if (mine) tr("Ein") else tr("Aus") }, contentAlignment = Alignment.Center) {
                         SymbolIcon(Symbol.Heart, white, 16.dp, filled = mine)
@@ -744,6 +746,29 @@ fun LevelMeter(level: Float, dim: Color, track: Color, modifier: Modifier = Modi
             val r = androidx.compose.ui.geometry.CornerRadius(size.height / 2)
             drawRoundRect(track.copy(alpha = 0.22f), cornerRadius = r)
             drawRoundRect(if (level < 0f) ClipRed else dim, size = androidx.compose.ui.geometry.Size(size.width * kotlin.math.abs(level), size.height), cornerRadius = r)
+        }
+    }
+}
+
+
+/** Card 37c2cccc (R2): the record button of a station in Now Playing. */
+@Composable
+fun RecordButton(station: Station, white: Color) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val rec = RadioRecorder.running[station.id]
+    var seconds by remember(rec) { mutableStateOf(rec?.seconds() ?: 0) }
+    if (rec != null) androidx.compose.runtime.LaunchedEffect(rec) { while (true) { seconds = rec.seconds(); kotlinx.coroutines.delay(500) } }
+    val red = Color(0xFFFF3B30)
+    Row(Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).background(if (rec != null) red else white.copy(alpha = 0.15f))
+        .clickable(role = Role.Button) { if (rec != null) RadioRecorder.stop(station.id) else RadioRecorder.start(context, station) }
+        .semantics { contentDescription = if (rec != null) tr("Aufnahme beenden") else tr("Aufnehmen") }
+        .padding(horizontal = if (rec != null) 12.dp else 0.dp).let { if (rec == null) it.size(32.dp) else it },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        if (rec == null) Box(Modifier.size(12.dp).clip(CircleShape).background(red))
+        else {
+            Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
+            Spacer(Modifier.width(8.dp))
+            Label("%d:%02d".format(seconds / 60, seconds % 60), 15f, 600, Color.White)
         }
     }
 }

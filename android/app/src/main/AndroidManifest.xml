@@ -105,6 +105,11 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
+        <!-- Card 37c2cccc: radio recordings go on with the app closed (the stream is saved as it comes). -->
+        <service
+            android:name=".RecordService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <service
             android:name=".Downloads"
             android:exported="false"

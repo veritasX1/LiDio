@@ -1,0 +1,76 @@
+package io.github.veritasx1.lidio
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.net.ServerSocket
+import java.nio.file.Files
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
+
+/** Card 37c2cccc (R2): the recorder against a made-up station in this process (no net, nothing played). */
+@RunWith(RobolectricTestRunner::class)
+class RecorderTest {
+    private fun meta(title: String): ByteArray {
+        val raw = "StreamTitle='$title';".toByteArray()
+        val n = (raw.size + 15) / 16
+        return byteArrayOf(n.toByte()) + raw.copyOf(n * 16)
+    }
+
+    @Test fun icyIsSplitIntoSoundAndTitles() {
+        val stream = ByteArrayOutputStream()
+        listOf("Erster – Titel", "", "Zweiter – Titel").forEach { t ->
+            stream.write(ByteArray(100) { 'A'.code.toByte() }); if (t.isEmpty()) stream.write(0) else stream.write(meta(t))
+        }
+        val sound = ByteArrayOutputStream(); val titles = mutableListOf<String>()
+        RadioRecorder.readIcy(ByteArrayInputStream(stream.toByteArray()), 100, { b, n -> sound.write(b, 0, n) }, { titles += it }, AtomicBoolean(false))
+        assertEquals(300, sound.size()); assertTrue(sound.toByteArray().all { it == 'A'.code.toByte() })
+        assertEquals(listOf("Erster – Titel", "Zweiter – Titel"), titles)
+    }
+
+    @Test fun aRecordingKeepsTheStreamAndItsTitlesAndComesBackAfterABreak() {
+        val server = ServerSocket(0)
+        var calls = 0
+        val agents = mutableListOf<String>()
+        thread(isDaemon = true) {
+            while (!server.isClosed) {
+                val s = runCatching { server.accept() }.getOrNull() ?: break
+                calls++
+                val head = s.getInputStream().bufferedReader().let { r -> generateSequence { r.readLine()?.takeIf { it.isNotEmpty() } }.toList() }
+                head.firstOrNull { it.startsWith("User-Agent:", true) }?.let { agents += it.substringAfter(':').trim() }
+                val icy = head.any { it.equals("Icy-MetaData: 1", true) }
+                runCatching {
+                    s.getOutputStream().use { o ->
+                        o.write(("HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg\r\n" + (if (icy) "icy-metaint: 1000\r\n" else "") + "\r\n").toByteArray())
+                        listOf("Erster – Titel", "Zweiter – Titel").forEach { t -> o.write(ByteArray(1000) { 'A'.code.toByte() }); if (icy) o.write(meta(t)); o.flush(); Thread.sleep(30) }
+                    }
+                }
+                s.close()
+            }
+        }
+        Radio.userAgent = "LiDio/test"
+        val dir = Files.createTempDirectory("lidio-rec").toFile()
+        val rec = Recording("s1", "Testwelle: Nord", "http://127.0.0.1:${server.localPort}/live", File(dir, "2026-12-10 16.00 - Testwelle Nord.part"))
+        RadioRecorder.running["s1"] = rec
+        val worker = thread { RadioRecorder.run(null, rec, "MP3", false) }
+        val until = System.currentTimeMillis() + 15_000
+        while (calls < 2 && System.currentTimeMillis() < until) Thread.sleep(50)
+        RadioRecorder.stop("s1"); worker.join(15_000); server.close()
+        assertTrue(rec.done); assertTrue(!RadioRecorder.isRecording("s1"))
+        assertEquals("mp3", rec.file.extension)
+        assertTrue(rec.file.readBytes().let { b -> b.size >= 2000 && b.all { it == 'A'.code.toByte() } })
+        val side = JSONObject(rec.sidecar().readText())
+        assertEquals("Erster – Titel", side.getJSONArray("titel").getJSONObject(0).getString("t"))
+        assertTrue(side.getJSONArray("luecken").length() >= 1)
+        assertEquals(setOf("LiDio/test"), agents.toSet())
+        assertEquals("Testwelle Nord", RadioRecorder.clean("Testwelle: Nord"))
+        assertEquals("ogg", RadioRecorder.kindOf("application/ogg; x", "http://x/y"))
+        assertEquals("opus", RadioRecorder.kindOf(null, "http://x/live", "OPUS"))
+    }
+}
