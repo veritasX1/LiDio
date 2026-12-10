@@ -67,6 +67,7 @@ object RadioPlans {
     val revision = mutableIntStateOf(0)
 
     fun weekday(i: Int) = listOf(tr("Mo"), tr("Di"), tr("Mi"), tr("Do"), tr("Fr"), tr("Sa"), tr("So"))[i]
+    fun weekdayLong(i: Int) = listOf(tr("Montag"), tr("Dienstag"), tr("Mittwoch"), tr("Donnerstag"), tr("Freitag"), tr("Samstag"), tr("Sonntag"))[i]
     fun dayName(d: LocalDate) = "%s %02d.%02d.".format(weekday(d.dayOfWeek.value - 1), d.dayOfMonth, d.monthValue)
 
     /** The starts (epoch s) of a plan between [from] and [to] (a running one counts from its start – catching up), with its limit. */

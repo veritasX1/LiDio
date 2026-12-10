@@ -134,8 +134,9 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
             val inset: Dp by animateDpAsState(if (playback.playing) 0.dp else 28.dp, spring(dampingRatio = 0.6f), label = "Cover")
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 // The spring overshoots below zero on the way back – padding must never be negative.
-                Cover(server.cover(track, 900), Modifier.padding(inset.coerceAtLeast(0.dp)).fillMaxWidth().aspectRatio(1f).shadow(if (playback.playing) 24.dp else 10.dp, RoundedCornerShape(if (state.modern) 14.dp else 10.dp)),
-                    if (state.modern) 14.dp else 10.dp, onTint = { tint = it })
+                val artModifier = Modifier.padding(inset.coerceAtLeast(0.dp)).fillMaxWidth().aspectRatio(1f).shadow(if (playback.playing) 24.dp else 10.dp, RoundedCornerShape(if (state.modern) 14.dp else 10.dp))
+                if (playback.live) StationArt(server.cover(track, 900), artModifier, if (state.modern) 14.dp else 10.dp, onTint = { tint = it })
+                else Cover(server.cover(track, 900), artModifier, if (state.modern) 14.dp else 10.dp, onTint = { tint = it })
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -222,12 +223,13 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
 
         var choosingSpeed by remember { mutableStateOf(false) }
         Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            if (playback.spoken) JumpButton(playback, forward = false) else SkipButton(playback, forward = false)
+            // Michelle 10.12. (af556d77, like iOS Music's live radio): no ⏮/⏭ and no winding for a station.
+            if (playback.spoken) JumpButton(playback, forward = false) else if (playback.live) Spacer(Modifier.size(64.dp)) else SkipButton(playback, forward = false)
             PlayOrLoading(playback, white, 72.dp, 40.dp) {
                 Big(if (playback.playing) Symbol.Pause else Symbol.Play, if (playback.playing) tr("Pause") else tr("Wiedergabe"), 52.dp,
                     onLongClick = { choosingSpeed = true }, longLabel = tr("Geschwindigkeit")) { playback.toggle() }
             }
-            if (playback.spoken) JumpButton(playback, forward = true) else SkipButton(playback, forward = true)
+            if (playback.spoken) JumpButton(playback, forward = true) else if (playback.live) Spacer(Modifier.size(64.dp)) else SkipButton(playback, forward = true)
         }
         // Card 483109af: not at 1× – the speed stands small under the buttons; a tap goes back to 1×.
         if (playback.speed != 1f && !playback.spoken) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -287,7 +289,7 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
             // for the order – in order → shuffle → repeat all → repeat this title → in order. Its symbol shows the mode; off it
             // stays dim like the others. Autoplay ∞ went to the settings (Wiedergabe).
             val order = playback.order
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(if (order != Order.InOrder) white.copy(alpha = 0.25f) else Color.Transparent)
+            if (!playback.live) Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(if (order != Order.InOrder) white.copy(alpha = 0.25f) else Color.Transparent)
                 .clickable(role = Role.Button, onClickLabel = tr("Reihenfolge ändern")) { playback.cycleOrder(); state.notice = playback.order.label() }
                 .semantics { contentDescription = tr("Reihenfolge: {mode}", "mode" to order.label()) }, contentAlignment = Alignment.Center) {
                 SymbolIcon(order.symbol, if (order != Order.InOrder) white else soft, 22.dp)

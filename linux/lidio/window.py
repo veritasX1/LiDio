@@ -2763,11 +2763,16 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, RadioMixin, Adw.ApplicationWin
         if p.current and p.live():
             # Card af556d77: a station has no time – the bar full, LIVE instead of the times.
             self.progress.set_range(0, 1); self.progress.set_value(1); self.progress.set_sensitive(False)
+            # Michelle 10.12. (af556d77, like iOS Music's live radio): no ⏮/⏭ and no order for a station.
+            for b in (self.prev_btn, self.next_btn, self.shuffle_btn, self.repeat_btn):
+                b.set_sensitive(False)
             rec = self.recording_now()
             self.lcd_pos.set_text(_("● {zeit}", zeit=f"{rec.seconds() // 60}:{rec.seconds() % 60:02d}") if rec else _("LIVE"))
             self.lcd_left.set_text("")
         elif p.current:
             self.progress.set_sensitive(True)
+            for b in (self.prev_btn, self.next_btn, self.shuffle_btn, self.repeat_btn):
+                b.set_sensitive(True)
             pos, length = p.position(), p.length()
             if not getattr(self, "_dragging", False):
                 self.progress.set_range(0, max(1, length)); self.progress.set_value(pos)

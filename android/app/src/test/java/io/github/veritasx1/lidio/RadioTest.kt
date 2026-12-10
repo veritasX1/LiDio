@@ -101,6 +101,12 @@ class RadioTest {
         assertEquals(listOf("http://c.example/s"), Radio.playlistEntries("<asx><entry><ref href=\"http://c.example/s\"/></entry></asx>"))
     }
 
+    @Test fun theStationsOwnNameIsNoSong() {
+        assertEquals(null, Radio.songOf("Deutschlandfunk", "Deutschlandfunk | DLF | MP3 128k"))
+        assertEquals(null, Radio.songOf("NDR 2", "NDR 2 (Hamburg)"))
+        assertEquals("Adele - Hello", Radio.songOf("Adele - Hello", "Deutschlandfunk | DLF | MP3 128k"))
+    }
+
     @Test fun theStationsSongIsShownOnlyWhenItIsOne() {
         assertEquals("Testband - Testlied", Radio.songOf(" Testband - Testlied ", "Testwelle"))
         assertNull(Radio.songOf("Testwelle", "Testwelle"))

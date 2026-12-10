@@ -68,7 +68,19 @@ class RadioMixin:
         acc = getattr(self, "account", None)
         if PRIVAT is None or not acc or acc.get("kind") not in ("emby", "jellyfin"):
             return None
-        return acc
+        # Michelle 10.12.: a Lader without /live/* must not take plans – the plans themselves are asked (once per account and run).
+        # Asked off the main thread; until the answer is there the plans stay here.
+        ok = self.__dict__.setdefault("_plan_server_ok", {})
+        if acc.get("id") not in ok:
+            ok[acc.get("id")] = False
+
+            def probe():
+                try:
+                    PRIVAT.live(acc, "GET", "plaene"); ok[acc.get("id")] = True
+                except Exception:       # noqa: BLE001
+                    ok[acc.get("id")] = False
+            threading.Thread(target=probe, daemon=True).start()
+        return acc if ok[acc.get("id")] else None
 
     def _load_plans(self, done):
         acc = self._plan_server()

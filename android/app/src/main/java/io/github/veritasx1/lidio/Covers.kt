@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -131,3 +132,28 @@ fun MusicServer.playlistCover(p: Playlist, size: Int = 300, orElse: String? = nu
 
 fun MusicServer.cover(id: String?, size: Int = 300): String? = id?.let { if (it.startsWith("http")) it else coverUrl(it, size) }
 fun MusicServer.cover(track: Track, size: Int = 300): String? = track.coverId?.let { if (it.startsWith("http")) it else coverUrl(it, size) } ?: track.artUrl
+
+/** Card af556d77 (Michelle 10.12.: the favicon drawn over the whole art was blurred): a station's logo in its own size – never
+ *  enlarged, at most 60 % of the area – in the middle of a calm surface coloured after the logo, like Apple shows stations. */
+@Composable
+fun StationArt(url: String?, modifier: Modifier, corner: Dp, onTint: ((Color) -> Unit)? = null) {
+    val context = LocalContext.current
+    var image by remember(url) { mutableStateOf<ImageBitmap?>(url?.let { Covers.cached(it) }?.asImageBitmap()) }
+    var surface by remember(url) { mutableStateOf(Color(0xFF2C2C2E)) }
+    LaunchedEffect(url) {
+        val bitmap = url?.let { Covers.load(context, it) } ?: return@LaunchedEffect
+        image = bitmap.asImageBitmap()
+        val t = Covers.tint(bitmap)
+        surface = androidx.compose.ui.graphics.lerp(t, Color(0xFF1C1C1E), 0.55f)
+        onTint?.invoke(t)
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.clip(RoundedCornerShape(corner)).background(surface), contentAlignment = Alignment.Center) {
+        val shown = image
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        if (shown != null) {
+            val own = with(density) { maxOf(shown.width, shown.height).toDp() }
+            val side = minOf(own, maxWidth * 0.6f)
+            Image(shown, null, Modifier.size(side), contentScale = ContentScale.Fit)
+        } else SymbolIcon(Symbol.Radio, Color.White.copy(alpha = 0.6f), maxWidth * 0.3f)
+    }
+}

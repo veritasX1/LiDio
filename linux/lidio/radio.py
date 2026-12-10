@@ -88,6 +88,10 @@ def song_of(icy, station=""):
     t = (icy or "").strip().strip("-| ").strip()
     if len(t) < 2 or t.lower() == (station or "").strip().lower():
         return None
+    # Michelle 10.12. (af556d77): „Deutschlandfunk“ as the title of „Deutschlandfunk | DLF | MP3 128k“ – the station's own name.
+    core = re.split(r"[|(\[–—]| - ", station or "")[0].strip().lower()
+    if (station or "").strip().lower().startswith(t.lower()) or (len(core) >= 3 and t.lower() == core):
+        return None
     if re.fullmatch(r"(?i)(unknown|n/?a|-+|\.+|advert.*|werbung)", t):
         return None
     return t

@@ -69,6 +69,11 @@ class Radio(unittest.TestCase):
         self.assertEqual(["https://b.example/live.aac"], R.playlist_entries("#EXTM3U\n#EXTINF:-1,Test\nhttps://b.example/live.aac\n"))
         self.assertEqual(["http://c.example/s"], R.playlist_entries('<asx><entry><ref href="http://c.example/s"/></entry></asx>'))
 
+    def test_the_stations_own_name_is_no_song(self):
+        self.assertIsNone(R.song_of("Deutschlandfunk", "Deutschlandfunk | DLF | MP3 128k"))
+        self.assertIsNone(R.song_of("NDR 2", "NDR 2 (Hamburg)"))
+        self.assertEqual("Adele - Hello", R.song_of("Adele - Hello", "Deutschlandfunk | DLF | MP3 128k"))
+
     def test_song(self):
         self.assertEqual("Testband - Testlied", R.song_of(" Testband - Testlied ", "Testwelle"))
         self.assertIsNone(R.song_of("Testwelle", "Testwelle"))

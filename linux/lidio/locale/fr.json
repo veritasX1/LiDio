@@ -2078,5 +2078,19 @@
  "Ganze Sendung aufnehmen": "Enregistrer toute l’émission",
  "Titel einzeln mitschneiden": "Enregistrer titre par titre",
  "Dieser Sender meldet keine Titel – nur ganze Aufnahme möglich.": "Cette station n’indique pas ses titres – seul l’enregistrement complet est possible.",
- "Radio-Mitschnitte": "Captures radio"
+ "Radio-Mitschnitte": "Captures radio",
+ "Beginn": "Début",
+ "{min} Min.": "{min} min",
+ "An bestimmten Tagen": "Certains jours",
+ "An diesen Tagen": "Ces jours-là",
+ "Bis zu einem Datum": "Jusqu’à une date",
+ "Nach einer Anzahl": "Après un certain nombre",
+ "Ende der Wiederholung": "Fin de la répétition",
+ "Montag": "lundi",
+ "Dienstag": "mardi",
+ "Mittwoch": "mercredi",
+ "Donnerstag": "jeudi",
+ "Freitag": "vendredi",
+ "Samstag": "samedi",
+ "Sonntag": "dimanche"
 }

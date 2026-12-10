@@ -45,7 +45,9 @@ fun rememberPlanPlace(state: AppState): Boolean? {
     var server by remember(account?.id) { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(account?.id, state.address) {
         server = if (!Variant.PRIVATE || account == null || (account.kind != ServerKind.Emby && account.kind != ServerKind.Jellyfin)) false
-            else withContext(Dispatchers.IO) { runCatching { Lader.available(account, state.address) }.getOrDefault(false) }
+            // Michelle 10.12.: /ping answered, but a Lader without /live/* sent every plan into an error („?“) – the plans
+            // themselves are asked; whatever does not answer them leaves the plans on the phone.
+            else withContext(Dispatchers.IO) { runCatching { RadioPlans.serverPlans(account, state.address); true }.getOrDefault(false) }
     }
     return server
 }
@@ -66,6 +68,21 @@ private fun Stepper(text: String, minus: () -> Unit, plus: () -> Unit) {
             Box(Modifier.padding(start = 8.dp).size(36.dp).clip(CircleShape).background(Ink.grouped).clickable(role = Role.Button, onClick = go)
                 .semantics { contentDescription = sign }, contentAlignment = Alignment.Center) { Label(sign, 20f, 600, Ink.tint) }
     }
+}
+
+/** A row of a choice list with iOS's check mark on the chosen one. */
+@Composable
+private fun CheckRow(label: String, on: Boolean, onClick: () -> Unit) {
+    ListRow(label, onClick = onClick, modifier = Modifier.semantics { selected = on },
+        trailing = { if (on) SymbolIcon(Symbol.Check, Ink.tint, 18.dp, weight = 2.2f) })
+}
+
+/** A row „label … value ›“ – a tap opens the picker or list (iOS Calendar's rows). */
+@Composable
+private fun ValueRow(label: String, value: String, onClick: () -> Unit) {
+    ListRow(label, onClick = onClick, trailing = {
+        Row(verticalAlignment = Alignment.CenterVertically) { Label(value, 17f, color = Ink.secondary); Chevron() }
+    })
 }
 
 @Composable
@@ -99,26 +116,37 @@ fun PlanSheet(state: AppState, station: Station, existing: RadioPlan? = null, on
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = tr("Sendung") })
         }
         Caption(tr("Wann"))
-        Stepper(tr("Beginn {zeit} Uhr", "zeit" to "%02d:%02d".format(hour, minute)),
-            { val t = hour * 60 + minute - 5; hour = ((t + 1440) % 1440) / 60; minute = ((t + 1440) % 1440) % 60 },
-            { val t = hour * 60 + minute + 5; hour = (t % 1440) / 60; minute = (t % 1440) % 60 })
-        Stepper(tr("Dauer {min} Min.", "min" to minutes), { minutes = (minutes - 5).coerceAtLeast(5) }, { minutes = (minutes + 5).coerceAtMost(24 * 60) })
-        Caption(tr("Wiederholen"))
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).horizontalScroll(rememberScrollState())) {
-            listOf(tr("Einmalig"), tr("Täglich"), tr("Werktags"), tr("An Tagen")).forEachIndexed { i, t -> Choice(t, kind == i) { kind = i } }
+        // Michelle 10.12. (HIG): times and dates come from the system's pickers, „Wiederholen“ has its own list (iOS Calendar).
+        fun pickTime(h: Int, m: Int, set: (Int, Int) -> Unit) =
+            android.app.TimePickerDialog(context, { _, hh, mm -> set(hh, mm) }, h, m, true).show()
+        fun pickDate(d: LocalDate, set: (LocalDate) -> Unit) =
+            android.app.DatePickerDialog(context, { _, y, mo, da -> set(LocalDate.of(y, mo + 1, da)) }, d.year, d.monthValue - 1, d.dayOfMonth)
+                .apply { datePicker.minDate = System.currentTimeMillis() - 1000 }.show()
+        ValueRow(tr("Beginn"), "%02d:%02d".format(hour, minute)) { pickTime(hour, minute) { h, m -> hour = h; minute = m } }
+        ValueRow(tr("Dauer"), if (minutes >= 60) tr("{h} Std. {m} Min.", "h" to minutes / 60, "m" to minutes % 60) else tr("{min} Min.", "min" to minutes)) {
+            pickTime(minutes / 60, minutes % 60) { h, m -> minutes = (h * 60 + m).coerceAtLeast(5) }
         }
-        if (kind == 0) Stepper(RadioPlans.dayName(date), { date = maxOf(LocalDate.now(), date.minusDays(1)) }, { date = date.plusDays(1) })
-        if (kind == 3) Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).horizontalScroll(rememberScrollState())) {
-            for (d in 0..6) Choice(RadioPlans.weekday(d), d in days) { days = if (d in days && days.size > 1) days - d else days + d }
-        }
-        if (kind != 0) {
-            Caption(tr("Bis"))
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                Choice(tr("Immer"), until == "nie") { until = "nie" }
-                Choice(tr("Datum"), until == "datum") { until = "datum" }
-                Choice(tr("Anzahl"), until == "anzahl") { until = "anzahl" }
+        val kinds = listOf(tr("Einmalig"), tr("Täglich"), tr("Werktags"), tr("An bestimmten Tagen"))
+        var choosingRepeat by remember { mutableStateOf(false) }
+        ValueRow(tr("Wiederholen"), if (kind == 3) days.sorted().joinToString(", ") { RadioPlans.weekday(it) } else kinds[kind]) { choosingRepeat = true }
+        if (choosingRepeat) MenuSheet(tr("Wiederholen"), null, { choosingRepeat = false }, done = { choosingRepeat = false }) {
+            kinds.forEachIndexed { i, t -> CheckRow(t, kind == i) { kind = i; if (i != 3) choosingRepeat = false } }
+            if (kind == 3) {
+                Caption(tr("An diesen Tagen"))
+                for (d in 0..6) CheckRow(RadioPlans.weekdayLong(d), d in days) {
+                    days = if (d in days && days.size > 1) days - d else days + d
+                }
             }
-            if (until == "datum") Stepper(RadioPlans.dayName(untilDate), { untilDate = maxOf(LocalDate.now(), untilDate.minusDays(1)) }, { untilDate = untilDate.plusDays(1) })
+        }
+        if (kind == 0) ValueRow(tr("Datum"), RadioPlans.dayName(date)) { pickDate(date) { date = it } }
+        if (kind != 0) {
+            val untils = listOf("nie" to tr("Immer"), "datum" to tr("Bis zu einem Datum"), "anzahl" to tr("Nach einer Anzahl"))
+            var choosingUntil by remember { mutableStateOf(false) }
+            ValueRow(tr("Ende der Wiederholung"), untils.first { it.first == until }.second) { choosingUntil = true }
+            if (choosingUntil) MenuSheet(tr("Ende der Wiederholung"), null, { choosingUntil = false }) {
+                untils.forEach { (k, t) -> CheckRow(t, until == k) { until = k; choosingUntil = false } }
+            }
+            if (until == "datum") ValueRow(tr("Bis"), RadioPlans.dayName(untilDate)) { pickDate(untilDate) { untilDate = it } }
             if (until == "anzahl") Stepper(tr("{n}-mal", "n" to untilCount), { untilCount = (untilCount - 1).coerceAtLeast(1) }, { untilCount++ })
             Stepper(if (keep == 0) tr("Alle Aufnahmen behalten") else tr("Nur die letzten {n} behalten", "n" to keep), { keep = (keep - 1).coerceAtLeast(0) }, { keep++ })
         }

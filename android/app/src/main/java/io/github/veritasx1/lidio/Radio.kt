@@ -292,6 +292,9 @@ object Radio {
     fun songOf(icy: String?, station: String = ""): String? {
         val t = icy?.trim()?.trim('-', ' ', '|')?.takeIf { it.length >= 2 } ?: return null
         if (t.equals(station, ignoreCase = true)) return null
+        // Michelle 10.12. (af556d77): „Deutschlandfunk“ as the title of „Deutschlandfunk | DLF | MP3 128k“ – the station's own name.
+        val core = station.split(Regex("[|(\\[–—]| - ")).first().trim()
+        if (station.startsWith(t, ignoreCase = true) || (core.length >= 3 && t.equals(core, ignoreCase = true))) return null
         if (Regex("(?i)^(unknown|n/?a|-+|\\.+|advert.*|werbung)$").matches(t)) return null
         return t
     }
