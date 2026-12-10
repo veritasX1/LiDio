@@ -35,9 +35,83 @@ def catalog(app):
     return c
 
 
+def recorder(app):
+    """Card 37c2cccc (R2): the app's one recorder (recordings go on when the page is closed)."""
+    r = getattr(app, "recorder", None)
+    if r is None:
+        catalog(app)
+        from .recorder import Recorder
+        r = app.recorder = Recorder(R.USER_AGENT)
+    return r
+
+
 class RadioMixin:
     def _radio(self):
         return catalog(self.app)
+
+    # ---------------------------------------------------------------- recording (card 37c2cccc)
+    def _playing_station(self):
+        p = self.player
+        if not p.live() or not hasattr(p.server, "station"):
+            return None
+        return p.server.station(p.current)
+
+    def recording_now(self):
+        s = self._playing_station()
+        return recorder(self.app).running.get(s.id) if s else None
+
+    def toggle_recording(self):
+        s = self._playing_station()
+        if s is None:
+            return
+        rec = recorder(self.app)
+        if rec.is_recording(s.id):
+            rec.stop(s.id)
+        else:
+            rec.start(s.id, s.name, s.url, s.codec, s.hls)
+            if not getattr(self, "_rec_listening", False):
+                self._rec_listening = True
+                rec.listeners.append(lambda: GLib.idle_add(lambda: (self.sync_rec_button(), False)[1]))
+        self.sync_rec_button()
+
+    def sync_rec_button(self):
+        on = self.recording_now() is not None
+        self.lcd_rec.set_visible(self.player.live())
+        self.lcd_rec.set_tooltip_text(_("Aufnahme beenden") if on else _("Aufnehmen"))
+        (self.lcd_rec.add_css_class if on else self.lcd_rec.remove_css_class)("recording")
+
+    def _recordings_section(self, into):
+        from .recorder import recordings, Source, track_of
+        from .window import label
+        rec = recorder(self.app)
+        found = recordings(rec.folder)[:6]
+        if not found and not rec.running:
+            return
+        into.append(self._spoken_heading(_("Aufnahmen")))
+        lst = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, selection_mode=Gtk.SelectionMode.NONE)
+        for r in list(rec.running.values()):
+            row = Adw.ActionRow(title=GLib.markup_escape_text(r.station),
+                                subtitle=GLib.markup_escape_text(_("Nimmt auf – seit {zeit}", zeit=f"{r.seconds() // 60}:{r.seconds() % 60:02d}")))
+            dot = Gtk.Image(icon_name="media-record-symbolic", css_classes=["recording"]); row.add_prefix(dot)
+            stop = Gtk.Button(icon_name="media-playback-stop-symbolic", css_classes=["flat", "circular"], valign=Gtk.Align.CENTER,
+                              tooltip_text=_("Aufnahme beenden"))
+            stop.connect("clicked", lambda _b, sid=r.station_id: rec.stop(sid))
+            row.add_suffix(stop); lst.append(row)
+        paths = [p for p, _s, _t in found]
+        for path, station, titles in found:
+            size = path.stat().st_size / 1e6
+            sub = " · ".join(x for x in (path.stem.split(" - ")[0], f"{size:.0f} MB",
+                                         _("{n} Titel", n=len(titles)) if titles else "") if x)
+            row = Adw.ActionRow(title=GLib.markup_escape_text(station), subtitle=GLib.markup_escape_text(sub), activatable=True)
+            row.add_prefix(Gtk.Image(icon_name="lidio-radio-symbolic"))
+            row.connect("activated", lambda _r, i=paths.index(path): self.player.play(
+                Source(paths), [track_of(p, s, t) for p, s, t in found], i))
+            lst.append(row)
+        into.append(lst)
+        where = label(_("Gespeichert in {ordner} – so, wie der Sender sendet (ohne Umwandlung).", ordner=str(rec.folder)),
+                      "dim caption", wrap=True, lines=2)
+        where.set_margin_start(28); where.set_margin_end(28); where.set_margin_top(6)
+        into.append(where)
 
     def play_stations(self, stations, start=0):
         """A tap on a station: it plays live, the others of its list behind it (⏮ / ⏭ change the station)."""
@@ -83,6 +157,7 @@ class RadioMixin:
                 clear.connect("clicked", lambda *_a: cat.forget_recent())
                 h.append(clear); mine.append(h)
                 mine.append(self._station_list(recent))
+            self._recordings_section(mine)
             if not favs and not recent:
                 mine.append(label(_("Tippe auf einen Sender, um ihn live zu hören. Mit dem Herz kommt er zu „Meine Sender“."), "dim",
                                   wrap=True, lines=3))
@@ -93,6 +168,9 @@ class RadioMixin:
         cat.listeners[:] = [f for f in cat.listeners if getattr(f, "radio_page", False) is False]
         listener.radio_page = True
         cat.listeners.append(listener)
+        rec = recorder(self.app)
+        rec.listeners[:] = [f for f in rec.listeners if getattr(f, "radio_page", False) is False]
+        rec.listeners.append(listener)
 
         box.append(self._spoken_heading(_("Stöbern")))
         browse = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, selection_mode=Gtk.SelectionMode.NONE)

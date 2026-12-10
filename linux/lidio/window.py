@@ -224,6 +224,12 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, RadioMixin, Adw.ApplicationWin
         self.lcd_star = Gtk.Button(icon_name="non-starred-symbolic", css_classes=["flat", "circular", "lcd-star"], valign=Gtk.Align.CENTER,
                                    action_name="win.lcd-fav", visible=False, margin_end=6)
         lcd.append(self.lcd_star)
+        # Card 37c2cccc (R2): record the station that plays – only for stations, red while it records.
+        self.lcd_rec = Gtk.Button(icon_name="media-record-symbolic", css_classes=["flat", "circular", "lcd-rec"], valign=Gtk.Align.CENTER,
+                                  tooltip_text=_("Aufnehmen"), visible=False)
+        self.lcd_rec.update_property([Gtk.AccessibleProperty.LABEL], [_("Aufnehmen")])
+        self.lcd_rec.connect("clicked", lambda *_a: self.toggle_recording())
+        lcd.append(self.lcd_rec)
         header.set_title_widget(lcd)
 
         self.queue_btn = self._button("view-list-bullet-symbolic", _("Als Nächstes"), self._toggle_queue, toggle=True)
@@ -2754,7 +2760,9 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, RadioMixin, Adw.ApplicationWin
         if p.current and p.live():
             # Card af556d77: a station has no time – the bar full, LIVE instead of the times.
             self.progress.set_range(0, 1); self.progress.set_value(1); self.progress.set_sensitive(False)
-            self.lcd_pos.set_text(_("LIVE")); self.lcd_left.set_text("")
+            rec = self.recording_now()
+            self.lcd_pos.set_text(_("● {zeit}", zeit=f"{rec.seconds() // 60}:{rec.seconds() % 60:02d}") if rec else _("LIVE"))
+            self.lcd_left.set_text("")
         elif p.current:
             self.progress.set_sensitive(True)
             pos, length = p.position(), p.length()

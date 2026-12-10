@@ -4,7 +4,7 @@ Steps come as arguments: shot:<name>  wait:<s>  nodialog  page:<radio|start|rece
 search:<text>  queue  lyrics  pause  quit.  Use separate XDG_CONFIG_HOME / XDG_CACHE_HOME – never the real ones – and LIDIO_TESTSCHLUESSEL=1
 (passwords in the test config, not the keyring).
   python3 tests/drive.py <out folder> step …"""
-import os, sys
+import os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from gi.repository import GLib, Gtk, Graphene
 from lidio.application import Application
@@ -95,6 +95,29 @@ def step(i=0):
         # Card af556d77: a made-up station whose file is not there – the bar shows LIVE and „Verbinde neu …“, no sound, no net.
         from lidio import radio as R
         w.play_stations([R.Station("test", "Testwelle Nord", "file:///nonexistent/lidio-radio-test.mp3", tags=("pop",), codec="MP3", bitrate=128)])
+    elif s == "radio:local":
+        # Card 37c2cccc: a made-up ICY station in this process (endless „A“ bytes with two titles) – recorded, never sent anywhere.
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from lidio import radio as R
+
+        class Fake(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                self.send_response(200); self.send_header("Content-Type", "audio/mpeg"); self.send_header("icy-metaint", "1000"); self.end_headers()
+                try:
+                    for i in range(100000):
+                        raw = ("StreamTitle='Testband - Lied %d';" % (i // 20)).encode(); n = (len(raw) + 15) // 16
+                        self.wfile.write(b"A" * 1000 + bytes([n]) + raw.ljust(n * 16, b"\0")); __import__("time").sleep(0.02)
+                except OSError:
+                    pass
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        w.play_stations([R.Station("lokal", "Testwelle Süd", f"http://127.0.0.1:{srv.server_port}/live", tags=("pop",), codec="MP3", bitrate=128)])
+    elif s == "rec":
+        w.toggle_recording()
     elif s == "nodialog":
         # Card af556d77: without a server the sign-in dialog lies over every page – closed for the pictures of pages that need none.
         d = w.get_visible_dialog()

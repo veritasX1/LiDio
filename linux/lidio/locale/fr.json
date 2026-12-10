@@ -2014,5 +2014,12 @@
  "Titel antippen, um ihn einzufügen": "Touche un titre pour l’insérer",
  "Radiosender": "Stations de radio",
  "Radio: Nur wenn du den Bereich Radio öffnest oder dort suchst, fragt LiDio das freie Senderverzeichnis radio-browser.info (ohne Konto, ohne Klickzählung, Kennung nur „LiDio“); die Listen bleiben einen Tag auf dem Gerät. Beim Hören verbindet sich LiDio direkt mit dem Sender, sein Logo kommt von dessen Seite.": "Radio : uniquement quand tu ouvres la section Radio ou y fais une recherche, LiDio interroge l’annuaire libre radio-browser.info (sans compte, sans comptage de clics, il ne s’identifie que comme « LiDio ») ; les listes restent un jour sur l’appareil. Pendant l’écoute, LiDio se connecte directement à la station ; son logo vient du site de celle-ci.",
- "„{asked}“ im Senderverzeichnis suchen": "Rechercher « {asked} » dans l’annuaire des stations"
+ "„{asked}“ im Senderverzeichnis suchen": "Rechercher « {asked} » dans l’annuaire des stations",
+ "Radio-Aufnahmen": "Enregistrements radio",
+ "Aufnehmen": "Enregistrer",
+ "● {zeit}": "● {zeit}",
+ "Gespeichert in {ordner} – so, wie der Sender sendet (ohne Umwandlung).": "Enregistré dans {ordner} – tel que la station l’émet (sans conversion).",
+ "Aufnahme beenden": "Arrêter l’enregistrement",
+ "Aufnahmen": "Enregistrements",
+ "Nimmt auf – seit {zeit}": "Enregistrement – depuis {zeit}"
 }

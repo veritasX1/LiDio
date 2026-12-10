@@ -64,6 +64,9 @@ button.speed-chip { min-height: 22px; padding: 0 8px; border-radius: 999px; font
 .where-button:hover { opacity: 1; color: @lidio_red; }
 image.favorite, button.favorite { color: @lidio_red; }
 .lcd-star { min-width: 26px; min-height: 26px; }
+.lcd-rec { min-width: 26px; min-height: 26px; }
+/* Card 37c2cccc: the record button while it records, and the dot of a running recording – system red. */
+.lcd-rec.recording, image.recording { color: #ff3b30; }
 .download-button { color: @lidio_red; }
 .destructive-text { color: @error_color; }
 .missing label.title { opacity: 0.45; }
