@@ -66,6 +66,9 @@ fun RadioScreen(state: AppState) {
     val recRevision = RadioRecorder.revision.intValue
     val recorded = remember(recRevision) { RadioRecorder.recordings(context).take(10) }
     val running = RadioRecorder.running.values.toList()
+    val plans = rememberPlans(state)
+    var planning by remember { mutableStateOf<Pair<Station, RadioPlan?>?>(null) }
+    planning?.let { (s, p) -> PlanSheet(state, s, p) { planning = null } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
         largeTitle(tr("Radio"), trailing = {
             Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { adding = true }
@@ -103,6 +106,11 @@ fun RadioScreen(state: AppState) {
                     onClick = { state.playback.playRecordings(recorded, recorded.indexOf(f)) }, onLongClick = { asking = true },
                     leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Radio, Ink.tint, 24.dp) } }, height = 60.dp)
             }
+        }
+        // Card 37c2cccc: the plans – a tap changes one, a swipe deletes it, a long press pauses it.
+        if (plans.isNotEmpty()) {
+            item { SectionHeader(tr("Geplante Aufnahmen")) }
+            items(plans, key = { "p" + it.id + it.onServer }) { p -> PlanRow(state, p) { planning = p.station to p } }
         }
         if (favorites.isEmpty() && recent.isEmpty()) item {
             Label(tr("Tippe auf einen Sender, um ihn live zu hören. Mit dem Herz kommt er zu „Meine Sender“."), 15f,
@@ -305,9 +313,12 @@ private fun Heart(on: Boolean, toggle: () -> Unit) {
 private fun StationTiles(state: AppState, favorites: List<Station>) {
     val context = LocalContext.current
     var menu by remember { mutableStateOf<Station?>(null) }
+    var planning by remember { mutableStateOf<Station?>(null) }
+    planning?.let { s -> PlanSheet(state, s) { planning = null } }
     menu?.let { s ->
         MenuSheet(s.name, s.line().ifBlank { null }, { menu = null }) {
             MenuRow(tr("Abspielen"), Symbol.Play) { menu = null; state.playback.playStations(favorites, favorites.indexOf(s)) }
+            MenuRow(tr("Aufnahme planen …"), Symbol.Cassette) { menu = null; planning = s }
             if (favorites.indexOf(s) > 0) MenuRow(tr("Nach vorne"), Symbol.ChevronLeft) { menu = null; Radio.moveFavorite(context, favorites.indexOf(s), 0) }
             MenuRow(tr("Aus „Meine Sender“ entfernen"), Symbol.Trash, last = true, color = Red) { menu = null; Radio.toggleFavorite(context, s) }
         }

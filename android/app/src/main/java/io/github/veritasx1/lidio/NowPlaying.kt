@@ -171,7 +171,9 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                     val revision = Radio.revision.intValue
                     val mine = remember(revision, track.id) { Radio.isFavorite(context, track.id.removePrefix(Radio.PREFIX)) }
                     // Card 37c2cccc: record the station – a red dot; while it records the time and a square to stop.
-                    if (station != null) RecordButton(station, white)
+                    var planning by remember { mutableStateOf(false) }
+                    if (planning && station != null) PlanSheet(state, station) { planning = false }
+                    if (station != null) RecordButton(station, white) { planning = true }
                     if (station != null) Box(Modifier.padding(start = 10.dp).size(32.dp).clip(CircleShape).background(white.copy(alpha = 0.15f))
                         .clickable(role = Role.Switch) { Radio.toggleFavorite(context, station) }
                         .semantics { contentDescription = tr("Meine Sender"); stateDescription = if (mine) tr("Ein") else tr("Aus") }, contentAlignment = Alignment.Center) {
@@ -751,16 +753,18 @@ fun LevelMeter(level: Float, dim: Color, track: Color, modifier: Modifier = Modi
 }
 
 
-/** Card 37c2cccc (R2): the record button of a station in Now Playing. */
+/** Card 37c2cccc (R2): the record button of a station in Now Playing (a long press plans a recording). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun RecordButton(station: Station, white: Color) {
+fun RecordButton(station: Station, white: Color, plan: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val rec = RadioRecorder.running[station.id]
     var seconds by remember(rec) { mutableStateOf(rec?.seconds() ?: 0) }
     if (rec != null) androidx.compose.runtime.LaunchedEffect(rec) { while (true) { seconds = rec.seconds(); kotlinx.coroutines.delay(500) } }
     val red = Color(0xFFFF3B30)
     Row(Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).background(if (rec != null) red else white.copy(alpha = 0.15f))
-        .clickable(role = Role.Button) { if (rec != null) RadioRecorder.stop(station.id) else RadioRecorder.start(context, station) }
+        .combinedClickable(role = Role.Button, onLongClick = plan, onLongClickLabel = tr("Aufnahme planen …")) {
+            if (rec != null) RadioRecorder.stop(station.id) else RadioRecorder.start(context, station) }
         .semantics { contentDescription = if (rec != null) tr("Aufnahme beenden") else tr("Aufnehmen") }
         .padding(horizontal = if (rec != null) 12.dp else 0.dp).let { if (rec == null) it.size(32.dp) else it },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {

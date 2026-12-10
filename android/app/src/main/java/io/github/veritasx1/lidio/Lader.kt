@@ -79,6 +79,20 @@ object Lader {
         } finally { c.disconnect() }
     }
 
+    /** Card 37c2cccc (R2): the radio plans on the server – the Lader hands them to the recording service there. Blocking. */
+    fun live(account: Account, address: String, method: String, sub: String, body: JSONObject? = null): JSONObject {
+        val b = base(account, address) ?: throw ServerError(tr("Kein eigener Server für Aufnahmen."))
+        val c = URL("$b/live/$sub").openConnection() as HttpURLConnection
+        c.connectTimeout = 4000; c.readTimeout = 20000; c.requestMethod = method
+        c.setRequestProperty("X-Emby-Token", account.secret); c.setRequestProperty("X-LiDio-User", account.userId)
+        if (body != null) { c.doOutput = true; c.setRequestProperty("Content-Type", "application/json"); c.outputStream.use { it.write(body.toString().toByteArray()) } }
+        try {
+            if (c.responseCode !in 200..299) throw ServerError(runCatching { JSONObject(c.errorStream.bufferedReader().readText()).optString("error").ifEmpty { null } }.getOrNull()
+                ?: tr("Lader: Fehler {responseCode}", "responseCode" to c.responseCode))
+            return JSONObject(c.inputStream.bufferedReader().readText().ifBlank { "{}" })
+        } finally { c.disconnect() }
+    }
+
     /** Is a Lader there (asked once per address; blocking)? */
     fun available(account: Account?, address: String): Boolean {
         if (!Variant.PRIVATE || account == null) return false

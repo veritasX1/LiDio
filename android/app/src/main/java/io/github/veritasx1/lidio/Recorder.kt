@@ -31,7 +31,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 /** Card 37c2cccc (R2): record a station on the phone – the stream as it comes (no re-encoding, original quality). The titles the
  *  station sends (ICY) are noted with their time beside the file (<name>.titel.json): chapters, and where card ab24312a (R3) cuts.
  *  A broken connection is taken up again, the gap noted, the part kept. The same steps as Ubuntu's recorder.py. */
-class Recording(val stationId: String, val station: String, val url: String, var file: File) {
+class Recording(val stationId: String, val station: String, val url: String, var file: File,
+                /** A planned one ends by itself (epoch ms); 0 = when stopped. */ val endsAt: Long = 0L) {
     val started = System.currentTimeMillis()
     val titles = mutableListOf<Pair<Int, String>>()
     val gaps = mutableListOf<Pair<Int, Double>>()
@@ -115,12 +116,15 @@ object RadioRecorder {
     fun isRecording(stationId: String) = running.containsKey(stationId)
 
     /** Starts recording the station (in the foreground service, so it goes on with the app closed). */
-    fun start(context: Context, s: Station) {
+    fun start(context: Context, s: Station, show: String = s.name, endsAt: Long = 0L, keep: Int = 0) {
         if (running.containsKey(s.id)) return
         val app = context.applicationContext
-        val dir = File(folder(app), clean(s.name)).apply { mkdirs() }
-        val name = SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.ROOT).format(Date()) + " - " + clean(s.name)
-        val rec = Recording(s.id, s.name, s.url, File(dir, "$name.part"))
+        val dir = File(folder(app), clean(show)).apply { mkdirs() }
+        val name = SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.ROOT).format(Date()) + " - " + clean(show)
+        val rec = Recording(s.id, s.name, s.url, File(dir, "$name.part"), endsAt)
+        // Card 37c2cccc: „behalten: letzte N“ – the oldest of this show go when the new one begins.
+        if (keep > 0) (dir.listFiles() ?: emptyArray()).filter { it.isFile && it.extension !in setOf("part", "json") }
+            .sortedByDescending { it.lastModified() }.drop(keep - 1).forEach { f -> f.delete(); File(dir, f.nameWithoutExtension + ".titel.json").delete() }
         running[s.id] = rec
         runCatching {
             val i = Intent(app, RecordService::class.java)
@@ -132,6 +136,9 @@ object RadioRecorder {
     fun stop(stationId: String) { running[stationId]?.stop?.set(true) }
 
     internal fun run(context: Context?, rec: Recording, codec: String, hls: Boolean) {
+        if (rec.endsAt > 0) Thread({
+            while (!rec.done && !rec.stop.get()) { if (System.currentTimeMillis() >= rec.endsAt) rec.stop.set(true); Thread.sleep(1000) }
+        }, "Aufnahme-Ende").apply { isDaemon = true }.start()
         var kind: String? = null
         var out: FileOutputStream? = null
         var lost = 0L
