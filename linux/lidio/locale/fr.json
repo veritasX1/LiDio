@@ -2065,5 +2065,14 @@
  "Do": "jeu",
  "Fr": "ven",
  "Sa": "sam",
- "So": "dim"
+ "So": "dim",
+ "Stunde": "Heure",
+ "Minute": "Minute",
+ "Dauer (Minuten)": "Durée (minutes)",
+ "Behalten (0 = alle)": "Garder (0 = tous)",
+ "Datum (JJJJ-MM-TT)": "Date (AAAA-MM-JJ)",
+ "Tage": "Jours",
+ "Bis (Datum JJJJ-MM-TT oder Anzahl)": "Jusqu’à (date AAAA-MM-JJ ou nombre)",
+ "Nimmt auf diesem Rechner auf – LiDio muss dann laufen und im Netz sein.": "Enregistre sur cet ordinateur – LiDio doit alors être ouvert et connecté.",
+ "Auf diesem Rechner": "Sur cet ordinateur"
 }

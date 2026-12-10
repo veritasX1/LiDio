@@ -91,6 +91,7 @@ class Recording:
     size: int = 0
     error: str = ""
     done: bool = False
+    ends_at: float = 0
 
     def seconds(self):
         return int(time.time() - self.started)
@@ -129,15 +130,24 @@ class Recorder:
     def is_recording(self, station_id):
         return station_id in self.running
 
-    def start(self, station_id, station_name, url, codec="", hls=False):
+    def start(self, station_id, station_name, url, codec="", hls=False, show=None, ends_at=0, keep=0):
+        """show: the folder and name (a planned show); ends_at: Unix seconds it stops by itself; keep: only the last N stay."""
         if station_id in self.running:
             return self.running[station_id]
         when = time.localtime()
-        folder = self.folder / clean(station_name)
+        show = show or station_name
+        folder = self.folder / clean(show)
         folder.mkdir(parents=True, exist_ok=True)
-        rec = Recording(station_id, station_name, url, folder / f"{time.strftime('%Y-%m-%d %H.%M', when)} - {clean(station_name)}.part")
+        if keep > 0:
+            old = sorted((f for f in folder.iterdir() if f.is_file() and f.suffix not in (".part", ".json")), key=lambda f: f.stat().st_mtime, reverse=True)
+            for f in old[keep - 1:]:
+                f.unlink(missing_ok=True); f.with_name(f.stem + ".titel.json").unlink(missing_ok=True)
+        rec = Recording(station_id, station_name, url, folder / f"{time.strftime('%Y-%m-%d %H.%M', when)} - {clean(show)}.part")
+        rec.ends_at = ends_at
         stop = threading.Event()
         self.running[station_id] = rec; self._stops[station_id] = stop
+        if ends_at:
+            threading.Thread(target=lambda: (stop.wait(max(0, ends_at - time.time())), stop.set()), daemon=True).start()
         threading.Thread(target=self._run, args=(rec, stop, codec, hls), daemon=True).start()
         self._tell()
         return rec

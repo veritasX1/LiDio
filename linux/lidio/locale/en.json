@@ -2065,5 +2065,14 @@
  "Do": "Thu",
  "Fr": "Fri",
  "Sa": "Sat",
- "So": "Sun"
+ "So": "Sun",
+ "Stunde": "Hour",
+ "Minute": "Minute",
+ "Dauer (Minuten)": "Length (minutes)",
+ "Behalten (0 = alle)": "Keep (0 = all)",
+ "Datum (JJJJ-MM-TT)": "Date (YYYY-MM-DD)",
+ "Tage": "Days",
+ "Bis (Datum JJJJ-MM-TT oder Anzahl)": "Until (date YYYY-MM-DD or count)",
+ "Nimmt auf diesem Rechner auf – LiDio muss dann laufen und im Netz sein.": "Records on this computer – LiDio has to be running and online then.",
+ "Auf diesem Rechner": "On This Computer"
 }

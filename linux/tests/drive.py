@@ -116,6 +116,17 @@ def step(i=0):
         srv = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         w.play_stations([R.Station("lokal", "Testwelle Süd", f"http://127.0.0.1:{srv.server_port}/live", tags=("pop",), codec="MP3", bitrate=128)])
+    elif s == "plan":
+        # Card 37c2cccc: the plan dialog for the made-up station (a plan here, in the test's own config).
+        from lidio import radio as R
+        w._plan_dialog(R.Station("lokal", "Testwelle Süd", "http://127.0.0.1:9/live", codec="MP3", bitrate=128))
+        print("Dialog offen:", w.get_visible_dialog() is not None, flush=True)
+    elif s == "plan:save":
+        from lidio.radioui import local_plans
+        local_plans(w.app).save({"sender": "Testwelle Süd", "url": "http://127.0.0.1:9/live", "sendung": "Morgenmagazin", "start": "06:00",
+                                 "dauer": 90, "tage": [0, 1, 2, 3, 4], "behalten": 5, "bis": {"art": "nie"}})
+        local_plans(w.app).save({"sender": "Testwelle Nord", "url": "http://127.0.0.1:9/n", "sendung": "Lange Nacht", "start": "23:05",
+                                 "dauer": 175, "tage": [5], "bis": {"art": "anzahl", "wert": 4}})
     elif s == "rec":
         w.toggle_recording()
     elif s == "nodialog":

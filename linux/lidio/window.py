@@ -229,6 +229,9 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, RadioMixin, Adw.ApplicationWin
                                   tooltip_text=_("Aufnehmen"), visible=False)
         self.lcd_rec.update_property([Gtk.AccessibleProperty.LABEL], [_("Aufnehmen")])
         self.lcd_rec.connect("clicked", lambda *_a: self.toggle_recording())
+        plan_click = Gtk.GestureClick(button=3)      # right click: plan a recording of this station
+        plan_click.connect("pressed", lambda *_a: self._playing_station() and self._plan_dialog(self._playing_station()))
+        self.lcd_rec.add_controller(plan_click)
         lcd.append(self.lcd_rec)
         header.set_title_widget(lcd)
 

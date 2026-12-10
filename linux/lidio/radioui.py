@@ -1,6 +1,7 @@
 """Card af556d77 (R1, like Android's RadioScreen): the page „Radio“ in the sidebar – Meine Sender, Zuletzt gehört, browsing by genre,
 country, language and region, the most liked of the own country, a search by name and an address added by hand."""
 import threading
+import time
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -45,9 +46,175 @@ def recorder(app):
     return r
 
 
+def local_plans(app):
+    """Card 37c2cccc: the plans on this computer – checked every 30 s while LiDio runs (catching up a show that runs already)."""
+    lp = getattr(app, "radio_plans", None)
+    if lp is None:
+        from .radioplans import LocalPlans
+        lp = app.radio_plans = LocalPlans(recorder(app))
+        lp.check()
+        GLib.timeout_add_seconds(30, lambda: (lp.check(), True)[1])
+    return lp
+
+
 class RadioMixin:
     def _radio(self):
         return catalog(self.app)
+
+    # ---------------------------------------------------------------- planned recordings (card 37c2cccc)
+    def _plan_server(self):
+        """The account whose server takes plans (LiDio privat, Emby/Jellyfin with the Lader), else None."""
+        from .window import PRIVAT
+        acc = getattr(self, "account", None)
+        if PRIVAT is None or not acc or acc.get("kind") not in ("emby", "jellyfin"):
+            return None
+        return acc
+
+    def _load_plans(self, done):
+        acc = self._plan_server()
+        local = local_plans(self.app).plans()
+
+        def work():
+            server = []
+            if acc:
+                from .window import PRIVAT
+                try:
+                    server = PRIVAT.live(acc, "GET", "plaene").get("plaene", [])
+                except Exception:       # noqa: BLE001 – no Lader there: only the plans here
+                    server = []
+            GLib.idle_add(lambda: (done(sorted(server + local, key=lambda p: p.get("naechster") or 9e12)), False)[1])
+        threading.Thread(target=work, daemon=True).start()
+
+    def _plans_section(self, into):
+        from .radioplans import rhythm
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); into.append(box)
+
+        def show(plans):
+            while (c := box.get_first_child()) is not None:
+                box.remove(c)
+            if not plans:
+                return
+            box.append(self._spoken_heading(_("Geplante Aufnahmen")))
+            lst = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, selection_mode=Gtk.SelectionMode.NONE)
+            for p in plans:
+                nxt = time.strftime("%a %d.%m. %H:%M", time.localtime(p["naechster"])) if p.get("naechster") else (_("Pausiert") if p.get("pausiert") else _("Nichts mehr geplant"))
+                row = Adw.ActionRow(title=GLib.markup_escape_text(p.get("sendung") or p["sender"]) + (" · " + _("pausiert") if p.get("pausiert") else ""),
+                                    subtitle=GLib.markup_escape_text(" · ".join((p["sender"], rhythm(p, _), _("Nächste: {tag} {zeit}", tag=nxt, zeit="").strip()))),
+                                    activatable=True)
+                row.add_prefix(Gtk.Image(icon_name="computer-symbolic" if p.get("hier") else "network-server-symbolic",
+                                         tooltip_text=_("Auf diesem Rechner") if p.get("hier") else _("Auf dem Server")))
+                pause = Gtk.Button(icon_name="media-playback-start-symbolic" if p.get("pausiert") else "media-playback-pause-symbolic",
+                                   css_classes=["flat", "circular"], valign=Gtk.Align.CENTER, tooltip_text=_("Fortsetzen") if p.get("pausiert") else _("Pausieren"))
+                pause.connect("clicked", lambda _b, p=p: self._plan_store(dict(p, pausiert=not p.get("pausiert"))))
+                gone = Gtk.Button(icon_name="user-trash-symbolic", css_classes=["flat", "circular"], valign=Gtk.Align.CENTER, tooltip_text=_("Plan löschen"))
+                gone.connect("clicked", lambda _b, p=p: self._plan_delete(p))
+                row.add_suffix(pause); row.add_suffix(gone)
+                row.connect("activated", lambda _r, p=p: self._plan_dialog(None, p))
+                lst.append(row)
+            box.append(lst)
+        self._load_plans(show)
+        self._plans_refresh = lambda: self._load_plans(show)
+
+    def _plans_changed(self):
+        f = getattr(self, "_plans_refresh", None)
+        if f:
+            f()
+
+    def _plan_store(self, p, said=None):
+        acc = None if p.get("hier") else self._plan_server()
+
+        def work():
+            try:
+                if acc:
+                    from .window import PRIVAT
+                    body = {k: v for k, v in p.items() if k not in ("id", "naechster", "hier", "erledigt", "dateien", "angelegt", "station")}
+                    r = PRIVAT.live(acc, "PUT", "plaene/" + p["id"], body) if p.get("id") else PRIVAT.live(acc, "POST", "plaene", body)
+                    n = r.get("ueberschneidungen", 0)
+                else:
+                    n = local_plans(self.app).save(p)
+                GLib.idle_add(lambda: (said and said(n), self._plans_changed(), False)[2])
+            except Exception as e:     # noqa: BLE001
+                GLib.idle_add(lambda: (self.toast(str(e)), False)[1])
+        threading.Thread(target=work, daemon=True).start()
+
+    def _plan_delete(self, p):
+        acc = None if p.get("hier") else self._plan_server()
+
+        def work():
+            try:
+                if acc:
+                    from .window import PRIVAT
+                    PRIVAT.live(acc, "DELETE", "plaene/" + p["id"])
+                else:
+                    local_plans(self.app).delete(p["id"])
+                GLib.idle_add(lambda: (self._plans_changed(), False)[1])
+            except Exception as e:     # noqa: BLE001
+                GLib.idle_add(lambda: (self.toast(str(e)), False)[1])
+        threading.Thread(target=work, daemon=True).start()
+
+    def _plan_dialog(self, station, plan=None):
+        """„Aufnahme planen“ for a station (or a plan changed): when, how often, until when, how many stay."""
+        import datetime as dt
+        p = dict(plan or {})
+        if station is not None:
+            p.update(sender=station.name, url=station.url, logo=station.favicon, codec=station.codec, hls=station.hls, station=station.as_dict())
+        here = plan.get("hier") if plan else self._plan_server() is None
+        soon = dt.datetime.now() + dt.timedelta(minutes=5)
+        d = Adw.AlertDialog(heading=_("Geplante Aufnahme") if plan else _("Aufnahme planen"), body=GLib.markup_escape_text(p["sender"]))
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        lst = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
+        show = Adw.EntryRow(title=_("Sendung")); show.set_text(p.get("sendung") or p["sender"]); lst.append(show)
+        hh, mm = (int(x) for x in (p.get("start") or f"{soon.hour}:{soon.minute // 5 * 5}").split(":"))
+        hour = Adw.SpinRow.new_with_range(0, 23, 1); hour.set_title(_("Stunde")); hour.set_value(hh); lst.append(hour)
+        minute = Adw.SpinRow.new_with_range(0, 59, 5); minute.set_title(_("Minute")); minute.set_value(mm); lst.append(minute)
+        length = Adw.SpinRow.new_with_range(5, 1440, 5); length.set_title(_("Dauer (Minuten)")); length.set_value(int(p.get("dauer") or 60)); lst.append(length)
+        kinds = [_("Einmalig"), _("Täglich"), _("Werktags"), _("An Tagen")]
+        tage = p.get("tage") or []
+        kind = Adw.ComboRow(title=_("Wiederholen"), model=Gtk.StringList.new(kinds))
+        kind.set_selected(0 if not tage else 1 if len(tage) == 7 else 2 if tage == [0, 1, 2, 3, 4] else 3); lst.append(kind)
+        date = Adw.EntryRow(title=_("Datum (JJJJ-MM-TT)")); date.set_text(p.get("datum") or dt.date.today().isoformat()); lst.append(date)
+        days_row = Adw.ActionRow(title=_("Tage"))
+        days = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER)
+        from .radioplans import WEEKDAYS
+        toggles = []
+        for i, w in enumerate(WEEKDAYS):
+            t = Gtk.ToggleButton(label=_(w), active=i in tage or (not tage and i == dt.date.today().weekday()), css_classes=["circular"])
+            toggles.append(t); days.append(t)
+        days_row.add_suffix(days); lst.append(days_row)
+        bis = p.get("bis") or {"art": "nie"}
+        until = Adw.ComboRow(title=_("Bis"), model=Gtk.StringList.new([_("Immer"), _("Datum"), _("Anzahl")]))
+        until.set_selected({"nie": 0, "datum": 1, "anzahl": 2}.get(bis.get("art"), 0)); lst.append(until)
+        until_value = Adw.EntryRow(title=_("Bis (Datum JJJJ-MM-TT oder Anzahl)")); until_value.set_text(str(bis.get("wert") or "")); lst.append(until_value)
+        keep = Adw.SpinRow.new_with_range(0, 100, 1); keep.set_title(_("Behalten (0 = alle)")); keep.set_value(int(p.get("behalten") or 0)); lst.append(keep)
+
+        def follow(*_a):
+            k = kind.get_selected()
+            date.set_visible(k == 0); days_row.set_visible(k == 3); until.set_visible(k != 0); keep.set_visible(k != 0)
+            until_value.set_visible(k != 0 and until.get_selected() != 0)
+        kind.connect("notify::selected", follow); until.connect("notify::selected", follow); follow()
+        col.append(lst)
+        col.append(Gtk.Label(label=_("Nimmt auf diesem Rechner auf – LiDio muss dann laufen und im Netz sein.") if here
+                             else _("Nimmt auf deinem Server auf – auch wenn das Handy aus ist. Ablage unter Podcasts, in LiDio bei Hörbücher und Podcasts."),
+                             wrap=True, xalign=0, css_classes=["dim-label", "caption"]))
+        d.set_extra_child(col)
+        d.add_response("cancel", _("Abbrechen")); d.add_response("save", _("Sichern"))
+        d.set_response_appearance("save", Adw.ResponseAppearance.SUGGESTED)
+        d.set_default_response("save"); d.set_close_response("cancel")
+
+        def answered(_d, response):
+            if response != "save":
+                return
+            k = kind.get_selected()
+            p.update(sendung=show.get_text().strip() or p["sender"], start=f"{int(hour.get_value()):02d}:{int(minute.get_value()):02d}",
+                     dauer=int(length.get_value()), tage=[] if k == 0 else list(range(7)) if k == 1 else list(range(5)) if k == 2
+                     else [i for i, t in enumerate(toggles) if t.get_active()] or [dt.date.today().weekday()],
+                     datum=date.get_text().strip() if k == 0 else None, behalten=0 if k == 0 else int(keep.get_value()),
+                     bis={"art": ("nie", "datum", "anzahl")[until.get_selected()] if k else "nie",
+                          "wert": until_value.get_text().strip() if k and until.get_selected() else None})
+            p["hier"] = here
+            self._plan_store(p, lambda n: self.toast(_("Geplant – zur selben Zeit laufen {n} weitere Aufnahmen.", n=n) if n else _("Aufnahme geplant.")))
+        d.connect("response", answered)
+        d.present(self)
 
     # ---------------------------------------------------------------- recording (card 37c2cccc)
     def _playing_station(self):
@@ -158,6 +325,7 @@ class RadioMixin:
                 h.append(clear); mine.append(h)
                 mine.append(self._station_list(recent))
             self._recordings_section(mine)
+            self._plans_section(mine)
             if not favs and not recent:
                 mine.append(label(_("Tippe auf einen Sender, um ihn live zu hören. Mit dem Herz kommt er zu „Meine Sender“."), "dim",
                                   wrap=True, lines=3))
@@ -168,6 +336,7 @@ class RadioMixin:
         cat.listeners[:] = [f for f in cat.listeners if getattr(f, "radio_page", False) is False]
         listener.radio_page = True
         cat.listeners.append(listener)
+        local_plans(self.app)
         rec = recorder(self.app)
         rec.listeners[:] = [f for f in rec.listeners if getattr(f, "radio_page", False) is False]
         rec.listeners.append(listener)
@@ -284,6 +453,7 @@ class RadioMixin:
         items = [(_("Abspielen"), lambda: self.play_stations(favs, favs.index(s)))]
         if favs.index(s) > 0:
             items.append((_("Nach vorne"), lambda: cat.move_favorite(favs.index(s), 0)))
+        items.append((_("Aufnahme planen …"), lambda: self._plan_dialog(s)))
         items.append((_("Aus „Meine Sender“ entfernen"), lambda: cat.toggle_favorite(s)))
         for text, go in items:
             b = Gtk.Button(label=text, css_classes=["flat"])
