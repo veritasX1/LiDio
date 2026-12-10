@@ -77,7 +77,7 @@ fun RadioScreen(state: AppState) {
                 SymbolIcon(Symbol.Plus, Ink.tint, 22.dp, weight = 2.2f)
             }
         })
-        item { RadioSearchField(state) }
+        item { Column { RadioSearchField(state) } }
         if (favorites.isNotEmpty()) {
             item { SectionHeader(tr("Meine Sender")) }
             item { StationTiles(state, favorites) }
@@ -89,10 +89,12 @@ fun RadioScreen(state: AppState) {
         // Card 37c2cccc: the recordings on the phone (running ones first) – a tap plays, a long press deletes.
         if (recorded.isNotEmpty() || running.isNotEmpty()) {
             item { SectionHeader(tr("Aufnahmen")) }
-            items(running, key = { "r" + it.stationId }) { r ->
-                ListRow(r.station, tr("Nimmt auf"), leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+            items(running, key = { "r" + it.key }) { r ->
+                val what = listOfNotNull(if (r.split) tr("Titel einzeln") else null,
+                    if (r.endsAt > 0) tr("bis {zeit}", "zeit" to java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(r.endsAt))) else null)
+                ListRow(r.station, (listOf(tr("Nimmt auf")) + what).joinToString(" · "), leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(12.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0xFFFF3B30))) } },
-                    height = 60.dp, trailing = { Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { RadioRecorder.stop(r.stationId) }
+                    height = 60.dp, trailing = { Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { RadioRecorder.stop(r.key) }
                         .semantics { contentDescription = tr("Aufnahme beenden") }, contentAlignment = Alignment.Center) {
                         Box(Modifier.size(14.dp).clip(RoundedCornerShape(3.dp)).background(Ink.label)) } })
             }
@@ -115,7 +117,7 @@ fun RadioScreen(state: AppState) {
             items(shown, key = { "m" + it.file.path }) { f ->
                 val (artist, title) = RadioRecorder.splitSong(f.file.nameWithoutExtension)
                 ListRow(title, artist.ifEmpty { null }, onClick = { state.playback.playRecordings(shown, shown.indexOf(f)) }, height = 56.dp,
-                    leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Quote, Ink.tint, 22.dp) } })
+                    leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Note, Ink.tint, 22.dp) } })
             }
         }
         // Card 37c2cccc: the plans – a tap changes one, a swipe deletes it, a long press pauses it.
@@ -269,11 +271,19 @@ private fun FilterField(value: String, hint: String, onChange: (String) -> Unit)
     }
 }
 
-/** „Sender suchen“: the catalogue by name, opened as a list once „Suchen“ on the keyboard is pressed. */
+/** „Sender suchen“: hits come while typing (Michelle 10.12.); „Suchen“ on the keyboard opens the whole list. */
 @Composable
 private fun RadioSearchField(state: AppState) {
     val ink = Ink
+    val context = LocalContext.current
     var text by remember { mutableStateOf("") }
+    var hits by remember { mutableStateOf<List<Station>>(emptyList()) }
+    LaunchedEffect(text) {
+        val t = text.trim()
+        if (t.length < 2) { hits = emptyList(); return@LaunchedEffect }
+        kotlinx.coroutines.delay(350)          // typing on: one question per pause, not per letter
+        hits = withContext(kotlinx.coroutines.Dispatchers.IO) { Radio.stations(context, StationQuery.Name(t)) }?.take(6) ?: hits
+    }
     val hint = tr("Sender suchen")
     Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(ink.fill)
         .padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -286,6 +296,12 @@ private fun RadioSearchField(state: AppState) {
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint })
         }
     }
+    if (text.trim().length >= 2) Column {
+        hits.forEach { s -> StationRow(state, s, hits) }
+        if (hits.isNotEmpty()) ListRow(tr("Alle Treffer für „{asked}“", "asked" to text.trim()), onClick = {
+            state.open(Route.RadioList("„${text.trim()}“", StationQuery.Name(text)))
+        }, titleColor = ink.tint, trailing = { Chevron() })
+    }
 }
 
 /** A station's logo – the radio waves on grey where it has none. */
@@ -297,6 +313,18 @@ fun StationLogo(s: Station, size: Dp, corner: Dp = 8.dp) {
     }
 }
 
+/** Olaf 10.12. („die aufnahme soll auch still gemacht werden können“): record without playing – the whole show or the
+ *  songs one by one – from a station's long-press menu; a running one is ended there. */
+@Composable
+fun RecordMenuRows(context: android.content.Context, s: Station, close: () -> Unit, plan: () -> Unit) {
+    if (RadioRecorder.isRecording(s.id)) MenuRow(tr("Aufnahme beenden"), Symbol.Cassette) { close(); RadioRecorder.stop(s.id) }
+    else {
+        MenuRow(tr("Aufnehmen, ohne abzuspielen"), Symbol.Cassette) { close(); RadioRecorder.start(context, s) }
+        MenuRow(tr("Titel einzeln mitschneiden, ohne abzuspielen"), Symbol.Note) { close(); RadioRecorder.start(context, s, split = true) }
+    }
+    MenuRow(tr("Aufnahme planen …"), Symbol.Pin) { close(); plan() }
+}
+
 /** A station in a list: logo, name, genre · quality · country, the heart. A tap plays it (the list behind it for ⏮ / ⏭). */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -305,7 +333,15 @@ fun StationRow(state: AppState, s: Station, list: List<Station>) {
     val revision = Radio.revision.intValue
     val favorite = remember(revision, s.id) { Radio.isFavorite(context, s.id) }
     val playing = state.playback.current?.id == Radio.PREFIX + s.id
-    ListRow(s.name, s.line().ifBlank { null }, onClick = { state.playback.playStations(list, list.indexOf(s).coerceAtLeast(0)) },
+    var menu by remember { mutableStateOf(false) }
+    var planning by remember { mutableStateOf(false) }
+    if (planning) PlanSheet(state, s) { planning = false }
+    if (menu) MenuSheet(s.name, s.line().ifBlank { null }, { menu = false }) {
+        MenuRow(tr("Abspielen"), Symbol.Play) { menu = false; state.playback.playStations(list, list.indexOf(s).coerceAtLeast(0)) }
+        RecordMenuRows(context, s, { menu = false }) { planning = true }
+        MenuRow(if (favorite) tr("Aus „Meine Sender“ entfernen") else tr("Zu „Meine Sender“"), Symbol.Heart, last = true) { menu = false; Radio.toggleFavorite(context, s) }
+    }
+    ListRow(s.name, s.line().ifBlank { null }, onClick = { state.playback.playStations(list, list.indexOf(s).coerceAtLeast(0)) }, onLongClick = { menu = true },
         leading = { StationLogo(s, 44.dp) }, height = 60.dp, titleColor = if (playing) Red else Ink.label,
         trailing = { Heart(favorite) { Radio.toggleFavorite(context, s) } })
 }
@@ -329,7 +365,7 @@ private fun StationTiles(state: AppState, favorites: List<Station>) {
     menu?.let { s ->
         MenuSheet(s.name, s.line().ifBlank { null }, { menu = null }) {
             MenuRow(tr("Abspielen"), Symbol.Play) { menu = null; state.playback.playStations(favorites, favorites.indexOf(s)) }
-            MenuRow(tr("Aufnahme planen …"), Symbol.Cassette) { menu = null; planning = s }
+            RecordMenuRows(context, s, { menu = null }) { planning = s }
             if (favorites.indexOf(s) > 0) MenuRow(tr("Nach vorne"), Symbol.ChevronLeft) { menu = null; Radio.moveFavorite(context, favorites.indexOf(s), 0) }
             MenuRow(tr("Aus „Meine Sender“ entfernen"), Symbol.Trash, last = true, color = Red) { menu = null; Radio.toggleFavorite(context, s) }
         }

@@ -2097,5 +2097,12 @@
  "{station} war nicht erreichbar.": "{station} couldn’t be reached.",
  "Aufnahme „{show}“ unvollständig": "Recording “{show}” Incomplete",
  "{station} war nicht mehr erreichbar – gespeichert sind die ersten {min} Min.": "{station} stopped responding – the first {min} min were saved.",
- "Fehlgeschlagene Aufnahmen": "Failed Recordings"
+ "Fehlgeschlagene Aufnahmen": "Failed Recordings",
+ "bis {zeit}": "until {zeit}",
+ "Std.": "hr",
+ "Min.": "min",
+ "Titel einzeln": "Songs One by One",
+ "Alle Treffer für „{asked}“": "All Results for “{asked}”",
+ "Aufnehmen, ohne abzuspielen": "Record Without Playing",
+ "Titel einzeln mitschneiden, ohne abzuspielen": "Record Songs Without Playing"
 }

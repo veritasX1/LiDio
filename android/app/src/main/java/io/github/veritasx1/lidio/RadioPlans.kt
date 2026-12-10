@@ -67,6 +67,11 @@ object RadioPlans {
     val revision = mutableIntStateOf(0)
 
     fun weekday(i: Int) = listOf(tr("Mo"), tr("Di"), tr("Mi"), tr("Do"), tr("Fr"), tr("Sa"), tr("So"))[i]
+    fun duration(minutes: Int) = when {
+        minutes < 60 -> tr("{min} Min.", "min" to minutes)
+        minutes % 60 == 0 -> tr("{h} Std.", "h" to minutes / 60)
+        else -> tr("{h} Std. {m} Min.", "h" to minutes / 60, "m" to minutes % 60)
+    }
     fun weekdayLong(i: Int) = listOf(tr("Montag"), tr("Dienstag"), tr("Mittwoch"), tr("Donnerstag"), tr("Freitag"), tr("Samstag"), tr("Sonntag"))[i]
     fun dayName(d: LocalDate) = "%s %02d.%02d.".format(weekday(d.dayOfWeek.value - 1), d.dayOfMonth, d.monthValue)
 
@@ -161,11 +166,14 @@ object RadioPlans {
     private fun begin(context: Context, p: RadioPlan, start: Long) {
         val key = "lauf:${p.id}:$start"
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (prefs.getBoolean(key, false) || RadioRecorder.isRecording(p.station.id)) return
+        if (prefs.getBoolean(key, false) || RadioRecorder.running.containsKey("plan:" + p.id)) return
         prefs.edit().putBoolean(key, true).apply()
-        val all = phonePlans(context).map { if (it.id == p.id) it.copy(done = it.done + 1) else it }
+        // Michelle 10.12.: a one-time plan is done once it begins – it leaves „Geplante Aufnahmen“ (the recording shows above).
+        val all = phonePlans(context).mapNotNull { if (it.id != p.id) it else if (it.days.isEmpty()) null else it.copy(done = it.done + 1) }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("plaene", JSONArray(all.map { it.json() }).toString()).apply()
-        RadioRecorder.start(context, p.station, show = p.show, endsAt = (start + p.minutes * 60L) * 1000, keep = p.keep)
+        // Always silent: the recorder has its own stream, nothing is played (Olaf 10.12.).
+        RadioRecorder.start(context, p.station, show = p.show, endsAt = (start + p.minutes * 60L) * 1000, keep = p.keep, key = "plan:" + p.id)
+        revision.intValue++
     }
 }
 

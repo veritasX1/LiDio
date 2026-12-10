@@ -6,6 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -71,10 +74,41 @@ private fun CheckRow(label: String, on: Boolean, onClick: () -> Unit) {
 
 /** A row „label … value ›“ – a tap opens the picker or list (iOS Calendar's rows). */
 @Composable
-private fun ValueRow(label: String, value: String, onClick: () -> Unit) {
+private fun ValueRow(label: String, value: String, open: Boolean = false, onClick: () -> Unit) {
     ListRow(label, onClick = onClick, trailing = {
-        Row(verticalAlignment = Alignment.CenterVertically) { Label(value, 17f, color = Ink.secondary); Chevron() }
+        Row(verticalAlignment = Alignment.CenterVertically) { Label(value, 17f, color = if (open) Ink.tint else Ink.secondary); if (!open) Chevron() }
     })
+}
+
+/** iOS's picker wheel: five rows, the middle one chosen, it snaps to a row. */
+@Composable
+fun Wheel(values: List<String>, index: Int, modifier: Modifier = Modifier, onChange: (Int) -> Unit) {
+    val row = 34.dp
+    val list = androidx.compose.foundation.lazy.rememberLazyListState(index.coerceIn(0, values.lastIndex))
+    val fling = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(list)
+    val half = with(androidx.compose.ui.platform.LocalDensity.current) { row.toPx() / 2 }
+    val current by androidx.compose.runtime.rememberUpdatedState(index)
+    val change by androidx.compose.runtime.rememberUpdatedState(onChange)
+    LaunchedEffect(list) {
+        androidx.compose.runtime.snapshotFlow { list.isScrollInProgress }.collect { moving ->
+            if (!moving) {
+                val i = list.firstVisibleItemIndex + if (list.firstVisibleItemScrollOffset > half) 1 else 0
+                if (i in values.indices && i != current) change(i)
+            }
+        }
+    }
+    Box(modifier.height(row * 5), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(row).clip(RoundedCornerShape(8.dp)).background(Ink.fill))
+        androidx.compose.foundation.lazy.LazyColumn(state = list, flingBehavior = fling, modifier = Modifier.fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = row * 2)) {
+            items(values.size) { i ->
+                val centre = androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { list.firstVisibleItemIndex == i } }
+                Box(Modifier.fillMaxWidth().height(row).semantics { contentDescription = values[i] }, contentAlignment = Alignment.Center) {
+                    Label(values[i], if (centre.value) 21f else 19f, color = if (centre.value) Ink.label else Ink.tertiary)
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -101,6 +135,9 @@ fun PlanSheet(state: AppState, station: Station, existing: RadioPlan? = null, on
     var keep by remember { mutableStateOf(existing?.keep ?: 0) }
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
+    // Michelle 10.12.: once allowed in the settings, the hint goes – asked again while the sheet is open.
+    var canWake by remember { mutableStateOf(RadioPlans.canWakeExactly(context)) }
+    LaunchedEffect(Unit) { while (!canWake) { kotlinx.coroutines.delay(1000); canWake = RadioPlans.canWakeExactly(context) } }
     MenuSheet(if (existing == null) tr("Aufnahme planen") else tr("Geplante Aufnahme"), station.name, onClose) {
         Caption(tr("Sendung"))
         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Ink.grouped).padding(10.dp)) {
@@ -109,24 +146,39 @@ fun PlanSheet(state: AppState, station: Station, existing: RadioPlan? = null, on
         }
         Caption(tr("Wann"))
         // Michelle 10.12. (HIG): times and dates come from the system's pickers, „Wiederholen“ has its own list (iOS Calendar).
-        fun pickTime(h: Int, m: Int, set: (Int, Int) -> Unit) =
-            android.app.TimePickerDialog(context, { _, hh, mm -> set(hh, mm) }, h, m, true).show()
         fun pickDate(d: LocalDate, set: (LocalDate) -> Unit) =
             android.app.DatePickerDialog(context, { _, y, mo, da -> set(LocalDate.of(y, mo + 1, da)) }, d.year, d.monthValue - 1, d.dayOfMonth)
                 .apply { datePicker.minDate = System.currentTimeMillis() - 1000 }.show()
-        ValueRow(tr("Beginn"), "%02d:%02d".format(hour, minute)) { pickTime(hour, minute) { h, m -> hour = h; minute = m } }
-        ValueRow(tr("Dauer"), if (minutes >= 60) tr("{h} Std. {m} Min.", "h" to minutes / 60, "m" to minutes % 60) else tr("{min} Min.", "min" to minutes)) {
-            pickTime(minutes / 60, minutes % 60) { h, m -> minutes = (h * 60 + m).coerceAtLeast(5) }
+        // Michelle 10.12. (Olaf: „will … einstellen können, wie lange die aufnahme geht“): Beginn and Dauer are iOS's wheels,
+        // opened in the sheet under their row; the row of the duration also says when it ends.
+        var wheel by remember { mutableStateOf(0) }          // 0 none · 1 Beginn · 2 Dauer
+        ValueRow(tr("Beginn"), "%02d:%02d".format(hour, minute), open = wheel == 1) { wheel = if (wheel == 1) 0 else 1 }
+        if (wheel == 1) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.Center) {
+            Wheel((0..23).map { "%02d".format(it) }, hour, Modifier.width(80.dp)) { hour = it }
+            Wheel((0..59).map { "%02d".format(it) }, minute, Modifier.width(80.dp)) { minute = it }
+        }
+        val ends = java.time.LocalTime.of(hour, minute).plusMinutes(minutes.toLong())
+        ValueRow(tr("Dauer"), RadioPlans.duration(minutes) + " · " + tr("bis {zeit}", "zeit" to "%02d:%02d".format(ends.hour, ends.minute)), open = wheel == 2) {
+            wheel = if (wheel == 2) 0 else 2
+        }
+        if (wheel == 2) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Wheel((0..23).map { "$it" }, minutes / 60, Modifier.width(64.dp)) { minutes = (it * 60 + minutes % 60).coerceAtLeast(5) }
+            Label(tr("Std."), 17f, color = Ink.label, modifier = Modifier.padding(end = 16.dp))
+            Wheel((0..55 step 5).map { "$it" }, (minutes % 60) / 5, Modifier.width(64.dp)) { minutes = (minutes / 60 * 60 + it * 5).coerceAtLeast(5) }
+            Label(tr("Min."), 17f, color = Ink.label)
         }
         val kinds = listOf(tr("Einmalig"), tr("Täglich"), tr("Werktags"), tr("An bestimmten Tagen"))
         var choosingRepeat by remember { mutableStateOf(false) }
         ValueRow(tr("Wiederholen"), if (kind == 3) days.sorted().joinToString(", ") { RadioPlans.weekday(it) } else kinds[kind]) { choosingRepeat = true }
-        if (choosingRepeat) MenuSheet(tr("Wiederholen"), null, { choosingRepeat = false }, done = { choosingRepeat = false }) {
-            kinds.forEachIndexed { i, t -> CheckRow(t, kind == i) { kind = i; if (i != 3) choosingRepeat = false } }
-            if (kind == 3) {
-                Caption(tr("An diesen Tagen"))
-                for (d in 0..6) CheckRow(RadioPlans.weekdayLong(d), d in days) {
-                    days = if (d in days && days.size > 1) days - d else days + d
+        // Michelle 10.12.: „Abbrechen“ leaves the choice as it was – the list works on a copy, „Fertig“ takes it.
+        if (choosingRepeat) {
+            var k by remember { mutableStateOf(kind) }
+            var ds by remember { mutableStateOf(days) }
+            MenuSheet(tr("Wiederholen"), null, { choosingRepeat = false }, done = { kind = k; days = ds; choosingRepeat = false }, changed = k != kind || ds != days) {
+                kinds.forEachIndexed { i, t -> CheckRow(t, k == i) { k = i; if (i != 3) { kind = i; choosingRepeat = false } } }
+                if (k == 3) {
+                    Caption(tr("An diesen Tagen"))
+                    for (d in 0..6) CheckRow(RadioPlans.weekdayLong(d), d in ds) { ds = if (d in ds && ds.size > 1) ds - d else ds + d }
                 }
             }
         }
@@ -145,11 +197,11 @@ fun PlanSheet(state: AppState, station: Station, existing: RadioPlan? = null, on
         Label(when (onServer) {
             true -> tr("Nimmt auf deinem Server auf – auch wenn das Handy aus ist. Ablage unter Podcasts, in LiDio bei Hörbücher und Podcasts.")
             false -> tr("Nimmt auf diesem Gerät auf – es muss dann an und im Netz sein.") +
-                (if (!RadioPlans.canWakeExactly(context)) " " + tr("Für pünktliche Aufnahmen „Wecker und Erinnerungen“ für LiDio erlauben.") else "")
+                (if (!canWake) " " + tr("Für pünktliche Aufnahmen „Wecker und Erinnerungen“ für LiDio erlauben.") else "")
             null -> tr("Prüft, ob dein Server aufnehmen kann …")
         }, 13f, color = Ink.secondary, lines = 4, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         problem?.let { Label(it, 15f, color = Red, lines = 3, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
-        if (onServer == false && !RadioPlans.canWakeExactly(context) && android.os.Build.VERSION.SDK_INT >= 31)
+        if (onServer == false && !canWake && android.os.Build.VERSION.SDK_INT >= 31)
             MenuRow(tr("Wecker und Erinnerungen erlauben"), Symbol.Bolt) {
                 runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:" + context.packageName))) }
             }

@@ -93,9 +93,10 @@ class SplitterTest {
             listOf("Band A - Eins", "Band B - Zwei", "Werbung", "Band C - Drei").forEach { t -> sp.title(t); sp.write(a, 100); now += 90_000 }
             sp.finish(false)                                    // stopped in C
             if (run == 0) {
-                assertEquals(listOf("Band A - Eins.mp3", "Band B - Zwei.mp3"), sp.saved.map { it.name }.sorted())
-                val b = sp.saved.first { it.name.startsWith("Band A") }.readBytes()
-                assertTrue(String(b, 0, 3) == "ID3"); assertEquals("Band A", sp.saved.first().parentFile!!.name)
+                // Michelle 10.12.: A is the first title after connecting – it was already running, so it is no whole song.
+                assertEquals(listOf("Band B - Zwei.mp3"), sp.saved.map { it.name })
+                val b = sp.saved.first().readBytes()
+                assertTrue(String(b, 0, 3) == "ID3"); assertEquals("Band B", sp.saved.first().parentFile!!.name)
             } else assertTrue(sp.saved.isEmpty())              // not twice
         }
         assertTrue(dir.walk().none { it.extension == "part" })

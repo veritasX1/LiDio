@@ -33,7 +33,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  *  A broken connection is taken up again, the gap noted, the part kept. The same steps as Ubuntu's recorder.py. */
 class Recording(val stationId: String, val station: String, val url: String, var file: File,
                 /** A planned one ends by itself (epoch ms); 0 = when stopped. */ val endsAt: Long = 0L,
-                /** Card ab24312a: one file per song instead of the whole stream. */ val split: Boolean = false) {
+                /** Card ab24312a: one file per song instead of the whole stream. */ val split: Boolean = false,
+                /** Where it is kept in [RadioRecorder.running]: the station's id, a plan's „plan:<id>“ (Michelle 10.12.: a plan also
+                 *  runs while the same station is recorded by hand – a second stream). */ val key: String = stationId) {
     /** The songs saved (split). */
     val snippets = mutableListOf<File>()
     val started = System.currentTimeMillis()
@@ -57,7 +59,9 @@ class Recording(val stationId: String, val station: String, val url: String, var
  *  „Radio-Mitschnitte“. Left out (Claude 10.12.): the first piece (the song had begun), the last (stopped in it), anything under
  *  [min] seconds (jingles, adverts), pieces without a real title (talk, adverts – Radio.songOf) and songs already there. */
 class Splitter(private val rec: Recording, private val kind: String, private val root: File, private val clock: () -> Long = System::currentTimeMillis) {
-    private class Piece(val out: FileOutputStream, val file: File, val song: String?, val began: Long, val whole: Boolean)
+    private class Piece(val out: FileOutputStream, val file: File, var song: String?, val began: Long, val whole: Boolean)
+    /** The station named a title since (re)connecting – only a change after that makes a whole song. */
+    private var named = false
     private var piece: Piece? = null
     private var n = 0
     val saved = mutableListOf<File>()
@@ -72,11 +76,13 @@ class Splitter(private val rec: Recording, private val kind: String, private val
 
     fun title(raw: String) {
         val song = Radio.songOf(raw, rec.station)
+        if (!named) { named = true; val p = piece; if (p != null) p.song = song else open(song, false); return }
         if (piece != null && song == piece!!.song) return
         finish(true); open(song, true)
     }
 
     fun finish(complete: Boolean) {
+        if (!complete) named = false
         val p = piece ?: return
         piece = null
         runCatching { p.out.close() }
@@ -201,17 +207,19 @@ object RadioRecorder {
         .flatMap { d -> (d.listFiles() ?: emptyArray()).filter { it.isFile && it.extension != "part" } }.sortedByDescending { it.lastModified() }
 
     /** Starts recording the station (in the foreground service, so it goes on with the app closed). */
-    fun start(context: Context, s: Station, show: String = s.name, endsAt: Long = 0L, keep: Int = 0, split: Boolean = false) {
-        if (running.containsKey(s.id)) return
+    fun start(context: Context, s: Station, show: String = s.name, endsAt: Long = 0L, keep: Int = 0, split: Boolean = false, key: String = s.id) {
+        if (running.containsKey(key)) return
         val app = context.applicationContext
         val dir = File(folder(app), clean(show)).apply { mkdirs() }
         val name = SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.ROOT).format(Date()) + " - " + clean(show)
-        val rec = Recording(s.id, s.name, s.url, File(dir, "$name.part"), endsAt, split)
+        var file = File(dir, "$name.part"); var n = 2
+        while (file.exists()) { file = File(dir, "$name ($n).part"); n++ }
+        val rec = Recording(s.id, s.name, s.url, file, endsAt, split, key)
         if (split) snippetRoot = snippetsFolder(app)
         // Card 37c2cccc: „behalten: letzte N“ – the oldest of this show go when the new one begins.
         if (keep > 0) (dir.listFiles() ?: emptyArray()).filter { it.isFile && it.extension !in setOf("part", "json") }
             .sortedByDescending { it.lastModified() }.drop(keep - 1).forEach { f -> f.delete(); File(dir, f.nameWithoutExtension + ".titel.json").delete() }
-        running[s.id] = rec
+        running[key] = rec
         runCatching {
             val i = Intent(app, RecordService::class.java)
             if (Build.VERSION.SDK_INT >= 26) app.startForegroundService(i) else app.startService(i)
@@ -299,7 +307,7 @@ object RadioRecorder {
             } else rec.file.delete()
             val failed = failure(rec)
             rec.done = true
-            running.remove(rec.stationId)
+            running.remove(rec.key)
             if (failed != null) context?.let { runCatching { tellFailure(it, failed.first, failed.second) } }
             revision.intValue++
             if (running.isEmpty()) context?.let { runCatching { it.stopService(Intent(it, RecordService::class.java)) } }

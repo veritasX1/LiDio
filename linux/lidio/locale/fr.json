@@ -2097,5 +2097,12 @@
  "{station} war nicht erreichbar.": "{station} était injoignable.",
  "Aufnahme „{show}“ unvollständig": "Enregistrement « {show} » incomplet",
  "{station} war nicht mehr erreichbar – gespeichert sind die ersten {min} Min.": "{station} ne répondait plus – les {min} premières minutes sont enregistrées.",
- "Fehlgeschlagene Aufnahmen": "Enregistrements échoués"
+ "Fehlgeschlagene Aufnahmen": "Enregistrements échoués",
+ "bis {zeit}": "jusqu’à {zeit}",
+ "Std.": "h",
+ "Min.": "min",
+ "Titel einzeln": "Titre par titre",
+ "Alle Treffer für „{asked}“": "Tous les résultats pour « {asked} »",
+ "Aufnehmen, ohne abzuspielen": "Enregistrer sans écouter",
+ "Titel einzeln mitschneiden, ohne abzuspielen": "Enregistrer titre par titre sans écouter"
 }

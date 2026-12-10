@@ -765,7 +765,7 @@ fun RecordButton(station: Station, white: Color, namesSongs: Boolean, plan: () -
     var choosing by remember { mutableStateOf(false) }
     if (choosing) MenuSheet(tr("Aufnehmen"), station.name, { choosing = false }) {
         MenuRow(tr("Ganze Sendung aufnehmen"), Symbol.Cassette) { choosing = false; RadioRecorder.start(context, station) }
-        if (namesSongs) MenuRow(tr("Titel einzeln mitschneiden"), Symbol.Quote) { choosing = false; RadioRecorder.start(context, station, split = true) }
+        if (namesSongs) MenuRow(tr("Titel einzeln mitschneiden"), Symbol.Note) { choosing = false; RadioRecorder.start(context, station, split = true) }
         else Label(tr("Dieser Sender meldet keine Titel – nur ganze Aufnahme möglich."), 13f, color = Ink.secondary, lines = 3,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         MenuRow(tr("Aufnahme planen …"), Symbol.Pin, last = true) { choosing = false; plan() }
