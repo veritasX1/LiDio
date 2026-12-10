@@ -121,3 +121,31 @@ class FailureTest {
         assertEquals(null, RadioRecorder.failure(Recording("s", "X", "u", f), now))   // not planned
     }
 }
+
+/** Card 0ffe48fb: the wish list – what a wish wants, and that listening keeps only wished songs. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class WishesTest {
+    @Test fun aWishWantsItsSongs() {
+        assertEquals(Wish("Adele", "Hello"), Wishes.parse("Adele - Hello"))
+        assertEquals(Wish("Adele"), Wishes.parse("  Adele "))
+        assertTrue(Wishes.matches(Wish("Adele"), "Adele feat. X", "Anything"))
+        assertTrue(Wishes.matches(Wish("Adele", "Hello"), "Adele", "Hello (Radio Edit)"))
+        assertTrue(!Wishes.matches(Wish("Adele", "Hello"), "Adele", "Hello Goodbye Song".replace("Hello ", "Hi ")))
+        assertTrue(!Wishes.matches(Wish("Ade"), "Adele", "Hello"))
+    }
+
+    @Test fun listeningKeepsOnlyWishedSongs() {
+        val dir = Files.createTempDirectory("lidio-wish").toFile()
+        val heard = mutableListOf<String>()
+        var now = 0L
+        val rec = Recording("s", "Testwelle", "http://x", File(dir, "w.part"), split = true,
+            want = { a, t -> Wishes.matches(Wish("Band B"), a, t) }, onSong = { a, t -> heard += "$a – $t" })
+        val sp = Splitter(rec, "mp3", File(dir, "Radio-Mitschnitte")) { now }
+        val a = ByteArray(10)
+        listOf("Band A - Eins", "Band C - Drei", "Band B - Zwei", "Band A - Vier", "Band C - Fünf").forEach { t -> sp.title(t); sp.write(a, 10); now += 90_000 }
+        sp.finish(false)
+        assertEquals(listOf("Band B - Zwei.mp3"), sp.saved.map { it.name })
+        assertEquals(listOf("Band B – Zwei"), heard)
+    }
+}

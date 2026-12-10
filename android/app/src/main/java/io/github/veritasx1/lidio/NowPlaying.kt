@@ -174,7 +174,7 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                     // Card 37c2cccc: record the station – a red dot; while it records the time and a square to stop.
                     var planning by remember { mutableStateOf(false) }
                     if (planning && station != null) PlanSheet(state, station) { planning = false }
-                    if (station != null) RecordButton(station, white, playback.liveSong != null) { planning = true }
+                    if (station != null) RecordButton(station, white, playback.liveSong) { planning = true }
                     if (station != null) Box(Modifier.padding(start = 10.dp).size(32.dp).clip(CircleShape).background(white.copy(alpha = 0.15f))
                         .clickable(role = Role.Switch) { Radio.toggleFavorite(context, station) }
                         .semantics { contentDescription = tr("Meine Sender"); stateDescription = if (mine) tr("Ein") else tr("Aus") }, contentAlignment = Alignment.Center) {
@@ -758,8 +758,11 @@ fun LevelMeter(level: Float, dim: Color, track: Color, modifier: Modifier = Modi
 /** Card 37c2cccc (R2): the record button of a station in Now Playing (a long press plans a recording). */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun RecordButton(station: Station, white: Color, namesSongs: Boolean, plan: () -> Unit) {
+fun RecordButton(station: Station, white: Color, song: String?, plan: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val namesSongs = song != null
+    // Card 0ffe48fb: the song playing now onto the wish list – it is caught whole the next time a listened station plays it.
+    val wish = song?.let { Wishes.parse(it) }?.takeIf { it.title.isNotEmpty() }
     val rec = RadioRecorder.running[station.id]
     // Card ab24312a: how to record – the whole show or one file per song (only when the station names its songs).
     var choosing by remember { mutableStateOf(false) }
@@ -768,6 +771,9 @@ fun RecordButton(station: Station, white: Color, namesSongs: Boolean, plan: () -
         if (namesSongs) MenuRow(tr("Titel einzeln mitschneiden"), Symbol.Note) { choosing = false; RadioRecorder.start(context, station, split = true) }
         else Label(tr("Dieser Sender meldet keine Titel – nur ganze Aufnahme möglich."), 13f, color = Ink.secondary, lines = 3,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        if (wish != null) MenuRow(tr("„{song}“ auf die Wunschliste", "song" to wish.label()), Symbol.Star) {
+            choosing = false; Wishes.add(context, wish)
+        }
         MenuRow(tr("Aufnahme planen …"), Symbol.Pin, last = true) { choosing = false; plan() }
     }
     var seconds by remember(rec) { mutableStateOf(rec?.seconds() ?: 0) }

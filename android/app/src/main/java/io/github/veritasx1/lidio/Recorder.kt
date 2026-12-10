@@ -35,7 +35,11 @@ class Recording(val stationId: String, val station: String, val url: String, var
                 /** A planned one ends by itself (epoch ms); 0 = when stopped. */ val endsAt: Long = 0L,
                 /** Card ab24312a: one file per song instead of the whole stream. */ val split: Boolean = false,
                 /** Where it is kept in [RadioRecorder.running]: the station's id, a plan's „plan:<id>“ (Michelle 10.12.: a plan also
-                 *  runs while the same station is recorded by hand – a second stream). */ val key: String = stationId) {
+                 *  runs while the same station is recorded by hand – a second stream). */ val key: String = stationId,
+                /** Card 0ffe48fb: only the songs this wants are kept (the wish list); null = every song. */
+                val want: ((String, String) -> Boolean)? = null,
+                /** Card 0ffe48fb: told of every song kept (artist, title). */
+                val onSong: ((String, String) -> Unit)? = null) {
     /** The songs saved (split). */
     val snippets = mutableListOf<File>()
     val started = System.currentTimeMillis()
@@ -91,7 +95,7 @@ class Splitter(private val rec: Recording, private val kind: String, private val
         // with the station's own name, is a show or a programme note.
         val core = rec.station.split(Regex("[|(\\[–—]| - ")).first().trim()
         val programme = artist.isEmpty() || (core.length >= 3 && (p.song ?: "").startsWith(core, ignoreCase = true))
-        val keep = complete && p.whole && p.song != null && !programme && clock() - p.began >= min * 1000L &&
+        val keep = complete && p.whole && p.song != null && !programme && clock() - p.began >= min * 1000L && rec.want?.invoke(artist, title) != false &&
             RadioRecorder.songKey(artist, title) !in RadioRecorder.knownSongs(root)
         if (!keep) { p.file.delete(); return }
         val dir = File(root, RadioRecorder.clean(artist.ifEmpty { "Unbekannt" })).apply { mkdirs() }
@@ -102,6 +106,7 @@ class Splitter(private val rec: Recording, private val kind: String, private val
         }
         p.file.delete()
         saved += dest
+        rec.onSong?.let { runCatching { it(artist, title) } }
     }
 
     companion object { @Volatile var min = 60 }
@@ -211,14 +216,15 @@ object RadioRecorder {
         .flatMap { d -> (d.listFiles() ?: emptyArray()).filter { it.isFile && it.extension != "part" } }.sortedByDescending { it.lastModified() }
 
     /** Starts recording the station (in the foreground service, so it goes on with the app closed). */
-    fun start(context: Context, s: Station, show: String = s.name, endsAt: Long = 0L, keep: Int = 0, split: Boolean = false, key: String = s.id) {
+    fun start(context: Context, s: Station, show: String = s.name, endsAt: Long = 0L, keep: Int = 0, split: Boolean = false, key: String = s.id,
+              want: ((String, String) -> Boolean)? = null, onSong: ((String, String) -> Unit)? = null) {
         if (running.containsKey(key)) return
         val app = context.applicationContext
         val dir = File(folder(app), clean(show)).apply { mkdirs() }
         val name = SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.ROOT).format(Date()) + " - " + clean(show)
         var file = File(dir, "$name.part"); var n = 2
         while (file.exists()) { file = File(dir, "$name ($n).part"); n++ }
-        val rec = Recording(s.id, s.name, s.url, file, endsAt, split, key)
+        val rec = Recording(s.id, s.name, s.url, file, endsAt, split, key, want, onSong)
         if (split) snippetRoot = snippetsFolder(app)
         // Card 37c2cccc: „behalten: letzte N“ – the oldest of this show go when the new one begins.
         if (keep > 0) (dir.listFiles() ?: emptyArray()).filter { it.isFile && it.extension !in setOf("part", "json") }
@@ -235,7 +241,7 @@ object RadioRecorder {
 
     /** Card 37c2cccc: a planned recording that ended early (the station was gone for three minutes) – what to tell, or null. */
     fun failure(rec: Recording, now: Long = System.currentTimeMillis()): Pair<String, String>? {
-        if (rec.endsAt <= 0 || rec.byHand || now >= rec.endsAt - 30_000) return null
+        if (rec.endsAt <= 0 || rec.byHand || rec.want != null || now >= rec.endsAt - 30_000) return null
         val show = rec.file.nameWithoutExtension.substringAfter(" - ", rec.station).substringBefore(" (")
         val minutes = ((now - rec.started) / 60_000).toInt()
         return if (rec.size <= 0 && rec.snippets.isEmpty())

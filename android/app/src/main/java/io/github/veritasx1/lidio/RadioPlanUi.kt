@@ -56,7 +56,7 @@ private fun Choice(text: String, on: Boolean, click: () -> Unit) {
 }
 
 @Composable
-private fun Stepper(text: String, minus: () -> Unit, plus: () -> Unit) {
+internal fun Stepper(text: String, minus: () -> Unit, plus: () -> Unit) {
     Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Label(text, 17f, modifier = Modifier.weight(1f))
         for ((sign, go) in listOf("−" to minus, "+" to plus))
@@ -67,14 +67,14 @@ private fun Stepper(text: String, minus: () -> Unit, plus: () -> Unit) {
 
 /** A row of a choice list with iOS's check mark on the chosen one. */
 @Composable
-private fun CheckRow(label: String, on: Boolean, onClick: () -> Unit) {
+internal fun CheckRow(label: String, on: Boolean, onClick: () -> Unit) {
     ListRow(label, onClick = onClick, modifier = Modifier.semantics { selected = on },
         trailing = { if (on) SymbolIcon(Symbol.Check, Ink.tint, 18.dp, weight = 2.2f) })
 }
 
 /** A row „label … value ›“ – a tap opens the picker or list (iOS Calendar's rows). */
 @Composable
-private fun ValueRow(label: String, value: String, open: Boolean = false, onClick: () -> Unit) {
+internal fun ValueRow(label: String, value: String, open: Boolean = false, onClick: () -> Unit) {
     ListRow(label, onClick = onClick, trailing = {
         Row(verticalAlignment = Alignment.CenterVertically) { Label(value, 17f, color = if (open) Ink.tint else Ink.secondary); if (!open) Chevron() }
     })
@@ -112,7 +112,7 @@ fun Wheel(values: List<String>, index: Int, modifier: Modifier = Modifier, onCha
 }
 
 @Composable
-private fun Caption(text: String) = Label(text, 13f, 600, Ink.secondary, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp))
+internal fun Caption(text: String) = Label(text, 13f, 600, Ink.secondary, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp))
 
 /** „Aufnahme planen“ for a station, or a plan changed. */
 @Composable

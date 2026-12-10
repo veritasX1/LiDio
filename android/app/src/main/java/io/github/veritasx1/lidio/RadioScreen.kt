@@ -68,6 +68,9 @@ fun RadioScreen(state: AppState) {
     val running = RadioRecorder.running.values.toList()
     val plans = rememberPlans(state)
     val snippets = remember(recRevision) { RadioRecorder.snippets(context) }
+    val wishes = remember(Wishes.revision.intValue) { Wishes.all(context) }
+    var wishing by remember { mutableStateOf(false) }
+    if (wishing) WishSheet(state) { wishing = false }
     var planning by remember { mutableStateOf<Pair<Station, RadioPlan?>?>(null) }
     planning?.let { (s, p) -> PlanSheet(state, s, p) { planning = null } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
@@ -90,7 +93,7 @@ fun RadioScreen(state: AppState) {
         if (recorded.isNotEmpty() || running.isNotEmpty()) {
             item { SectionHeader(tr("Aufnahmen")) }
             items(running, key = { "r" + it.key }) { r ->
-                val what = listOfNotNull(if (r.split) tr("Titel einzeln") else null,
+                val what = listOfNotNull(if (r.want != null) tr("Wunschliste") else if (r.split) tr("Titel einzeln") else null,
                     if (r.endsAt > 0) tr("bis {zeit}", "zeit" to java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(r.endsAt))) else null)
                 ListRow(r.station, (listOf(tr("Nimmt auf")) + what).joinToString(" · "), leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(12.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0xFFFF3B30))) } },
@@ -124,6 +127,14 @@ fun RadioScreen(state: AppState) {
                 ListRow(title, artist.ifEmpty { null }, onClick = { state.playback.playRecordings(shown, shown.indexOf(f)) }, onLongClick = { asking = true }, height = 56.dp,
                     leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Note, Ink.tint, 22.dp) } })
             }
+        }
+        // Card 0ffe48fb: the wish list – how many wishes, and whether it is listening right now.
+        item {
+            val n = wishes.size; val on = running.count { it.key.startsWith(Wishes.PREFIX) }
+            ListRow(tr("Wunschliste"), when { on > 0 -> tr("Hört {n} Sender ab", "n" to on); n == 0 -> tr("Lieder wünschen und mitschneiden lassen")
+                n == 1 -> tr("1 Wunsch"); else -> tr("{n} Wünsche", "n" to n) }, onClick = { wishing = true }, height = 60.dp,
+                leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Star, Ink.tint, 22.dp) } },
+                trailing = { Chevron() })
         }
         // Card 37c2cccc: the plans – a tap changes one, a swipe deletes it, a long press pauses it.
         if (plans.isNotEmpty()) {
