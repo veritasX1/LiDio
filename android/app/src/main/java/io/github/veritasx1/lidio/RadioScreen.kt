@@ -116,7 +116,12 @@ fun RadioScreen(state: AppState) {
             val shown = snippets.take(8).map { f -> RecordedFile(f, RadioRecorder.splitSong(f.nameWithoutExtension).first.ifEmpty { f.parentFile?.name ?: "" }, emptyList()) }
             items(shown, key = { "m" + it.file.path }) { f ->
                 val (artist, title) = RadioRecorder.splitSong(f.file.nameWithoutExtension)
-                ListRow(title, artist.ifEmpty { null }, onClick = { state.playback.playRecordings(shown, shown.indexOf(f)) }, height = 56.dp,
+                var asking by remember { mutableStateOf(false) }
+                if (asking) MenuSheet(title, artist.ifEmpty { null }, { asking = false }) {
+                    MenuRow(tr("Abspielen"), Symbol.Play) { asking = false; state.playback.playRecordings(shown, shown.indexOf(f)) }
+                    MenuRow(tr("Löschen"), Symbol.Trash, last = true, color = Red) { asking = false; RadioRecorder.delete(f) }
+                }
+                ListRow(title, artist.ifEmpty { null }, onClick = { state.playback.playRecordings(shown, shown.indexOf(f)) }, onLongClick = { asking = true }, height = 56.dp,
                     leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Note, Ink.tint, 22.dp) } })
             }
         }

@@ -90,7 +90,7 @@ class SplitterTest {
             val sp = Splitter(rec, "mp3", root) { now }
             val a = ByteArray(100) { 'A'.code.toByte() }
             sp.write(a, 100)                                    // a song already running
-            listOf("Band A - Eins", "Band B - Zwei", "Werbung", "Band C - Drei").forEach { t -> sp.title(t); sp.write(a, 100); now += 90_000 }
+            listOf("Band A - Eins", "Band B - Zwei", "Werbung", "Testwelle Plan B", "Nur ein Titel", "Band C - Drei").forEach { t -> sp.title(t); sp.write(a, 100); now += 90_000 }
             sp.finish(false)                                    // stopped in C
             if (run == 0) {
                 // Michelle 10.12.: A is the first title after connecting – it was already running, so it is no whole song.

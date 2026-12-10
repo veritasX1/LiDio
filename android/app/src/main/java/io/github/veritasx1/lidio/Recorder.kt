@@ -87,7 +87,11 @@ class Splitter(private val rec: Recording, private val kind: String, private val
         piece = null
         runCatching { p.out.close() }
         val (artist, title) = RadioRecorder.splitSong(p.song ?: "")
-        val keep = complete && p.whole && p.song != null && clock() - p.began >= min * 1000L &&
+        // Michelle 10.12. („1LIVE Plan B“): only „Interpret - Titel“ is a song – a title without an artist, or one that begins
+        // with the station's own name, is a show or a programme note.
+        val core = rec.station.split(Regex("[|(\\[–—]| - ")).first().trim()
+        val programme = artist.isEmpty() || (core.length >= 3 && (p.song ?: "").startsWith(core, ignoreCase = true))
+        val keep = complete && p.whole && p.song != null && !programme && clock() - p.began >= min * 1000L &&
             RadioRecorder.songKey(artist, title) !in RadioRecorder.knownSongs(root)
         if (!keep) { p.file.delete(); return }
         val dir = File(root, RadioRecorder.clean(artist.ifEmpty { "Unbekannt" })).apply { mkdirs() }
@@ -347,7 +351,11 @@ object RadioRecorder {
         }.sortedByDescending { it.file.lastModified() }
     }
 
-    fun delete(r: RecordedFile) { r.file.delete(); File(r.file.parentFile, r.file.nameWithoutExtension + ".titel.json").delete(); revision.intValue++ }
+    fun delete(r: RecordedFile) {
+        r.file.delete(); File(r.file.parentFile, r.file.nameWithoutExtension + ".titel.json").delete()
+        r.file.parentFile?.takeIf { it.name != "Radio-Mitschnitte" && (it.list()?.isEmpty() == true) }?.delete()   // an artist's folder left empty
+        revision.intValue++
+    }
 }
 
 /** Keeps the recordings going with the app closed: a quiet notification while one runs. */
