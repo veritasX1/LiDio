@@ -67,6 +67,7 @@ fun RadioScreen(state: AppState) {
     val recorded = remember(recRevision) { RadioRecorder.recordings(context).take(10) }
     val running = RadioRecorder.running.values.toList()
     val plans = rememberPlans(state)
+    val snippets = remember(recRevision) { RadioRecorder.snippets(context) }
     var planning by remember { mutableStateOf<Pair<Station, RadioPlan?>?>(null) }
     planning?.let { (s, p) -> PlanSheet(state, s, p) { planning = null } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
@@ -105,6 +106,16 @@ fun RadioScreen(state: AppState) {
                     f.titles.size.takeIf { it > 0 }?.let { tr("{n} Titel", "n" to it) }).joinToString(" · "),
                     onClick = { state.playback.playRecordings(recorded, recorded.indexOf(f)) }, onLongClick = { asking = true },
                     leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Radio, Ink.tint, 24.dp) } }, height = 60.dp)
+            }
+        }
+        // Card ab24312a: the collection „Radio-Mitschnitte“ – the newest songs, a tap plays them.
+        if (snippets.isNotEmpty()) {
+            item { SectionHeader(tr("Radio-Mitschnitte"), tr("{n} Titel", "n" to snippets.size)) {} }
+            val shown = snippets.take(8).map { f -> RecordedFile(f, RadioRecorder.splitSong(f.nameWithoutExtension).first.ifEmpty { f.parentFile?.name ?: "" }, emptyList()) }
+            items(shown, key = { "m" + it.file.path }) { f ->
+                val (artist, title) = RadioRecorder.splitSong(f.file.nameWithoutExtension)
+                ListRow(title, artist.ifEmpty { null }, onClick = { state.playback.playRecordings(shown, shown.indexOf(f)) }, height = 56.dp,
+                    leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Quote, Ink.tint, 22.dp) } })
             }
         }
         // Card 37c2cccc: the plans – a tap changes one, a swipe deletes it, a long press pauses it.

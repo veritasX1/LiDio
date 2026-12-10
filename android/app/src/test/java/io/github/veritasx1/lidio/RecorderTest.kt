@@ -76,3 +76,29 @@ class RecorderTest {
         assertEquals("opus", RadioRecorder.kindOf(null, "http://x/live", "OPUS"))
     }
 }
+
+/** Card ab24312a (R3): songs one by one – the cut ones, adverts and songs already there are left out. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class SplitterTest {
+    @Test fun songsAreCutAtTheTitleChanges() {
+        val dir = Files.createTempDirectory("lidio-split").toFile()
+        val root = File(dir, "Radio-Mitschnitte")
+        var now = 0L
+        repeat(2) { run ->
+            val rec = Recording("s", "Testwelle", "http://x", File(dir, "rec$run.part"), split = true)
+            val sp = Splitter(rec, "mp3", root) { now }
+            val a = ByteArray(100) { 'A'.code.toByte() }
+            sp.write(a, 100)                                    // a song already running
+            listOf("Band A - Eins", "Band B - Zwei", "Werbung", "Band C - Drei").forEach { t -> sp.title(t); sp.write(a, 100); now += 90_000 }
+            sp.finish(false)                                    // stopped in C
+            if (run == 0) {
+                assertEquals(listOf("Band A - Eins.mp3", "Band B - Zwei.mp3"), sp.saved.map { it.name }.sorted())
+                val b = sp.saved.first { it.name.startsWith("Band A") }.readBytes()
+                assertTrue(String(b, 0, 3) == "ID3"); assertEquals("Band A", sp.saved.first().parentFile!!.name)
+            } else assertTrue(sp.saved.isEmpty())              // not twice
+        }
+        assertTrue(dir.walk().none { it.extension == "part" })
+        assertEquals("Band A" to "Eins", RadioRecorder.splitSong("Band A - Eins"))
+    }
+}

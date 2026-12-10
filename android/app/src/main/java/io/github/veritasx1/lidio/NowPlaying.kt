@@ -173,7 +173,7 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                     // Card 37c2cccc: record the station – a red dot; while it records the time and a square to stop.
                     var planning by remember { mutableStateOf(false) }
                     if (planning && station != null) PlanSheet(state, station) { planning = false }
-                    if (station != null) RecordButton(station, white) { planning = true }
+                    if (station != null) RecordButton(station, white, playback.liveSong != null) { planning = true }
                     if (station != null) Box(Modifier.padding(start = 10.dp).size(32.dp).clip(CircleShape).background(white.copy(alpha = 0.15f))
                         .clickable(role = Role.Switch) { Radio.toggleFavorite(context, station) }
                         .semantics { contentDescription = tr("Meine Sender"); stateDescription = if (mine) tr("Ein") else tr("Aus") }, contentAlignment = Alignment.Center) {
@@ -756,15 +756,24 @@ fun LevelMeter(level: Float, dim: Color, track: Color, modifier: Modifier = Modi
 /** Card 37c2cccc (R2): the record button of a station in Now Playing (a long press plans a recording). */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun RecordButton(station: Station, white: Color, plan: () -> Unit) {
+fun RecordButton(station: Station, white: Color, namesSongs: Boolean, plan: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val rec = RadioRecorder.running[station.id]
+    // Card ab24312a: how to record – the whole show or one file per song (only when the station names its songs).
+    var choosing by remember { mutableStateOf(false) }
+    if (choosing) MenuSheet(tr("Aufnehmen"), station.name, { choosing = false }) {
+        MenuRow(tr("Ganze Sendung aufnehmen"), Symbol.Cassette) { choosing = false; RadioRecorder.start(context, station) }
+        if (namesSongs) MenuRow(tr("Titel einzeln mitschneiden"), Symbol.Quote) { choosing = false; RadioRecorder.start(context, station, split = true) }
+        else Label(tr("Dieser Sender meldet keine Titel – nur ganze Aufnahme möglich."), 13f, color = Ink.secondary, lines = 3,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        MenuRow(tr("Aufnahme planen …"), Symbol.Pin, last = true) { choosing = false; plan() }
+    }
     var seconds by remember(rec) { mutableStateOf(rec?.seconds() ?: 0) }
     if (rec != null) androidx.compose.runtime.LaunchedEffect(rec) { while (true) { seconds = rec.seconds(); kotlinx.coroutines.delay(500) } }
     val red = Color(0xFFFF3B30)
     Row(Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).background(if (rec != null) red else white.copy(alpha = 0.15f))
         .combinedClickable(role = Role.Button, onLongClick = plan, onLongClickLabel = tr("Aufnahme planen …")) {
-            if (rec != null) RadioRecorder.stop(station.id) else RadioRecorder.start(context, station) }
+            if (rec != null) RadioRecorder.stop(station.id) else choosing = true }
         .semantics { contentDescription = if (rec != null) tr("Aufnahme beenden") else tr("Aufnehmen") }
         .padding(horizontal = if (rec != null) 12.dp else 0.dp).let { if (rec == null) it.size(32.dp) else it },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {

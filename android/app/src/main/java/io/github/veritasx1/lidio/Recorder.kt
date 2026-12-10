@@ -32,7 +32,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  *  station sends (ICY) are noted with their time beside the file (<name>.titel.json): chapters, and where card ab24312a (R3) cuts.
  *  A broken connection is taken up again, the gap noted, the part kept. The same steps as Ubuntu's recorder.py. */
 class Recording(val stationId: String, val station: String, val url: String, var file: File,
-                /** A planned one ends by itself (epoch ms); 0 = when stopped. */ val endsAt: Long = 0L) {
+                /** A planned one ends by itself (epoch ms); 0 = when stopped. */ val endsAt: Long = 0L,
+                /** Card ab24312a: one file per song instead of the whole stream. */ val split: Boolean = false) {
+    /** The songs saved (split). */
+    val snippets = mutableListOf<File>()
     val started = System.currentTimeMillis()
     val titles = mutableListOf<Pair<Int, String>>()
     val gaps = mutableListOf<Pair<Int, Double>>()
@@ -48,9 +51,57 @@ class Recording(val stationId: String, val station: String, val url: String, var
     }
 }
 
+/** Card ab24312a (R3): cuts the stream at the station's title changes into one file per song, in the collection
+ *  „Radio-Mitschnitte“. Left out (Claude 10.12.): the first piece (the song had begun), the last (stopped in it), anything under
+ *  [min] seconds (jingles, adverts), pieces without a real title (talk, adverts – Radio.songOf) and songs already there. */
+class Splitter(private val rec: Recording, private val kind: String, private val root: File, private val clock: () -> Long = System::currentTimeMillis) {
+    private class Piece(val out: FileOutputStream, val file: File, val song: String?, val began: Long, val whole: Boolean)
+    private var piece: Piece? = null
+    private var n = 0
+    val saved = mutableListOf<File>()
+
+    private fun open(song: String?, whole: Boolean) {
+        n++
+        val f = File(rec.file.parentFile, "${rec.file.nameWithoutExtension}.stueck$n.part")
+        piece = Piece(FileOutputStream(f), f, song, clock(), whole)
+    }
+
+    fun write(b: ByteArray, len: Int) { (piece ?: run { open(null, false); piece!! }).out.write(b, 0, len) }
+
+    fun title(raw: String) {
+        val song = Radio.songOf(raw, rec.station)
+        if (piece != null && song == piece!!.song) return
+        finish(true); open(song, true)
+    }
+
+    fun finish(complete: Boolean) {
+        val p = piece ?: return
+        piece = null
+        runCatching { p.out.close() }
+        val (artist, title) = RadioRecorder.splitSong(p.song ?: "")
+        val keep = complete && p.whole && p.song != null && clock() - p.began >= min * 1000L &&
+            RadioRecorder.songKey(artist, title) !in RadioRecorder.knownSongs(root)
+        if (!keep) { p.file.delete(); return }
+        val dir = File(root, RadioRecorder.clean(artist.ifEmpty { "Unbekannt" })).apply { mkdirs() }
+        val dest = File(dir, RadioRecorder.clean((if (artist.isNotEmpty()) "$artist - " else "") + title, 150) + ".$kind")
+        FileOutputStream(dest).use { o ->
+            if (kind == "mp3" || kind == "aac") o.write(RadioRecorder.id3(artist, title, "Radio-Mitschnitte", rec.station))
+            p.file.inputStream().use { it.copyTo(o) }
+        }
+        p.file.delete()
+        saved += dest
+    }
+
+    companion object { @Volatile var min = 60 }
+}
+
 /** A recording that lies on the phone: the file, the station (its folder), the titles noted. */
 data class RecordedFile(val file: File, val station: String, val titles: List<Pair<Int, String>>) {
-    fun track(): Track = Track(RadioRecorder.PREFIX + file.absolutePath, file.nameWithoutExtension.substringBefore(" - "), station,
+    fun track(): Track = if (!Regex("^\\d{4}-\\d{2}-\\d{2}").containsMatchIn(file.name)) RadioRecorder.splitSong(file.nameWithoutExtension).let { (a, t) ->
+        // Card ab24312a: a song of „Radio-Mitschnitte“ – its own artist and title.
+        Track(RadioRecorder.PREFIX + file.absolutePath, t, a.ifEmpty { station }, tr("Radio-Mitschnitte"), path = android.net.Uri.fromFile(file).toString(),
+            size = file.length(), suffix = file.extension) }
+    else Track(RadioRecorder.PREFIX + file.absolutePath, file.nameWithoutExtension.substringBefore(" - "), station,
         tr("Radio-Aufnahmen"), path = android.net.Uri.fromFile(file).toString(), size = file.length(), suffix = file.extension)
 }
 
@@ -115,13 +166,46 @@ object RadioRecorder {
 
     fun isRecording(stationId: String) = running.containsKey(stationId)
 
+    fun snippetsFolder(context: Context): File = File(folder(context).parentFile, "Radio-Mitschnitte")
+
+    /** „Interpret - Titel“ → (Interpret, Titel); without a dash the whole is the title. */
+    fun splitSong(song: String): Pair<String, String> {
+        for (sep in listOf(" - ", " – ", " — ", " / ")) if (song.contains(sep)) return song.substringBefore(sep).trim() to song.substringAfter(sep).trim()
+        return "" to song.trim()
+    }
+
+    fun songKey(artist: String, title: String): String {
+        fun norm(x: String) = x.lowercase().replace(Regex("\\W+"), " ").trim()
+        return norm(artist) + "|" + norm(title)
+    }
+
+    fun knownSongs(root: File): Set<String> = (root.listFiles() ?: emptyArray()).filter { it.isDirectory }
+        .flatMap { d -> (d.listFiles() ?: emptyArray()).filter { it.isFile && it.extension != "part" }.map { splitSong(it.nameWithoutExtension).let { (a, t) -> songKey(a, t) } } }.toSet()
+
+    /** An ID3v2.3 tag (UTF-16 text) – before MP3 or AAC (ADTS) frames players read it like the file's own tags. */
+    fun id3(artist: String, title: String, album: String, comment: String = ""): ByteArray {
+        val bom = byteArrayOf(0xFF.toByte(), 0xFE.toByte())
+        fun utf16(v: String) = bom + v.toByteArray(Charsets.UTF_16LE)
+        fun frame(id: String, body: ByteArray) = id.toByteArray() + java.nio.ByteBuffer.allocate(4).putInt(body.size).array() + byteArrayOf(0, 0) + body
+        fun text(id: String, v: String) = frame(id, byteArrayOf(1) + utf16(v))
+        var frames = text("TPE1", artist) + text("TIT2", title) + text("TALB", album) + text("TCON", "Radio")
+        if (comment.isNotEmpty()) frames += frame("COMM", byteArrayOf(1) + "deu".toByteArray() + utf16("") + byteArrayOf(0, 0) + utf16(comment))
+        val n = frames.size
+        return "ID3".toByteArray() + byteArrayOf(3, 0, 0, ((n shr 21) and 0x7F).toByte(), ((n shr 14) and 0x7F).toByte(), ((n shr 7) and 0x7F).toByte(), (n and 0x7F).toByte()) + frames
+    }
+
+    /** The collection „Radio-Mitschnitte“ on the phone, newest first. */
+    fun snippets(context: Context): List<File> = (snippetsFolder(context).listFiles() ?: emptyArray()).filter { it.isDirectory }
+        .flatMap { d -> (d.listFiles() ?: emptyArray()).filter { it.isFile && it.extension != "part" } }.sortedByDescending { it.lastModified() }
+
     /** Starts recording the station (in the foreground service, so it goes on with the app closed). */
-    fun start(context: Context, s: Station, show: String = s.name, endsAt: Long = 0L, keep: Int = 0) {
+    fun start(context: Context, s: Station, show: String = s.name, endsAt: Long = 0L, keep: Int = 0, split: Boolean = false) {
         if (running.containsKey(s.id)) return
         val app = context.applicationContext
         val dir = File(folder(app), clean(show)).apply { mkdirs() }
         val name = SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.ROOT).format(Date()) + " - " + clean(show)
-        val rec = Recording(s.id, s.name, s.url, File(dir, "$name.part"), endsAt)
+        val rec = Recording(s.id, s.name, s.url, File(dir, "$name.part"), endsAt, split)
+        if (split) snippetRoot = snippetsFolder(app)
         // Card 37c2cccc: „behalten: letzte N“ – the oldest of this show go when the new one begins.
         if (keep > 0) (dir.listFiles() ?: emptyArray()).filter { it.isFile && it.extension !in setOf("part", "json") }
             .sortedByDescending { it.lastModified() }.drop(keep - 1).forEach { f -> f.delete(); File(dir, f.nameWithoutExtension + ".titel.json").delete() }
@@ -135,7 +219,11 @@ object RadioRecorder {
 
     fun stop(stationId: String) { running[stationId]?.stop?.set(true) }
 
+    /** Where songs cut one by one go (set at start; tests set it themselves). */
+    @Volatile internal var snippetRoot: File? = null
+
     internal fun run(context: Context?, rec: Recording, codec: String, hls: Boolean) {
+        var splitter: Splitter? = null
         if (rec.endsAt > 0) Thread({
             while (!rec.done && !rec.stop.get()) { if (System.currentTimeMillis() >= rec.endsAt) rec.stop.set(true); Thread.sleep(1000) }
         }, "Aufnahme-Ende").apply { isDaemon = true }.start()
@@ -154,11 +242,14 @@ object RadioRecorder {
                         try {
                             if (kind == null) kind = kindOf(c.contentType, rec.url, codec)
                             val o = out ?: FileOutputStream(rec.file, true).also { out = it }
-                            if (lost != 0L) { rec.gaps += ((lost - rec.started) / 1000).toInt() to (System.currentTimeMillis() - lost) / 1000.0; lost = 0L }
-                            val write = { b: ByteArray, n: Int -> o.write(b, 0, n); rec.size += n }
+                            if (lost != 0L) { rec.gaps += ((lost - rec.started) / 1000).toInt() to (System.currentTimeMillis() - lost) / 1000.0; lost = 0L; splitter?.finish(false) }
+                            if (rec.split && splitter == null) splitter = Splitter(rec, kind!!, snippetRoot ?: File(rec.file.parentFile.parentFile.parentFile, "Radio-Mitschnitte"))
+                            val sp = splitter
+                            val write = { b: ByteArray, n: Int -> if (sp != null) sp.write(b, n) else o.write(b, 0, n); rec.size += n }
                             val metaint = c.getHeaderField("icy-metaint")?.toIntOrNull() ?: 0
                             c.inputStream.use { input ->
                                 if (metaint > 0) readIcy(input, metaint, write, { t ->
+                                    sp?.title(t)
                                     if (t.isNotEmpty() && rec.titles.lastOrNull()?.second != t) { rec.titles += rec.seconds() to t; rec.saveTitles() }
                                 }, rec.stop)
                                 else { val buf = ByteArray(16384); while (!rec.stop.get()) { val n = input.read(buf); if (n < 0) break; write(buf, n) } }
@@ -173,6 +264,7 @@ object RadioRecorder {
             }
         } finally {
             runCatching { out?.close() }
+            splitter?.let { runCatching { it.finish(false) }; rec.snippets += it.saved; rec.size = 0L }
             if (rec.size > 0) {
                 val k = kind ?: "mp3"
                 var final = File(rec.file.parentFile, rec.file.nameWithoutExtension + ".$k"); var n = 2
