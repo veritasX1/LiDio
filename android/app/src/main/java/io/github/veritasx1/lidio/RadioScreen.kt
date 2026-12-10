@@ -63,6 +63,9 @@ fun RadioScreen(state: AppState) {
     val top = rememberStations(StationQuery.Country(home))
     var adding by remember { mutableStateOf(false) }
     if (adding) AddStationSheet(state) { adding = false }
+    val recRevision = RadioRecorder.revision.intValue
+    val recorded = remember(recRevision) { RadioRecorder.recordings(context).take(10) }
+    val running = RadioRecorder.running.values.toList()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
         largeTitle(tr("Radio"), trailing = {
             Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { adding = true }
@@ -80,9 +83,6 @@ fun RadioScreen(state: AppState) {
             items(recent, key = { "z" + it.id }) { s -> StationRow(state, s, recent) }
         }
         // Card 37c2cccc: the recordings on the phone (running ones first) – a tap plays, a long press deletes.
-        val recRevision = RadioRecorder.revision.intValue
-        val recorded = remember(recRevision) { RadioRecorder.recordings(context).take(10) }
-        val running = RadioRecorder.running.values.toList()
         if (recorded.isNotEmpty() || running.isNotEmpty()) {
             item { SectionHeader(tr("Aufnahmen")) }
             items(running, key = { "r" + it.stationId }) { r ->
