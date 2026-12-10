@@ -38,19 +38,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
-/** Card 37c2cccc: where plans live – on the own server when the LiDio-Lader is there (runs with the phone off), else on the phone. */
+/** Card 37c2cccc: where plans live. Olaf 10.12.: „aufnahmen sollen lokal auf dem handy bleiben“ – always on the phone, never on
+ *  the server (the Pi part stays unused). Kept as a function so the sheet and the list ask one place. */
+@Suppress("UNUSED_PARAMETER")
 @Composable
-fun rememberPlanPlace(state: AppState): Boolean? {
-    val account = state.account
-    var server by remember(account?.id) { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(account?.id, state.address) {
-        server = if (!Variant.PRIVATE || account == null || (account.kind != ServerKind.Emby && account.kind != ServerKind.Jellyfin)) false
-            // Michelle 10.12.: /ping answered, but a Lader without /live/* sent every plan into an error („?“) – the plans
-            // themselves are asked; whatever does not answer them leaves the plans on the phone.
-            else withContext(Dispatchers.IO) { runCatching { RadioPlans.serverPlans(account, state.address); true }.getOrDefault(false) }
-    }
-    return server
-}
+fun rememberPlanPlace(state: AppState): Boolean? = false
 
 @Composable
 private fun Choice(text: String, on: Boolean, click: () -> Unit) {
