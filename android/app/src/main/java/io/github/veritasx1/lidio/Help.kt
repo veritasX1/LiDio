@@ -106,6 +106,8 @@ object Guide {
         add(if (Variant.PRIVATE) tr("Liedtexte: Titel und Interpret gehen an lrclib.net (frei, ohne Konto), wenn dein Server keinen Text hat.")
             else tr("Liedtexte: nur wenn du „Liedtexte aus dem Netz“ einschaltest, gehen Titel und Interpret an lrclib.net (frei, ohne Konto)."))
         // Michelle 12.11. (card ac77686d): every connection LiDio can make is named here, with its real host.
+        // Card af556d77: the radio's two kinds of connection.
+        add(tr("Radio: Nur wenn du den Bereich Radio öffnest oder dort suchst, fragt LiDio das freie Senderverzeichnis radio-browser.info (ohne Konto, ohne Klickzählung, Kennung nur „LiDio“); die Listen bleiben einen Tag auf dem Gerät. Beim Hören verbindet sich LiDio direkt mit dem Sender, sein Logo kommt von dessen Seite."))
         add(tr("Milkdrop-Presets: nur wenn du beim Laden zustimmst, einmal ein ZIP des projectM-Projekts von github.com (geprüft, danach keine Verbindung mehr)."))
         Variant.text("datenschutz").takeIf { it.isNotEmpty() }?.let { add(it) }
         add(tr("Dein Server-Zugang liegt verschlüsselt auf diesem Gerät. Sicherungen von Android enthalten LiDio nicht."))

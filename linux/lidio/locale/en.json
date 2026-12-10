@@ -2012,5 +2012,7 @@
  "Keine Sender gefunden.": "No stations found.",
  "Verbindung zum Sender wird wiederhergestellt …": "Reconnecting to the station …",
  "Titel antippen, um ihn einzufügen": "Tap a song to insert it",
- "Radiosender": "Radio Stations"
+ "Radiosender": "Radio Stations",
+ "Radio: Nur wenn du den Bereich Radio öffnest oder dort suchst, fragt LiDio das freie Senderverzeichnis radio-browser.info (ohne Konto, ohne Klickzählung, Kennung nur „LiDio“); die Listen bleiben einen Tag auf dem Gerät. Beim Hören verbindet sich LiDio direkt mit dem Sender, sein Logo kommt von dessen Seite.": "Radio: only when you open the Radio section or search there does LiDio ask the free station directory radio-browser.info (no account, no click counting, it identifies itself only as “LiDio”); the lists stay on the device for a day. While you listen, LiDio connects directly to the station; its logo comes from the station’s site.",
+ "„{asked}“ im Senderverzeichnis suchen": "Search the station directory for “{asked}”"
 }

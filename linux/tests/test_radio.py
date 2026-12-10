@@ -96,6 +96,11 @@ class Radio(unittest.TestCase):
         again = R.Catalog(cache=self.cat.cache, config=self.cat.config, ask=self.cat.ask)
         self.assertEqual(["u1"], [s.id for s in again.favorites()])
         self.assertEqual(a, again.favorites()[0])
+        # The general search looks only here (no catalogue question): by name, each station once.
+        asked = []; again.ask = lambda path: asked.append(path) or []
+        self.assertEqual(["u1"], [s.id for s in again.own_matching(a.name[1:4].upper())])
+        self.assertEqual([], again.own_matching("gibt es nicht"))
+        self.assertEqual([], asked)
 
     def test_the_source_plays_the_station(self):
         a, b = self.cat.stations(R.q_country("DE"))

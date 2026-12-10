@@ -139,6 +139,9 @@ class RadioTest {
         Radio.heard(context, a)
         assertTrue(Radio.recent(context).isEmpty())
         Settings(context).useHistory = true
+        // The general search looks only on the phone: by name, each station once.
+        assertEquals(listOf("u1"), Radio.ownMatching(context, a.name.substring(1, 4).uppercase()).map { it.id })
+        assertTrue(Radio.ownMatching(context, "gibt es nicht").isEmpty())
     }
 
     @Test fun theRadioTab() {

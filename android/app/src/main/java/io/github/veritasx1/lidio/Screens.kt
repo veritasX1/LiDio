@@ -1558,10 +1558,11 @@ fun SearchScreen(state: AppState, server: MusicServer) {
     }
     val own = ownLoad
     val (ownLists, _) = rememberCachedLoad("suche:${state.account?.id}:5:${server.kind}:${asked}:${ownAsked}", server, asked, ownAsked) { if (!ownAsked) emptyList() else runCatching { server.searchPlaylists(asked) }.getOrDefault(emptyList()) }
-    // Card af556d77: stations by name (from 3 letters on; the catalogue's answer is kept on the phone).
+    // Card af556d77: the own stations (Meine Sender, Zuletzt gehört) by name – on the phone only: what one searches for in the music
+    // does not go to the station directory (Kompass); „Im Senderverzeichnis suchen“ asks it when tapped.
     val radioContext = androidx.compose.ui.platform.LocalContext.current
-    val (radioHits, _) = rememberCachedLoad("suche:radio:${asked}", server, asked) { if (asked.length < 3 || isLink(asked)) emptyList()
-        else runCatching { Radio.init(radioContext); Radio.stations(radioContext, StationQuery.Name(asked, 20)) ?: emptyList() }.getOrDefault(emptyList()) }
+    val radioRevision = Radio.revision.intValue
+    val radioHits = remember(asked, radioRevision) { if (asked.length < 2 || isLink(asked)) emptyList() else Radio.ownMatching(radioContext, asked) }
     val (spokenHits, _) = rememberCachedLoad("suche:${state.account?.id}:8:${server.kind}:${asked}:${ownAsked}", server, asked, ownAsked) { if (!ownAsked) emptyList() else runCatching { server.searchSpoken(asked) }.getOrDefault(emptyList()) }
     val (lists, _) = rememberCachedLoad("suche:${state.account?.id}:6:${searchServer.kind}:${asked}:${web}:${musicSearch}", searchServer, asked, web, musicSearch) {
         if (asked.isEmpty() || (web && !musicSearch)) emptyList() else searchServer.searchPlaylists(asked)
@@ -1702,12 +1703,13 @@ fun SearchScreen(state: AppState, server: MusicServer) {
                         leading = { Cover(h.coverId?.let { server.cover(it, 160) }, Modifier.size(56.dp), 6.dp) }, trailing = { Chevron() })
                 }
             }
-            val stations = radioHits.value.orEmpty()
-            if (stations.isNotEmpty() && top) {
-                item { SectionHeader(tr("Radiosender"), if (stations.size > 3) tr("Alle anzeigen") else null) {
-                    state.open(Route.RadioList("„$asked“", StationQuery.Name(asked))) } }
-                val shown = stations.take(3)
+            if (top && asked.length >= 3 && !isLink(asked)) {
+                item { SectionHeader(tr("Radiosender")) }
+                val shown = radioHits.take(3)
                 items(shown, key = { "rs" + it.id }) { st -> StationRow(state, st, shown) }
+                item { ListRow(tr("„{asked}“ im Senderverzeichnis suchen", "asked" to asked), onClick = {
+                    state.open(Route.RadioList("„$asked“", StationQuery.Name(asked))) },
+                    leading = { SymbolIcon(Symbol.Radio, Ink.tint, 24.dp) }, trailing = { Chevron() }) }
             }
             if (mine.albums.isNotEmpty() && (top || scope == SearchScope.Alben)) {
                 if (mine.tracks.isEmpty()) item { SectionHeader(tr("In deiner Mediathek")) }

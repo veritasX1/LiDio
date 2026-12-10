@@ -297,6 +297,14 @@ class Catalog:
     def recent(self):
         return [Station.of(d) for d in self.data.get("zuletzt", [])]
 
+    def own_matching(self, text):
+        """Card af556d77: Meine Sender and Zuletzt gehört whose name contains the text – the general search, without the net."""
+        t, seen, out = text.strip().lower(), set(), []
+        for s in self.favorites() + self.recent():
+            if s.id not in seen and t in s.name.lower():
+                seen.add(s.id); out.append(s)
+        return out
+
     def heard(self, s, history=True):
         if not history:
             return

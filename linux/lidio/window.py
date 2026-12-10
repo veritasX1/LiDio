@@ -2343,6 +2343,19 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, RadioMixin, Adw.ApplicationWin
                         holder.remove(holder.get_first_child()); holder.append(self.track_list(tracks, show_art=True))
                     every.connect("clicked", show_all); head.append(every)
                 box.append(head); box.append(holder)
+            # Card af556d77 (like Android): the own stations by name – on this computer only; what one searches for in the music
+            # goes to the station directory only on a click on „… im Senderverzeichnis suchen“.
+            if len(q) >= 3 and "://" not in q:
+                from . import radio as R
+                box.append(Gtk.Label(label=_("Radiosender"), xalign=0, css_classes=["section-title"], margin_start=28, margin_top=18, margin_bottom=6))
+                own = self._radio().own_matching(q)[:3]
+                if own:
+                    box.append(self._station_list(own))
+                more = Gtk.ListBox(css_classes=["boxed-list"], margin_start=28, margin_end=28, margin_top=6 if own else 0, selection_mode=Gtk.SelectionMode.NONE)
+                ask = Adw.ActionRow(title=GLib.markup_escape_text(_("„{asked}“ im Senderverzeichnis suchen", asked=q)), activatable=True)
+                ask.add_prefix(Gtk.Image(icon_name="lidio-radio-symbolic")); ask.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+                ask.connect("activated", lambda _r: self.push(self._radio_list_page("„" + q + "“", R.q_name(q))))
+                more.append(ask); box.append(more)
             # Michelle 26.11. (like Android): audio books and podcasts have a section of their own – they are kept out of the music.
             if hasattr(self.server, "search_spoken"):
                 spokenbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); box.append(spokenbox)

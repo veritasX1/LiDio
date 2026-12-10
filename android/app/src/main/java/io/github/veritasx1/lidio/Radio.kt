@@ -166,9 +166,10 @@ object Radio {
     /** The country of the phone's region setting (not its location – no permission needed). */
     fun homeCountry(): String = java.util.Locale.getDefault().country.ifBlank { "DE" }.uppercase()
     /** radio-browser names a country in English (its /states/ list wants that name). */
-    fun countryName(code: String): String = java.util.Locale("", code).getDisplayCountry(java.util.Locale.ENGLISH)
+    fun countryName(code: String): String = region(code)?.getDisplayCountry(java.util.Locale.ENGLISH) ?: code
     /** The country's name as the user reads it. */
-    fun countryShown(code: String): String = java.util.Locale("", code).getDisplayCountry(java.util.Locale.getDefault()).ifBlank { code }
+    fun countryShown(code: String): String = region(code)?.getDisplayCountry(java.util.Locale.getDefault())?.ifBlank { null } ?: code
+    private fun region(code: String) = runCatching { java.util.Locale.Builder().setRegion(code).build() }.getOrNull()
 
     // ------------------------------------------------------------------ the phone's copies of lists
 
@@ -215,6 +216,12 @@ object Radio {
     /** „In deiner Region“: chosen once by the user (no location access). */
     fun region(context: Context): String? = prefs(context).getString("region", null)
     fun setRegion(context: Context, name: String?) { prefs(context).edit().putString("region", name).apply(); revision.intValue++ }
+
+    /** The own stations (Meine Sender, then Zuletzt gehört) whose name contains the text – for the general search, without the net. */
+    fun ownMatching(context: Context, text: String): List<Station> {
+        val t = text.trim()
+        return (favorites(context) + recent(context)).distinctBy { it.id }.filter { it.name.contains(t, ignoreCase = true) }
+    }
 
     /** A station by its id, from the lists on the phone (the player brings back only the id after a restart). */
     fun find(context: Context, id: String): Station? = (favorites(context) + recent(context)).firstOrNull { it.id == id }
