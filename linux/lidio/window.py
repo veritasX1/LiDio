@@ -16,6 +16,7 @@ from .widgets import Where, Places, place_icon, DownloadButton, LevelMeter, Volu
 from .more import MoreMixin
 from .importui import ImportMixin
 from .spokenui import SpokenMixin
+from .radioui import RadioMixin
 from .i18n import _, ngettext, pgettext
 
 try:       # optional extension package – not part of the published source
@@ -150,7 +151,7 @@ def alpha_sections(items, name):
         out[-1][1].append(it)
     return out
 
-class Window(MoreMixin, ImportMixin, SpokenMixin, Adw.ApplicationWindow):
+class Window(MoreMixin, ImportMixin, SpokenMixin, RadioMixin, Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title=__import__("lidio.application", fromlist=["APP_NAME"]).APP_NAME)
         self.app, self.player = app, app.player
@@ -598,6 +599,8 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, Adw.ApplicationWindow):
         for key, text, icon in self.SPOKEN:
             if key in kinds:
                 self._side_row(key, text, icon, "LiDio")
+        # Card af556d77: live radio – always there, it needs no server.
+        self._side_row("radio", _("Radio"), "lidio-radio-symbolic", "LiDio")
         # Like Music: what is pinned stands at the top of the library.
         for kind, pid, name in self.pins():
             prow = self._side_row(("pin", kind, pid, name), name, "view-pin-symbolic", _("Angeheftet"))
@@ -779,6 +782,9 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, Adw.ApplicationWindow):
         return page
 
     def show_page(self, key, from_sidebar=False):
+        if key == "radio":
+            # Card af556d77: the radio needs no server.
+            self.nav.replace([self.radio_page()]); return
         if not self.server:
             return
         if key == "new-playlist":
@@ -2609,14 +2615,22 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, Adw.ApplicationWindow):
             rb.set_active(self.player.repeat != REPEAT_OFF)
             rb.set_icon_name("media-playlist-repeat-song-symbolic" if self.player.repeat == REPEAT_ONE else "media-playlist-repeat-symbolic")
         self._syncing = False
-        if what in ("track", "state", "queue"):
+        if what in ("track", "state", "queue", "live", "loading") and t is not None and self.player.live():
+            # Card af556d77: the song the station names, under it the station (or „Live-Radio“ / „Verbinde neu …“).
+            from .radioui import live_lines
+            title, line = live_lines(self.player)
+            self.lcd_title.set_text(title); self.lcd_artist.set_text(line)
+            if what in ("live", "loading"):
+                return
+        elif what in ("track", "state", "queue"):
             self.lcd_title.set_text(t.title if t else "LiDio")
             self.lcd_artist.set_text(f"{t.artist} — {t.album}" if t and t.album else (t.artist if t else ""))
+        if what in ("track", "state", "queue"):
             self.lcd_cover.show(self.player.server.cover_url(t.cover_id, 120) if t and t.cover_id and self.player.server else None)
             self._mark_playing(); self._sync_lcd_star()
             if self.queue_btn.get_active():
                 self._fill_queue()
-            if what == "track" and (self.lyrics_btn.get_active() or self.top.get_visible_child_name() == "now"):
+            if what == "track" and not self.player.live() and (self.lyrics_btn.get_active() or self.top.get_visible_child_name() == "now"):
                 self.app.load_lyrics()
         if what == "error" and self.player.error:
             if not self._play_on_from_net():
@@ -2626,7 +2640,7 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, Adw.ApplicationWindow):
         """Michelle 12.11. (like Android in LiDio privat): a title from the own server cannot be had because the server is away – the
         same title and the next ones play on from the net, and LiDio says when the server is back."""
         p = self.player
-        if not PRIVAT or p.server is PRIVAT.WEB or p.current is None or getattr(p.server, "kind", "") == "local" or not self.account:
+        if not PRIVAT or p.server is PRIVAT.WEB or p.current is None or p.live() or getattr(p.server, "kind", "") == "local" or not self.account:
             return False
         # Michelle 12.11.: not the error's words decide (Emby hanging, starting anew, a timeout look different) – the server itself
         # is asked: answers it, the error stands; else the music goes on from the net.
@@ -2724,7 +2738,12 @@ class Window(MoreMixin, ImportMixin, SpokenMixin, Adw.ApplicationWindow):
             self.now.tick()
             self.now.chapter_btn.tick()
         self.chapter_btn.tick()
-        if p.current:
+        if p.current and p.live():
+            # Card af556d77: a station has no time – the bar full, LIVE instead of the times.
+            self.progress.set_range(0, 1); self.progress.set_value(1); self.progress.set_sensitive(False)
+            self.lcd_pos.set_text(_("LIVE")); self.lcd_left.set_text("")
+        elif p.current:
+            self.progress.set_sensitive(True)
             pos, length = p.position(), p.length()
             if not getattr(self, "_dragging", False):
                 self.progress.set_range(0, max(1, length)); self.progress.set_value(pos)

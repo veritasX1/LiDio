@@ -21,7 +21,7 @@ data class Station(val id: String, val name: String, val url: String, val favico
     /** „Jazz · 128 kbit/s · Deutschland“ – what a row shows under the name. */
     fun line(): String = listOfNotNull(tags.firstOrNull()?.replaceFirstChar { it.titlecase() },
         listOfNotNull(codec.takeIf { it.isNotBlank() && it != "UNKNOWN" }, bitrate.takeIf { it > 0 }?.let { "$it kbit/s" }).joinToString(" ").ifBlank { null },
-        country.ifBlank { null }).joinToString(" · ")
+        (countryCode.takeIf { it.length == 2 }?.let { Radio.countryShown(it) } ?: country).ifBlank { null }).joinToString(" · ")
 
     fun json(): JSONObject = JSONObject().put("id", id).put("name", name).put("url", url).put("favicon", favicon ?: "")
         .put("country", country).put("countryCode", countryCode).put("state", state).put("language", language)
@@ -155,7 +155,8 @@ object Radio {
         return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.mapNotNull { j ->
             val name = j.optString("name").trim()
             val count = j.optInt("stationcount")
-            if (name.isEmpty() || count < (if (kind == FacetKind.Region) 1 else 5)) null
+            // Regions: the country itself is listed among them („Germany“ with all its stations) – left out.
+            if (name.isEmpty() || count < (if (kind == FacetKind.Region) 2 else 5) || (kind == FacetKind.Region && name.equals(countryName(country), true))) null
             else RadioFacet(name, if (kind == FacetKind.Country) j.optString("iso_3166_1").ifBlank { name } else name, count)
         }.distinctBy { it.name.lowercase() }
     }
@@ -292,24 +293,24 @@ object Radio {
 /** What a list of stations asks the catalogue for. */
 sealed interface StationQuery {
     fun path(): String
-    /** The most liked of a country (votes, then listeners). */
+    /** The most listened to of a country (radio-browser's click count – read, never raised). */
     data class Country(val code: String, val limit: Int = 100) : StationQuery {
-        override fun path() = "/json/stations/search?countrycode=$code&hidebroken=true&order=votes&reverse=true&limit=$limit"
+        override fun path() = "/json/stations/search?countrycode=$code&hidebroken=true&order=clickcount&reverse=true&limit=$limit"
     }
     data class Region(val code: String, val state: String, val limit: Int = 100) : StationQuery {
-        override fun path() = "/json/stations/search?countrycode=$code&state=${Uri.encode(state)}&stateExact=true&hidebroken=true&order=votes&reverse=true&limit=$limit"
+        override fun path() = "/json/stations/search?countrycode=$code&state=${Uri.encode(state)}&stateExact=true&hidebroken=true&order=clickcount&reverse=true&limit=$limit"
     }
     data class Genre(val tag: String, val limit: Int = 100) : StationQuery {
-        override fun path() = "/json/stations/search?tag=${Uri.encode(tag)}&tagExact=true&hidebroken=true&order=votes&reverse=true&limit=$limit"
+        override fun path() = "/json/stations/search?tag=${Uri.encode(tag)}&tagExact=true&hidebroken=true&order=clickcount&reverse=true&limit=$limit"
     }
     data class Language(val name: String, val limit: Int = 100) : StationQuery {
-        override fun path() = "/json/stations/search?language=${Uri.encode(name)}&languageExact=true&hidebroken=true&order=votes&reverse=true&limit=$limit"
+        override fun path() = "/json/stations/search?language=${Uri.encode(name)}&languageExact=true&hidebroken=true&order=clickcount&reverse=true&limit=$limit"
     }
     data class Name(val text: String, val limit: Int = 60) : StationQuery {
-        override fun path() = "/json/stations/search?name=${Uri.encode(text.trim())}&hidebroken=true&order=votes&reverse=true&limit=$limit"
+        override fun path() = "/json/stations/search?name=${Uri.encode(text.trim())}&hidebroken=true&order=clickcount&reverse=true&limit=$limit"
     }
     /** The most liked worldwide. */
     data class Top(val limit: Int = 100) : StationQuery {
-        override fun path() = "/json/stations/search?hidebroken=true&order=votes&reverse=true&limit=$limit"
+        override fun path() = "/json/stations/search?hidebroken=true&order=clickcount&reverse=true&limit=$limit"
     }
 }

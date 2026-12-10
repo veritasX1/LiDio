@@ -46,6 +46,12 @@ class Mpris:
              "mpris:length": GLib.Variant("x", int(self.player.length() * 1_000_000)),
              "xesam:title": GLib.Variant("s", t.title), "xesam:artist": GLib.Variant("as", [t.artist]),
              "xesam:album": GLib.Variant("s", t.album)}
+        if self.player.live():
+            # Card af556d77: a station – the song it names as title, the station as artist, no length.
+            song = getattr(self.player, "live_song", None)
+            m["xesam:title"] = GLib.Variant("s", song or t.title)
+            m["xesam:artist"] = GLib.Variant("as", [t.title if song else "Live-Radio"])
+            del m["mpris:length"]
         if t.cover_id and self.player.server:
             m["mpris:artUrl"] = GLib.Variant("s", self.player.server.cover_url(t.cover_id, 512))
         return GLib.Variant("a{sv}", m)
@@ -60,7 +66,7 @@ class Mpris:
             "Metadata": self._metadata(), "Volume": GLib.Variant("d", p.volume()), "Position": GLib.Variant("x", int(p.position() * 1_000_000)),
             "Rate": GLib.Variant("d", 1.0), "MinimumRate": GLib.Variant("d", 1.0), "MaximumRate": GLib.Variant("d", 1.0),
             "CanGoNext": GLib.Variant("b", True), "CanGoPrevious": GLib.Variant("b", True), "CanPlay": GLib.Variant("b", True),
-            "CanPause": GLib.Variant("b", True), "CanSeek": GLib.Variant("b", True), "CanControl": GLib.Variant("b", True),
+            "CanPause": GLib.Variant("b", True), "CanSeek": GLib.Variant("b", not p.live()), "CanControl": GLib.Variant("b", True),
             "Shuffle": GLib.Variant("b", p.shuffle), "LoopStatus": GLib.Variant("s", ["None", "Playlist", "Track"][p.repeat]),
         }
         return values.get(prop)

@@ -81,16 +81,23 @@ class MiniPlayer(Gtk.Window):
             from .spokenui import jump_look, show_jump
             back, ahead = jump_look(self.player)
             show_jump(self.back, back); show_jump(self.ahead, ahead)
-        if what in ("track", "state", "loading"):
+        if what in ("track", "state", "loading", "live") and t and self.player.live():
+            from .radioui import live_lines          # card af556d77
+            title, line = live_lines(self.player)
+            self.title.set_text(title); self.artist.set_text(line)
+        elif what in ("track", "state", "loading"):
             self.title.set_text(t.title if t else "LiDio")
             failed = self.player.load_failed if self.player.loading else None
             self.artist.set_text(reason_text(failed) if failed else t.artist if t else _("Nichts läuft"))
+        if what in ("track", "state", "loading"):
             s = self.player.server
             self.cover.show(s.cover_url(t.cover_id, 600) if t and t.cover_id and s else None)
 
     def _tick(self):
         p = self.player
-        if p.current:
+        if p.current and p.live():
+            self.progress.set_range(0, 1); self.progress.set_value(1)
+        elif p.current:
             length = p.length(); self.progress.set_range(0, max(1, length)); self.progress.set_value(p.position())
         return True
 

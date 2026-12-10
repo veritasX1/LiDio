@@ -1,7 +1,7 @@
 """Playback with GStreamer's playbin: a queue of titles from one server, next/previous like the iPhone (back within 3 s =
 previous title), shuffle, repeat, Autoplay (similar titles at the end), gapless (about-to-finish), a 10-band equalizer and
 the spectrum for Winamp's analyser. Listeners are told on every change (the window and MPRIS)."""
-import random, re, threading
+import random, re, threading, time
 import gi
 gi.require_version("Gst", "1.0")
 from gi.repository import GLib, Gst
@@ -152,6 +152,9 @@ class Player:
         self._token = 0
         self.failed_run = 0          # failures in a row without a sound between (the skipping stops at two – Michelle 12.11.)
         self.failed_playing = False  # whether the failing title was meant to play (not paused by the listener)
+        self.live_song = None        # card af556d77: the song a station names (ICY), None when it names none
+        self.reconnecting = False    # the station's connection is lost and comes back by itself
+        self._lost_since, self._radio_tries = 0, 0
 
     def uri(self, t):
         path = self.offline.path(t) if self.offline else None
@@ -182,6 +185,11 @@ class Player:
                 f("spoken")
         for f in list(self.listeners):
             f(what)
+
+    def live(self):
+        """Card af556d77: a radio station plays – LIVE instead of the time bar, no seeking, ⏮ / ⏭ change the station."""
+        t = self.current
+        return t is not None and t.id.startswith("radio:")
 
     def spoken(self):
         """Card c16e4957: a podcast episode or an audio book plays."""
@@ -230,6 +238,15 @@ class Player:
         self._token += 1
         token = self._token
         self.loading, self.load_failed = None, None
+        if t.id.startswith("radio:"):
+            # Card af556d77: a station straight from its address – past the downloads, without the server's watch.
+            self.live_song, self.reconnecting, self._lost_since = None, False, 0
+            self._start(token, self.server.stream_url(t), play, None)
+            if play and self.use_history:
+                self.server.played(t)
+            self._changed("track")
+            return
+        self.reconnecting, self._lost_since = False, 0
         local = self.offline.path(t) if self.offline else None
         resolve = getattr(self.server, "resolve", None)
         is_web = getattr(self.server, "is_web", None)
@@ -301,6 +318,14 @@ class Player:
         if not self.current:
             return
         self.failed_run = 0
+        if self.live():
+            # Card af556d77: a paused station lets go of its stream; Play is live again, not where it stopped.
+            if self.playing:
+                self.playing = False; self.reconnecting = False
+                self.playbin.set_state(Gst.State.NULL); self._changed()
+            else:
+                self._lost_since = 0; self._load(True)
+            return
         if self.loading and self.load_failed:
             return self.retry()
         self.playing = not self.playing
@@ -330,6 +355,8 @@ class Player:
         self._load(self.playing or True)
 
     def previous(self):
+        if self.live() and self.index > 0:
+            self.index -= 1; self._load(); return
         if self.position() > 3 or self.index == 0:
             self.seek(0)
         else:
@@ -383,6 +410,8 @@ class Player:
         self._changed("state")
 
     def seek(self, seconds):
+        if self.live():
+            return                  # card af556d77: a station has no place to go to
         # ACCURATE, not KEY_UNIT (card aebf165c): WebM/Opus landed about 9 s early; for audio the exact place costs nothing.
         # With the speed (card 483109af) the seek carries the rate, so spooling does not drop back to 1×.
         self.playbin.seek(self.rate, Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE,
@@ -547,7 +576,7 @@ class Player:
         if not (self.autoplay and t and self.repeat == REPEAT_OFF and self.index == len(self.order) - 1 and self.server):
             return
         # Card 444f277b (Apple Books/Podcasts): after the last chapter or an episode it is quiet – no „similar music“ after a book.
-        if self.is_spoken(t.id):
+        if self.is_spoken(t.id) or t.id.startswith("radio:"):
             return
         known = {x.id for x in self.queue}
 
@@ -763,7 +792,48 @@ class Player:
         self._changed("track"); self._maybe_autoplay()
         return False
 
+    # Card af556d77: a station's lost connection comes back by itself – after a pause that grows to 15 s, three minutes long.
+    RADIO_GIVE_UP = 180
+
+    def _radio_lost(self):
+        now = time.monotonic()
+        if not self._lost_since:
+            self._lost_since, self._radio_tries = now, 0
+        if now - self._lost_since > self.RADIO_GIVE_UP:
+            self.reconnecting = False
+            self.error = _("Der Sender ist gerade nicht erreichbar.")
+            self.playing = False; self.playbin.set_state(Gst.State.NULL); self._changed("error")
+            return
+        self._radio_tries += 1
+        self.reconnecting = True
+        self.playbin.set_state(Gst.State.NULL)
+        token = self._token
+        GLib.timeout_add(min(15000, 1000 << min(4, self._radio_tries - 1)),
+                         lambda: (token == self._token and self.reconnecting and self.playing and self._reconnect(), False)[1])
+        self._changed("loading")
+
+    def _reconnect(self):
+        t = self.current
+        if t is None or not self.live():
+            return
+        self.playbin.set_property("uri", self.server.stream_url(t))
+        self.playbin.set_state(Gst.State.PLAYING)
+
     def _message(self, bus, msg):
+        if msg.type in (Gst.MessageType.EOS, Gst.MessageType.ERROR) and self.live() and self.playing:
+            self._radio_lost()
+            return
+        if msg.type == Gst.MessageType.TAG and self.live():
+            tags = msg.parse_tag()
+            ok, title = tags.get_string("title")
+            if ok:
+                from .radio import song_of
+                ok_a, artist = tags.get_string("artist")
+                song = song_of(f"{artist} - {title}" if ok_a and artist else title, self.current.title)
+                if song != getattr(self, "live_song", None):
+                    self.live_song = song
+                    self._changed("live")
+            return
         if msg.type == Gst.MessageType.EOS:
             self._sc_title(None)            # the last title's loudness is kept too
             self.playing = False; self.playbin.set_state(Gst.State.NULL)
@@ -786,6 +856,9 @@ class Player:
             if new == Gst.State.PLAYING:
                 self._sounded = self._token
                 self.failed_run = 0
+                if self.reconnecting:
+                    self.reconnecting, self._lost_since = False, 0
+                    self._changed("loading")
             if new == Gst.State.PLAYING and self.loading:
                 # Card 567ef35c: the indicator ends with the first sound; then the next ones are found ahead.
                 netlog.first_sound(self.loading)

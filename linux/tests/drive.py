@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Drives LiDio for Ubuntu for a test run and renders the window into PNGs (GNOME's screenshot service is closed to other apps).
-Steps come as arguments: shot:<name>  wait:<s>  page:<start|recent|albums|artists|tracks|genres|favorites|downloaded>  load:first  menu:first  unload:all  album:first  play:first
+Steps come as arguments: shot:<name>  wait:<s>  nodialog  page:<radio|start|recent|albums|artists|tracks|genres|favorites|downloaded>  load:first  menu:first  unload:all  album:first  play:first
 search:<text>  queue  lyrics  pause  quit.  Use separate XDG_CONFIG_HOME / XDG_CACHE_HOME – never the real ones – and LIDIO_TESTSCHLUESSEL=1
 (passwords in the test config, not the keyring).
   python3 tests/drive.py <out folder> step …"""
@@ -91,6 +91,15 @@ def step(i=0):
     w = app.window
     if s.startswith("wait"):
         delay = int(float(arg) * 1000)
+    elif s == "radio:test":
+        # Card af556d77: a made-up station whose file is not there – the bar shows LIVE and „Verbinde neu …“, no sound, no net.
+        from lidio import radio as R
+        w.play_stations([R.Station("test", "Testwelle Nord", "file:///nonexistent/lidio-radio-test.mp3", tags=("pop",), codec="MP3", bitrate=128)])
+    elif s == "nodialog":
+        # Card af556d77: without a server the sign-in dialog lies over every page – closed for the pictures of pages that need none.
+        d = w.get_visible_dialog()
+        if d is not None:
+            d.force_close()
     elif s.startswith("shot"):
         # An empty snapshot (layout pending after scrolling; headless the frame clock ticks rarely) is taken again, up to 5 s.
         tries = SHOT_TRIES.get(i, 0)

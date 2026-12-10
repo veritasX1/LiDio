@@ -326,9 +326,16 @@ class NowPlaying(Gtk.Overlay):
         if what == "loading" and t:
             failed = p.load_failed if p.loading else None
             self.artist.set_text(reason_text(failed) if failed else " — ".join(x for x in (t.artist, t.album) if x))
+        if what in ("track", "state", "live", "loading") and t and p.live():
+            from .radioui import live_lines
+            title, line = live_lines(p)
+            self.title.set_text(title); self.artist.set_text(line)
+            if what in ("live", "loading"):
+                return
         if what in ("track", "state") and t:
             self.sync_star()
-            self.title.set_text(t.title); self.artist.set_text(" — ".join(x for x in (t.artist, t.album) if x))
+            if not p.live():
+                self.title.set_text(t.title); self.artist.set_text(" — ".join(x for x in (t.artist, t.album) if x))
             url = p.server.cover_url(t.cover_id, 900) if t.cover_id and p.server else None
             self.cover.show(url)
             self.backdrop.set_paintable(None)
@@ -437,6 +444,11 @@ class NowPlaying(Gtk.Overlay):
     def tick(self):
         p = self.player
         if not p.current:
+            return
+        if p.live():
+            # Card af556d77: a station has no time – the bar full, LIVE instead of the times.
+            self.progress.set_range(0, 1); self.progress.set_value(1)
+            self.pos.set_text(_("LIVE")); self.left.set_text(""); self.chapter_line.set_visible(False)
             return
         pos, length = p.position(), p.length()
         from .spokenui import current_chapter_line

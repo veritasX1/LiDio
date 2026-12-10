@@ -186,7 +186,8 @@ class MoreMixin:
 
     def _sync_lcd_star(self):
         t = self.player.current
-        self.lcd_star.set_visible(bool(t))
+        # Card af556d77: a station has no ★ (its heart is on the radio page).
+        self.lcd_star.set_visible(bool(t) and not self.player.live())
         on = bool(t and t.favorite)
         self.lcd_star.set_icon_name("starred-symbolic" if on else "non-starred-symbolic")
         self.lcd_star.set_tooltip_text(_("Aus Lieblingstiteln entfernen") if on else _("Zu Lieblingstiteln"))
