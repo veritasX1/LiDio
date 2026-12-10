@@ -127,6 +127,17 @@ def step(i=0):
                                  "dauer": 90, "tage": [0, 1, 2, 3, 4], "behalten": 5, "bis": {"art": "nie"}})
         local_plans(w.app).save({"sender": "Testwelle Nord", "url": "http://127.0.0.1:9/n", "sendung": "Lange Nacht", "start": "23:05",
                                  "dauer": 175, "tage": [5], "bis": {"art": "anzahl", "wert": 4}})
+    elif s == "recchoice":
+        w.toggle_recording()                 # card ab24312a: the choice opens (whole show / songs one by one / plan)
+        def report():
+            pop = w.lcd_rec.get_last_child()
+            col = pop.get_child() if isinstance(pop, Gtk.Popover) else None
+            kids = []
+            c = col.get_first_child() if col else None
+            while c is not None:
+                kids.append((c.get_label() if isinstance(c, Gtk.Button) else c.get_label(), c.get_sensitive())); c = c.get_next_sibling()
+            print("Auswahl:", isinstance(pop, Gtk.Popover) and pop.get_visible(), kids, flush=True)
+        GLib.timeout_add(500, lambda: (report(), False)[1])
     elif s == "rec":
         w.toggle_recording()
     elif s == "nodialog":
