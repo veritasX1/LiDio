@@ -32,6 +32,8 @@ enum class Symbol {
     Chapters,
     /** Card fa7c0a73: a bookmark (SF bookmark) – a ribbon with a notch. */
     Bookmark,
+    /** Card af556d77: the tab „Radio“ (SF dot.radiowaves.left.and.right) and the heart of „Meine Sender“. */
+    Radio, Heart,
 }
 
 @Composable
@@ -105,6 +107,17 @@ fun DrawScope.drawSymbol(symbol: Symbol, color: Color, weight: Float = 1.8f, fil
             drawCircle(color, 2.4f * u, p(12f, 10f), style = if (filled) Fill else stroke)
             for (r in listOf(5.4f, 8.8f)) drawArc(color, 140f, 260f, false, p(12f - r, 10f - r), Size(2 * r * u, 2 * r * u), style = stroke)
             shape { m(12f, 14f); l(12f, 21f) }
+        }
+        Symbol.Radio -> {
+            drawCircle(color, 2.2f * u, p(12f, 12f), style = Fill)
+            for (r in listOf(5.2f, 8.8f)) {
+                drawArc(color, 140f, 80f, false, p(12f - r, 12f - r), Size(2 * r * u, 2 * r * u), style = stroke)
+                drawArc(color, -40f, 80f, false, p(12f - r, 12f - r), Size(2 * r * u, 2 * r * u), style = stroke)
+            }
+        }
+        Symbol.Heart -> shape(filled) {
+            m(12f, 20.2f); q(3f, 14.2f, 3f, 9f); q(3f, 4.5f, 7.6f, 4.5f); q(10.4f, 4.5f, 12f, 7.2f)
+            q(13.6f, 4.5f, 16.4f, 4.5f); q(21f, 4.5f, 21f, 9f); q(21f, 14.2f, 12f, 20.2f); close()
         }
         Symbol.Book -> {
             // An open book: two pages bending to the spine.

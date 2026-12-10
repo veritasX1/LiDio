@@ -38,6 +38,7 @@ class PlaybackService : MediaSessionService() {
         // The phone's own decoders first, FFmpeg's (AC3, DTS, TrueHD, ALAC …) where the phone has none.
         // Winamp's EQ, balance and analyzer sit in the audio path (card 6e42f66e).
         Dsp.load(this)
+        Radio.init(this)
         val player = buildPlayer(null, focus = true)
         // Card cfbba4ad, point 8: „Überblenden“ with a second, quiet player for the next title's beginning.
         crossfade = Crossfade(this, player) {
@@ -65,7 +66,9 @@ class PlaybackService : MediaSessionService() {
             .setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         return ExoPlayer.Builder(this, renderers)
             // Downloads and heard titles first, the server only for what isn't stored (card 3).
-            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(Offline.playerSource(this)))
+            // Card af556d77: radio stations past the caches (a live stream is no file to keep), their own User-Agent.
+            .setMediaSourceFactory(RadioSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(Offline.playerSource(this)),
+                androidx.media3.exoplayer.source.DefaultMediaSourceFactory(RadioLive.source())))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), focus)
             .setHandleAudioBecomingNoisy(focus)   // headphones out → pause, like the iPhone
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -97,10 +100,17 @@ class PlaybackService : MediaSessionService() {
             override fun seekBack() = by(-settings.skipBack * 1000L)
             override fun getSeekForwardIncrement() = settings.skipForward * 1000L
             override fun getSeekBackIncrement() = settings.skipBack * 1000L
+            // Card af556d77: a station paused lets go of its stream (no data for nothing); Play is live again, not where it stopped.
+            override fun pause() { super.pause(); if (Radio.isRadio(player.currentMediaItem)) player.stop() }
+            override fun play() {
+                if (Radio.isRadio(player.currentMediaItem) && player.playbackState == Player.STATE_IDLE) { live.reset(); player.prepare() }
+                super.play()
+            }
             override fun seekToNext() { if (spoken()) seekForward() else super.seekToNext() }
             override fun seekToPrevious() { if (spoken()) seekBack() else super.seekToPrevious() }
         }
         jump = { forward -> if (forward) shown.seekForward() else shown.seekBack() }
+        live = RadioLive(this, player)
         SleepTimer.player = player
         session = MediaSession.Builder(this, shown).setSessionActivity(open).setCallback(object : MediaSession.Callback {
             // Michelle 26.11. (c16e4957): with one episode in the queue there is no „next“ – the session dropped the headphones'
@@ -142,6 +152,7 @@ class PlaybackService : MediaSessionService() {
                 buttons(spoken())     // the jump may have been set anew meanwhile
             }
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
+                live.changed(item)
                 // Card b9812a3d: the episode before ran to its end by itself – heard.
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) Spoken.ended(this@PlaybackService, before)
                 before = item
@@ -155,6 +166,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     private var jump: (Boolean) -> Unit = {}
+    private lateinit var live: RadioLive
     private var spokenButtons: Triple<Boolean, Int, Int>? = null
     /** The lock screen's buttons beside play: ⟲N / N⟳ for spoken word (as far as set), the default ⏮ / ⏭ for music. */
     private fun buttons(spoken: Boolean) {
@@ -182,6 +194,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        if (::live.isInitialized) live.release()
         SleepTimer.off(); SleepTimer.player = null
         crossfade?.release(); crossfade = null
         session?.player?.let { Resume.save(this, it) }
@@ -249,6 +262,8 @@ object Played {
     /** The listening user – a file's cache key ("datei:…") does not name one (History, card „Zuletzt gehört“). */
     var account: String = ""
     fun note(context: Context, item: MediaItem) {
+        // Card af556d77: a station is no title – „Zuletzt gehört“ of the radio has it, the server is not told.
+        if (Radio.isRadio(item)) { Radio.stationOf(item)?.let { Radio.heard(context, it) }; return }
         val track = trackOf(item) ?: return
         // The cache key "s:<account>:<id>:…" / "d:<account>:<id>" names the user who is listening. (How long a copy stays on the
         // phone counts from the last hearing – that is housekeeping on the phone, not a history, so it stays with „Hörverlauf“ off.)
@@ -305,7 +320,7 @@ class Playback(private val context: Context) {
     /** The title that has sounded – a later stall of it (the network changed) is no tap and shows no indicator. */
     private var sounded: String? = null
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
-    init { NetLog.init(context); Variant.prewarm() }
+    init { NetLog.init(context); Variant.prewarm(); Radio.init(context) }
 
     private fun netPage(c: MediaController, i: Int): String? =
         if (i !in 0 until c.mediaItemCount) null
@@ -393,6 +408,8 @@ class Playback(private val context: Context) {
             c.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) = refresh()
                 override fun onPlayerError(e: androidx.media3.common.PlaybackException) {
+                    // Card af556d77: a station's lost connection is taken up again by the service – no message, no skipping.
+                    if (Radio.isRadio(c.currentMediaItem)) { error = null; refresh(); return }
                     // A title from the internet that cannot be fetched (removed, blocked here): it turns grey and the
                     // next one plays – quietly, the listener goes on (Olaf 05.10.2026). A lost connection is not its fault.
                     val now = current
@@ -466,6 +483,17 @@ class Playback(private val context: Context) {
             if (loading != null) { NetLog.firstSound(page); loading = null; loadFailed = null; prefetchNext(c) }
             sounded = now.id
         } else if (loading != now.id && sounded != now.id && c.playWhenReady && c.playbackState == Player.STATE_BUFFERING) expectSound(c)
+        live = Radio.isRadio(c.currentMediaItem)
+        if (live) {
+            val station = Radio.stationOf(c.currentMediaItem)?.name
+            liveSong = c.mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() && it != station }
+            length = 0L
+            val lost = c.playerError != null && c.playWhenReady
+            if (!lost) radioLostSince = 0L else if (radioLostSince == 0L) radioLostSince = System.currentTimeMillis()
+            // The service tries for three minutes; after that it says so.
+            reconnecting = lost && System.currentTimeMillis() - radioLostSince < 3 * 60_000L
+            if (lost && !reconnecting) error = tr("Der Sender ist gerade nicht erreichbar.")
+        } else { liveSong = null; reconnecting = false }
         Spoken.follow(context, current, position, length, playing)
         val nowSpoken = current?.id?.let { Spoken.isSpoken(context, it) } == true
         if (nowSpoken != spoken) {
@@ -484,6 +512,7 @@ class Playback(private val context: Context) {
         if (!autoplay || repeat != Player.REPEAT_MODE_OFF || queue.isEmpty() || index != queue.lastIndex || autoplayFor == now.id) return
         // Card 444f277b (Apple Books/Podcasts): after the last chapter or an episode it is quiet – no „similar music“ after a book.
         if (spoken || Spoken.isSpoken(context, now.id)) return
+        if (Radio.isRadio(now.id)) return            // card af556d77: after a station nothing is added
         autoplayFor = now.id
         val known = queue.map { it.id }.toSet()
         Thread {
@@ -576,6 +605,36 @@ class Playback(private val context: Context) {
         refresh()
     }
 
+    /** Card af556d77: plays stations – the tapped one, the others of its list behind it (⏮ / ⏭ change the station). */
+    fun playStations(stations: List<Station>, start: Int = 0) {
+        val s = stations.getOrNull(start) ?: return
+        Picking.choose?.let { return }
+        started++
+        beforeFirstPlay?.invoke(); beforeFirstPlay = null
+        val c = controller ?: return
+        stations.forEach { tracks[Radio.PREFIX + it.id] = it.track() }
+        autoplayed.clear(); autoplayFor = s.id
+        loading = null; loadFailed = null; error = null; radioLostSince = 0L
+        // Olaf 24.10. (nie warten): the station shows as playing in the same frame as the tap, the sound follows.
+        current = s.track(); liveSong = null
+        c.setMediaItems(stations.map(Radio::item), start, 0L)
+        c.shuffleModeEnabled = false; c.repeatMode = Player.REPEAT_MODE_OFF
+        c.prepare(); c.play()
+        refresh()
+    }
+    /** The station playing (card af556d77), from the player's item. */
+    fun station(): Station? = Radio.stationOf(controller?.currentMediaItem)
+    /** A station plays (card af556d77): LIVE instead of the time bar, no ±/seek, ⏮ / ⏭ change the station. */
+    var live by mutableStateOf(false)
+        private set
+    /** The song the station names right now (ICY), null when it names none. */
+    var liveSong by mutableStateOf<String?>(null)
+        private set
+    /** The connection to the station is lost and comes back by itself – „Verbinde neu …“ instead of an error. */
+    var reconnecting by mutableStateOf(false)
+        private set
+    private var radioLostSince = 0L
+
     /** The network changed (WLAN ↔ away): every queued address moves to the other server address; the playing title
      *  goes on where it was. */
     fun moveTo(old: String, new: String) {
@@ -605,10 +664,10 @@ class Playback(private val context: Context) {
             seekTo(to); position = to
         }
     }
-    fun toggle() { failedRun = 0; controller?.run { if (isPlaying) pause() else { if (playbackState == Player.STATE_IDLE) prepare(); play() } }; refresh() }
+    fun toggle() { failedRun = 0; controller?.run { if (isPlaying || (live && playWhenReady)) pause() else { if (playbackState == Player.STATE_IDLE) prepare(); play() } }; refresh() }
     fun next() { failedRun = 0; controller?.run { seekToNextMediaItem(); expectSound(this) }; refresh() }
     /** Back: to the start of the title, or – within the first 3 seconds – to the one before (iPhone behaviour). */
-    fun previous() { controller?.run { if (currentPosition > 3000) seekTo(0) else { seekToPreviousMediaItem(); expectSound(this) } }; refresh() }
+    fun previous() { controller?.run { if (currentPosition > 3000 && !live) seekTo(0) else { seekToPreviousMediaItem(); expectSound(this) } }; refresh() }
     /** Michelle 12.11. (Apple-Music abgleich, gap 3): „Löschen“ in „Als Nächstes“ – every title after the playing one goes
      *  (what Autoplay brought, too); the playing one plays on. */
     fun clearUpcoming() {
@@ -826,7 +885,7 @@ object Resume {
             val c = it.localConfiguration ?: continue
             items.put(org.json.JSONObject().put("id", it.mediaId).put("uri", c.uri.toString()).put("key", c.customCacheKey)
                 .put("track", it.mediaMetadata.extras?.getString("track")).put("albumId", it.mediaMetadata.extras?.getString("albumId"))
-                .put("art", it.mediaMetadata.artworkUri?.toString()))
+                .put("art", it.mediaMetadata.artworkUri?.toString()).put("station", it.mediaMetadata.extras?.getString("station")))
         }
         prefs(context).edit().putString("liste", items.toString()).putInt("index", now - from)
             .putLong("position", player.currentPosition.coerceAtLeast(0)).apply()
@@ -834,6 +893,8 @@ object Resume {
 
     fun load(context: Context): MediaSession.MediaItemsWithStartPosition? = runCatching {
         val items = org.json.JSONArray(prefs(context).getString("liste", null) ?: return null).objects().map { j ->
+            // Card af556d77: a station comes back as a station (past the caches, HLS as such).
+            j.optString("station").takeIf { it.isNotEmpty() && Radio.isRadio(j.optString("id")) }?.let { return@map Radio.item(Station.of(org.json.JSONObject(it))) }
             val track = j.optString("track").takeIf { it.isNotEmpty() }?.let { org.json.JSONObject(it) }
             MediaItem.Builder().setMediaId(j.getString("id")).setUri(j.getString("uri")).setCustomCacheKey(j.optString("key").ifEmpty { null })
                 .setMediaMetadata(androidx.media3.common.MediaMetadata.Builder()

@@ -404,7 +404,7 @@ private fun MiniCapsule(state: AppState, server: MusicServer, track: Track, p: F
         Column(Modifier.weight(1f).swipeTitles(playback).padding(horizontal = 10.dp)) {
             Label(track.title, 15f, 600)
             val why = loadingReason(playback, track)
-            Label(why ?: track.artist, 13f, color = if (why != null) Red else ink.secondary)
+            Label(why ?: secondLine(playback, track), 13f, color = if (why != null) Red else ink.secondary)
         }
         PlayOrLoading(playback, ink.label, 44.dp, 20.dp) {
         Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { playback.toggle() }

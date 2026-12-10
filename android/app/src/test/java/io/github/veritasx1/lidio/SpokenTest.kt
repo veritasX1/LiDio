@@ -58,9 +58,10 @@ class SpokenTest {
 
     @Test fun tabsOnlyWhereTheServerHasThem() {
         val state = state()
-        assertEquals(listOf(Tab.Start, Tab.Library, Tab.Search), state.tabs())
+        // Card af556d77: „Radio“ is always there (it needs no server) – at the end, so Start and Mediathek keep their places.
+        assertEquals(listOf(Tab.Start, Tab.Library, Tab.Radio, Tab.Search), state.tabs())
         state.spokenKinds = setOf(SpokenKind.Podcasts, SpokenKind.Books)
-        assertEquals(listOf(Tab.Start, Tab.Library, Tab.Podcasts, Tab.Books, Tab.Search), state.tabs())
+        assertEquals(listOf(Tab.Start, Tab.Library, Tab.Podcasts, Tab.Books, Tab.Radio, Tab.Search), state.tabs())
         // Kept per account: the next start has them at once (and away from home).
         Spoken.keepKinds(context, "test", setOf(SpokenKind.Books))
         assertEquals(setOf(SpokenKind.Books), Spoken.kinds(context, "test"))
@@ -72,7 +73,8 @@ class SpokenTest {
         val state = state()
         compose.setContent { LiDioTheme(dark = false) { LiDioApp(state) } }
         compose.waitUntil(5000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); state.spokenKinds.size == 2 }
-        assertEquals(5, state.tabs().size)
+        // Card af556d77: with „Radio“ five in the glass bar, Search as its own circle beside it (iOS 26).
+        assertEquals(5, state.tabs().count { it != Tab.Search })
         assertTrue(Tab.entries.none { it.label == "Neu" })
         compose.waitUntil(3000) { compose.onAllNodesWithText("Neu erschienen").fetchSemanticsNodes().isNotEmpty() }
         compose.waitUntil(3000) { compose.onAllNodesWithContentDescription("Zweite Welle von Die Testtöne").fetchSemanticsNodes().isNotEmpty() }

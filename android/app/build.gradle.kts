@@ -22,8 +22,8 @@ android {
         applicationId = "io.github.veritasx1.lidio"
         minSdk = 29
         targetSdk = 35
-        versionCode = 202
-        versionName = "0.4.147"
+        versionCode = 203
+        versionName = "0.4.148"
     }
 
     // "oeffentlich" is LiDio as published. A further variant exists only where its own build file is present (privat.gradle.kts).
@@ -133,6 +133,8 @@ dependencies {
     implementation("androidx.media3:media3-session:$media3")
     implementation("androidx.media3:media3-datasource:$media3")
     implementation("androidx.media3:media3-database:$media3")
+    // Card af556d77: radio stations that send HLS (.m3u8) – BBC, Deutschlandradio and others.
+    implementation("androidx.media3:media3-exoplayer-hls:$media3")
     // FFmpeg decoders (Jellyfin's build, GPL-3.0): AC3/E-AC3, DTS, TrueHD, ALAC, FLAC … when the phone lacks them.
     implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
     testImplementation("junit:junit:4.13.2")

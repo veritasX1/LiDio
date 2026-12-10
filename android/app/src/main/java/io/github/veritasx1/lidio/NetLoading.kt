@@ -36,7 +36,12 @@ fun PlayOrLoading(playback: Playback, color: Color, box: Dp, icon: Dp, normal: @
 
 /** The line under the title while loading failed: the reason (instead of the artist), or null. */
 fun loadingReason(playback: Playback, track: Track): String? =
-    playback.loadFailed?.takeIf { playback.loading == track.id }?.text()
+    if (playback.reconnecting && playback.current?.id == track.id) tr("Verbinde neu …")
+    else playback.loadFailed?.takeIf { playback.loading == track.id }?.text()
+
+/** The mini player's second line: for a station (card af556d77) the song it names, else „Live-Radio“; the artist for a title. */
+fun secondLine(playback: Playback, track: Track): String =
+    if (Radio.isRadio(track.id)) playback.liveSong?.takeIf { playback.current?.id == track.id } ?: tr("Live-Radio") else track.artist
 
 /** A title row's sign: spinning while this title is fetched, "!" with the reason when that failed. */
 @Composable

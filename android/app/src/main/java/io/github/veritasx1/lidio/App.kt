@@ -94,19 +94,25 @@ sealed interface Route {
     data class SeriesPage(val name: String) : Route
     /** Card 0ff92dca: the books of one author. */
     data class AuthorBooksPage(val name: String) : Route
+    /** Card af556d77: a list of stations (a genre, a country, a language, a region, a search). */
+    data class RadioList(val title: String, val query: StationQuery) : Route
+    /** Card af556d77: genres, countries, languages or regions to choose from. */
+    data class RadioFacets(val kind: Radio.FacetKind) : Route
 }
 
 enum class Tab(val symbol: Symbol, val root: Route?) {
     Start(Symbol.Home, null), Library(Symbol.Library, Route.Library),
     /** Card b9812a3d (Olaf 26.11.): spoken word in tabs of its own – only where the server has such a library. */
     Podcasts(Symbol.Podcast, null), Books(Symbol.Book, null),
+    /** Card af556d77 (Olaf 10.12., iOS Music's „Radio“): live stations – always there, they need no server. */
+    Radio(Symbol.Radio, null),
     Search(Symbol.Search, null);
 
     /** Card 0ab5d7de: translated when shown – an enum's arguments are made once, before the app has chosen its language. */
     val label: String get() = when (this) { Start -> tr("Start"); Library -> tr("Mediathek"); Podcasts -> tr("Podcasts")
-        Books -> tr("Hörbücher"); Search -> tr("Suchen") }
+        Books -> tr("Hörbücher"); Radio -> tr("Radio"); Search -> tr("Suchen") }
     /** The tour's anchor names. */
-    val anchor: String get() = when (this) { Start -> "start"; Library -> "mediathek"; Podcasts -> "podcasts"; Books -> "hoerbuecher"; Search -> "suchen" }
+    val anchor: String get() = when (this) { Start -> "start"; Library -> "mediathek"; Podcasts -> "podcasts"; Books -> "hoerbuecher"; Radio -> "radio"; Search -> "suchen" }
 }
 
 /** The app's state: accounts, the server in use, the player and the way through each tab. */
@@ -599,8 +605,11 @@ private fun Screen(state: AppState, server: MusicServer, route: Route?) {
     when (route) {
         null -> when (state.tab) { Tab.Search -> SearchScreen(state, server)
             Tab.Podcasts -> SpokenScreen(state, server, SpokenKind.Podcasts); Tab.Books -> SpokenScreen(state, server, SpokenKind.Books)
+            Tab.Radio -> RadioScreen(state)
             else -> StartScreen(state, server) }
         Route.Library -> LibraryScreen(state, server)
+        is Route.RadioList -> RadioListScreen(state, route)
+        is Route.RadioFacets -> RadioFacetsScreen(state, route)
         Route.New -> NewScreen(state, server)
         Route.Artists -> ArtistsScreen(state, server)
         Route.Albums -> AlbumsScreen(state, server)
@@ -669,7 +678,7 @@ private fun MiniPlayer(state: AppState, server: MusicServer) {
         Column(Modifier.weight(1f).swipeTitles(playback).padding(horizontal = 12.dp)) {
             Label(track.title, 15f, 500)
             val why = loadingReason(playback, track)
-            Label(why ?: track.artist, 13f, color = if (why != null) Red else ink.secondary)
+            Label(why ?: secondLine(playback, track), 13f, color = if (why != null) Red else ink.secondary)
         }
         PlayOrLoading(playback, ink.label, 40.dp, 20.dp) {
         Box(Modifier.size(40.dp).clickable(role = Role.Button, onClickLabel = if (playback.playing) tr("Pause") else tr("Wiedergabe")) { playback.toggle() }

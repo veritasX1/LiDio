@@ -90,6 +90,7 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
     var lyrics by remember(track?.id) { mutableStateOf<List<LyricLine>?>(null) }
     LaunchedEffect(track?.id) {
         val t = track ?: return@LaunchedEffect
+        if (Radio.isRadio(t.id)) { lyrics = null; return@LaunchedEffect }     // card af556d77: a station has no lyrics
         val from = when {
             t.path?.contains("/Aus dem Netz/") == true -> null
             t.path?.startsWith("https://") == true -> null
@@ -138,9 +139,19 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
+                    if (playback.live) {
+                        // Card af556d77 (iOS Music's radio): the song the station names, under it the station – or the station alone.
+                        Label(playback.liveSong ?: track.title, 22f, 700, white, lines = 2)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            LiveBadge()
+                            Label(if (playback.liveSong != null) track.title else track.artist, 17f, 400, soft, Modifier.padding(start = 8.dp))
+                        }
+                        if (playback.reconnecting) Label(tr("Verbindung zum Sender wird wiederhergestellt …"), 15f, 600, Color(0xFFFF6961), lines = 2)
+                    } else {
                     Label(track.title, 22f, 700, white)
                     Label(track.artist, 20f, 400, soft, Modifier.clickable(enabled = track.artist.isNotBlank(), onClickLabel = tr("Zum Interpreten")) {
                         onClose(); state.openArtist(track) })
+                    }
                     // Card 675bbc17 (Apple Books): the chapter playing and what is left of it.
                     if (playback.spoken) {
                         val chapters = rememberChapters(server, track, playback.length)
@@ -154,6 +165,17 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                     // Card 567ef35c: why the internet title did not come (the round arrow under it tries again).
                     loadingReason(playback, track)?.let { Label(it, 15f, 600, Color(0xFFFF6961)) }
                 }
+                // Card af556d77: a station has the heart of „Meine Sender“ instead of ★ and the title's menu.
+                if (playback.live) {
+                    val station = remember(track.id) { Radio.find(context, track.id.removePrefix(Radio.PREFIX)) ?: playback.station() }
+                    val revision = Radio.revision.intValue
+                    val mine = remember(revision, track.id) { Radio.isFavorite(context, track.id.removePrefix(Radio.PREFIX)) }
+                    if (station != null) Box(Modifier.size(32.dp).clip(CircleShape).background(white.copy(alpha = 0.15f))
+                        .clickable(role = Role.Switch) { Radio.toggleFavorite(context, station) }
+                        .semantics { contentDescription = tr("Meine Sender"); stateDescription = if (mine) tr("Ein") else tr("Aus") }, contentAlignment = Alignment.Center) {
+                        SymbolIcon(Symbol.Heart, white, 16.dp, filled = mine)
+                    }
+                } else {
                 // Like Music on iOS: "•••" opens the title's menu (share, go to the album, the music video).
                 var more by remember { mutableStateOf(false) }
                 // ★ like iOS: the favourite, kept on the server.
@@ -173,9 +195,15 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
                     if (sharing) ShareChoice(state, server, track) { sharing = false }
                     adding?.let { mixtapes -> PlaylistPicker(state, server, listOf(track), mixtapes = mixtapes) { adding = null } }
                 }
+                }
             }
         }
 
+        // Card af556d77: a station has no time – a full bar with LIVE instead of the scrubber (iOS Music).
+        if (playback.live) {
+            Box(Modifier.padding(top = 18.dp).fillMaxWidth().height(4.dp).clip(CircleShape).background(white.copy(alpha = 0.9f)))
+            Box(Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.Center) { Label(tr("LIVE"), 12f, 700, soft) }
+        } else {
         // Scrubber with times – live while dragging, the jump happens on release.
         val length = playback.length.coerceAtLeast(1)
         val fraction = scrubbing ?: (playback.position.toFloat() / length).coerceIn(0f, 1f)
@@ -185,6 +213,7 @@ fun NowPlaying(state: AppState, server: MusicServer, onClose: () -> Unit) {
             Label(duration(((fraction * length) / 1000).toInt()), 12f, 500, soft, tabular = true)
             Spacer(Modifier.weight(1f))
             Label("-" + duration(((length - fraction * length) / 1000).toInt().coerceAtLeast(0)), 12f, 500, soft, tabular = true)
+        }
         }
 
         var choosingSpeed by remember { mutableStateOf(false) }

@@ -162,6 +162,7 @@ object Offline {
         val config = item.localConfiguration ?: return
         val key = config.customCacheKey ?: return
         if (config.uri.scheme?.startsWith("http") != true) return   // a file on the phone needs no copy
+        if (Radio.isRadio(item)) return                              // card af556d77: a live station has no end to keep
         if (!key.startsWith("s:") || Index.entry(context, key) != null) return
         if (settings.wifiOnly && !settings.unmetered()) return
         val track = trackOf(item) ?: return
