@@ -309,11 +309,22 @@ object RadioRecorder {
             revision.intValue++
         }.start()
         running[key] = rec
+        marker(app)
         runCatching {
             val i = Intent(app, RecordService::class.java)
             if (Build.VERSION.SDK_INT >= 26) app.startForegroundService(i) else app.startService(i)
         }
         Thread({ run(app, rec, s.codec, s.hls) }, "Aufnahme ${s.name}").start()
+    }
+
+    /** Michelle 11.12.: one plain sign that something records (before installing over it): Android/data/…/files/Radio-Puffer/
+     *  nimmt-auf.txt – a line per recording while any runs, gone when none does. */
+    fun marker(context: Context) = runCatching {
+        val f = File(folder(context).apply { mkdirs() }, "nimmt-auf.txt")
+        val now = running.values.toList()
+        if (now.isEmpty()) f.delete()
+        else f.writeText(now.joinToString("\n") { r -> "${r.key}\t${r.station}\tseit " +
+            SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(Date(r.started)) } + "\n")
     }
 
     fun stop(stationId: String) { running[stationId]?.let { it.byHand = true; it.stop.set(true) } }
@@ -400,6 +411,7 @@ object RadioRecorder {
             val failed = failure(rec)
             rec.done = true
             running.remove(rec.key)
+            context?.let { marker(it) }
             if (failed != null) context?.let { runCatching { tellFailure(it, failed.first, failed.second) } }
             revision.intValue++
             if (running.isEmpty()) context?.let { runCatching { it.stopService(Intent(it, RecordService::class.java)) } }
