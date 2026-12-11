@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
@@ -569,7 +570,7 @@ class ScreensTest {
         Pins.toggle(context, "test", pin)
         var open by mutableStateOf(true)
         compose.setContent { LiDioTheme(dark = false) { if (open) CollectionMenu(state, emby, pin, null, mixtape = false) { open = false } } }
-        compose.onNodeWithText("Aus Mediathek entfernen").performClick()
+        compose.onNodeWithText("Aus Mediathek entfernen").performScrollTo().performClick()
         compose.waitUntil(3000) { compose.onAllNodesWithText("Playlist löschen?").fetchSemanticsNodes().isNotEmpty() }
         shot("27-playlist-loeschen")
         compose.onNodeWithText("Abbrechen").performClick()
@@ -577,7 +578,7 @@ class ScreensTest {
         assertTrue(deleted.isEmpty())
         compose.runOnUiThread { open = true }
         compose.waitForIdle()
-        compose.onNodeWithText("Aus Mediathek entfernen").performClick()
+        compose.onNodeWithText("Aus Mediathek entfernen").performScrollTo().performClick()
         compose.waitUntil(3000) { compose.onAllNodesWithText("Löschen").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Löschen").performClick()
         // The deleting runs on the main dispatcher (menuScope outlives the menu) – Robolectric's main looper must turn.
