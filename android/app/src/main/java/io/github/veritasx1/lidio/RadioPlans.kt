@@ -177,7 +177,7 @@ object RadioPlans {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("plaene", JSONArray(all.map { it.json() }).toString()).apply()
         // Card b11efaae: a genre capture looks its stations up when it begins (on Wi-Fi only, 2 GB at most).
         if (p.genres.isNotEmpty()) {
-            GenreCapture.start(context, p.genres, p.land, (start + p.minutes * 60L) * 1000, p.stations, wifiOnly = true, limitGb = 2)
+            GenreCapture.start(context, p.genres, p.land, (start + p.minutes * 60L) * 1000, p.stations, wifiOnly = !Wishes.mobileAllowed(context), limitGb = 2)
             revision.intValue++
             return
         }

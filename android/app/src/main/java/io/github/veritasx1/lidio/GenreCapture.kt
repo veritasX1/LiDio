@@ -55,7 +55,7 @@ object GenreCapture {
     fun obstacle(context: Context, genres: List<String>, wifiOnly: Boolean): String? = when {
         genres.isEmpty() -> tr("Bitte mindestens ein Genre wählen.")
         running().isNotEmpty() -> tr("Ein Genre-Mitschnitt läuft schon.")
-        wifiOnly && !Wishes.onWifi(context) -> tr("Kein WLAN – der Genre-Mitschnitt läuft nur im WLAN.")
+        wifiOnly && !Wishes.onWifi(context) -> tr("Kein WLAN. Mobilfunk erlaubt der Schalter „Mitschnitte auch über Mobilfunk“.")
         freeMb(context) < SPACE_MB -> tr("Zu wenig freier Speicher auf dem Handy.")
         else -> null
     }

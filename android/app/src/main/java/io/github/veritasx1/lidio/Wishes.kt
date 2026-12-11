@@ -72,6 +72,11 @@ object Wishes {
 
     // ---- Abhören ----
 
+    /** Olaf 11.12. („ich habe unlimited data … in den einstellungen kann man das ja einstellen“): listening and genre captures
+     *  also over mobile data – one setting for both, off from the start. Single and planned recordings use any network anyway. */
+    fun mobileAllowed(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("mobil", false)
+    fun allowMobile(context: Context, on: Boolean) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("mobil", on).apply(); revision.intValue++ }
+
     fun listening(): List<Recording> = RadioRecorder.running.filterKeys { it.startsWith(PREFIX) }.values.toList()
 
     fun onWifi(context: Context): Boolean {
@@ -85,7 +90,7 @@ object Wishes {
         val app = context.applicationContext
         if (all(app).isEmpty()) return tr("Die Wunschliste ist leer.")
         if (stations.isEmpty()) return tr("Bitte mindestens einen Sender wählen.")
-        if (wifiOnly && !onWifi(app)) return tr("Kein WLAN – Abhören läuft nur im WLAN.")
+        if (wifiOnly && !onWifi(app)) return tr("Kein WLAN. Mobilfunk erlaubt der Schalter „Mitschnitte auch über Mobilfunk“.")
         val ends = System.currentTimeMillis() + minutes * 60_000L
         stations.take(MAX_STATIONS).forEach { s ->
             RadioRecorder.start(app, s, show = s.name, endsAt = ends, split = true, key = PREFIX + s.id,

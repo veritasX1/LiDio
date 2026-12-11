@@ -56,7 +56,7 @@ fun GenreSheet(state: AppState, first: String?, onClose: () -> Unit) {
     var stations by remember { mutableStateOf(6) }
     var hours by remember { mutableStateOf(2) }
     var wheel by remember { mutableStateOf(false) }
-    var wifiOnly by remember { mutableStateOf(true) }
+    val mobile = remember(Wishes.revision.intValue) { Wishes.mobileAllowed(context) }
     var limitGb by remember { mutableStateOf(2) }
     var problem by remember { mutableStateOf<String?>(null) }
     var planning by remember { mutableStateOf(false) }
@@ -86,7 +86,7 @@ fun GenreSheet(state: AppState, first: String?, onClose: () -> Unit) {
     }
     fun begin() {
         val ends = System.currentTimeMillis() + hours * 3_600_000L
-        problem = GenreCapture.start(context, genres, if (onlyHome) home else null, ends, stations, wifiOnly, limitGb)
+        problem = GenreCapture.start(context, genres, if (onlyHome) home else null, ends, stations, !mobile, limitGb)
         if (problem == null) {
             val t = java.time.LocalTime.now().plusHours(hours.toLong())
             state.notice = tr("Genre-Mitschnitt läuft bis {zeit}", "zeit" to "%02d:%02d".format(t.hour, t.minute))
@@ -116,7 +116,7 @@ fun GenreSheet(state: AppState, first: String?, onClose: () -> Unit) {
         }
         MenuRow(tr("Stattdessen planen, auch wiederkehrend …"), Symbol.Pin, color = Ink.tint) { if (genres.isNotEmpty()) planning = true }
         Caption(tr("Grenzen"))
-        ListRow(tr("Nur im WLAN"), trailing = { IosSwitch(wifiOnly, tr("Nur im WLAN")) { wifiOnly = it } })
+        ListRow(tr("Mitschnitte auch über Mobilfunk"), trailing = { IosSwitch(mobile, tr("Mitschnitte auch über Mobilfunk")) { Wishes.allowMobile(context, it) } })
         Stepper(tr("Höchstens {n} GB", "n" to limitGb), { limitGb = (limitGb - 1).coerceAtLeast(1) }, { limitGb = (limitGb + 1).coerceAtMost(10) })
         problem?.let { Label(it, 15f, color = Red, lines = 3, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
         Spacer(Modifier.height(8.dp))

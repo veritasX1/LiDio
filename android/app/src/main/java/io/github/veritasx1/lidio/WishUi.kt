@@ -54,7 +54,7 @@ fun WishSheet(state: AppState, onClose: () -> Unit) {
     var chosen by remember { mutableStateOf(favorites.take(Wishes.MAX_STATIONS).map { it.id }.toSet()) }
     var hours by remember { mutableStateOf(2) }
     var wheel by remember { mutableStateOf(false) }
-    var wifiOnly by remember { mutableStateOf(true) }
+    val mobile = remember(revision) { Wishes.mobileAllowed(context) }
     var problem by remember { mutableStateOf<String?>(null) }
     fun addTyped() { Wishes.parse(text)?.let { Wishes.add(context, it); text = "" } }
     // Olaf 11.12.: „Fertig“ on top (the list saves as it goes, so no „Abbrechen“).
@@ -99,11 +99,13 @@ fun WishSheet(state: AppState, onClose: () -> Unit) {
                 Wheel((1..12).map { "$it" }, hours - 1, Modifier.width(64.dp)) { hours = it + 1 }
                 Label(tr("Std."), 17f, color = Ink.label)
             }
-            ListRow(tr("Nur im WLAN"), tr("Ein Sender braucht etwa 1 MB pro Minute"), trailing = { IosSwitch(wifiOnly, tr("Nur im WLAN")) { wifiOnly = it } })
+            // Olaf 11.12.: the setting itself (Einstellungen → Radio) – changed here, it is changed there.
+            ListRow(tr("Mitschnitte auch über Mobilfunk"), tr("Ein Sender braucht etwa 1 MB pro Minute"),
+                trailing = { IosSwitch(mobile, tr("Mitschnitte auch über Mobilfunk")) { Wishes.allowMobile(context, it) } })
             problem?.let { Label(it, 15f, color = Red, lines = 3, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
             MenuRow(tr("Abhören starten"), Symbol.Radio, last = true, color = Ink.tint) {
                 val picked = favorites.filter { it.id in chosen }
-                problem = Wishes.listen(context, picked, hours * 60, wifiOnly)
+                problem = Wishes.listen(context, picked, hours * 60, !mobile)
                 // Michelle 10.12.: an answer at once – the sheet closes and says what runs now.
                 if (problem == null) {
                     val until = java.time.LocalTime.now().plusHours(hours.toLong())
