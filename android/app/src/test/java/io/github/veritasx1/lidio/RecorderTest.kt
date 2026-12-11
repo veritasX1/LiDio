@@ -237,9 +237,13 @@ class AblageTest {
         File(old, "Radio-Mitschnitte/Rock/Band A").apply { mkdirs() }.let { File(it, "Band A - Eins.mp3").writeBytes(ByteArray(100)) }
         File(old, "Radio-Mitschnitte/Band B").apply { mkdirs() }.let { File(it, "Band B - Zwei.mp3").writeBytes(ByteArray(50)) }
         File(old, "Radio-Aufnahmen/1LIVE").apply { mkdirs() }.let { File(it, "x.titel.json").writeText("{}") }
+        // Michelle 11.12.: a recording ended with the app (an update) left its .part – it moves as „(unvollständig)“
+        File(show, "2026-12-11 06.59 - Nachtclub.part").apply { writeBytes(byteArrayOf(0xFF.toByte(), 0xFB.toByte(), 0x90.toByte(), 0) + ByteArray(96)); setLastModified(System.currentTimeMillis() - 600_000) }
+        File(show, "2026-12-11 06.59 - Nachtclub.stueck3.part").apply { writeBytes(ByteArray(9)); setLastModified(System.currentTimeMillis() - 600_000) }
         val root = Files.createTempDirectory("lidio-ablage").toFile()
         val to = FileAblage(root, "Music/LiDio")
-        assertEquals(3, Ablage.moveOld(context, to))
+        assertEquals(4, Ablage.moveOld(context, to))
+        assertTrue(File(root, "Aufnahmen/Nachtclub/2026-12-11 06.59 - Nachtclub (unvollständig).mp3").isFile)
         assertTrue(File(root, "Aufnahmen/Nachtclub/2026-12-10 20.00 - Nachtclub.mp3").isFile)
         assertTrue(File(root, "Mitschnitte/Rock/Band A/Band A - Eins.mp3").isFile)
         assertTrue(File(root, "Mitschnitte/Band B/Band B - Zwei.mp3").isFile)
@@ -249,10 +253,10 @@ class AblageTest {
         // a change of place: a file of the same name and size there already is not doubled; the old place is left empty
         val other = FileAblage(Files.createTempDirectory("lidio-ablage2").toFile(), "Anderswo")
         other.put(listOf("Mitschnitte", "Band B"), "Band B - Zwei.mp3", 50) { it.write(ByteArray(50)) }
-        assertEquals(3 to 0, Ablage.move(context, to, other))
+        assertEquals(4 to 0, Ablage.move(context, to, other))
         assertEquals(1, other.list("Mitschnitte").count { it.name.startsWith("Band B") })
         assertEquals(0, Ablage.TOPS.sumOf { to.list(it).size })
-        assertEquals(3, Ablage.TOPS.sumOf { other.list(it).size })
+        assertEquals(4, Ablage.TOPS.sumOf { other.list(it).size })
         // a new name when one of another size is there
         val s = other.put(listOf("Mitschnitte", "Band B"), "Band B - Zwei.mp3", 70, same = true) { it.write(ByteArray(70)) }
         assertEquals("Band B - Zwei (2).mp3", s.name)

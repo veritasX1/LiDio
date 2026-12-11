@@ -128,6 +128,11 @@ interface Ablage {
                     }
                 }
             }
+            // Michelle 11.12.: a recording whose app was ended under it (an update, the system) left its .part – it is made a file
+            // „… (unvollständig)“ and moves like the others; a piece of a cut-up one is no song and goes.
+            listOf(File(old, "Radio-Aufnahmen"), RadioRecorder.folder(context)).forEach { base ->
+                (base.listFiles() ?: emptyArray()).filter { it.isDirectory }.forEach { d -> (d.listFiles() ?: emptyArray()).forEach { f -> unfinished(f) } }
+            }
             walk(File(old, "Radio-Aufnahmen"), RECORDINGS, emptyList())
             walk(File(old, "Radio-Mitschnitte"), CAPTURES, emptyList())
             // finished files that could not leave the buffer (the place was gone) – a song „Interpret - Titel“ to Mitschnitte
@@ -150,6 +155,26 @@ interface Ablage {
             File(old, "Radio-Aufnahmen").delete(); File(old, "Radio-Mitschnitte").delete()
             if (n > 0) { RadioRecorder.forget(); RadioRecorder.revision.intValue++ }
             return n
+        }
+
+        /** A .part no recording writes to any more (untouched two minutes): a piece goes, a recording gets its kind from its
+         *  first bytes and the name „… (unvollständig)“, its titles along. */
+        internal fun unfinished(f: File, now: Long = System.currentTimeMillis()): File? {
+            if (f.extension != "part" || now - f.lastModified() < 120_000) return null
+            if (f.name.contains(".stueck") || f.length() == 0L) { f.delete(); return null }
+            val head = ByteArray(4).also { b -> runCatching { FileInputStream(f).use { it.read(b) } } }
+            val kind = when {
+                String(head, Charsets.ISO_8859_1) == "OggS" -> "ogg"
+                String(head, Charsets.ISO_8859_1) == "fLaC" -> "flac"
+                head[0] == 0xFF.toByte() && (head[1].toInt() and 0xF6) == 0xF0 -> "aac"     // ADTS: layer 00
+                else -> "mp3"
+            }
+            val base = f.nameWithoutExtension
+            var to = File(f.parentFile, "$base (unvollständig).$kind"); var n = 2
+            while (to.exists()) { to = File(f.parentFile, "$base (unvollständig $n).$kind"); n++ }
+            if (!f.renameTo(to)) return null
+            File(f.parentFile, "$base.titel.json").takeIf { it.isFile }?.renameTo(File(f.parentFile, to.nameWithoutExtension + ".titel.json"))
+            return to
         }
 
         /** Moves every file of [from] to [to] (a changed folder, Olaf: „mitnehmen“): nothing twice, nothing lost – a file is
