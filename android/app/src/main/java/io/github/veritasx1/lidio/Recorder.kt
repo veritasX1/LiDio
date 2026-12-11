@@ -65,7 +65,16 @@ class Recording(val stationId: String, val station: String, val url: String, var
  *  „Radio-Mitschnitte“. Left out (Claude 10.12.): the first piece (the song had begun), the last (stopped in it), anything under
  *  [min] seconds (jingles, adverts), pieces without a real title (talk, adverts – Radio.songOf) and songs already there. */
 class Splitter(private val rec: Recording, private val kind: String, private val root: File, private val clock: () -> Long = System::currentTimeMillis) {
-    private class Piece(val out: FileOutputStream, val file: File, var song: String?, val began: Long, val whole: Boolean)
+    private class Piece(val out: FileOutputStream, val file: File, var song: String?, val began: Long, val whole: Boolean) {
+        var bytes = 0L
+        /** Where a title that is no song (the station's name, an advert) came in the middle – the song may have ended there. */
+        var mark = -1L
+        var markAt = 0L
+        /** Where [tail] seconds after the mark ran out – the song is over by then at the latest. */
+        var cut = -1L
+    }
+    /** The last [pre] seconds of sound – a station names a song a little after it began. */
+    private val recent = ArrayDeque<Pair<Long, ByteArray>>()
     /** The station named a title since (re)connecting – only a change after that makes a whole song. */
     private var named = false
     private var piece: Piece? = null
@@ -75,15 +84,36 @@ class Splitter(private val rec: Recording, private val kind: String, private val
     private fun open(song: String?, whole: Boolean) {
         n++
         val f = File(rec.file.parentFile, "${rec.file.nameWithoutExtension}.stueck$n.part")
-        piece = Piece(FileOutputStream(f), f, song, clock(), whole)
+        val p = Piece(FileOutputStream(f), f, song, clock(), whole)
+        if (whole) recent.forEach { (_, c) -> p.out.write(c); p.bytes += c.size }
+        piece = p
     }
 
-    fun write(b: ByteArray, len: Int) { (piece ?: run { open(null, false); piece!! }).out.write(b, 0, len) }
+    fun write(b: ByteArray, len: Int) {
+        val p = piece ?: run { open(null, false); piece!! }
+        val now = clock()
+        if (p.mark >= 0 && p.cut < 0 && now - p.markAt >= tail * 1000L) p.cut = p.bytes
+        p.out.write(b, 0, len); p.bytes += len
+        if (pre > 0) { recent.addLast(now to b.copyOf(len)); while (recent.isNotEmpty() && recent.first().first <= now - pre * 1000L) recent.removeFirst() }
+    }
+
+    /** „Interpret - Titel“ that is no programme note: a title without an artist, or one that begins with the station's own
+     *  name (Michelle 10.12., „1LIVE Plan B“), is a show. */
+    private fun isSong(song: String?): Boolean {
+        if (song == null) return false
+        val artist = RadioRecorder.splitSong(song).first
+        val core = rec.station.split(Regex("[|(\\[–—]| - ")).first().trim()
+        return artist.isNotEmpty() && !(core.length >= 3 && song.startsWith(core, ignoreCase = true))
+    }
 
     fun title(raw: String) {
         val song = Radio.songOf(raw, rec.station)
         if (!named) { named = true; val p = piece; if (p != null) p.song = song else open(song, false); return }
-        if (piece != null && song == piece!!.song) return
+        val p = piece
+        if (p != null && song == p.song) { p.mark = -1; return }          // the song's title came back: what lay between belongs to it
+        // Michelle 11.12. (b11efaae): 1LIVE names only itself 120 s into a song that still runs, and changes titles once a
+        // minute – so the station's name ends a song only when another song follows (cut there), or after [tail] seconds.
+        if (p != null && isSong(p.song) && !isSong(song)) { if (p.mark < 0) { p.mark = p.bytes; p.markAt = clock() }; return }
         finish(true); open(song, true)
     }
 
@@ -92,12 +122,12 @@ class Splitter(private val rec: Recording, private val kind: String, private val
         val p = piece ?: return
         piece = null
         runCatching { p.out.close() }
+        // A song followed by a title that is no song is over – also when the recording stops after it.
+        val ended = p.mark >= 0
+        if (p.cut >= 0) runCatching { java.io.RandomAccessFile(p.file, "rw").use { it.setLength(p.cut) } }
         val (artist, title) = RadioRecorder.splitSong(p.song ?: "")
-        // Michelle 10.12. („1LIVE Plan B“): only „Interpret - Titel“ is a song – a title without an artist, or one that begins
-        // with the station's own name, is a show or a programme note.
-        val core = rec.station.split(Regex("[|(\\[–—]| - ")).first().trim()
-        val programme = artist.isEmpty() || (core.length >= 3 && (p.song ?: "").startsWith(core, ignoreCase = true))
-        val keep = complete && p.whole && p.song != null && !programme && clock() - p.began >= min * 1000L && rec.want?.invoke(artist, title) != false &&
+        val keep = (complete || ended) && p.whole && isSong(p.song) && (if (ended) p.markAt else clock()) - p.began >= min * 1000L &&
+            rec.want?.invoke(artist, title) != false &&
             RadioRecorder.songKey(artist, title) !in RadioRecorder.knownSongs(root)
         if (!keep) { p.file.delete(); return }
         val dir = File(rec.genre?.let { File(root, RadioRecorder.clean(it)) } ?: root, RadioRecorder.clean(artist.ifEmpty { "Unbekannt" })).apply { mkdirs() }
@@ -112,7 +142,13 @@ class Splitter(private val rec: Recording, private val kind: String, private val
         rec.onSong?.let { runCatching { it(artist, title) } }
     }
 
-    companion object { @Volatile var min = 60 }
+    companion object {
+        @Volatile var min = 60
+        /** Seconds of sound before a title change that go with the new song. */
+        @Volatile var pre = 10
+        /** Seconds a song may go on after the station named only itself. */
+        @Volatile var tail = 120
+    }
 }
 
 /** A recording that lies on the phone: the file, the station (its folder), the titles noted. */
@@ -302,7 +338,7 @@ object RadioRecorder {
                             c.inputStream.use { input ->
                                 if (metaint > 0) readIcy(input, metaint, write, { t ->
                                     sp?.title(t)
-                                    if (t.isNotEmpty() && rec.titles.lastOrNull()?.second != t) { rec.titles += rec.seconds() to t; rec.saveTitles() }
+                                    if (t.isNotEmpty() && rec.titles.lastOrNull()?.second != t) { rec.titles += rec.seconds() to t; if (!rec.split) rec.saveTitles() }
                                 }, rec.stop)
                                 else { val buf = ByteArray(16384); while (!rec.stop.get()) { val n = input.read(buf); if (n < 0) break; write(buf, n) } }
                             }
@@ -323,7 +359,11 @@ object RadioRecorder {
                 while (final.exists()) { final = File(rec.file.parentFile, "${rec.file.nameWithoutExtension} ($n).$k"); n++ }
                 if (rec.file.renameTo(final)) rec.file = final
                 rec.saveTitles()
-            } else rec.file.delete()
+            } else {
+                // Michelle 11.12.: a cut-up recording leaves nothing in „Radio-Aufnahmen“ – no lone .titel.json, no empty folder.
+                rec.file.delete(); rec.sidecar().delete()
+                rec.file.parentFile?.takeIf { (it.list() ?: arrayOf("x")).isEmpty() }?.delete()
+            }
             val failed = failure(rec)
             rec.done = true
             running.remove(rec.key)
@@ -355,7 +395,11 @@ object RadioRecorder {
     /** What lies in the recordings folder, newest first. */
     fun recordings(context: Context): List<RecordedFile> {
         val root = folder(context)
-        return (root.listFiles() ?: return emptyList()).filter { it.isDirectory }.flatMap { dir ->
+        return (root.listFiles() ?: return emptyList()).filter { it.isDirectory }.onEach { dir ->
+            // Michelle 11.12.: older cut-up recordings left a lone .titel.json behind – tidy it (never while one is running there).
+            val files = dir.listFiles() ?: emptyArray()
+            if (files.none { it.extension != "json" }) { files.forEach { it.delete() }; dir.delete() }
+        }.filter { it.exists() }.flatMap { dir ->
             (dir.listFiles() ?: emptyArray()).filter { it.isFile && it.extension != "part" && it.extension != "json" }.map { f ->
                 val titles = runCatching {
                     val a = JSONObject(File(dir, f.nameWithoutExtension + ".titel.json").readText()).getJSONArray("titel")

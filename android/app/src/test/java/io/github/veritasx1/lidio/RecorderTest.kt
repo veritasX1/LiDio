@@ -102,6 +102,34 @@ class SplitterTest {
         assertTrue(dir.walk().none { it.extension == "part" })
         assertEquals("Band A" to "Eins", RadioRecorder.splitSong("Band A - Eins"))
     }
+
+    /** Michelle 11.12.: 1LIVE names itself in the middle of a song and then the song again – it stays whole; a station
+     *  name before the next song cuts there, also when the recording stops after it. */
+    @Test fun theStationsNameInASongDoesNotCutIt() {
+        val dir = Files.createTempDirectory("lidio-split2").toFile()
+        val root = File(dir, "Radio-Mitschnitte")
+        var now = 0L
+        val rec = Recording("s", "1LIVE", "http://x", File(dir, "r.part"), split = true)
+        Splitter.pre = 0; Splitter.tail = 120
+        val sp = Splitter(rec, "mp3", root) { now }
+        fun play(n: Int) { repeat(n) { sp.write(ByteArray(1) { 'A'.code.toByte() }, 1); now += 1000L } }
+        sp.title("1LIVE"); play(10)                                     // connected in the middle of something
+        sp.title("Band B - Zwei"); play(120); sp.title("1LIVE"); play(5); sp.title("Band B - Zwei"); play(60)
+        sp.title("1LIVE"); play(30)                                     // jingle after B
+        sp.title("Band C - Drei"); play(200); sp.title("1LIVE"); play(150)
+        sp.finish(false)                                                // stopped after C had ended
+        assertEquals(listOf("Band B - Zwei.mp3", "Band C - Drei.mp3"), sp.saved.map { it.name })
+        // B: 120 + 5 + 60 + the 30 before C; C: 200 + at most 120 after the station's name. The tags are the same length.
+        assertEquals(215L - 320L, sp.saved[0].length() - sp.saved[1].length())
+        // a station that names a song late: the new song starts [pre] seconds earlier
+        Splitter.pre = 10
+        val sp2 = Splitter(Recording("s", "1LIVE", "http://x", File(dir, "r2.part"), split = true), "mp3", File(dir, "M2")) { now }
+        fun play2(n: Int) { repeat(n) { sp2.write(ByteArray(1), 1); now += 1000L } }
+        sp2.title("Band X - Eins"); play2(30); sp2.title("Band D - Vier"); play2(100); sp2.title("Band E - Fünf"); play2(5); sp2.finish(false)
+        assertEquals(110L, sp2.saved.single().length() - RadioRecorder.id3("Band D", "Vier", "Radio-Mitschnitte",
+            "1LIVE · " + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date()), "Radio").size)
+        assertTrue(dir.walk().none { it.extension == "part" })
+    }
 }
 
 /** Card 37c2cccc: a planned recording that ended early is told; one stopped by hand or at its end is not. */

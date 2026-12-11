@@ -290,8 +290,13 @@ object Radio {
     /** „Interpret - Titel“ from a station's stream metadata (ICY StreamTitle) – null for empty ones, adverts' noise and the
      *  station's own name repeated. */
     fun songOf(icy: String?, station: String = ""): String? {
-        val t = icy?.trim()?.trim('-', ' ', '|')?.takeIf { it.length >= 2 } ?: return null
+        var t = icy?.trim()?.trim('-', ' ', '|')?.takeIf { it.length >= 2 } ?: return null
+        // Michelle 11.12. (b11efaae): Virgin Radio Italy sends raw fields „Interpret~Titel~Album~Jahr~~Sekunden~…“.
+        if (t.count { it == '~' } >= 3) t.split('~').map { it.trim() }.let { f -> if (f[0].isNotEmpty() && f[1].isNotEmpty()) t = f[0] + " - " + f[1] }
         if (t.equals(station, ignoreCase = true)) return null
+        // Michelle 11.12.: „Virgin Radio - Style Rock“ on „Virgin Radio Italy“ – a jingle whose „artist“ is the station itself.
+        val artist = RadioRecorder.splitSong(t).first
+        if (artist.length >= 3 && station.trim().startsWith(artist, ignoreCase = true)) return null
         // Michelle 10.12. (af556d77): „Deutschlandfunk“ as the title of „Deutschlandfunk | DLF | MP3 128k“ – the station's own name.
         val core = station.split(Regex("[|(\\[–—]| - ")).first().trim()
         if (station.startsWith(t, ignoreCase = true) || (core.length >= 3 && t.equals(core, ignoreCase = true))) return null

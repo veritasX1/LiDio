@@ -113,6 +113,9 @@ class RadioTest {
         assertNull(Radio.songOf(" - ", "Testwelle"))
         assertNull(Radio.songOf("Werbung", "Testwelle"))
         assertNull(Radio.songOf(null))
+        // Michelle 11.12.: a jingle named after the station, raw fields of Virgin Radio Italy
+        assertNull(Radio.songOf("Virgin Radio - Style Rock", "Virgin Radio Italy"))
+        assertEquals("LEAP - BLOODLINES", Radio.songOf("LEAP~BLOODLINES~BLOODLINES – SINGLE~2026~~182~~Virgin Radio.mp3", "Virgin Radio Italy"))
     }
 
     @Test fun aStationsItemGoesPastTheCaches() {
