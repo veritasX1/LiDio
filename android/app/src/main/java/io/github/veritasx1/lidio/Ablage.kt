@@ -108,7 +108,7 @@ interface Ablage {
 
         /** Olaf 11.12.: at the first start everything recorded so far moves to the new place without asking, then a word. Runs
          *  again at each start while something is left (a file that would not move stays where it was). */
-        fun moveOld(context: Context, to: Ablage = current(context)): Int {
+        @Synchronized fun moveOld(context: Context, to: Ablage = current(context)): Int {
             if (RadioRecorder.running.isNotEmpty()) return 0
             val old = oldFolder(context)
             var n = 0

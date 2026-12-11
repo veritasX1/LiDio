@@ -15,7 +15,7 @@ class LiDioApp : Application() {
         WebDownloads.load(this)
         // Card de5c53aa (Olaf 11.12.): what was recorded inside the app moves to Music/LiDio (or the chosen folder) by itself.
         val app = this
-        Thread({
+        if (android.os.Build.FINGERPRINT != "robolectric") Thread({
             val n = runCatching { Ablage.moveOld(app) }.getOrDefault(0)
             if (n > 0) Ablage.tell(app, io.github.veritasx1.lidio.i18n.tr("{n} Dateien nach {ort} verschoben", "n" to n, "ort" to Ablage.current(app).label),
                 io.github.veritasx1.lidio.i18n.tr("Aufnahmen und Mitschnitte liegen jetzt in {ort} – auch für andere Apps sichtbar.", "ort" to Ablage.current(app).label))
