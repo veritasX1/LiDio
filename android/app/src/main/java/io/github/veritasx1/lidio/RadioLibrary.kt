@@ -62,7 +62,7 @@ fun RadioRecordingsScreen(state: AppState) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             largeTitle(tr("Aufnahmen"), topInset = false)
             items(running, key = { "r" + it.key }) { r ->
-                val what = listOfNotNull(if (r.want != null) tr("Wunschliste") else if (r.split) tr("Titel einzeln") else null,
+                val what = listOfNotNull(if (r.genre != null) tr("Genre {g}", "g" to r.genre) else if (r.want != null) tr("Wunschliste") else if (r.split) tr("Titel einzeln") else null,
                     if (r.endsAt > 0) tr("bis {zeit}", "zeit" to java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(r.endsAt))) else null)
                 ListRow(r.station, (listOf(tr("Nimmt auf")) + what).joinToString(" · "), leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(12.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0xFFFF3B30))) } },
@@ -101,7 +101,11 @@ fun RadioSnippetsScreen(state: AppState) {
         NavBar(state)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             largeTitle(tr("Radio-Mitschnitte"), topInset = false)
-            items(shown, key = { "m" + it.file.path }) { f ->
+            // Card b11efaae: grouped by genre with a count – songs beside the genres (single captures, wishes) first.
+            val groups = shown.groupBy { RadioRecorder.genreOf(context, it.file) ?: "" }.toSortedMap()
+            groups.forEach { (g, list) ->
+            if (groups.size > 1 || g.isNotEmpty()) item(key = "g$g") { SectionHeader(g.ifEmpty { tr("Ohne Genre") }, "${list.size}") {} }
+            items(list, key = { "m" + it.file.path }) { f ->
                 val (artist, title) = RadioRecorder.splitSong(f.file.nameWithoutExtension)
                 var asking by remember { mutableStateOf(false) }
                 if (asking) MenuSheet(title, artist.ifEmpty { null }, { asking = false }) {
@@ -110,6 +114,7 @@ fun RadioSnippetsScreen(state: AppState) {
                 }
                 ListRow(title, artist.ifEmpty { null }, onClick = { state.playback.playRecordings(shown, shown.indexOf(f)) }, onLongClick = { asking = true }, height = 56.dp,
                     leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Note, Ink.tint, 22.dp) } })
+            }
             }
             if (shown.isEmpty()) item {
                 Label(tr("Noch keine Mitschnitte."), 15f, color = Ink.secondary, modifier = Modifier.padding(16.dp))

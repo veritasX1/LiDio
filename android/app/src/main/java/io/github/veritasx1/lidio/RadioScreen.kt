@@ -74,6 +74,8 @@ fun RadioScreen(state: AppState) {
     val wishes = remember(Wishes.revision.intValue) { Wishes.all(context) }
     var wishing by remember { mutableStateOf(false) }
     if (wishing) WishSheet(state) { wishing = false }
+    var capturing by remember { mutableStateOf(false) }
+    if (capturing) GenreSheet(state, null) { capturing = false }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
         largeTitle(tr("Radio"), trailing = {
             Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { adding = true }
@@ -111,6 +113,9 @@ fun RadioScreen(state: AppState) {
         if (plans.isNotEmpty()) item { BrowseRow(Symbol.Pin, tr("Geplante Aufnahmen"), count = plans.size) { state.open(Route.RadioPlanList) } }
         item { BrowseRow(Symbol.Star, tr("Wunschliste"), count = wishes.size.takeIf { it > 0 },
             note = running.count { it.key.startsWith(Wishes.PREFIX) }.takeIf { it > 0 }?.let { tr("Hört {n} Sender ab", "n" to it) }) { wishing = true } }
+        // Card b11efaae: songs of several genres over a time, named and filed.
+        item { BrowseRow(Symbol.Sparkles, tr("Genre-Mitschnitt"),
+            note = running.count { it.key.startsWith(GenreCapture.PREFIX) }.takeIf { it > 0 }?.let { tr("Läuft mit {n} Sendern", "n" to it) }) { capturing = true } }
         item { BrowseRow(Symbol.Sparkles, tr("Genres")) { state.open(Route.RadioFacets(Radio.FacetKind.Genre)) } }
         item { BrowseRow(Symbol.Globe, tr("Länder")) { state.open(Route.RadioFacets(Radio.FacetKind.Country)) } }
         item { BrowseRow(Symbol.Quote, tr("Sprachen")) { state.open(Route.RadioFacets(Radio.FacetKind.Language)) } }
@@ -163,10 +168,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.stationList(state: Ap
 @Composable
 fun RadioListScreen(state: AppState, route: Route.RadioList) {
     val (stations, error) = rememberStations(route.query)
+    var capturing by remember { mutableStateOf(false) }
+    val genre = (route.query as? StationQuery.Genre)?.tag
+    if (capturing && genre != null) GenreSheet(state, genre) { capturing = false }
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             largeTitle(route.title, topInset = false)
+            // Card b11efaae: a genre's page offers its songs over a time (Audials' mass recording).
+            if (genre != null) item {
+                ListRow(tr("Lieder aus diesem Genre mitschneiden …"), onClick = { capturing = true }, titleColor = Ink.tint,
+                    leading = { SymbolIcon(Symbol.Sparkles, Ink.tint, 22.dp) }, trailing = { Chevron() })
+            }
             stationList(state, stations, error)
             item { Spacer(Modifier.height(24.dp)) }
         }

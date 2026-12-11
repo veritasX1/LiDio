@@ -149,3 +149,41 @@ class WishesTest {
         assertEquals(listOf("Band B – Zwei"), heard)
     }
 }
+
+/** Card b11efaae: the genre capture – which stations, and that its songs are filed and tagged by genre. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class GenreCaptureTest {
+    private fun st(id: String, codec: String = "MP3", hls: Boolean = false) = Station(id, "Sender $id", "http://x/$id", codec = codec, hls = hls)
+
+    @Test fun stationsTakeTurnsAndNoneTwice() {
+        val picked = GenreCapture.pick(mapOf(
+            "rock" to listOf(st("a"), st("b"), st("h", hls = true), st("c")),
+            "80s" to listOf(st("b"), st("d"), st("o", codec = "OGG"))), 4)
+        assertEquals(listOf("rock" to "a", "80s" to "b", "rock" to "c", "80s" to "d"), picked.map { it.first to it.second.id })
+        assertEquals(2, GenreCapture.pick(mapOf("x" to listOf(st("a"), st("b"))), 6).size)
+        assertEquals("Rock 2, 80er 1", GenreCapture.summary(mapOf("80er" to 1, "Rock" to 2)))
+    }
+
+    @Test fun songsAreFiledByGenre() {
+        val dir = Files.createTempDirectory("lidio-genre").toFile()
+        val root = File(dir, "Radio-Mitschnitte")
+        var now = 0L
+        val rec = Recording("s", "Testwelle", "http://x", File(dir, "g.part"), split = true, genre = "Rock")
+        val sp = Splitter(rec, "mp3", root) { now }
+        val a = ByteArray(10)
+        listOf("Band A - Eins", "Band B - Zwei", "Band C - Drei").forEach { t -> sp.title(t); sp.write(a, 10); now += 90_000 }
+        sp.finish(false)
+        val f = sp.saved.single()
+        assertEquals(File(root, "Rock/Band B/Band B - Zwei.mp3"), f)
+        val bytes = String(f.readBytes(), Charsets.ISO_8859_1)          // byte for byte
+        assertTrue(bytes.contains("TCON") && bytes.contains(String("Rock".toByteArray(Charsets.UTF_16LE), Charsets.ISO_8859_1)))
+        // the same song from another genre's station is a double
+        val rec2 = Recording("t", "Zweite", "http://y", File(dir, "h.part"), split = true, genre = "80er")
+        val sp2 = Splitter(rec2, "mp3", root) { now }
+        listOf("Band X - Y", "Band B - Zwei", "Band Z - Q").forEach { t -> sp2.title(t); sp2.write(a, 10); now += 90_000 }
+        sp2.finish(false)
+        assertTrue(sp2.saved.isEmpty())
+        assertEquals(1, RadioRecorder.songFiles(root).size)
+    }
+}

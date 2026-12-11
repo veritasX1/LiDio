@@ -310,8 +310,10 @@ sealed interface StationQuery {
     data class Region(val code: String, val state: String, val limit: Int = 100) : StationQuery {
         override fun path() = "/json/stations/search?countrycode=$code&state=${Uri.encode(state)}&stateExact=true&hidebroken=true&order=clickcount&reverse=true&limit=$limit"
     }
-    data class Genre(val tag: String, val limit: Int = 100) : StationQuery {
-        override fun path() = "/json/stations/search?tag=${Uri.encode(tag)}&tagExact=true&hidebroken=true&order=clickcount&reverse=true&limit=$limit"
+    /** Card b11efaae: [country] narrows a genre to one country (the genre capture's „nur Sender aus …“). */
+    data class Genre(val tag: String, val limit: Int = 100, val country: String? = null) : StationQuery {
+        override fun path() = "/json/stations/search?tag=${Uri.encode(tag)}&tagExact=true&hidebroken=true&order=clickcount&reverse=true&limit=$limit" +
+            (country?.let { "&countrycode=$it" } ?: "")
     }
     data class Language(val name: String, val limit: Int = 100) : StationQuery {
         override fun path() = "/json/stations/search?language=${Uri.encode(name)}&languageExact=true&hidebroken=true&order=clickcount&reverse=true&limit=$limit"

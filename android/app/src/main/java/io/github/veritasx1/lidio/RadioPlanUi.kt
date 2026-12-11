@@ -116,12 +116,15 @@ internal fun Caption(text: String) = Label(text, 13f, 600, Ink.secondary, modifi
 
 /** „Aufnahme planen“ for a station, or a plan changed. */
 @Composable
-fun PlanSheet(state: AppState, station: Station, existing: RadioPlan? = null, onClose: () -> Unit) {
+fun PlanSheet(state: AppState, station: Station, existing: RadioPlan? = null,
+              /** Card b11efaae: a genre capture planned (also recurring) – its genres, country and number of stations. */
+              genres: List<String> = existing?.genres ?: emptyList(), land: String? = existing?.land, stations: Int = existing?.stations ?: 6,
+              onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val onServer = existing?.onServer ?: rememberPlanPlace(state)
     val now = remember { java.time.LocalTime.now().plusMinutes(5) }
-    var show by remember { mutableStateOf(existing?.show ?: station.name) }
+    var show by remember { mutableStateOf(existing?.show ?: if (genres.isNotEmpty()) genres.joinToString(", ") { GenreCapture.shown(it) } else station.name) }
     var hour by remember { mutableStateOf(existing?.start?.substringBefore(':')?.toInt() ?: now.hour) }
     var minute by remember { mutableStateOf(existing?.start?.substringAfter(':')?.toInt() ?: (now.minute / 5 * 5)) }
     var minutes by remember { mutableStateOf(existing?.minutes ?: 60) }
@@ -146,7 +149,7 @@ fun PlanSheet(state: AppState, station: Station, existing: RadioPlan? = null, on
                 when (kind) { 0 -> emptyList(); 1 -> (0..6).toList(); 2 -> (0..4).toList(); else -> days.sorted() },
                 if (kind == 0) date.toString() else null, if (kind == 0) "nie" else until,
                 when { kind == 0 -> null; until == "datum" -> untilDate.toString(); until == "anzahl" -> untilCount.toString(); else -> null },
-                if (kind == 0) 0 else keep, existing?.paused ?: false, existing?.done ?: 0, onServer)
+                if (kind == 0) 0 else keep, existing?.paused ?: false, existing?.done ?: 0, onServer, genres = genres, land = land, stations = stations)
             scope.launch {
                 val r = withContext(Dispatchers.IO) { runCatching {
                     val account = state.account
@@ -159,7 +162,7 @@ fun PlanSheet(state: AppState, station: Station, existing: RadioPlan? = null, on
                 }.onFailure { problem = it.message ?: tr("Ging nicht.") }
             }
     }
-    MenuSheet(if (existing == null) tr("Aufnahme planen") else tr("Geplante Aufnahme"), station.name, onClose,
+    MenuSheet(if (genres.isNotEmpty()) tr("Genre-Mitschnitt planen") else if (existing == null) tr("Aufnahme planen") else tr("Geplante Aufnahme"), station.name, onClose,
         done = { save() }, changed = true, doneLabel = if (busy) tr("Sichert …") else tr("Sichern"), doneEnabled = !busy && onServer != null && show.isNotBlank()) {
         Caption(tr("Sendung"))
         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Ink.grouped).padding(10.dp)) {
@@ -214,7 +217,7 @@ fun PlanSheet(state: AppState, station: Station, existing: RadioPlan? = null, on
             }
             if (until == "datum") ValueRow(tr("Bis"), RadioPlans.dayName(untilDate)) { pickDate(untilDate) { untilDate = it } }
             if (until == "anzahl") Stepper(tr("{n}-mal", "n" to untilCount), { untilCount = (untilCount - 1).coerceAtLeast(1) }, { untilCount++ })
-            Stepper(if (keep == 0) tr("Alle Aufnahmen behalten") else tr("Nur die letzten {n} behalten", "n" to keep), { keep = (keep - 1).coerceAtLeast(0) }, { keep++ })
+            if (genres.isEmpty()) Stepper(if (keep == 0) tr("Alle Aufnahmen behalten") else tr("Nur die letzten {n} behalten", "n" to keep), { keep = (keep - 1).coerceAtLeast(0) }, { keep++ })
         }
         Label(when (onServer) {
             true -> tr("Nimmt auf deinem Server auf – auch wenn das Handy aus ist. Ablage unter Podcasts, in LiDio bei Hörbücher und Podcasts.")

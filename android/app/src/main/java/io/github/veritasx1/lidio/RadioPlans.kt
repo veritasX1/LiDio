@@ -29,12 +29,14 @@ data class RadioPlan(
     val onServer: Boolean = false,
     /** The next start (epoch s) as the server or the phone counts it; null = nothing more. */
     val next: Long? = null,
+    /** Card b11efaae: a genre capture instead of one station – the genres, a country or null, how many stations. */
+    val genres: List<String> = emptyList(), val land: String? = null, val stations: Int = 6,
 ) {
     fun json(): JSONObject = JSONObject().put("id", id).put("sender", station.name).put("url", station.url).put("sendung", show)
         .put("start", start).put("dauer", minutes).put("tage", JSONArray(days)).put("datum", date)
         .put("bis", JSONObject().put("art", until).put("wert", untilValue)).put("behalten", keep).put("pausiert", paused)
         .put("logo", station.favicon).put("codec", station.codec).put("hls", station.hls).put("erledigt", done)
-        .put("station", station.json())
+        .put("station", station.json()).put("genres", JSONArray(genres)).put("land", land).put("senderzahl", stations)
 
     /** „werktags · 19:20, 40 Min.“ */
     fun rhythm(): String {
@@ -57,7 +59,9 @@ data class RadioPlan(
             return RadioPlan(o.getString("id"), st, o.optString("sendung").ifBlank { st.name }, o.getString("start"), o.getInt("dauer"), days,
                 o.optString("datum").ifBlank { null }?.takeIf { it != "null" }, bis?.optString("art")?.ifBlank { null } ?: "nie",
                 bis?.opt("wert")?.toString()?.takeIf { it != "null" && it.isNotBlank() }, o.optInt("behalten"), o.optBoolean("pausiert"),
-                o.optInt("erledigt"), onServer, o.optDouble("naechster").takeIf { !it.isNaN() }?.toLong())
+                o.optInt("erledigt"), onServer, o.optDouble("naechster").takeIf { !it.isNaN() }?.toLong(),
+                o.optJSONArray("genres")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+                o.optString("land").ifBlank { null }?.takeIf { it != "null" }, o.optInt("senderzahl", 6))
         }
     }
 }
@@ -171,6 +175,12 @@ object RadioPlans {
         // Michelle 10.12.: a one-time plan is done once it begins – it leaves „Geplante Aufnahmen“ (the recording shows above).
         val all = phonePlans(context).mapNotNull { if (it.id != p.id) it else if (it.days.isEmpty()) null else it.copy(done = it.done + 1) }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("plaene", JSONArray(all.map { it.json() }).toString()).apply()
+        // Card b11efaae: a genre capture looks its stations up when it begins (on Wi-Fi only, 2 GB at most).
+        if (p.genres.isNotEmpty()) {
+            GenreCapture.start(context, p.genres, p.land, (start + p.minutes * 60L) * 1000, p.stations, wifiOnly = true, limitGb = 2)
+            revision.intValue++
+            return
+        }
         // Always silent: the recorder has its own stream, nothing is played (Olaf 10.12.).
         RadioRecorder.start(context, p.station, show = p.show, endsAt = (start + p.minutes * 60L) * 1000, keep = p.keep, key = "plan:" + p.id)
         revision.intValue++

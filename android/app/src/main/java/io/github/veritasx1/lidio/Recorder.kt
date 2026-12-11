@@ -39,7 +39,9 @@ class Recording(val stationId: String, val station: String, val url: String, var
                 /** Card 0ffe48fb: only the songs this wants are kept (the wish list); null = every song. */
                 val want: ((String, String) -> Boolean)? = null,
                 /** Card 0ffe48fb: told of every song kept (artist, title). */
-                val onSong: ((String, String) -> Unit)? = null) {
+                val onSong: ((String, String) -> Unit)? = null,
+                /** Card b11efaae: the genre the songs are filed under (Radio-Mitschnitte/<Genre>/<Interpret>/) and tagged with. */
+                val genre: String? = null) {
     /** The songs saved (split). */
     val snippets = mutableListOf<File>()
     val started = System.currentTimeMillis()
@@ -98,10 +100,11 @@ class Splitter(private val rec: Recording, private val kind: String, private val
         val keep = complete && p.whole && p.song != null && !programme && clock() - p.began >= min * 1000L && rec.want?.invoke(artist, title) != false &&
             RadioRecorder.songKey(artist, title) !in RadioRecorder.knownSongs(root)
         if (!keep) { p.file.delete(); return }
-        val dir = File(root, RadioRecorder.clean(artist.ifEmpty { "Unbekannt" })).apply { mkdirs() }
+        val dir = File(rec.genre?.let { File(root, RadioRecorder.clean(it)) } ?: root, RadioRecorder.clean(artist.ifEmpty { "Unbekannt" })).apply { mkdirs() }
         val dest = File(dir, RadioRecorder.clean((if (artist.isNotEmpty()) "$artist - " else "") + title, 150) + ".$kind")
         FileOutputStream(dest).use { o ->
-            if (kind == "mp3" || kind == "aac") o.write(RadioRecorder.id3(artist, title, "Radio-Mitschnitte", rec.station))
+            if (kind == "mp3" || kind == "aac") o.write(RadioRecorder.id3(artist, title, "Radio-Mitschnitte",
+                rec.station + " · " + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date()), rec.genre ?: "Radio"))
             p.file.inputStream().use { it.copyTo(o) }
         }
         p.file.delete()
@@ -196,35 +199,41 @@ object RadioRecorder {
         return norm(artist) + "|" + norm(title)
     }
 
-    fun knownSongs(root: File): Set<String> = (root.listFiles() ?: emptyArray()).filter { it.isDirectory }
-        .flatMap { d -> (d.listFiles() ?: emptyArray()).filter { it.isFile && it.extension != "part" }.map { splitSong(it.nameWithoutExtension).let { (a, t) -> songKey(a, t) } } }.toSet()
+    /** Every song in the collection – also in the genre folders (card b11efaae): no doubles across all stations and genres. */
+    fun knownSongs(root: File): Set<String> = songFiles(root).map { splitSong(it.nameWithoutExtension).let { (a, t) -> songKey(a, t) } }.toSet()
+
+    /** The songs under <root>/<Interpret>/ and <root>/<Genre>/<Interpret>/. */
+    fun songFiles(root: File): List<File> = root.walkTopDown().maxDepth(3)
+        .filter { it.isFile && it.extension != "part" && it.parentFile != root }.toList()
 
     /** An ID3v2.3 tag (UTF-16 text) – before MP3 or AAC (ADTS) frames players read it like the file's own tags. */
-    fun id3(artist: String, title: String, album: String, comment: String = ""): ByteArray {
+    fun id3(artist: String, title: String, album: String, comment: String = "", genre: String = "Radio"): ByteArray {
         val bom = byteArrayOf(0xFF.toByte(), 0xFE.toByte())
         fun utf16(v: String) = bom + v.toByteArray(Charsets.UTF_16LE)
         fun frame(id: String, body: ByteArray) = id.toByteArray() + java.nio.ByteBuffer.allocate(4).putInt(body.size).array() + byteArrayOf(0, 0) + body
         fun text(id: String, v: String) = frame(id, byteArrayOf(1) + utf16(v))
-        var frames = text("TPE1", artist) + text("TIT2", title) + text("TALB", album) + text("TCON", "Radio")
+        var frames = text("TPE1", artist) + text("TIT2", title) + text("TALB", album) + text("TCON", genre)
         if (comment.isNotEmpty()) frames += frame("COMM", byteArrayOf(1) + "deu".toByteArray() + utf16("") + byteArrayOf(0, 0) + utf16(comment))
         val n = frames.size
         return "ID3".toByteArray() + byteArrayOf(3, 0, 0, ((n shr 21) and 0x7F).toByte(), ((n shr 14) and 0x7F).toByte(), ((n shr 7) and 0x7F).toByte(), (n and 0x7F).toByte()) + frames
     }
 
     /** The collection „Radio-Mitschnitte“ on the phone, newest first. */
-    fun snippets(context: Context): List<File> = (snippetsFolder(context).listFiles() ?: emptyArray()).filter { it.isDirectory }
-        .flatMap { d -> (d.listFiles() ?: emptyArray()).filter { it.isFile && it.extension != "part" } }.sortedByDescending { it.lastModified() }
+    fun snippets(context: Context): List<File> = songFiles(snippetsFolder(context)).sortedByDescending { it.lastModified() }
+
+    /** Card b11efaae: the genre a song was filed under – null for one beside the genres (<root>/<Interpret>/). */
+    fun genreOf(context: Context, f: File): String? = f.parentFile?.parentFile?.takeIf { it != snippetsFolder(context) }?.name
 
     /** Starts recording the station (in the foreground service, so it goes on with the app closed). */
     fun start(context: Context, s: Station, show: String = s.name, endsAt: Long = 0L, keep: Int = 0, split: Boolean = false, key: String = s.id,
-              want: ((String, String) -> Boolean)? = null, onSong: ((String, String) -> Unit)? = null) {
+              want: ((String, String) -> Boolean)? = null, onSong: ((String, String) -> Unit)? = null, genre: String? = null) {
         if (running.containsKey(key)) return
         val app = context.applicationContext
         val dir = File(folder(app), clean(show)).apply { mkdirs() }
         val name = SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.ROOT).format(Date()) + " - " + clean(show)
         var file = File(dir, "$name.part"); var n = 2
         while (file.exists()) { file = File(dir, "$name ($n).part"); n++ }
-        val rec = Recording(s.id, s.name, s.url, file, endsAt, split, key, want, onSong)
+        val rec = Recording(s.id, s.name, s.url, file, endsAt, split, key, want, onSong, genre)
         if (split) snippetRoot = snippetsFolder(app)
         // Card 37c2cccc: „behalten: letzte N“ – the oldest of this show go when the new one begins.
         if (keep > 0) (dir.listFiles() ?: emptyArray()).filter { it.isFile && it.extension !in setOf("part", "json") }
@@ -241,7 +250,7 @@ object RadioRecorder {
 
     /** Card 37c2cccc: a planned recording that ended early (the station was gone for three minutes) – what to tell, or null. */
     fun failure(rec: Recording, now: Long = System.currentTimeMillis()): Pair<String, String>? {
-        if (rec.endsAt <= 0 || rec.byHand || rec.want != null || now >= rec.endsAt - 30_000) return null
+        if (rec.endsAt <= 0 || rec.byHand || rec.want != null || rec.genre != null || now >= rec.endsAt - 30_000) return null
         val show = rec.file.nameWithoutExtension.substringAfter(" - ", rec.station).substringBefore(" (")
         val minutes = ((now - rec.started) / 60_000).toInt()
         return if (rec.size <= 0 && rec.snippets.isEmpty())
@@ -359,7 +368,9 @@ object RadioRecorder {
 
     fun delete(r: RecordedFile) {
         r.file.delete(); File(r.file.parentFile, r.file.nameWithoutExtension + ".titel.json").delete()
-        r.file.parentFile?.takeIf { it.name != "Radio-Mitschnitte" && (it.list()?.isEmpty() == true) }?.delete()   // an artist's folder left empty
+        // an artist's folder left empty, then a genre's (card b11efaae)
+        var d = r.file.parentFile
+        while (d != null && d.name != "Radio-Mitschnitte" && d.list()?.isEmpty() == true) { d.delete(); d = d.parentFile }
         revision.intValue++
     }
 }
