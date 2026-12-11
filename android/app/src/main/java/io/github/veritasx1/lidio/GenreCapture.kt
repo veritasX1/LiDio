@@ -32,7 +32,9 @@ object GenreCapture {
     /** The stations to listen to: in turn one per genre, the most listened first, none twice, only streams that can name their
      *  songs (Icecast/Shoutcast MP3 or AAC – HLS carries no titles). */
     fun pick(byGenre: Map<String, List<Station>>, max: Int): List<Pair<String, Station>> {
-        val usable = byGenre.mapValues { (_, list) -> list.filter { !it.hls && it.url.isNotBlank() && it.codec.uppercase().let { c -> "MP3" in c || "AAC" in c } } }
+        // Michelle 11.12.: SWR3 and 1LIVE carry „rock“ too – full-service stations (news, talk, public radio …) go to the end.
+        val usable = byGenre.mapValues { (_, list) -> list.filter { !it.hls && it.url.isNotBlank() && it.codec.uppercase().let { c -> "MP3" in c || "AAC" in c } }
+            .sortedBy { st -> if (st.tags.any { t -> t.lowercase().trim() in FULL_SERVICE }) 1 else 0 } }
         val taken = LinkedHashMap<String, Pair<String, Station>>()
         val cursor = usable.keys.associateWith { 0 }.toMutableMap()
         while (taken.size < max) {
@@ -47,6 +49,41 @@ object GenreCapture {
             if (!added) break
         }
         return taken.values.toList()
+    }
+
+    private val FULL_SERVICE = setOf("news", "talk", "information", "public radio", "news talk", "variety", "ard", "wdr", "ndr", "swr", "br",
+        "hr", "mdr", "rbb", "bbc", "adult contemporary", "community radio", "local news", "sports", "politics")
+
+    /** Tags of the catalogue that are no music genre – countries, regions, languages, programme kinds (Michelle 11.12.). */
+    private val NOT_GENRES = setOf("news", "talk", "information", "public radio", "community radio", "local", "local news", "music", "radio",
+        "fm", "am", "webradio", "internet radio", "online radio", "entretenimiento", "entertainment", "noticias", "variety", "sports", "sport",
+        "politics", "culture", "kultur", "regional", "commercial", "college radio", "university radio", "student radio", "religious", "talk & speech",
+        "news talk", "hits", "top 40", "misc", "various", "musica", "música", "musik", "station", "government", "comedy", "educational")
+    private val PLACES: Set<String> by lazy {
+        val names = HashSet<String>()
+        for (c in java.util.Locale.getISOCountries()) {
+            val l = java.util.Locale.Builder().setRegion(c).build()
+            names += l.getDisplayCountry(java.util.Locale.ENGLISH).lowercase(); names += l.getDisplayCountry(java.util.Locale.GERMAN).lowercase()
+        }
+        names + setOf("usa", "us", "uk", "united states", "america", "north america", "south america", "latin america", "europe", "western europe",
+            "eastern europe", "asia", "africa", "oceania", "middle east", "caribbean", "scandinavia", "balkan", "deutsch", "german", "english",
+            "spanish", "french", "italian", "russian", "arabic", "español", "português", "portuguese", "dutch", "polish", "turkish", "greek")
+    }
+
+    /** Whether a catalogue tag is a music genre worth offering. */
+    fun isGenre(tag: String): Boolean {
+        val t = tag.lowercase().replace('-', ' ').replace('_', ' ').trim()
+        return t.length >= 2 && t !in NOT_GENRES && t !in PLACES && !t.endsWith(" news") && !t.startsWith("news ")
+    }
+
+    /** One genre's stations: asked again (the catalogue answers a quick series of questions now and then with an error), then
+     *  the list the genre's page asked for (kept), else nothing – told at the end (Michelle 11.12.: „80s“ came back empty). */
+    private fun stationsOf(context: Context, g: String, country: String?): List<Station> {
+        repeat(3) { attempt ->
+            runCatching { Radio.stations(context, StationQuery.Genre(g, 40, country)) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
+            Thread.sleep(1500L * (attempt + 1))
+        }
+        return runCatching { Radio.stations(context, StationQuery.Genre(g, 100, country)) }.getOrNull() ?: emptyList()
     }
 
     private fun freeMb(context: Context) = (RadioRecorder.snippetsFolder(context).apply { mkdirs() }.usableSpace) / 1_000_000
@@ -67,8 +104,12 @@ object GenreCapture {
         val s = Session(ConcurrentHashMap(), limitGb * 1_000_000_000L, wifiOnly)
         session = s
         Thread({
-            val byGenre = genres.associateWith { g -> runCatching { Radio.stations(app, StationQuery.Genre(g, 40, country)) }.getOrNull() ?: emptyList() }
+            val byGenre = genres.associateWith { g -> stationsOf(app, g, country) }
             val chosen = pick(byGenre, stations.coerceIn(1, MAX_STATIONS))
+            val missing = genres.filter { g -> chosen.none { it.first == g } }
+            if (missing.isNotEmpty() && chosen.isNotEmpty())
+                tell(app, tr("Genre-Mitschnitt ohne {genres}", "genres" to missing.joinToString(", ") { shown(it) }),
+                    tr("Für diese Genres fand das Senderverzeichnis gerade keine passenden Sender – die übrigen laufen."))
             if (chosen.isEmpty()) {
                 session = null
                 tell(app, tr("Genre-Mitschnitt nicht gestartet"), tr("Für diese Genres fand das Senderverzeichnis keine passenden Sender."))

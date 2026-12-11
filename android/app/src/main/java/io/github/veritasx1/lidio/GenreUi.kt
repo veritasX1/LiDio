@@ -76,7 +76,7 @@ fun GenreSheet(state: AppState, first: String?, onClose: () -> Unit) {
             }
             val list = all
             if (list == null) Label(tr("Lädt …"), 15f, color = Ink.secondary, modifier = Modifier.padding(16.dp))
-            else list.filter { filter.isBlank() || it.name.contains(filter.trim(), ignoreCase = true) }.take(60).forEach { f ->
+            else list.filter { GenreCapture.isGenre(it.name) && (filter.isBlank() || it.name.contains(filter.trim(), ignoreCase = true)) }.take(60).forEach { f ->
                 CheckRow(GenreCapture.shown(f.name) + "  ·  " + f.count, f.name in genres) {
                     genres = if (f.name in genres) genres - f.name else if (genres.size < 5) genres + f.name else genres
                 }

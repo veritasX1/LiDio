@@ -2174,5 +2174,7 @@
  "Kein WLAN. Mobilfunk erlaubt der Schalter „Mitschnitte auch über Mobilfunk“.": "No Wi-Fi. The switch “Captures Also over Mobile Data” allows mobile data.",
  "RADIO": "RADIO",
  "Mitschnitte auch über Mobilfunk": "Captures Also over Mobile Data",
- "Gilt für Abhören (Wunschliste) und Genre-Mitschnitt – etwa 1 MB pro Minute je Sender. Einzelne und geplante Aufnahmen laufen immer über jedes Netz.": "Applies to listening (wish list) and genre captures – about 1 MB per minute per station. Single and scheduled recordings always use any network."
+ "Gilt für Abhören (Wunschliste) und Genre-Mitschnitt – etwa 1 MB pro Minute je Sender. Einzelne und geplante Aufnahmen laufen immer über jedes Netz.": "Applies to listening (wish list) and genre captures – about 1 MB per minute per station. Single and scheduled recordings always use any network.",
+ "Genre-Mitschnitt ohne {genres}": "Genre Capture without {genres}",
+ "Für diese Genres fand das Senderverzeichnis gerade keine passenden Sender – die übrigen laufen.": "The station directory found no suitable stations for these genres right now – the others are running."
 }

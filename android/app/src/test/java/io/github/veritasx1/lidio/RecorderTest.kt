@@ -163,6 +163,11 @@ class GenreCaptureTest {
         assertEquals(listOf("rock" to "a", "80s" to "b", "rock" to "c", "80s" to "d"), picked.map { it.first to it.second.id })
         assertEquals(2, GenreCapture.pick(mapOf("x" to listOf(st("a"), st("b"))), 6).size)
         assertEquals("Rock 2, 80er 1", GenreCapture.summary(mapOf("80er" to 1, "Rock" to 2)))
+        // full-service stations last (Michelle 11.12.: SWR3/1LIVE as „rock“)
+        val swr3 = Station("s", "SWR3", "http://x/s", codec = "MP3", tags = listOf("news", "pop", "rock"))
+        assertEquals(listOf("a", "s"), GenreCapture.pick(mapOf("rock" to listOf(swr3, st("a"))), 2).map { it.second.id })
+        assertTrue(GenreCapture.isGenre("80s") && GenreCapture.isGenre("classic rock") && GenreCapture.isGenre("jazz"))
+        assertTrue(listOf("usa", "United States", "south-america", "western-europe", "news", "talk", "entretenimiento", "germany", "deutsch").none { GenreCapture.isGenre(it) })
     }
 
     @Test fun songsAreFiledByGenre() {

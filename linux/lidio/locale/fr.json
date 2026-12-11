@@ -2174,5 +2174,7 @@
  "Kein WLAN. Mobilfunk erlaubt der Schalter „Mitschnitte auch über Mobilfunk“.": "Pas de Wi-Fi. L’interrupteur « Captures aussi via les données mobiles » autorise le réseau mobile.",
  "RADIO": "RADIO",
  "Mitschnitte auch über Mobilfunk": "Captures aussi via les données mobiles",
- "Gilt für Abhören (Wunschliste) und Genre-Mitschnitt – etwa 1 MB pro Minute je Sender. Einzelne und geplante Aufnahmen laufen immer über jedes Netz.": "S’applique à l’écoute (liste de souhaits) et aux captures par genre – environ 1 Mo par minute et par station. Les enregistrements simples et programmés utilisent toujours n’importe quel réseau."
+ "Gilt für Abhören (Wunschliste) und Genre-Mitschnitt – etwa 1 MB pro Minute je Sender. Einzelne und geplante Aufnahmen laufen immer über jedes Netz.": "S’applique à l’écoute (liste de souhaits) et aux captures par genre – environ 1 Mo par minute et par station. Les enregistrements simples et programmés utilisent toujours n’importe quel réseau.",
+ "Genre-Mitschnitt ohne {genres}": "Capture par genre sans {genres}",
+ "Für diese Genres fand das Senderverzeichnis gerade keine passenden Sender – die übrigen laufen.": "L’annuaire n’a trouvé aucune station adaptée à ces genres pour l’instant – les autres tournent."
 }
