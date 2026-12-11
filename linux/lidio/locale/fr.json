@@ -2201,5 +2201,8 @@
  "{i} von {n}": "{i} sur {n}",
  "Aufnahmen, Mitschnitte und Wunschliste liegen in den Ordnern Aufnahmen, Mitschnitte und Wunschliste – auch für andere Apps sichtbar. Mobilfunk gilt für Abhören (Wunschliste) und Genre-Mitschnitt, etwa 1 MB pro Minute je Sender; einzelne und geplante Aufnahmen laufen immer über jedes Netz.": "Les enregistrements, captures et trouvailles de la liste de souhaits sont dans les dossiers Aufnahmen, Mitschnitte et Wunschliste – visibles aussi par d’autres apps. Les données mobiles concernent l’écoute (liste de souhaits) et la capture par genre, environ 1 Mo par minute et par station ; les enregistrements simples et programmés utilisent toujours n’importe quel réseau.",
  "{n} Dateien nach {ort} verschoben": "{n} fichiers déplacés vers {ort}",
- "Aufnahmen und Mitschnitte liegen jetzt in {ort} – auch für andere Apps sichtbar.": "Les enregistrements et captures sont maintenant dans {ort} – visibles aussi par d’autres apps."
+ "Aufnahmen und Mitschnitte liegen jetzt in {ort} – auch für andere Apps sichtbar.": "Les enregistrements et captures sont maintenant dans {ort} – visibles aussi par d’autres apps.",
+ "1 Datei verschoben": "1 fichier déplacé",
+ "1 Datei nach {ort} verschoben": "1 fichier déplacé vers {ort}",
+ "Beenden": "Arrêter"
 }

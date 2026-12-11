@@ -486,6 +486,8 @@ class RecordService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Michelle 11.12.: „Beenden“ in the notification ends every recording the normal way (the files are finished).
+        if (intent?.action == STOP) { RadioRecorder.running.keys.toList().forEach(RadioRecorder::stop); return START_NOT_STICKY }
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(CHANNEL) == null)
             manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Radio-Aufnahmen"), NotificationManager.IMPORTANCE_LOW))
@@ -493,11 +495,20 @@ class RecordService : Service() {
         val names = RadioRecorder.running.values.joinToString(", ") { it.station }
         val n: Notification = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this))
             .setSmallIcon(R.drawable.media3_notification_small_icon).setOngoing(true).setContentIntent(open)
-            .setContentTitle(tr("Nimmt auf")).setContentText(names).build()
-        if (Build.VERSION.SDK_INT >= 29) startForeground(9, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(9, n)
+            .setContentTitle(tr("Nimmt auf")).setContentText(names)
+            .addAction(Notification.Action.Builder(null, tr("Beenden"),
+                PendingIntent.getService(this, 3, Intent(this, RecordService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)).build())
+            .build()
+        // Michelle 11.12.: Android 15 allows dataSync only 6 h in 24 h and then ends the app hard – a recording left its .part.
+        // From Android 14 the service is of its own kind (special use, no daily limit).
+        if (Build.VERSION.SDK_INT >= 34) startForeground(9, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        else if (Build.VERSION.SDK_INT >= 29) startForeground(9, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(9, n)
         if (RadioRecorder.running.isEmpty()) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
         return START_NOT_STICKY
     }
 
-    companion object { const val CHANNEL = "aufnahmen" }
+    /** Should Android still set a time limit: end the recordings properly instead of being ended under them. */
+    override fun onTimeout(startId: Int, fgsType: Int) { RadioRecorder.running.keys.toList().forEach(RadioRecorder::stop); stopSelf() }
+
+    companion object { const val CHANNEL = "aufnahmen"; const val STOP = "beenden" }
 }

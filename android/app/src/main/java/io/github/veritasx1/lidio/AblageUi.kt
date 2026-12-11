@@ -83,7 +83,7 @@ fun StoragePlaceRow() {
                     val (moved, stayed) = withContext(Dispatchers.IO) { Ablage.move(context, from, dest) { i, all -> moving = i to all } }
                     Ablage.choose(context, to.takeIf { it != Uri.EMPTY })
                     moving = null
-                    told = tr("{n} Dateien verschoben", "n" to moved) to
+                    told = (if (moved == 1) tr("1 Datei verschoben") else tr("{n} Dateien verschoben", "n" to moved)) to
                         (if (stayed > 0) tr("{n} Dateien ließen sich nicht verschieben und liegen weiter in „{von}“.", "n" to stayed, "von" to from.label)
                          else tr("Alles liegt jetzt in „{nach}“.", "nach" to dest.label))
                 }

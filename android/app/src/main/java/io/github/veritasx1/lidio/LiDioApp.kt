@@ -17,7 +17,8 @@ class LiDioApp : Application() {
         val app = this
         if (android.os.Build.FINGERPRINT != "robolectric") Thread({
             val n = runCatching { Ablage.moveOld(app) }.getOrDefault(0)
-            if (n > 0) Ablage.tell(app, io.github.veritasx1.lidio.i18n.tr("{n} Dateien nach {ort} verschoben", "n" to n, "ort" to Ablage.current(app).label),
+            if (n > 0) Ablage.tell(app, (if (n == 1) io.github.veritasx1.lidio.i18n.tr("1 Datei nach {ort} verschoben", "ort" to Ablage.current(app).label)
+                else io.github.veritasx1.lidio.i18n.tr("{n} Dateien nach {ort} verschoben", "n" to n, "ort" to Ablage.current(app).label)),
                 io.github.veritasx1.lidio.i18n.tr("Aufnahmen und Mitschnitte liegen jetzt in {ort} – auch für andere Apps sichtbar.", "ort" to Ablage.current(app).label))
         }, "Aufnahmen umziehen").start()
     }
