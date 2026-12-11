@@ -284,11 +284,12 @@ fun OfflineSettings(state: AppState) {
     var radioMobile by remember { mutableStateOf(Wishes.mobileAllowed(context)) }
     Label(tr("RADIO"), 13f, color = ink.secondary, modifier = Modifier.padding(start = 32.dp, bottom = 6.dp))
     Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(10.dp)).background(ink.card)) {
+        StoragePlaceRow()   // card de5c53aa
         ListRow(tr("Mitschnitte auch über Mobilfunk"), height = 48.dp, separator = false,
             trailing = { IosSwitch(radioMobile, tr("Mitschnitte auch über Mobilfunk")) { radioMobile = it; Wishes.allowMobile(context, it) } })
     }
-    Label(tr("Gilt für Abhören (Wunschliste) und Genre-Mitschnitt – etwa 1 MB pro Minute je Sender. Einzelne und geplante Aufnahmen laufen immer über jedes Netz."),
-        13f, color = ink.secondary, lines = 4, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 20.dp))
+    Label(tr("Aufnahmen, Mitschnitte und Wunschliste liegen in den Ordnern Aufnahmen, Mitschnitte und Wunschliste – auch für andere Apps sichtbar. Mobilfunk gilt für Abhören (Wunschliste) und Genre-Mitschnitt, etwa 1 MB pro Minute je Sender; einzelne und geplante Aufnahmen laufen immer über jedes Netz."),
+        13f, color = ink.secondary, lines = 6, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 20.dp))
 }
 
 /** Michelle 11.11. (card 0020b3ff): the decimal mark of the app's language – „1,7 GB“ in German, „1.7 GB“ in English. */

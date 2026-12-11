@@ -86,7 +86,7 @@ object GenreCapture {
         return runCatching { Radio.stations(context, StationQuery.Genre(g, 100, country)) }.getOrNull() ?: emptyList()
     }
 
-    private fun freeMb(context: Context) = (RadioRecorder.snippetsFolder(context).apply { mkdirs() }.usableSpace) / 1_000_000
+    private fun freeMb(context: Context) = (RadioRecorder.folder(context).apply { mkdirs() }.usableSpace) / 1_000_000
 
     /** What stands in the way of a start now, or null. */
     fun obstacle(context: Context, genres: List<String>, wifiOnly: Boolean): String? = when {

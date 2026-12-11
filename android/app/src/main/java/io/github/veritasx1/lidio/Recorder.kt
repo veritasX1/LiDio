@@ -43,7 +43,10 @@ class Recording(val stationId: String, val station: String, val url: String, var
                 /** Card b11efaae: the genre the songs are filed under (Radio-Mitschnitte/<Genre>/<Interpret>/) and tagged with. */
                 val genre: String? = null) {
     /** The songs saved (split). */
-    val snippets = mutableListOf<File>()
+    val snippets = mutableListOf<Stored>()
+    /** Card de5c53aa: where the finished file goes (null: it stays beside [file] – tests), and its folder there (the show). */
+    @Volatile var store: Ablage? = null
+    var folder: String = ""
     val started = System.currentTimeMillis()
     val titles = mutableListOf<Pair<Int, String>>()
     val gaps = mutableListOf<Pair<Int, Double>>()
@@ -64,7 +67,8 @@ class Recording(val stationId: String, val station: String, val url: String, var
 /** Card ab24312a (R3): cuts the stream at the station's title changes into one file per song, in the collection
  *  „Radio-Mitschnitte“. Left out (Claude 10.12.): the first piece (the song had begun), the last (stopped in it), anything under
  *  [min] seconds (jingles, adverts), pieces without a real title (talk, adverts – Radio.songOf) and songs already there. */
-class Splitter(private val rec: Recording, private val kind: String, private val root: File, private val clock: () -> Long = System::currentTimeMillis) {
+class Splitter(private val rec: Recording, private val kind: String, private val store: Ablage, private val clock: () -> Long = System::currentTimeMillis) {
+    constructor(rec: Recording, kind: String, root: File, clock: () -> Long = System::currentTimeMillis) : this(rec, kind, FileAblage(root, "Test"), clock)
     private class Piece(val out: FileOutputStream, val file: File, var song: String?, val began: Long, val whole: Boolean) {
         var bytes = 0L
         /** Where a title that is no song (the station's name, an advert) came in the middle – the song may have ended there. */
@@ -79,7 +83,7 @@ class Splitter(private val rec: Recording, private val kind: String, private val
     private var named = false
     private var piece: Piece? = null
     private var n = 0
-    val saved = mutableListOf<File>()
+    val saved = mutableListOf<Stored>()
 
     private fun open(song: String?, whole: Boolean) {
         n++
@@ -128,16 +132,26 @@ class Splitter(private val rec: Recording, private val kind: String, private val
         val (artist, title) = RadioRecorder.splitSong(p.song ?: "")
         val keep = (complete || ended) && p.whole && isSong(p.song) && (if (ended) p.markAt else clock()) - p.began >= min * 1000L &&
             rec.want?.invoke(artist, title) != false &&
-            RadioRecorder.songKey(artist, title) !in RadioRecorder.knownSongs(root)
+            !RadioRecorder.isKnown(store, artist, title)
         if (!keep) { p.file.delete(); return }
-        val dir = File(rec.genre?.let { File(root, RadioRecorder.clean(it)) } ?: root, RadioRecorder.clean(artist.ifEmpty { "Unbekannt" })).apply { mkdirs() }
-        val dest = File(dir, RadioRecorder.clean((if (artist.isNotEmpty()) "$artist - " else "") + title, 150) + ".$kind")
-        FileOutputStream(dest).use { o ->
-            if (kind == "mp3" || kind == "aac") o.write(RadioRecorder.id3(artist, title, "Radio-Mitschnitte",
-                rec.station + " · " + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date()), rec.genre ?: "Radio"))
-            p.file.inputStream().use { it.copyTo(o) }
+        // Card de5c53aa (Olaf 11.12.): Mitschnitte/[<Genre>/]<Interpret>/, the wish list's catches in Wunschliste/<Interpret>/.
+        val who = RadioRecorder.clean(artist.ifEmpty { "Unbekannt" })
+        val folders = if (rec.genre != null) listOf(Ablage.CAPTURES, RadioRecorder.clean(rec.genre), who)
+            else if (rec.want != null) listOf(Ablage.WISHES, who) else listOf(Ablage.CAPTURES, who)
+        val dest = try {
+            store.put(folders, RadioRecorder.clean((if (artist.isNotEmpty()) "$artist - " else "") + title, 150) + ".$kind") { o ->
+                if (kind == "mp3" || kind == "aac") o.write(RadioRecorder.id3(artist, title, "Radio-Mitschnitte",
+                    rec.station + " · " + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date()), rec.genre ?: "Radio"))
+                p.file.inputStream().use { it.copyTo(o) }
+            }
+        } catch (e: IOException) {
+            // the place is gone (a card taken out): keep the song beside the recording – it is listed and moves later
+            val keepIt = File(p.file.parentFile, RadioRecorder.clean("$artist - $title", 150) + ".$kind")
+            if (!p.file.renameTo(keepIt)) p.file.delete()
+            return
         }
         p.file.delete()
+        RadioRecorder.known(store) += RadioRecorder.songKey(artist, title)
         saved += dest
         rec.onSong?.let { runCatching { it(artist, title) } }
     }
@@ -152,13 +166,13 @@ class Splitter(private val rec: Recording, private val kind: String, private val
 }
 
 /** A recording that lies on the phone: the file, the station (its folder), the titles noted. */
-data class RecordedFile(val file: File, val station: String, val titles: List<Pair<Int, String>>) {
+data class RecordedFile(val file: Stored, val station: String, val titles: List<Pair<Int, String>>) {
     fun track(): Track = if (!Regex("^\\d{4}-\\d{2}-\\d{2}").containsMatchIn(file.name)) RadioRecorder.splitSong(file.nameWithoutExtension).let { (a, t) ->
         // Card ab24312a: a song of „Radio-Mitschnitte“ – its own artist and title.
-        Track(RadioRecorder.PREFIX + file.absolutePath, t, a.ifEmpty { station }, tr("Radio-Mitschnitte"), path = android.net.Uri.fromFile(file).toString(),
+        Track(RadioRecorder.PREFIX + file.path, t, a.ifEmpty { station }, tr("Radio-Mitschnitte"), path = file.path,
             size = file.length(), suffix = file.extension) }
-    else Track(RadioRecorder.PREFIX + file.absolutePath, file.nameWithoutExtension.substringBefore(" - "), station,
-        tr("Radio-Aufnahmen"), path = android.net.Uri.fromFile(file).toString(), size = file.length(), suffix = file.extension)
+    else Track(RadioRecorder.PREFIX + file.path, file.nameWithoutExtension.substringBefore(" - "), station,
+        tr("Radio-Aufnahmen"), path = file.path, size = file.length(), suffix = file.extension)
 }
 
 object RadioRecorder {
@@ -180,8 +194,10 @@ object RadioRecorder {
         }
     }
 
-    fun folder(context: Context): File =
-        File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir, "Radio-Aufnahmen")
+    /** Card de5c53aa: a running recording lies in the app's own buffer; finished, it goes to [Ablage.current]. */
+    fun folder(context: Context): File = File(context.getExternalFilesDir(null) ?: context.filesDir, "Radio-Puffer")
+    /** The titles a recording noted – kept in the app (a .json does not belong among the songs of Music/LiDio). */
+    fun titlesFile(context: Context, show: String, base: String): File = File(File(File(context.filesDir, "Radio-Titel"), show), "$base.titel.json")
 
     fun clean(text: String, n: Int = 80): String =
         text.replace(Regex("""[\\/:*?"<>|\u0000-\u001f]+"""), " ").replace(Regex("\\s+"), " ").trim(' ', '.').take(n).trim().ifEmpty { "Radio" }
@@ -222,7 +238,6 @@ object RadioRecorder {
 
     fun isRecording(stationId: String) = running.containsKey(stationId)
 
-    fun snippetsFolder(context: Context): File = File(folder(context).parentFile, "Radio-Mitschnitte")
 
     /** „Interpret - Titel“ → (Interpret, Titel); without a dash the whole is the title. */
     fun splitSong(song: String): Pair<String, String> {
@@ -236,10 +251,20 @@ object RadioRecorder {
     }
 
     /** Every song in the collection – also in the genre folders (card b11efaae): no doubles across all stations and genres. */
+    private val knownCache = HashMap<String, MutableSet<String>>()
+    /** The songs already in Mitschnitte/ and Wunschliste/ of [store] – read once, then kept up to date. */
+    fun known(store: Ablage): MutableSet<String> = synchronized(knownCache) {
+        knownCache.getOrPut(store.id) { java.util.Collections.synchronizedSet(HashSet(
+            (store.list(Ablage.CAPTURES) + store.list(Ablage.WISHES)).map { splitSong(it.nameWithoutExtension).let { (a, t) -> songKey(a, t) } })) }
+    }
+    fun isKnown(store: Ablage, artist: String, title: String) = songKey(artist, title) in known(store)
+    /** The place changed or files moved: read again. */
+    fun forget() = synchronized(knownCache) { knownCache.clear() }
+
     fun knownSongs(root: File): Set<String> = songFiles(root).map { splitSong(it.nameWithoutExtension).let { (a, t) -> songKey(a, t) } }.toSet()
 
     /** The songs under <root>/<Interpret>/ and <root>/<Genre>/<Interpret>/. */
-    fun songFiles(root: File): List<File> = root.walkTopDown().maxDepth(3)
+    fun songFiles(root: File): List<File> = root.walkTopDown().maxDepth(4)
         .filter { it.isFile && it.extension != "part" && it.parentFile != root }.toList()
 
     /** An ID3v2.3 tag (UTF-16 text) – before MP3 or AAC (ADTS) frames players read it like the file's own tags. */
@@ -255,10 +280,15 @@ object RadioRecorder {
     }
 
     /** The collection „Radio-Mitschnitte“ on the phone, newest first. */
-    fun snippets(context: Context): List<File> = songFiles(snippetsFolder(context)).sortedByDescending { it.lastModified() }
+    fun snippets(context: Context): List<Stored> = Ablage.current(context).let { it.list(Ablage.CAPTURES) + it.list(Ablage.WISHES) }
+        .sortedByDescending { it.lastModified() }
 
     /** Card b11efaae: the genre a song was filed under – null for one beside the genres (<root>/<Interpret>/). */
-    fun genreOf(context: Context, f: File): String? = f.parentFile?.parentFile?.takeIf { it != snippetsFolder(context) }?.name
+    fun genreOf(f: Stored): String? = when {
+        f.folders.firstOrNull() == Ablage.WISHES -> tr("Wunschliste")
+        f.folders.size >= 3 -> f.folders[1]
+        else -> null
+    }
 
     /** Starts recording the station (in the foreground service, so it goes on with the app closed). */
     fun start(context: Context, s: Station, show: String = s.name, endsAt: Long = 0L, keep: Int = 0, split: Boolean = false, key: String = s.id,
@@ -270,10 +300,14 @@ object RadioRecorder {
         var file = File(dir, "$name.part"); var n = 2
         while (file.exists()) { file = File(dir, "$name ($n).part"); n++ }
         val rec = Recording(s.id, s.name, s.url, file, endsAt, split, key, want, onSong, genre)
-        if (split) snippetRoot = snippetsFolder(app)
+        val store = Ablage.current(app)
+        rec.store = store; rec.folder = clean(show)
         // Card 37c2cccc: „behalten: letzte N“ – the oldest of this show go when the new one begins.
-        if (keep > 0) (dir.listFiles() ?: emptyArray()).filter { it.isFile && it.extension !in setOf("part", "json") }
-            .sortedByDescending { it.lastModified() }.drop(keep - 1).forEach { f -> f.delete(); File(dir, f.nameWithoutExtension + ".titel.json").delete() }
+        if (keep > 0) Thread {
+            runCatching { store.list(Ablage.RECORDINGS).filter { it.folders.getOrNull(1) == rec.folder }.sortedByDescending { it.lastModified() }
+                .drop(keep - 1).forEach { f -> store.delete(f); titlesFile(app, rec.folder, f.nameWithoutExtension).delete() } }
+            revision.intValue++
+        }.start()
         running[key] = rec
         runCatching {
             val i = Intent(app, RecordService::class.java)
@@ -307,8 +341,6 @@ object RadioRecorder {
     }
     private const val FAILED = "aufnahme-fehler"
 
-    /** Where songs cut one by one go (set at start; tests set it themselves). */
-    @Volatile internal var snippetRoot: File? = null
 
     internal fun run(context: Context?, rec: Recording, codec: String, hls: Boolean) {
         var splitter: Splitter? = null
@@ -331,7 +363,7 @@ object RadioRecorder {
                             if (kind == null) kind = kindOf(c.contentType, rec.url, codec)
                             val o = out ?: FileOutputStream(rec.file, true).also { out = it }
                             if (lost != 0L) { rec.gaps += ((lost - rec.started) / 1000).toInt() to (System.currentTimeMillis() - lost) / 1000.0; lost = 0L; splitter?.finish(false) }
-                            if (rec.split && splitter == null) splitter = Splitter(rec, kind!!, snippetRoot ?: File(rec.file.parentFile.parentFile.parentFile, "Radio-Mitschnitte"))
+                            if (rec.split && splitter == null) splitter = Splitter(rec, kind!!, rec.store ?: FileAblage(File(rec.file.parentFile, "LiDio"), "Test"))
                             val sp = splitter
                             val write = { b: ByteArray, n: Int -> if (sp != null) sp.write(b, n) else o.write(b, 0, n); rec.size += n }
                             val metaint = c.getHeaderField("icy-metaint")?.toIntOrNull() ?: 0
@@ -359,6 +391,7 @@ object RadioRecorder {
                 while (final.exists()) { final = File(rec.file.parentFile, "${rec.file.nameWithoutExtension} ($n).$k"); n++ }
                 if (rec.file.renameTo(final)) rec.file = final
                 rec.saveTitles()
+                rec.store?.let { store -> context?.let { publish(it, rec, store) } }
             } else {
                 // Michelle 11.12.: a cut-up recording leaves nothing in „Radio-Aufnahmen“ – no lone .titel.json, no empty folder.
                 rec.file.delete(); rec.sidecar().delete()
@@ -370,6 +403,24 @@ object RadioRecorder {
             if (failed != null) context?.let { runCatching { tellFailure(it, failed.first, failed.second) } }
             revision.intValue++
             if (running.isEmpty()) context?.let { runCatching { it.stopService(Intent(it, RecordService::class.java)) } }
+        }
+    }
+
+    /** Card de5c53aa: the finished recording goes from the buffer to Aufnahmen/<Sendung>/ – to the standard place when the
+     *  chosen one is gone; when that fails too it stays in the buffer (listed, moved at the next start). Never thrown away. */
+    private fun publish(context: Context, rec: Recording, store: Ablage) {
+        val staged = rec.file
+        for (to in listOf(store, Ablage.standard(context)).distinctBy { it.id }) {
+            val done = runCatching {
+                to.put(listOf(Ablage.RECORDINGS, rec.folder), staged.name, staged.length()) { o -> staged.inputStream().use { it.copyTo(o) } }
+            }.getOrNull() ?: continue
+            if (done.size >= 0 && done.size != staged.length()) { runCatching { to.delete(done) }; continue }
+            val titles = titlesFile(context, rec.folder, done.nameWithoutExtension)
+            titles.parentFile?.mkdirs()
+            rec.sidecar().takeIf { it.isFile }?.let { runCatching { it.copyTo(titles, true) }; it.delete() }
+            staged.delete()
+            staged.parentFile?.takeIf { (it.list() ?: arrayOf("x")).isEmpty() }?.delete()
+            return
         }
     }
 
@@ -392,29 +443,40 @@ object RadioRecorder {
         }
     }
 
-    /** What lies in the recordings folder, newest first. */
+    /** What lies in Aufnahmen/ of the place, newest first – and a finished one that could not leave the buffer. */
     fun recordings(context: Context): List<RecordedFile> {
-        val root = folder(context)
-        return (root.listFiles() ?: return emptyList()).filter { it.isDirectory }.onEach { dir ->
+        val store = Ablage.current(context)
+        fun titles(f: File) = runCatching {
+            val a = JSONObject(f.readText()).getJSONArray("titel")
+            (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getInt("s") to o.getString("t") } }
+        }.getOrDefault(emptyList())
+        val placed = runCatching { store.list(Ablage.RECORDINGS) }.getOrDefault(emptyList()).map { f ->
+            val show = f.folders.getOrNull(1) ?: ""
+            RecordedFile(f, show, titles(titlesFile(context, show, f.nameWithoutExtension)))
+        }
+        val buffer = folder(context)
+        val left = (buffer.listFiles() ?: emptyArray()).filter { it.isDirectory }.onEach { dir ->
             // Michelle 11.12.: older cut-up recordings left a lone .titel.json behind – tidy it (never while one is running there).
             val files = dir.listFiles() ?: emptyArray()
             if (files.none { it.extension != "json" }) { files.forEach { it.delete() }; dir.delete() }
         }.filter { it.exists() }.flatMap { dir ->
             (dir.listFiles() ?: emptyArray()).filter { it.isFile && it.extension != "part" && it.extension != "json" }.map { f ->
-                val titles = runCatching {
-                    val a = JSONObject(File(dir, f.nameWithoutExtension + ".titel.json").readText()).getJSONArray("titel")
-                    (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getInt("s") to o.getString("t") } }
-                }.getOrDefault(emptyList())
-                RecordedFile(f, dir.name, titles)
+                RecordedFile(Stored(android.net.Uri.fromFile(f), f.name, listOf(Ablage.RECORDINGS, dir.name), f.length(), f.lastModified(), file = f),
+                    dir.name, titles(File(dir, f.nameWithoutExtension + ".titel.json")))
             }
-        }.sortedByDescending { it.file.lastModified() }
+        }
+        return (placed + left).sortedByDescending { it.file.lastModified() }
     }
 
-    fun delete(r: RecordedFile) {
-        r.file.delete(); File(r.file.parentFile, r.file.nameWithoutExtension + ".titel.json").delete()
-        // an artist's folder left empty, then a genre's (card b11efaae)
-        var d = r.file.parentFile
-        while (d != null && d.name != "Radio-Mitschnitte" && d.list()?.isEmpty() == true) { d.delete(); d = d.parentFile }
+    fun delete(context: Context, r: RecordedFile) {
+        val f = r.file
+        if (f.file != null && f.file.absolutePath.startsWith(folder(context).absolutePath)) {
+            f.file.delete(); File(f.file.parentFile, f.nameWithoutExtension + ".titel.json").delete()
+        } else {
+            Ablage.current(context).delete(f)
+            if (f.folders.firstOrNull() == Ablage.RECORDINGS) titlesFile(context, f.folders.getOrNull(1) ?: "", f.nameWithoutExtension).delete()
+        }
+        forget()
         revision.intValue++
     }
 }

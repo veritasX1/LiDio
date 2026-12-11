@@ -74,7 +74,7 @@ fun RadioRecordingsScreen(state: AppState) {
                 var asking by remember { mutableStateOf(false) }
                 if (asking) MenuSheet(f.station, f.file.nameWithoutExtension, { asking = false }) {
                     MenuRow(tr("Abspielen"), Symbol.Play) { asking = false; state.playback.playRecordings(recorded, recorded.indexOf(f)) }
-                    MenuRow(tr("Löschen"), Symbol.Trash, last = true, color = Red) { asking = false; RadioRecorder.delete(f) }
+                    MenuRow(tr("Löschen"), Symbol.Trash, last = true, color = Red) { asking = false; RadioRecorder.delete(context, f) }
                 }
                 ListRow(f.station, listOfNotNull(f.file.nameWithoutExtension.substringBefore(" - "), "%.0f MB".format(f.file.length() / 1e6),
                     f.titles.size.takeIf { it > 0 }?.let { tr("{n} Titel", "n" to it) }).joinToString(" · "),
@@ -96,13 +96,13 @@ fun RadioSnippetsScreen(state: AppState) {
     val recRevision = RadioRecorder.revision.intValue
     val context = LocalContext.current
     val snippets = remember(recRevision) { RadioRecorder.snippets(context) }
-    val shown = remember(snippets) { snippets.map { f -> RecordedFile(f, RadioRecorder.splitSong(f.nameWithoutExtension).first.ifEmpty { f.parentFile?.name ?: "" }, emptyList()) } }
+    val shown = remember(snippets) { snippets.map { f -> RecordedFile(f, RadioRecorder.splitSong(f.nameWithoutExtension).first.ifEmpty { f.folders.lastOrNull() ?: "" }, emptyList()) } }
     Column(Modifier.fillMaxSize()) {
         NavBar(state)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
             largeTitle(tr("Radio-Mitschnitte"), topInset = false)
             // Card b11efaae: grouped by genre with a count – songs beside the genres (single captures, wishes) first.
-            val groups = shown.groupBy { RadioRecorder.genreOf(context, it.file) ?: "" }.toSortedMap()
+            val groups = shown.groupBy { RadioRecorder.genreOf(it.file) ?: "" }.toSortedMap()
             groups.forEach { (g, list) ->
             if (groups.size > 1 || g.isNotEmpty()) item(key = "g$g") { SectionHeader(g.ifEmpty { tr("Ohne Genre") }, "${list.size}") {} }
             items(list, key = { "m" + it.file.path }) { f ->
@@ -110,7 +110,7 @@ fun RadioSnippetsScreen(state: AppState) {
                 var asking by remember { mutableStateOf(false) }
                 if (asking) MenuSheet(title, artist.ifEmpty { null }, { asking = false }) {
                     MenuRow(tr("Abspielen"), Symbol.Play) { asking = false; state.playback.playRecordings(shown, shown.indexOf(f)) }
-                    MenuRow(tr("Löschen"), Symbol.Trash, last = true, color = Red) { asking = false; RadioRecorder.delete(f) }
+                    MenuRow(tr("Löschen"), Symbol.Trash, last = true, color = Red) { asking = false; RadioRecorder.delete(context, f) }
                 }
                 ListRow(title, artist.ifEmpty { null }, onClick = { state.playback.playRecordings(shown, shown.indexOf(f)) }, onLongClick = { asking = true }, height = 56.dp,
                     leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Note, Ink.tint, 22.dp) } })

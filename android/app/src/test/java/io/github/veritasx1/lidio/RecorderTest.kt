@@ -95,8 +95,9 @@ class SplitterTest {
             if (run == 0) {
                 // Michelle 10.12.: A is the first title after connecting – it was already running, so it is no whole song.
                 assertEquals(listOf("Band B - Zwei.mp3"), sp.saved.map { it.name })
-                val b = sp.saved.first().readBytes()
-                assertTrue(String(b, 0, 3) == "ID3"); assertEquals("Band B", sp.saved.first().parentFile!!.name)
+                val b = sp.saved.first().file!!.readBytes()
+                assertTrue(String(b, 0, 3) == "ID3"); assertEquals("Band B", sp.saved.first().file!!.parentFile!!.name)
+                assertEquals(listOf("Mitschnitte", "Band B"), sp.saved.first().folders)
             } else assertTrue(sp.saved.isEmpty())              // not twice
         }
         assertTrue(dir.walk().none { it.extension == "part" })
@@ -174,6 +175,7 @@ class WishesTest {
         listOf("Band A - Eins", "Band C - Drei", "Band B - Zwei", "Band A - Vier", "Band C - Fünf").forEach { t -> sp.title(t); sp.write(a, 10); now += 90_000 }
         sp.finish(false)
         assertEquals(listOf("Band B - Zwei.mp3"), sp.saved.map { it.name })
+        assertEquals(listOf("Wunschliste", "Band B"), sp.saved.single().folders)      // card de5c53aa
         assertEquals(listOf("Band B – Zwei"), heard)
     }
 }
@@ -208,8 +210,9 @@ class GenreCaptureTest {
         listOf("Band A - Eins", "Band B - Zwei", "Band C - Drei").forEach { t -> sp.title(t); sp.write(a, 10); now += 90_000 }
         sp.finish(false)
         val f = sp.saved.single()
-        assertEquals(File(root, "Rock/Band B/Band B - Zwei.mp3"), f)
-        val bytes = String(f.readBytes(), Charsets.ISO_8859_1)          // byte for byte
+        assertEquals(File(root, "Mitschnitte/Rock/Band B/Band B - Zwei.mp3"), f.file)
+        assertEquals("Rock", RadioRecorder.genreOf(f))
+        val bytes = String(f.file!!.readBytes(), Charsets.ISO_8859_1)          // byte for byte
         assertTrue(bytes.contains("TCON") && bytes.contains(String("Rock".toByteArray(Charsets.UTF_16LE), Charsets.ISO_8859_1)))
         // the same song from another genre's station is a double
         val rec2 = Recording("t", "Zweite", "http://y", File(dir, "h.part"), split = true, genre = "80er")
@@ -218,5 +221,41 @@ class GenreCaptureTest {
         sp2.finish(false)
         assertTrue(sp2.saved.isEmpty())
         assertEquals(1, RadioRecorder.songFiles(root).size)
+    }
+}
+
+/** Card de5c53aa (Olaf 11.12.): the old files inside the app move to the new place by themselves – titles along, nothing twice. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class AblageTest {
+    @Test fun oldFilesMoveAndNothingTwice() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val old = Ablage.oldFolder(context)
+        val show = File(old, "Radio-Aufnahmen/Nachtclub").apply { mkdirs() }
+        File(show, "2026-12-10 20.00 - Nachtclub.mp3").writeBytes(ByteArray(300))
+        File(show, "2026-12-10 20.00 - Nachtclub.titel.json").writeText("{\"titel\":[]}")
+        File(old, "Radio-Mitschnitte/Rock/Band A").apply { mkdirs() }.let { File(it, "Band A - Eins.mp3").writeBytes(ByteArray(100)) }
+        File(old, "Radio-Mitschnitte/Band B").apply { mkdirs() }.let { File(it, "Band B - Zwei.mp3").writeBytes(ByteArray(50)) }
+        File(old, "Radio-Aufnahmen/1LIVE").apply { mkdirs() }.let { File(it, "x.titel.json").writeText("{}") }
+        val root = Files.createTempDirectory("lidio-ablage").toFile()
+        val to = FileAblage(root, "Music/LiDio")
+        assertEquals(3, Ablage.moveOld(context, to))
+        assertTrue(File(root, "Aufnahmen/Nachtclub/2026-12-10 20.00 - Nachtclub.mp3").isFile)
+        assertTrue(File(root, "Mitschnitte/Rock/Band A/Band A - Eins.mp3").isFile)
+        assertTrue(File(root, "Mitschnitte/Band B/Band B - Zwei.mp3").isFile)
+        assertTrue(RadioRecorder.titlesFile(context, "Nachtclub", "2026-12-10 20.00 - Nachtclub").isFile)
+        assertTrue(!File(old, "Radio-Aufnahmen").exists() && !File(old, "Radio-Mitschnitte").exists())
+        assertEquals(0, Ablage.moveOld(context, to))
+        // a change of place: a file of the same name and size there already is not doubled; the old place is left empty
+        val other = FileAblage(Files.createTempDirectory("lidio-ablage2").toFile(), "Anderswo")
+        other.put(listOf("Mitschnitte", "Band B"), "Band B - Zwei.mp3", 50) { it.write(ByteArray(50)) }
+        assertEquals(3 to 0, Ablage.move(context, to, other))
+        assertEquals(1, other.list("Mitschnitte").count { it.name.startsWith("Band B") })
+        assertEquals(0, Ablage.TOPS.sumOf { to.list(it).size })
+        assertEquals(3, Ablage.TOPS.sumOf { other.list(it).size })
+        // a new name when one of another size is there
+        val s = other.put(listOf("Mitschnitte", "Band B"), "Band B - Zwei.mp3", 70, same = true) { it.write(ByteArray(70)) }
+        assertEquals("Band B - Zwei (2).mp3", s.name)
+        assertTrue(other.delete(s))
     }
 }
