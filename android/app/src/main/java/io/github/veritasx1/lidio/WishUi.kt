@@ -57,7 +57,8 @@ fun WishSheet(state: AppState, onClose: () -> Unit) {
     var wifiOnly by remember { mutableStateOf(true) }
     var problem by remember { mutableStateOf<String?>(null) }
     fun addTyped() { Wishes.parse(text)?.let { Wishes.add(context, it); text = "" } }
-    MenuSheet(tr("Wunschliste"), tr("Nur diese Lieder werden mitgeschnitten"), onClose) {
+    // Olaf 11.12.: „Fertig“ on top (the list saves as it goes, so no „Abbrechen“).
+    MenuSheet(tr("Wunschliste"), tr("Nur diese Lieder werden mitgeschnitten"), onClose, done = onClose, cancel = false) {
         Caption(tr("Wünsche"))
         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Ink.grouped).padding(10.dp)) {
             Box(Modifier.fillMaxWidth()) {
@@ -101,7 +102,14 @@ fun WishSheet(state: AppState, onClose: () -> Unit) {
             ListRow(tr("Nur im WLAN"), tr("Ein Sender braucht etwa 1 MB pro Minute"), trailing = { IosSwitch(wifiOnly, tr("Nur im WLAN")) { wifiOnly = it } })
             problem?.let { Label(it, 15f, color = Red, lines = 3, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
             MenuRow(tr("Abhören starten"), Symbol.Radio, last = true, color = Ink.tint) {
-                problem = Wishes.listen(context, favorites.filter { it.id in chosen }, hours * 60, wifiOnly)
+                val picked = favorites.filter { it.id in chosen }
+                problem = Wishes.listen(context, picked, hours * 60, wifiOnly)
+                // Michelle 10.12.: an answer at once – the sheet closes and says what runs now.
+                if (problem == null) {
+                    val until = java.time.LocalTime.now().plusHours(hours.toLong())
+                    state.notice = tr("Hört {n} Sender ab, bis {zeit}", "n" to picked.size.coerceAtMost(Wishes.MAX_STATIONS), "zeit" to "%02d:%02d".format(until.hour, until.minute))
+                    onClose()
+                }
             }
         }
     }

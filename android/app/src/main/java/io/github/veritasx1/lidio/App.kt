@@ -98,6 +98,10 @@ sealed interface Route {
     data class RadioList(val title: String, val query: StationQuery) : Route
     /** Card af556d77: genres, countries, languages or regions to choose from. */
     data class RadioFacets(val kind: Radio.FacetKind) : Route
+    /** Olaf 11.12.: the recordings, the songs and the plans as pages under „Stöbern“. */
+    data object RadioRecordings : Route
+    data object RadioSnippets : Route
+    data object RadioPlanList : Route
 }
 
 enum class Tab(val symbol: Symbol, val root: Route?) {
@@ -610,6 +614,9 @@ private fun Screen(state: AppState, server: MusicServer, route: Route?) {
         Route.Library -> LibraryScreen(state, server)
         is Route.RadioList -> RadioListScreen(state, route)
         is Route.RadioFacets -> RadioFacetsScreen(state, route)
+        Route.RadioRecordings -> RadioRecordingsScreen(state)
+        Route.RadioSnippets -> RadioSnippetsScreen(state)
+        Route.RadioPlanList -> RadioPlanListScreen(state)
         Route.New -> NewScreen(state, server)
         Route.Artists -> ArtistsScreen(state, server)
         Route.Albums -> AlbumsScreen(state, server)

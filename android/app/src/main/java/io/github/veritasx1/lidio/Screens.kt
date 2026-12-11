@@ -141,6 +141,9 @@ fun titleOf(route: Route): String = when (route) {
     is Route.AuthorBooksPage -> route.name
     is Route.RadioList -> route.title
     is Route.RadioFacets -> RadioFacetTitle(route.kind)
+    Route.RadioRecordings -> tr("Aufnahmen")
+    Route.RadioSnippets -> tr("Radio-Mitschnitte")
+    Route.RadioPlanList -> tr("Geplante Aufnahmen")
 }
 
 fun LazyListScope.largeTitle(text: String, trailing: (@Composable () -> Unit)? = null, topInset: Boolean = true) {

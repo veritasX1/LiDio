@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -100,28 +101,37 @@ val ShadowRoom = 40.dp
  *  with [changed] a tap beside it asks first. */
 @Composable
 fun MenuSheet(title: String, subtitle: String?, onClose: () -> Unit, done: (() -> Unit)? = null, changed: Boolean = false,
+              /** Olaf 11.12.: the word of the right button – „Sichern“ for a form; [cancel] false shows only it (a sheet that
+               *  saves as it goes, like the wish list). */
+              doneLabel: String? = null, doneEnabled: Boolean = true, cancel: Boolean = true,
               content: @Composable () -> Unit) =
-    androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides LocalBasePalette.current) { MenuSheetIn(title, subtitle, onClose, done, changed, content) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides LocalBasePalette.current) {
+        MenuSheetIn(title, subtitle, onClose, done, changed, doneLabel ?: tr("Fertig"), doneEnabled, cancel, content)
+    }
 
 @Composable
-private fun MenuSheetIn(title: String, subtitle: String?, onClose: () -> Unit, done: (() -> Unit)?, changed: Boolean, content: @Composable () -> Unit) {
+private fun MenuSheetIn(title: String, subtitle: String?, onClose: () -> Unit, done: (() -> Unit)?, changed: Boolean,
+                        doneLabel: String, doneEnabled: Boolean, cancel: Boolean, content: @Composable () -> Unit) {
     val ink = Ink
     var asking by remember { mutableStateOf(false) }
     if (asking) Ask(tr("Änderungen verwerfen?"), tr("Was du hier geändert hast, wird nicht gespeichert."), tr("Verwerfen"),
         onYes = { asking = false; onClose() }, onNo = { asking = false }, no = tr("Weiter bearbeiten"))
     androidx.compose.ui.window.Dialog(onDismissRequest = { if (done != null && changed) asking = true else onClose() }) {
-        Column(Modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(14.dp)).background(ink.elevated)) {
+        // Michelle 10.12.: a long sheet (an open wheel) must not reach the gesture bar – at most 85 % high, the rest scrolls.
+        val most = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.85f).dp
+        Column(Modifier.widthIn(max = 320.dp).heightIn(max = most).clip(RoundedCornerShape(14.dp)).background(ink.elevated)) {
             if (done != null) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Label(tr("Abbrechen"), 17f, 400, ink.tint, Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClose).padding(8.dp))
+                if (cancel) Label(tr("Abbrechen"), 17f, 400, ink.tint, Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClose).padding(8.dp))
                 Spacer(Modifier.weight(1f))
-                Label(tr("Fertig"), 17f, 600, ink.tint, Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = done).padding(8.dp))
+                Label(doneLabel, 17f, 600, if (doneEnabled) ink.tint else ink.tertiary,
+                    Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, enabled = doneEnabled, onClick = done).padding(8.dp))
             }
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = if (done != null) 0.dp else 16.dp, bottom = 16.dp)) {
                 Label(title, 15f, 600, lines = 2)
                 subtitle?.let { Label(it, 13f, color = ink.secondary) }
             }
             Box(Modifier.fillMaxWidth().height(0.5.dp).background(ink.separator))
-            content()
+            Column(Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState())) { content() }
         }
     }
 }

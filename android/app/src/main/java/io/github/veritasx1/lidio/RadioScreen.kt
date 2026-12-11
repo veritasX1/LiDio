@@ -63,16 +63,17 @@ fun RadioScreen(state: AppState) {
     val top = rememberStations(StationQuery.Country(home))
     var adding by remember { mutableStateOf(false) }
     if (adding) AddStationSheet(state) { adding = false }
+    var forgetting by remember { mutableStateOf(false) }
+    if (forgetting) Ask(tr("„Zuletzt gehört“ löschen?"), tr("Die Liste der zuletzt gehörten Sender wird geleert. „Meine Sender“ bleiben."), tr("Löschen"),
+        onYes = { forgetting = false; Radio.forgetRecent(context) }, onNo = { forgetting = false })
     val recRevision = RadioRecorder.revision.intValue
-    val recorded = remember(recRevision) { RadioRecorder.recordings(context).take(10) }
+    val recordedCount = remember(recRevision) { RadioRecorder.recordings(context).size }
     val running = RadioRecorder.running.values.toList()
     val plans = rememberPlans(state)
     val snippets = remember(recRevision) { RadioRecorder.snippets(context) }
     val wishes = remember(Wishes.revision.intValue) { Wishes.all(context) }
     var wishing by remember { mutableStateOf(false) }
     if (wishing) WishSheet(state) { wishing = false }
-    var planning by remember { mutableStateOf<Pair<Station, RadioPlan?>?>(null) }
-    planning?.let { (s, p) -> PlanSheet(state, s, p) { planning = null } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = chromePadding()) {
         largeTitle(tr("Radio"), trailing = {
             Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { adding = true }
@@ -81,71 +82,35 @@ fun RadioScreen(state: AppState) {
             }
         })
         item { Column { RadioSearchField(state) } }
+        // Olaf 11.12. (af556d77): running recordings as one compact row on top – the rest lives under „Stöbern“.
+        if (running.isNotEmpty()) item {
+            ListRow(tr("Nimmt auf: {sender}", "sender" to running.map { it.station }.distinct().joinToString(", ")),
+                if (running.size == 1) tr("1 Aufnahme läuft") else tr("{n} Aufnahmen laufen", "n" to running.size),
+                onClick = { state.open(Route.RadioRecordings) }, height = 56.dp, titleColor = Red,
+                leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(12.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0xFFFF3B30))) } },
+                trailing = { Chevron() })
+        }
         if (favorites.isNotEmpty()) {
             item { SectionHeader(tr("Meine Sender")) }
             item { StationTiles(state, favorites) }
         }
         if (recent.isNotEmpty()) {
-            item { SectionHeader(tr("Zuletzt gehört"), tr("Löschen")) { Radio.forgetRecent(context) } }
+            // Michelle 10.12.: a tap that slipped wiped Olaf's history – it asks first now.
+            item { SectionHeader(tr("Zuletzt gehört"), tr("Löschen")) { forgetting = true } }
             items(recent, key = { "z" + it.id }) { s -> StationRow(state, s, recent) }
-        }
-        // Card 37c2cccc: the recordings on the phone (running ones first) – a tap plays, a long press deletes.
-        if (recorded.isNotEmpty() || running.isNotEmpty()) {
-            item { SectionHeader(tr("Aufnahmen")) }
-            items(running, key = { "r" + it.key }) { r ->
-                val what = listOfNotNull(if (r.want != null) tr("Wunschliste") else if (r.split) tr("Titel einzeln") else null,
-                    if (r.endsAt > 0) tr("bis {zeit}", "zeit" to java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(r.endsAt))) else null)
-                ListRow(r.station, (listOf(tr("Nimmt auf")) + what).joinToString(" · "), leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(12.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0xFFFF3B30))) } },
-                    height = 60.dp, trailing = { Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { RadioRecorder.stop(r.key) }
-                        .semantics { contentDescription = tr("Aufnahme beenden") }, contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(14.dp).clip(RoundedCornerShape(3.dp)).background(Ink.label)) } })
-            }
-            items(recorded, key = { "f" + it.file.path }) { f ->
-                var asking by remember { mutableStateOf(false) }
-                if (asking) MenuSheet(f.station, f.file.nameWithoutExtension, { asking = false }) {
-                    MenuRow(tr("Abspielen"), Symbol.Play) { asking = false; state.playback.playRecordings(recorded, recorded.indexOf(f)) }
-                    MenuRow(tr("Löschen"), Symbol.Trash, last = true, color = Red) { asking = false; RadioRecorder.delete(f) }
-                }
-                ListRow(f.station, listOfNotNull(f.file.nameWithoutExtension.substringBefore(" - "), "%.0f MB".format(f.file.length() / 1e6),
-                    f.titles.size.takeIf { it > 0 }?.let { tr("{n} Titel", "n" to it) }).joinToString(" · "),
-                    onClick = { state.playback.playRecordings(recorded, recorded.indexOf(f)) }, onLongClick = { asking = true },
-                    leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Radio, Ink.tint, 24.dp) } }, height = 60.dp)
-            }
-        }
-        // Card ab24312a: the collection „Radio-Mitschnitte“ – the newest songs, a tap plays them.
-        if (snippets.isNotEmpty()) {
-            item { SectionHeader(tr("Radio-Mitschnitte"), tr("{n} Titel", "n" to snippets.size)) {} }
-            val shown = snippets.take(8).map { f -> RecordedFile(f, RadioRecorder.splitSong(f.nameWithoutExtension).first.ifEmpty { f.parentFile?.name ?: "" }, emptyList()) }
-            items(shown, key = { "m" + it.file.path }) { f ->
-                val (artist, title) = RadioRecorder.splitSong(f.file.nameWithoutExtension)
-                var asking by remember { mutableStateOf(false) }
-                if (asking) MenuSheet(title, artist.ifEmpty { null }, { asking = false }) {
-                    MenuRow(tr("Abspielen"), Symbol.Play) { asking = false; state.playback.playRecordings(shown, shown.indexOf(f)) }
-                    MenuRow(tr("Löschen"), Symbol.Trash, last = true, color = Red) { asking = false; RadioRecorder.delete(f) }
-                }
-                ListRow(title, artist.ifEmpty { null }, onClick = { state.playback.playRecordings(shown, shown.indexOf(f)) }, onLongClick = { asking = true }, height = 56.dp,
-                    leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Note, Ink.tint, 22.dp) } })
-            }
-        }
-        // Card 0ffe48fb: the wish list – how many wishes, and whether it is listening right now.
-        item {
-            val n = wishes.size; val on = running.count { it.key.startsWith(Wishes.PREFIX) }
-            ListRow(tr("Wunschliste"), when { on > 0 -> tr("Hört {n} Sender ab", "n" to on); n == 0 -> tr("Lieder wünschen und mitschneiden lassen")
-                n == 1 -> tr("1 Wunsch"); else -> tr("{n} Wünsche", "n" to n) }, onClick = { wishing = true }, height = 60.dp,
-                leading = { Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { SymbolIcon(Symbol.Star, Ink.tint, 22.dp) } },
-                trailing = { Chevron() })
-        }
-        // Card 37c2cccc: the plans – a tap changes one, a swipe deletes it, a long press pauses it.
-        if (plans.isNotEmpty()) {
-            item { SectionHeader(tr("Geplante Aufnahmen")) }
-            items(plans, key = { "p" + it.id + it.onServer }) { p -> PlanRow(state, p) { planning = p.station to p } }
         }
         if (favorites.isEmpty() && recent.isEmpty()) item {
             Label(tr("Tippe auf einen Sender, um ihn live zu hören. Mit dem Herz kommt er zu „Meine Sender“."), 15f,
                 color = Ink.secondary, lines = 4, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         }
         item { SectionHeader(tr("Stöbern")) }
+        // Olaf 11.12.: recordings, songs, plans and the wish list as rows with their count – the page stays short.
+        if (recordedCount > 0 || running.isNotEmpty()) item { BrowseRow(Symbol.Cassette, tr("Aufnahmen"), count = recordedCount + running.count { it.want == null && !it.split }) { state.open(Route.RadioRecordings) } }
+        if (snippets.isNotEmpty()) item { BrowseRow(Symbol.Note, tr("Radio-Mitschnitte"), count = snippets.size) { state.open(Route.RadioSnippets) } }
+        if (plans.isNotEmpty()) item { BrowseRow(Symbol.Pin, tr("Geplante Aufnahmen"), count = plans.size) { state.open(Route.RadioPlanList) } }
+        item { BrowseRow(Symbol.Star, tr("Wunschliste"), count = wishes.size.takeIf { it > 0 },
+            note = running.count { it.key.startsWith(Wishes.PREFIX) }.takeIf { it > 0 }?.let { tr("Hört {n} Sender ab", "n" to it) }) { wishing = true } }
         item { BrowseRow(Symbol.Sparkles, tr("Genres")) { state.open(Route.RadioFacets(Radio.FacetKind.Genre)) } }
         item { BrowseRow(Symbol.Globe, tr("Länder")) { state.open(Route.RadioFacets(Radio.FacetKind.Country)) } }
         item { BrowseRow(Symbol.Quote, tr("Sprachen")) { state.open(Route.RadioFacets(Radio.FacetKind.Language)) } }
@@ -268,9 +233,14 @@ private fun facetName(kind: Radio.FacetKind, f: RadioFacet) = when (kind) {
 }
 
 @Composable
-private fun BrowseRow(symbol: Symbol, title: String, last: Boolean = false, onClick: () -> Unit) {
-    ListRow(title, onClick = onClick, separator = !last,
-        leading = { SymbolIcon(symbol, Ink.tint, 24.dp) }, trailing = { SymbolIcon(Symbol.ChevronRight, Ink.tertiary, 14.dp) })
+private fun BrowseRow(symbol: Symbol, title: String, last: Boolean = false, count: Int? = null, note: String? = null, onClick: () -> Unit) {
+    ListRow(title, note, onClick = onClick, separator = !last,
+        leading = { SymbolIcon(symbol, Ink.tint, 24.dp) }, trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                count?.let { Label("$it", 17f, color = Ink.secondary, modifier = Modifier.padding(end = 6.dp)) }
+                SymbolIcon(Symbol.ChevronRight, Ink.tertiary, 14.dp)
+            }
+        })
 }
 
 @Composable
@@ -418,7 +388,21 @@ private fun AddStationSheet(state: AppState, onClose: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
-    MenuSheet(tr("Sender-Adresse hinzufügen"), tr("Stream- oder Playlist-Adresse (.m3u, .pls)"), onClose) {
+    // Olaf 11.12.: „Abbrechen“ and „Hinzufügen“ on top like iOS – no rows for them at the bottom.
+    fun add() {
+        if (busy || address.isBlank()) return
+        busy = true; problem = null
+        scope.launch {
+            val s = withContext(Dispatchers.IO) { runCatching { Radio.ownStation(address, name) }.getOrNull() }
+            busy = false
+            if (s == null) { problem = tr("Unter dieser Adresse antwortet kein Sender."); return@launch }
+            if (!Radio.isFavorite(context, s.id)) Radio.toggleFavorite(context, s)
+            state.playback.playStations(listOf(s))
+            onClose()
+        }
+    }
+    MenuSheet(tr("Sender-Adresse hinzufügen"), tr("Stream- oder Playlist-Adresse (.m3u, .pls)"), onClose,
+        done = { add() }, changed = address.isNotBlank(), doneLabel = tr("Hinzufügen"), doneEnabled = !busy && address.isNotBlank()) {
         @Suppress("NAME_SHADOWING") val ink = Ink
         for (field in 0..1) {
             val value = if (field == 0) address else name
@@ -434,18 +418,6 @@ private fun AddStationSheet(state: AppState, onClose: () -> Unit) {
             }
         }
         problem?.let { Label(it, 15f, color = Red, lines = 3, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
-        MenuRow(tr("Abbrechen"), Symbol.Close) { onClose() }
-        MenuRow(if (busy) tr("Wird geprüft …") else tr("Hinzufügen und abspielen"), Symbol.Plus, last = true, color = ink.tint) {
-            if (busy || address.isBlank()) return@MenuRow
-            busy = true; problem = null
-            scope.launch {
-                val s = withContext(Dispatchers.IO) { runCatching { Radio.ownStation(address, name) }.getOrNull() }
-                busy = false
-                if (s == null) { problem = tr("Unter dieser Adresse antwortet kein Sender."); return@launch }
-                if (!Radio.isFavorite(context, s.id)) Radio.toggleFavorite(context, s)
-                state.playback.playStations(listOf(s))
-                onClose()
-            }
-        }
+        if (busy) Label(tr("Wird geprüft …"), 15f, color = ink.secondary, modifier = Modifier.padding(16.dp))
     }
 }

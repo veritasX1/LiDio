@@ -138,7 +138,29 @@ fun PlanSheet(state: AppState, station: Station, existing: RadioPlan? = null, on
     // Michelle 10.12.: once allowed in the settings, the hint goes – asked again while the sheet is open.
     var canWake by remember { mutableStateOf(RadioPlans.canWakeExactly(context)) }
     LaunchedEffect(Unit) { while (!canWake) { kotlinx.coroutines.delay(1000); canWake = RadioPlans.canWakeExactly(context) } }
-    MenuSheet(if (existing == null) tr("Aufnahme planen") else tr("Geplante Aufnahme"), station.name, onClose) {
+    // Olaf 11.12.: like iOS „Abbrechen“ left and „Sichern“ right on top – no second row at the bottom.
+    fun save() {
+            if (busy || onServer == null || show.isBlank()) return
+            busy = true; problem = null
+            val plan = RadioPlan(existing?.id ?: "", station, show.trim(), "%02d:%02d".format(hour, minute), minutes,
+                when (kind) { 0 -> emptyList(); 1 -> (0..6).toList(); 2 -> (0..4).toList(); else -> days.sorted() },
+                if (kind == 0) date.toString() else null, if (kind == 0) "nie" else until,
+                when { kind == 0 -> null; until == "datum" -> untilDate.toString(); until == "anzahl" -> untilCount.toString(); else -> null },
+                if (kind == 0) 0 else keep, existing?.paused ?: false, existing?.done ?: 0, onServer)
+            scope.launch {
+                val r = withContext(Dispatchers.IO) { runCatching {
+                    val account = state.account
+                    if (onServer && account != null) RadioPlans.saveOnServer(account, state.address, plan) else RadioPlans.saveOnPhone(context, plan)
+                } }
+                busy = false
+                r.onSuccess { n ->
+                    state.notice = (if (n > 0) tr("Geplant – zur selben Zeit laufen {n} weitere Aufnahmen.", "n" to n) else tr("Aufnahme geplant."))
+                    onClose()
+                }.onFailure { problem = it.message ?: tr("Ging nicht.") }
+            }
+    }
+    MenuSheet(if (existing == null) tr("Aufnahme planen") else tr("Geplante Aufnahme"), station.name, onClose,
+        done = { save() }, changed = true, doneLabel = if (busy) tr("Sichert …") else tr("Sichern"), doneEnabled = !busy && onServer != null && show.isNotBlank()) {
         Caption(tr("Sendung"))
         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Ink.grouped).padding(10.dp)) {
             BasicTextField(show, { show = it.take(120) }, singleLine = true, textStyle = style(17f, color = Ink.label), cursorBrush = SolidColor(Ink.tint),
@@ -205,30 +227,10 @@ fun PlanSheet(state: AppState, station: Station, existing: RadioPlan? = null, on
             MenuRow(tr("Wecker und Erinnerungen erlauben"), Symbol.Bolt) {
                 runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:" + context.packageName))) }
             }
-        if (existing != null) MenuRow(tr("Plan löschen"), Symbol.Trash, color = Red) {
+        if (existing != null) MenuRow(tr("Plan löschen"), Symbol.Trash, last = true, color = Red) {
             scope.launch {
                 val ok = withContext(Dispatchers.IO) { runCatching { deletePlan(state, existing) }.exceptionOrNull() }
                 if (ok == null) onClose() else problem = ok.message
-            }
-        }
-        MenuRow(if (busy) tr("Wird gesichert …") else tr("Sichern"), Symbol.Check, last = true, color = Ink.tint) {
-            if (busy || onServer == null || show.isBlank()) return@MenuRow
-            busy = true; problem = null
-            val plan = RadioPlan(existing?.id ?: "", station, show.trim(), "%02d:%02d".format(hour, minute), minutes,
-                when (kind) { 0 -> emptyList(); 1 -> (0..6).toList(); 2 -> (0..4).toList(); else -> days.sorted() },
-                if (kind == 0) date.toString() else null, if (kind == 0) "nie" else until,
-                when { kind == 0 -> null; until == "datum" -> untilDate.toString(); until == "anzahl" -> untilCount.toString(); else -> null },
-                if (kind == 0) 0 else keep, existing?.paused ?: false, existing?.done ?: 0, onServer)
-            scope.launch {
-                val r = withContext(Dispatchers.IO) { runCatching {
-                    val account = state.account
-                    if (onServer && account != null) RadioPlans.saveOnServer(account, state.address, plan) else RadioPlans.saveOnPhone(context, plan)
-                } }
-                busy = false
-                r.onSuccess { n ->
-                    state.notice = (if (n > 0) tr("Geplant – zur selben Zeit laufen {n} weitere Aufnahmen.", "n" to n) else tr("Aufnahme geplant."))
-                    onClose()
-                }.onFailure { problem = it.message ?: tr("Ging nicht.") }
             }
         }
     }

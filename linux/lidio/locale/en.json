@@ -2131,5 +2131,15 @@
  "Kein WLAN – Abhören läuft nur im WLAN.": "No Wi-Fi – listening only runs on Wi-Fi.",
  "Abhören beendet": "Listening Stopped",
  "Das Handy ist nicht mehr im WLAN.": "The phone is no longer on Wi-Fi.",
- "Wunsch erfüllt": "Wish Fulfilled"
+ "Wunsch erfüllt": "Wish Fulfilled",
+ "Noch keine Aufnahmen. ● in „Jetzt läuft“ oder langes Drücken auf einen Sender nimmt auf.": "No recordings yet. ● in Now Playing, or a long press on a station, records.",
+ "Noch keine Mitschnitte.": "No captures yet.",
+ "Keine geplanten Aufnahmen. Langes Drücken auf einen Sender → „Aufnahme planen …“.": "No scheduled recordings. Long-press a station → Schedule Recording….",
+ "Hört {n} Sender ab, bis {zeit}": "Listening to {n} stations until {zeit}",
+ "Sichert …": "Saving…",
+ "„Zuletzt gehört“ löschen?": "Clear Recently Played?",
+ "Die Liste der zuletzt gehörten Sender wird geleert. „Meine Sender“ bleiben.": "The list of recently played stations will be cleared. My Stations stay.",
+ "Nimmt auf: {sender}": "Recording: {sender}",
+ "1 Aufnahme läuft": "1 recording running",
+ "{n} Aufnahmen laufen": "{n} recordings running"
 }

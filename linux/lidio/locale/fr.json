@@ -2131,5 +2131,15 @@
  "Kein WLAN – Abhören läuft nur im WLAN.": "Pas de Wi-Fi – l’écoute ne fonctionne qu’en Wi-Fi.",
  "Abhören beendet": "Écoute arrêtée",
  "Das Handy ist nicht mehr im WLAN.": "Le téléphone n’est plus en Wi-Fi.",
- "Wunsch erfüllt": "Souhait exaucé"
+ "Wunsch erfüllt": "Souhait exaucé",
+ "Noch keine Aufnahmen. ● in „Jetzt läuft“ oder langes Drücken auf einen Sender nimmt auf.": "Aucun enregistrement. ● dans « À l’écoute » ou un appui long sur une station enregistre.",
+ "Noch keine Mitschnitte.": "Aucune capture pour l’instant.",
+ "Keine geplanten Aufnahmen. Langes Drücken auf einen Sender → „Aufnahme planen …“.": "Aucun enregistrement programmé. Appui long sur une station → « Programmer un enregistrement… ».",
+ "Hört {n} Sender ab, bis {zeit}": "Écoute {n} stations jusqu’à {zeit}",
+ "Sichert …": "Enregistrement…",
+ "„Zuletzt gehört“ löschen?": "Effacer « Écoutés récemment » ?",
+ "Die Liste der zuletzt gehörten Sender wird geleert. „Meine Sender“ bleiben.": "La liste des stations récentes sera vidée. « Mes stations » restent.",
+ "Nimmt auf: {sender}": "Enregistre : {sender}",
+ "1 Aufnahme läuft": "1 enregistrement en cours",
+ "{n} Aufnahmen laufen": "{n} enregistrements en cours"
 }
